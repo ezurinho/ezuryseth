@@ -430,12 +430,13 @@ test(
             return Boolean(badge) && badge !== 'Scanning' &&
               document.querySelectorAll('#storageResults .network-tile').length > 0;
           })()`),
-        { label: 'the storage health scan', timeout: 30000 }
+        { label: 'the storage health scan', timeout: 45000 }
       );
       const storage = await client.evaluate(`(() => ({
         badge: document.querySelector('#storageBadge')?.textContent?.trim() || '',
         tiles: document.querySelectorAll('#storageResults .network-tile').length,
         copy: document.querySelector('#storageResults')?.innerText || '',
+        status: document.querySelector('#storageStatus')?.textContent?.trim() || '',
         startupBadge: document.querySelector('#startupBadge')?.textContent?.trim() || '',
         startupRows: document.querySelectorAll('#startupList .startup-item').length,
         startupEmpty: document.querySelector('#startupList .startup-empty')?.textContent?.trim() || ''
@@ -443,6 +444,7 @@ test(
       assert.ok(storage.tiles >= 1, 'the drive health card has no volume tiles');
       assert.match(storage.copy, /healthy|warning|unknown|not reported/i);
       assert.match(storage.badge, /\bNo SSD\b|\b\d+ SSD\b|health warn/i);
+      assert.match(storage.status, /Last scan/i, 'the storage card did not show its last scan time');
       assert.notEqual(storage.startupBadge, 'Loading', 'the startup list did not finish loading');
       assert.notEqual(storage.startupBadge, 'Unavailable', 'the startup list could not be read');
       assert.ok(

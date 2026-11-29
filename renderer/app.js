@@ -84,6 +84,8 @@ const state = {
   dnsBusy: false,
   storageVolumes: [],
   storageBusy: false,
+  storageError: null,
+  storageCheckedAt: null,
   power: null,
   powerBusy: false,
   powerThrottling: null,
@@ -1502,15 +1504,24 @@ function renderStorage() {
   const healthWarnings = volumes.filter((volume) =>
     /warning|unhealthy|degraded|failed/i.test(`${volume.health} ${volume.operationalStatus}`)
   );
+  const error = typeof state.storageError === 'string' ? state.storageError : '';
+  const checkedAt = state.storageCheckedAt ? new Date(state.storageCheckedAt) : null;
+  const checkedLabel =
+    checkedAt && !Number.isNaN(checkedAt.getTime())
+      ? `Last scan ${checkedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`
+      : '';
 
-  if (els.storageTool) els.storageTool.dataset.state = state.storageBusy ? 'loading' : 'ready';
+  if (els.storageTool) {
+    els.storageTool.dataset.state = state.storageBusy ? 'loading' : error ? 'error' : 'ready';
+  }
+  els.storageResults.setAttribute('aria-busy', String(state.storageBusy));
   els.storageResults.textContent = '';
   if (!volumes.length) {
     const empty = document.createElement('div');
     empty.className = 'latency-empty';
     empty.textContent = state.storageBusy
       ? 'Scanning fixed volumes…'
-      : 'No fixed volumes were returned.';
+      : error || 'No fixed volumes were returned.';
     els.storageResults.append(empty);
   } else {
     for (const volume of volumes) {
@@ -1525,6 +1536,7 @@ function renderStorage() {
       const value = document.createElement('strong');
       value.textContent = `${volume.media || 'Unknown'} · ${formatBytes(volume.free)} free`;
       const detail = document.createElement('small');
+      const ioErrors = (Number(volume.readErrors) || 0) + (Number(volume.writeErrors) || 0);
       const health = [
         volume.health || 'Health not reported',
         volume.operationalStatus && volume.operationalStatus !== 'OK'
@@ -1536,16 +1548,18 @@ function renderStorage() {
         volume.wearPercent !== null && volume.wearPercent !== undefined
           ? `wear ${volume.wearPercent}%`
           : '',
-        Number(volume.readErrors) || Number(volume.writeErrors)
-          ? `${Number(volume.readErrors) + Number(volume.writeErrors)} I/O errors`
-          : '',
+        ioErrors ? `${ioErrors} I/O errors` : '',
       ]
         .filter(Boolean)
         .join(' · ');
       detail.textContent = `${volume.fileSystem || 'Unknown FS'} · ${formatBytes(
         volume.size
       )} total${volume.bus ? ` · ${volume.bus}` : ''}${volume.ssd ? ' · ReTrim supported' : ''} · ${health}`;
-      detail.title = `${health}${volume.powerOnHours ? ` · ${volume.powerOnHours} power-on hours` : ''}`;
+      detail.title = `${health}${
+        volume.powerOnHours !== null && volume.powerOnHours !== undefined
+          ? ` · ${volume.powerOnHours} power-on hours`
+          : ''
+      }`;
       tile.append(label, value, detail);
       els.storageResults.append(tile);
     }
@@ -1553,55 +1567,79 @@ function renderStorage() {
 
   if (els.storageRefresh) {
     els.storageRefresh.disabled = state.storageBusy;
-    els.storageRefresh.textContent = state.storageBusy ? 'Scanning…' : 'Scan drives';
+    els.storageRefresh.textContent = state.storageBusy
+      ? 'Scanning…'
+      : error
+        ? 'Retry scan'
+        : 'Scan drives';
   }
   if (els.storageTrim) {
-    els.storageTrim.disabled = state.storageBusy || !admin || !ssds.length;
-    els.storageTrim.title = !admin
-      ? 'Click Elevate to run SSD TRIM.'
-      : ssds.length
-        ? `Run Windows ReTrim on ${ssds.map((volume) => `${volume.letter}:`).join(', ')}.`
-        : 'No SSD was detected. HDDs are left untouched.';
+    els.storageTrim.disabled = state.storageBusy || Boolean(error) || !admin || !ssds.length;
+    els.storageTrim.title = error
+      ? 'Retry the storage scan before running TRIM.'
+      : !admin
+        ? 'Click Elevate to run SSD TRIM.'
+        : ssds.length
+          ? `Run Windows ReTrim on ${ssds.map((volume) => `${volume.letter}:`).join(', ')}.`
+          : 'No SSD was detected. HDDs are left untouched.';
   }
   if (els.storageBadge) {
     els.storageBadge.textContent = state.storageBusy
       ? 'Scanning'
-      : healthWarnings.length
-        ? `${healthWarnings.length} health warn`
-        : ssds.length
-          ? `${ssds.length} SSD`
-          : 'No SSD';
+      : error
+        ? 'Unavailable'
+        : healthWarnings.length
+          ? `${healthWarnings.length} health warn`
+          : ssds.length
+            ? `${ssds.length} SSD`
+            : 'No SSD';
     els.storageBadge.dataset.state = state.storageBusy
       ? 'empty'
-      : healthWarnings.length
-        ? 'warn'
-        : ssds.length
-          ? 'ready'
-          : 'info';
+      : error
+        ? 'error'
+        : healthWarnings.length
+          ? 'warn'
+          : ssds.length
+            ? 'ready'
+            : 'info';
   }
   if (els.storageStatus) {
-    els.storageStatus.textContent = state.storageBusy
-      ? 'Reading fixed volumes, media type and health counters…'
-      : healthWarnings.length
-        ? 'Windows reports a storage health warning. Back up important files and check the drive before running maintenance.'
-      : !admin
-        ? 'Scan works without admin. Running TRIM requires administrator rights.'
-        : !ssds.length
-          ? 'No SSD detected. HDDs are left untouched.'
-          : 'Windows ReTrim is storage maintenance, not a speed boost. Close heavy apps before running it.';
+    let status;
+    if (state.storageBusy) {
+      status = 'Reading fixed volumes, media type and health counters…';
+    } else if (error) {
+      status = `Could not read storage: ${error}`;
+    } else if (healthWarnings.length) {
+      status =
+        'Windows reports a storage health warning. Back up important files and check the drive before running maintenance.';
+    } else if (!admin) {
+      status = 'Scan works without admin. Running TRIM requires administrator rights.';
+    } else if (!ssds.length) {
+      status = 'No SSD detected. HDDs are left untouched.';
+    } else {
+      status =
+        'Windows ReTrim is storage maintenance, not a speed boost. Close heavy apps before running it.';
+    }
+    els.storageStatus.textContent = checkedLabel && !state.storageBusy && !error
+      ? `${status} ${checkedLabel}`
+      : status;
   }
 }
 
 async function loadStorageState() {
   if (!api?.getStorageState) return;
   state.storageBusy = true;
+  state.storageError = null;
   renderStorage();
   try {
     const result = await invoke(api.getStorageState);
     state.storageVolumes = Array.isArray(result?.volumes) ? result.volumes : [];
+    state.storageCheckedAt = typeof result?.checkedAt === 'string' ? result.checkedAt : null;
   } catch (error) {
     console.warn('Could not read storage volumes:', error);
     state.storageVolumes = [];
+    state.storageCheckedAt = null;
+    state.storageError = error.message || 'Windows did not return the storage list.';
   } finally {
     state.storageBusy = false;
     renderStorage();
@@ -4084,6 +4122,9 @@ function loadAdvancedData() {
     () => loadRollbackState(),
     () => loadHistory(),
     () => loadTweakAudit(),
+    // The storage card is a first-class health read. Start it with the second
+    // local batch so it cannot sit behind every network and power scan.
+    () => loadStorageState(),
     () => loadNetworkAudit(),
     () => loadDnsState(),
     () => loadServiceState(),
@@ -4091,7 +4132,6 @@ function loadAdvancedData() {
     () => loadPowerState(),
     () => loadPowerThrottlingState(),
     () => loadUltimatePerformanceState(),
-    () => loadStorageState(),
     () => loadUpdateState(),
   ]).then(() => undefined);
   return advancedDataPromise;
