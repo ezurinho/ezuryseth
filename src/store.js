@@ -1,0 +1,83 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+const MAX_HISTORY = 12;
+
+class Store {
+  constructor(filePath) {
+    this.filePath = filePath;
+    this.data = this.load();
+  }
+
+  defaults() {
+    return {
+      autoOptimize: false,
+      lastRunAt: null,
+      history: [],
+    };
+  }
+
+  load() {
+    try {
+      const raw = fs.readFileSync(this.filePath, 'utf8');
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const merged = { ...this.defaults(), ...parsed };
+        // 1.9.0 always opens the window; drop the old tray-start preference.
+        delete merged.startInBackground;
+        // Game launch settings and profiles were removed; drop stale keys.
+        delete merged.profileId;
+        delete merged.launchFlags;
+        delete merged.customArgs;
+        delete merged.pauseBackgroundApps;
+        if (typeof merged.autoOptimize !== 'boolean') merged.autoOptimize = false;
+        if (!Array.isArray(merged.history)) merged.history = [];
+        return merged;
+      }
+    } catch {
+      // First run or a corrupt file: start clean.
+    }
+    return this.defaults();
+  }
+
+  get() {
+    return { ...this.data, history: this.history() };
+  }
+
+  persist() {
+    try {
+      fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
+      fs.writeFileSync(this.filePath, JSON.stringify(this.data, null, 2), 'utf8');
+    } catch {
+      // Preferences are nice to have; never block the optimizer because of them.
+    }
+  }
+
+  set(patch) {
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return this.get();
+    this.data = { ...this.data, ...patch };
+    this.persist();
+    return this.get();
+  }
+
+  history() {
+    return Array.isArray(this.data.history) ? this.data.history.slice(0, MAX_HISTORY) : [];
+  }
+
+  appendHistory(entry) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return this.history();
+    this.data.history = [entry, ...this.history()].slice(0, MAX_HISTORY);
+    this.persist();
+    return this.history();
+  }
+
+  clearHistory() {
+    this.data.history = [];
+    this.persist();
+    return [];
+  }
+}
+
+module.exports = Store;

@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ezuryseth</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="mauve.css">
+</head>
+<body>
+  <canvas class="neural-field" id="neuralField" aria-hidden="true"></canvas>
+  <div class="app">
+    <header class="titlebar" id="titlebar">
+      <div class="brand">
+        <span class="brand-mark">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h13.8l-2.2 3.2H8.3v2.7h6.9l-1.8 3.1H8.3v3.7h8.7L14.8 20H5V4Z" fill="currentColor"/></svg>
+        </span>
+        <div class="brand-text">
+          <span class="brand-title">EZURYSETH</span>
+          <span class="brand-sub">Local system care</span>
+        </div>
+      </div>
+      <div class="titlebar-right">
+        <div class="admin-group">
+          <span class="admin-pill" id="adminPill" data-state="pending" title="Checking privileges">
+            <span class="status-dot"></span>
+            <span id="adminLabel">Checking</span>
+          </span>
+          <button class="elevate-btn" id="elevateBtn" type="button" hidden title="Restart with administrator rights to clean C:\\Windows\\Temp">Elevate</button>
+        </div>
+        <div class="window-controls">
+          <button class="win-btn" id="winMin" type="button" title="Minimize" aria-label="Minimize">
+            <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5h8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+          </button>
+          <button class="win-btn" id="winMax" type="button" title="Maximize" aria-label="Maximize">
+            <svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>
+          </button>
+          <button class="win-btn win-close" id="winClose" type="button" title="Close" aria-label="Close">
+            <svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2.8 2.8 6.4 6.4M9.2 2.8 2.8 9.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main" id="main">
+      <section class="hero legacy" hidden>
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="eyebrow-dot"></span>Windows performance optimizer</div>
+          <h1>Windows, <span class="grad-text">cared for.</span></h1>
+          <p>Reversible Windows and privacy tuning, memory care and network maintenance for your PC.</p>
+          <div class="hero-badges" aria-hidden="true">
+            <span>Windows 10/11</span>
+            <span>One pass</span>
+            <span>Reversible</span>
+          </div>
+        </div>
+        <div class="hero-status">
+          <div class="hero-status-top">
+            <span class="hero-status-label">PC care</span>
+            <span class="hero-live"><span class="live-dot"></span>Live</span>
+          </div>
+          <span class="hero-status-value" id="heroProfile">General</span>
+          <span class="hero-status-bar" id="heroProfileBar"></span>
+          <div class="hero-status-meta">
+            <span>Coverage</span>
+            <strong>Windows + network</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="section legacy" hidden>
+        <div class="section-head">
+          <h2><span class="section-index">01</span> Your hardware</h2>
+          <span class="section-note"><span class="live-dot"></span><span id="liveStamp">Live</span></span>
+        </div>
+        <div class="system-grid">
+          <article class="stat-card" style="--card-accent:#c9a7bd">
+            <header class="stat-head">
+              <span class="stat-ico">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="9.2" y="9.2" width="5.6" height="5.6" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M9 3v3M12 3v3M15 3v3M9 18v3M12 18v3M15 18v3M3 9h3M3 12h3M3 15h3M18 9h3M18 12h3M18 15h3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+              </span>
+              <span class="stat-label">Processor</span>
+              <span class="stat-tag" id="cpuCoresTag">—</span>
+            </header>
+            <p class="stat-model" id="cpuModel">Detecting…</p>
+            <div class="stat-main">
+              <span class="stat-number" id="cpuLoad">0</span>
+              <span class="stat-unit">%</span>
+              <span class="stat-caption">load</span>
+            </div>
+            <div class="meter"><span id="cpuBar" style="width:0%"></span></div>
+            <div class="stat-foot">
+              <span id="cpuDetail">Reading hardware</span>
+              <span id="cpuSpeed">—</span>
+            </div>
+          </article>
+
+          <article class="stat-card" style="--card-accent:#b18fa7">
+            <header class="stat-head">
+              <span class="stat-ico">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.8" y="5" width="18.4" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="9" cy="11" r="3" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="m11.9 8.2 3.3 1.7M11.9 13.8l3.3-1.7M8.4 18v2.5M15.6 18v2.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+              </span>
+              <span class="stat-label">Graphics</span>
+              <span class="stat-tag">GPU</span>
+            </header>
+            <p class="stat-model" id="gpuModel">Detecting…</p>
+            <div class="stat-main">
+              <span class="stat-number" id="gpuVram">—</span>
+              <span class="stat-unit">GB</span>
+              <span class="stat-caption">VRAM</span>
+            </div>
+            <div class="stat-rows">
+              <div><span>Display</span><strong id="gpuDisplay">—</strong></div>
+              <div><span>Vendor</span><strong id="gpuVendor">—</strong></div>
+            </div>
+          </article>
+
+          <article class="stat-card" style="--card-accent:#9ec7b3">
+            <header class="stat-head">
+              <span class="stat-ico">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="16" height="9" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7 10v3M10.3 10v3M13.6 10v3M16.9 10v3M19 10.5h2v2h-2M6 16v2M14 16v2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+              </span>
+              <span class="stat-label">Memory</span>
+              <span class="stat-tag" id="ramTag">RAM</span>
+            </header>
+            <p class="stat-model">System memory in real time</p>
+            <div class="stat-main">
+              <span class="stat-number" id="ramUsed">—</span>
+              <span class="stat-unit" id="ramTotal">GB</span>
+              <span class="stat-caption">in use</span>
+            </div>
+            <div class="meter"><span id="ramBar" style="width:0%"></span></div>
+            <div class="stat-foot">
+              <span id="ramPercent">—</span>
+              <span id="ramFree">—</span>
+            </div>
+            <div class="ram-actions">
+              <button class="ram-action" id="ramOptimizeBtn" type="button" title="Trim cached memory from background apps.">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="9" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M7.5 10.5v2M11 10.5v2M14.5 10.5v2M18 10.5v2M7 16v2M17 16v2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+                <span><strong>Free up RAM</strong><small>Trim background apps</small></span>
+              </button>
+              <button class="ram-auto" id="autoOptimizeBtn" type="button" role="switch" aria-checked="false" title="Watch RAM pressure and trim background memory under sustained pressure. It never closes apps.">
+                <span class="ram-auto-dot" aria-hidden="true"></span>
+                <span class="ram-auto-copy"><strong>Auto optimize</strong><small id="autoOptimizeStatus" aria-live="polite">Off · RAM care</small></span>
+                <span class="ram-auto-switch" aria-hidden="true"></span>
+              </button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="section legacy" hidden>
+        <div class="section-head">
+          <h2><span class="section-index">03</span> Windows readiness</h2>
+          <span class="section-note">Read-only Windows audit</span>
+        </div>
+        <div class="audit-card" id="auditCard" data-state="loading">
+          <div class="audit-head">
+            <div class="audit-title">
+              <span class="audit-kicker">Before you optimize</span>
+              <h3 id="auditSummary">Checking Windows settings…</h3>
+              <p>Windows settings, HAGS, memory integrity, responsiveness and power — read directly from Windows.</p>
+            </div>
+            <button class="btn btn-ghost audit-refresh" id="auditRefresh" type="button" disabled>Checking…</button>
+          </div>
+          <div class="audit-grid" id="auditGrid" aria-live="polite">
+            <div class="audit-loading"><span class="spinner" aria-hidden="true"></span><span>Reading Windows settings…</span></div>
+          </div>
+          <p class="audit-meta" id="auditMeta">This check never changes Windows settings. HAGS and memory integrity stay under your control.</p>
+        </div>
+      </section>
+
+      <section class="section simple-primary" id="simplePrimary">
+        <div class="section-head simple-head">
+          <h2><span class="section-index">01</span> <span id="primarySectionTitleText">PC optimization</span></h2>
+          <span class="section-note" id="primarySectionNote">Windows · privacy · memory · network</span>
+        </div>
+        <div class="quick-card simple-card" id="quickCard" data-state="detecting">
+          <span class="simple-orb" aria-hidden="true"></span>
+          <div class="quick-copy simple-copy">
+            <span class="quick-kicker"><span class="quick-pulse"></span><span id="quickKickerText">Local · reversible</span></span>
+            <h3><span id="quickHeadlineLead">Windows,</span> <span class="grad-text" id="quickHeadlineAccent">cared for.</span></h3>
+            <p class="quick-status" id="quickStatus" aria-live="polite">Scanning Windows, memory and network…</p>
+            <div class="quick-facts">
+              <span class="quick-fact"><span>Windows</span><strong id="quickSystemState">Checking…</strong></span>
+              <span class="quick-fact"><span>Privacy</span><strong>Reversible</strong></span>
+              <span class="quick-fact"><span>RAM</span><strong id="quickRamFact">Smart trim</strong></span>
+              <span class="quick-fact"><span>Network</span><strong id="quickNetworkFact">DNS + TCP</strong></span>
+              <span class="quick-fact"><span>Power</span><strong>Balanced</strong></span>
+            </div>
+            <p class="simple-note" id="quickNote">Windows 10/11 desktop or laptop. Reversible Windows and privacy tuning, memory care, network and power. Nothing runs until you confirm.</p>
+          </div>
+          <div class="simple-action-stack">
+            <button class="quick-action simple-action" id="optimizePcBtn" type="button" disabled aria-describedby="quickStatus">
+              <span class="simple-action-ring" aria-hidden="true"></span>
+              <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h13.8l-2.2 3.2H8.3v2.7h6.9l-1.8 3.1H8.3v3.7h8.7L14.8 20H5V4Z" fill="currentColor"/></svg></span>
+              <span class="quick-action-copy">
+                <strong id="quickActionTitle">OPTIMIZE PC</strong>
+                <small id="quickActionDetail">Windows · privacy · RAM · network</small>
+              </span>
+              <span class="quick-action-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            </button>
+            <span class="simple-action-note">Confirmation required · backups before changes</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="section score-section" id="performanceSection">
+        <div class="section-head simple-head">
+          <h2><span class="section-index">02</span> PC health</h2>
+          <span class="section-note" id="scoreSectionNote">Read-only · not a benchmark</span>
+        </div>
+        <article class="score-card" id="performanceCard" data-state="loading" data-tone="fair">
+          <div class="score-top">
+            <div class="score-gauge" id="scoreGauge" role="img" aria-label="PC health score">
+              <span id="scoreValue">—</span><small>/100</small>
+            </div>
+            <div class="score-copy">
+              <span class="score-kicker">Current condition</span>
+              <strong id="scoreGrade" aria-live="polite">Checking…</strong>
+              <p id="scoreSummary">Reading CPU, memory, storage and Windows settings.</p>
+              <p class="score-delta" id="scoreDelta" hidden></p>
+            </div>
+            <button class="btn btn-ghost score-refresh" id="scoreRefresh" type="button" disabled>Recheck</button>
+          </div>
+          <div class="score-categories" id="scoreCategories">
+            <div class="score-empty"><span class="spinner" aria-hidden="true"></span><span>Reading PC condition…</span></div>
+          </div>
+          <div class="bottleneck-strip" id="bottleneckStrip" data-state="loading">
+            <div class="bottleneck-copy">
+              <span class="bottleneck-kicker">Live bottleneck <span>read-only</span></span>
+              <strong id="bottleneckTitle">Reading GPU and CPU…</strong>
+              <small id="bottleneckDetail">A utilization sample, not a benchmark.</small>
+            </div>
+            <div class="bottleneck-metrics">
+              <span><small>GPU</small><strong id="bottleneckGpu">—</strong></span>
+              <span><small>CPU</small><strong id="bottleneckCpu">—</strong></span>
+            </div>
+            <p class="bottleneck-advice" id="bottleneckAdvice"></p>
+          </div>
+          <ul class="score-recommendations" id="scoreRecommendations" hidden></ul>
+          <div class="score-trend" id="scoreTrend" hidden>
+            <span class="score-trend-copy">
+              <span class="score-trend-label" id="scoreTrendLabel">Recent checks</span>
+              <small id="scoreTrendRange">—</small>
+            </span>
+            <svg class="score-trend-svg" viewBox="0 0 160 30" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+              <polyline id="scoreTrendLine" points="" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <p class="score-note" id="scoreNote">A readiness score, not a benchmark. Network appears only after a sample. Run OPTIMIZE PC to compare before and after.</p>
+        </article>
+      </section>
+
+      <section class="section legacy" hidden>
+        <div class="section-head">
+          <h2><span class="section-index">05</span> Network &amp; latency</h2>
+          <span class="section-note">Measure · stabilize · prioritize</span>
+        </div>
+        <div class="quick-card network-card">
+          <div class="quick-copy">
+            <span class="quick-kicker"><span class="quick-pulse"></span>Connection tuning</span>
+            <h3>Keep every packet <span class="grad-text">sharp</span>.</h3>
+            <p class="quick-status" id="networkStatus">Flush stale DNS, verify Windows TCP autotuning, enable RSS and keep the active adapter awake.</p>
+            <div class="quick-facts">
+              <span class="quick-fact"><span>DNS</span><strong>Flush cache</strong></span>
+              <span class="quick-fact"><span>TCP</span><strong>Autotuned</strong></span>
+              <span class="quick-fact"><span>Adapter</span><strong>Stay awake</strong></span>
+            </div>
+          </div>
+          <button class="quick-action network-action" id="networkOptimizeBtn" type="button">
+            <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 8.5a13 13 0 0 1 17 0M6.5 12a9 9 0 0 1 11 0M9.5 15.5a5 5 0 0 1 5 0M12 19h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+            <span class="quick-action-copy">
+              <strong>Optimize Network</strong>
+              <small>DNS · TCP · adapter</small>
+            </span>
+            <span class="quick-action-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          </button>
+
+          <div class="latency-probe" id="latencyProbe" data-state="idle">
+            <div class="latency-head">
+              <div>
+                <span class="latency-kicker">Connection quality</span>
+                <strong>Measure before you queue.</strong>
+              </div>
+              <div class="latency-actions">
+                <span class="latency-quality" id="latencyQuality" data-state="idle">No test</span>
+                <button class="mini-btn latency-test-btn" id="latencyTestBtn" type="button">Test latency</button>
+              </div>
+            </div>
+            <div class="latency-grid" id="latencyResult" aria-live="polite">
+              <div class="latency-empty">No test yet. Measures gateway and internet latency, jitter and packet loss.</div>
+            </div>
+            <p class="latency-hint" id="latencyHint">Measures your PC → gateway → internet path with ICMP. DNS affects name resolution, not UDP latency.</p>
+          </div>
+
+          <div class="network-audit" id="networkAudit" data-state="loading">
+            <div class="network-audit-head">
+              <div>
+                <span class="latency-kicker">Adapter &amp; TCP audit</span>
+                <strong id="networkAuditTitle">Reading the active adapter…</strong>
+              </div>
+              <div class="network-audit-actions">
+                <button class="mini-btn" id="networkAuditRefresh" type="button">Refresh</button>
+              </div>
+            </div>
+            <div class="network-audit-grid" id="networkAuditGrid" aria-live="polite">
+              <div class="latency-empty">Reading adapter, driver and TCP values…</div>
+            </div>
+            <p class="latency-hint" id="networkAuditHint">Read-only audit. Applying the TCP profile needs administrator rights and saves a backup first.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section legacy" hidden>
+        <div class="cta-wrap">
+          <button class="cta" id="optimizeBtn" type="button">
+            <span class="cta-icon" id="ctaIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h13.8l-2.2 3.2H8.3v2.7h6.9l-1.8 3.1H8.3v3.7h8.7L14.8 20H5V4Z" fill="currentColor"/></svg></span>
+            <span class="cta-text">
+              <strong id="ctaTitle">Optimize System</strong>
+              <small id="ctaSub">Safe cleanup, Windows, privacy and network</small>
+            </span>
+            <span class="cta-arrow" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+          </button>
+          <div class="cta-side">
+            <div class="detect-chips" id="detectChips">
+              <span class="chip" data-state="neutral"><span class="chip-dot"></span>Scanning environment…</span>
+            </div>
+            <p class="cta-hint">Tunes Windows and the network, clears temp and launcher caches, and keeps shader caches unless you explicitly repair them. Nothing runs until you confirm.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section simple-advanced">
+        <details class="advanced" id="advancedPanel">
+          <summary>
+            <div class="adv-title">
+              <span class="adv-ico">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="m6.8 9 2.6 2.5-2.6 2.5M11.5 14.5h5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+              <div>
+                <strong>Advanced &amp; restore</strong>
+                <small>TCP · power · audit · rollback · tools</small>
+              </div>
+            </div>
+            <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </summary>
+          <div class="advanced-body">
+            <div class="startup-tool">
+              <div class="startup-head">
+                <div class="cache-tool-copy">
+                  <strong class="tool-title">Standard optimization</strong>
+                  <small>Safe cache cleanup, Windows and network. It does not include TCP or services.</small>
+                </div>
+                <button class="btn btn-ghost" id="standardOptimizeBtn" type="button">Run standard</button>
+              </div>
+            </div>
+
+            <div class="startup-tool tweak-audit-tool" id="tweakAuditTool" data-state="loading">
+              <div class="startup-head">
+                <div class="cache-tool-copy">
+                  <strong class="tool-title">
+                    Tweak audit
+                    <span class="tool-badge" id="tweakAuditBadge" data-state="empty">Loading</span>
+                  </strong>
+                  <small id="tweakAuditStatus" aria-live="polite">Reading the Microsoft-docs classification for this PC…</small>
+                </div>
+                <button class="btn btn-ghost" id="openTweakAudit" type="button" disabled>Open audit</button>
+              </div>
+            </div>
+
+            <div class="startup-tool">
+              <div class="startup-head">
+                <div class="cache-tool-copy">
+                  <strong class="tool-title">
+                    Startup apps
+                    <span class="tool-badge" id="startupBadge" data-state="empty">Loading</span>
+                  </strong>
+                  <small id="startupStatus" aria-live="polite">Review Run keys and both Startup folders. Disabling moves the entry to Ezuryseth's backup; Enable puts it back.</small>
+                </div>
+                <button class="btn btn-ghost" id="startupRefresh" type="button">Refresh</button>
+              </div>
+              <div class="startup-list" id="startupList" aria-live="polite">
+                <div class="startup-empty">Reading startup entries…</div>
+              </div>
+            </div>
+
+            <div class="startup-tool" id="taskbarTool" data-state="loading">
+              <div class="startup-head">
+                <div class="cache-tool-copy">
+                  <strong class="tool-title">
+                    Taskbar layout
+                    <span class="tool-badge" id="taskbarBadge" data-state="empty">Loading</span>
+                  </strong>
+                  <small id="taskbarStatus" aria-live="polite">Save the pinned apps and their order. Restore puts them back if Windows resets the bar.</small>
+                </div>
+                <div class="service-actions">
+                  <button class="btn btn-ghost" id="taskbarBackup" type="button">Back up</button>
+                  <button class="btn btn-ghost" id="taskbarRestore" type="button" disabled>Restore</button>
+                </div>
+              </div>
+              <div class="taskbar-summary" id="taskbarSummary" aria-live="polite">Checking for a saved taskbar layout…</div>
+            </div>
+
+            <div class="startup-tool">
+              <div class="startup-head">
+                <div class="cache-tool-copy">
+                  <strong class="tool-title">
+                    Background services
+                    <span class="tool-badge" id="serviceBadge" data-state="empty">Loading</span>
+                  </strong>
+                  <small id="serviceStatus" aria-live="polite">Optional telemetry, delivery and demo services only. Windows Update, printing, Bluetooth, audio and search are never touched.</small>
+                </div>
+                <div class="service-actions">
+                  <button class="btn btn-ghost" id="serviceApply" type="button">Apply</button>
+                  <button class="btn btn-ghost" id="serviceRestore" type="button" disabled>Restore</button>
+                </div>
+              </div>
+              <div class="service-list" id="serviceList" aria-live="polite"></div>
+            </div>
+
+            <div class="startup-tool">
+              <div class="startup-head">
+                <div class="cache-tool-copy">
+                  <strong class="tool-title">
+                    Network (TCP) profile
+                    <span class="tool-badge" id="tcpBadge" data-state="empty">Optional</span>
+                  </strong>
+                  <small id="tcpToolStatus" aria-live="polite">The one-click mode applies or skips this automatically. Requires administrator rights.</small>
+                </div>
+                <div class="service-actions">
+                  <button class="btn btn-ghost" id="tcpApply" type="button" disabled>Apply</button>
+                  <button class="btn btn-ghost" id="tcpRestore" type="button" disabled>Restore</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="startup-tool" id="dnsTool" data-state="loading">
+              <div class="startup-head">
+                <div class="cache-tool-copy">
+                  <strong class="tool-title">
+                    Premium: DNS resolver
+                    <span class="tool-badge" id="dnsBadge" data-state="empty">New</span>
+                  </strong>
+                  <small id="dnsStatus" aria-live="polite">Benchmark Cloudflare, Google, Quad9, OpenDNS and AdGuard. Applying needs administrator rights and saves the current DNS first.</small>
+                </div>
+                <div class="service-actions">
+                  <button class="btn btn-ghost" id="dnsBenchmark" type="button">Benchmark</button>
+                  <button class="btn btn-ghost" id="dnsApply" type="button" disabled>Apply fastest</button>
+                  <button class="btn btn-ghost" id="dnsRestore" type="button" disabled>Restore DNS</button>
+                </div>
+              </div>
+              <div class="network-audit-grid" id="dnsResults" aria-live="polite">
+                <div class="latency-empty">Run a benchmark to compare resolvers. DNS affects name resolution, not UDP latency.</div>
+              </div>
+            </div>
+
+            <div class="startup-tool" id="storageTool" data-state="loading">
+              <div class="startup-head">
+                <div class="cache-tool-copy">
+                  <strong class="tool-title">
+                    Premium: SSD TRIM
+                    <span class="tool-badge" id="storageBadge" data-state="empty">Maintenance</span>
+                  </strong>
+                  <small id="storageStatus" aria-live="polite">Lists fixed volumes, media and Windows storage-health counters, then runs ReTrim on SSDs. Maintenance is not a speed boost; TRIM requires administrator rights.</small>
+                </div>
+                <div class="service-actions">
+                  <button class="btn btn-ghost" id="storageRefresh" type="button">Scan drives</button>
+                  <button class="btn btn-ghost" id="storageTrim" type="button" disabled>TRIM SSDs</button>
+                </div>
+              </div>
+              <div class="network-audit-grid" id="storageResults" aria-live="polite">
+                <div class="latency-empty">Scanning fixed volumes…</div>
+              </div>
+            </div>
+
+            <div class="startup-tool" id="powerTool" data-state="loading">
+              <div class="startup-head">
+                <div class="cache-tool-copy">
+                  <strong class="tool-title">
+                    USB &amp; PCIe power
+                    <span class="tool-badge" id="powerBadge" data-state="empty">Loading</span>
+                  </strong>
+                  <small id="powerStatus" aria-live="polite">Reading USB and PCIe power settings…</small>
+                </div>
+                <div class="service-actions">
+                  <button class="btn btn-ghost" id="powerApply" type="button" disabled>Apply</button>
+                  <button class="btn btn-ghost" id="powerRestore" type="button" disabled>Restore</button>
+                </div>
+              </div>
+              <div class="network-audit-grid power-values" id="powerValues" aria-live="polite">
+                <div class="latency-empty">Reading USB and PCIe power settings…</div>
+              </div>
+            </div>
+
+            <div class="startup-tool" id="powerThrottlingTool" data-state="loading">
+              <div class="startup-head">
+                <div class="cache-tool-copy">
+                  <strong class="tool-title">
+                    Experimental: power throttling
+                    <span class="tool-badge" id="powerThrottlingBadge" data-state="empty">Experimental</span>
+                  </strong>
+                  <small id="powerThrottlingStatus" aria-live="polite">Off by default. Opt-in to disable the documented Windows power-throttling policy; this can increase power use and heat. No performance guarantee.</small>
+                </div>
+                <div class="service-actions">
+                  <button class="btn btn-ghost" id="powerThrottlingApply" type="button" disabled>Enable</button>
+                  <button class="btn btn-ghost" id="powerThrottlingRestore" type="button" disabled>Restore</button>
+                </div>
+              </div>
+              <div class="network-audit-grid power-values" id="powerThrottlingValues" aria-live="polite">
+                <div class="latency-empty">Reading the experimental power-throttling state…</div>
+              </div>
+            </div>
+
+            <div class="startup-tool" id="ultimatePerformanceTool" data-state="loading">
+              <div class="startup-head">
+                <div class="cache-tool-copy">
+                  <strong class="tool-title">
+                    Experimental: Ultimate Performance
+                    <span class="tool-badge" id="ultimatePerformanceBadge" data-state="empty">Experimental</span>
+                  </strong>
+                  <small id="ultimatePerformanceStatus" aria-live="polite">Off by default. Adds and activates the Windows Ultimate Performance plan; this can increase power use and heat. It is not part of Optimize and makes no performance guarantee.</small>
+                </div>
+                <div class="service-actions">
+                  <button class="btn btn-ghost" id="ultimatePerformanceApply" type="button" disabled>Enable</button>
+                  <button class="btn btn-ghost" id="ultimatePerformanceRestore" type="button" disabled>Restore</button>
+                </div>
+              </div>
+              <div class="network-audit-grid power-values" id="ultimatePerformanceValues" aria-live="polite">
+                <div class="latency-empty">Reading the Ultimate Performance state…</div>
+              </div>
+            </div>
+
+            <div class="startup-tool">
+              <div class="startup-head">
+                <div class="cache-tool-copy">
+                  <strong class="tool-title">
+                    Top memory processes
+                    <span class="tool-badge" id="processBadge" data-state="empty">—</span>
+                  </strong>
+                  <small id="processStatus" aria-live="polite">Read-only snapshot. Killing a process can lose unsaved work, so Ezuryseth never does it automatically.</small>
+                </div>
+                <button class="btn btn-ghost" id="processRefresh" type="button">Refresh</button>
+              </div>
+              <div class="startup-list" id="processList" aria-live="polite"></div>
+            </div>
+
+            <div class="safety-tool" id="rollbackTool" data-state="empty">
+              <div class="cache-tool-copy">
+                <strong class="tool-title">
+                  <span class="tool-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M12 3.2 4.8 6v5.1c0 4.3 2.9 7.4 7.2 9.6 4.3-2.2 7.2-5.3 7.2-9.6V6L12 3.2Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8.4 11.6a4 4 0 1 1 .7 2.2M8.3 14.9v-3.3h3.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </span>
+                  Windows rollback
+                  <span class="tool-badge" id="rollbackBadge" data-state="empty">No snapshot</span>
+                </strong>
+                <small id="rollbackStatus" aria-live="polite">No snapshot yet. It is saved automatically before your first Windows optimization.</small>
+              </div>
+              <button class="btn btn-ghost" id="restoreWindowsBtn" type="button" aria-describedby="rollbackStatus" title="Available after your first Windows optimization" disabled>Restore settings</button>
+            </div>
+
+            <div class="cache-tool">
+              <div class="cache-tool-copy">
+                <strong>Graphics cache repair</strong>
+                <small>Only for graphics errors. Clears DirectX, NVIDIA and AMD shader caches; the next graphics workload may stutter while they rebuild.</small>
+              </div>
+              <button class="btn btn-ghost" id="clearShaderCaches" type="button">Clear caches</button>
+            </div>
+            <p class="adv-status" id="advStatus" role="status"></p>
+          </div>
+        </details>
+      </section>
+
+      <section class="section legacy" hidden>
+        <div class="activity-grid">
+          <div class="log-card">
+            <div class="log-head">
+              <div class="log-title"><span class="log-dot"></span><h2>Activity</h2></div>
+              <div class="log-actions">
+                <span class="log-state" id="logState">Idle</span>
+                <button class="mini-btn" id="copyReport" type="button" disabled>Copy report</button>
+                <button class="mini-btn" id="clearLog" type="button">Clear</button>
+              </div>
+            </div>
+            <div class="console" id="console" role="log" aria-live="polite">
+              <p class="console-empty" id="consoleEmpty">No activity yet. Hit “Optimize System” to start.</p>
+            </div>
+          </div>
+
+          <aside class="history-card">
+            <div class="history-head">
+              <div class="history-title"><span class="history-dot"></span><h2>History</h2></div>
+              <button class="mini-btn" id="clearHistory" type="button" disabled>Clear</button>
+            </div>
+            <div class="history-list" id="historyList" aria-live="polite">
+              <p class="history-empty" id="historyEmpty">No saved runs yet. Every optimization will show up here.</p>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="section legacy" hidden>
+        <div class="update-card" id="updateCard" data-state="idle">
+          <span class="update-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3v11M7.5 9.5 12 14l4.5-4.5M4 16.5v2A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5v-2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          <div class="update-copy">
+            <div class="update-title-row">
+              <h2>Updates</h2>
+              <span class="update-version" id="updateVersion">v1.38.0</span>
+            </div>
+            <p class="update-status" id="updateStatus" role="status">Checking the update feed…</p>
+            <div class="update-progress" id="updateProgress" hidden><span id="updateProgressBar"></span></div>
+          </div>
+          <button class="btn btn-ghost update-action" id="updateAction" type="button" disabled>Check now</button>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <p>Ezuryseth <span id="appVersion">v1.38.0</span> · Windows 10/11 · general PC care</p>
+        <p class="footer-fine">Does not modify personal files, drivers or security settings.</p>
+      </footer>
+    </main>
+  </div>
+
+  <dialog class="quick-dialog" id="quickDialog" aria-labelledby="quickDialogTitle" aria-describedby="quickDialogLead" aria-modal="true">
+    <div class="quick-dialog-head">
+      <span class="quick-dialog-kicker">Quick confirmation</span>
+      <button class="quick-dialog-close" id="quickDialogClose" type="button" aria-label="Close">×</button>
+    </div>
+    <h2 id="quickDialogTitle">PC optimization</h2>
+    <p class="quick-dialog-lead" id="quickDialogLead">
+      <span id="quickDialogLeadText">A reversible Windows and privacy pass with memory care, network tuning and optional services. Nothing runs until you confirm; a rollback snapshot is saved first.</span>
+    </p>
+    <dl class="quick-dialog-details">
+      <div><dt>Plan</dt><dd id="quickDialogProfileValue">PC care</dd></div>
+      <div><dt>Windows</dt><dd id="quickDialogSystem">—</dd></div>
+      <div id="quickDialogRamRow"><dt>RAM</dt><dd id="quickDialogRam">Smart trim above 80%</dd></div>
+      <div><dt>PC score</dt><dd id="quickDialogScore">—</dd></div>
+    </dl>
+    <p class="quick-dialog-warning" id="quickDialogWarning" hidden></p>
+    <div class="quick-dialog-actions">
+      <button class="btn btn-ghost" id="quickDialogCancel" type="button">Cancel</button>
+      <button class="quick-dialog-confirm" id="quickDialogConfirm" type="button">Apply &amp; optimize</button>
+    </div>
+  </dialog>
+
+  <dialog class="quick-dialog tweak-audit-dialog" id="tweakAuditDialog" aria-labelledby="tweakAuditTitle" aria-describedby="tweakAuditLead" aria-modal="true">
+    <div class="quick-dialog-head">
+      <div>
+        <span class="quick-dialog-kicker">Microsoft-docs audit</span>
+        <h2 id="tweakAuditTitle">Windows tweak audit</h2>
+      </div>
+      <button class="quick-dialog-close" id="tweakAuditClose" type="button" aria-label="Close audit">×</button>
+    </div>
+    <p class="quick-dialog-lead" id="tweakAuditLead">Grouped by purpose. Only <strong>Performance</strong> targets a performance mechanism; evidence badges show what Microsoft documents. Neither the grouping nor a documented mechanism is a performance promise.</p>
+    <div class="tweak-audit-summary" id="tweakAuditSummary" aria-live="polite"></div>
+    <div class="tweak-audit-filter-row">
+      <span class="tweak-audit-filter-label">Purpose</span>
+      <div class="tweak-audit-filters" id="tweakAuditPurposeFilters" role="group" aria-label="Filter tweaks by purpose"></div>
+    </div>
+    <div class="tweak-audit-filter-row">
+      <span class="tweak-audit-filter-label">Evidence</span>
+      <div class="tweak-audit-filters" id="tweakAuditEvidenceFilters" role="group" aria-label="Filter tweaks by evidence"></div>
+    </div>
+    <div class="tweak-audit-list" id="tweakAuditList" aria-live="polite"></div>
+    <p class="tweak-audit-note">Read-only. The pass applies 70 values on Windows 11; on Windows 10 the nine Windows 11-only values are skipped and 61 apply. The 18 historical values that were no-effect, legacy, duplicated, wrong-path or undocumented remain excluded. Performance settings keep their evidence badge, and a mechanism is not a performance guarantee. Privacy and UI/UX are not performance gains. Admin values apply only when elevated.</p>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+  <script src="neural.js"></script>
+</body>
+</html>

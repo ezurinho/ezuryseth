@@ -1,0 +1,120 @@
+{
+  "name": "ezuryseth",
+  "productName": "Ezuryseth",
+  "version": "1.38.0",
+  "description": "General Windows 10/11 desktop and laptop optimizer: reversible privacy and responsiveness tweaks, Windows rollback, safe cleanup, memory care and network tools.",
+  "main": "main.js",
+  "author": {
+    "name": "Ezuryseth"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ezurinho/ezuryseth.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ezurinho/ezuryseth/issues"
+  },
+  "homepage": "https://github.com/ezurinho/ezuryseth#readme",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "icon": "node scripts/make-icon.js",
+    "smoke": "electron . --smoke-test",
+    "test": "node --test test/app.test.js test/hygiene.test.js test/full-optimization.test.js test/performance-score.test.js test/power-tweaks.test.js test/power-throttling.test.js test/tweak-audit.test.js test/ultimate-performance.test.js test/gpu-load.test.js test/gpu-hardware.test.js test/pcie-link.test.js test/windows-audit-fast.test.js test/security.test.js test/device-profile.test.js test/scan-cache.test.js test/taskbar-layout.test.js",
+    "lint": "eslint .",
+    "check": "npm run lint && npm test",
+    "pack": "npm run icon && electron-builder --dir && node scripts/publish-local.js",
+    "dist": "npm run icon && electron-builder --win",
+    "dist:nsis": "npm run icon && electron-builder --win nsis",
+    "dist:portable": "npm run icon && electron-builder --win portable",
+    "dist:release": "node scripts/release.js",
+    "predist:release": "npm test",
+    "release:check": "node scripts/release.js --check",
+    "verify:signature": "node scripts/verify-signature.js",
+    "verify:release": "node scripts/verify-release.js",
+    "predist": "npm test",
+    "postdist": "node scripts/publish-local.js",
+    "publish:local": "node scripts/publish-local.js",
+    "release:local": "npm run dist && npm run test:e2e",
+    "predist:portable": "npm test",
+    "postdist:portable": "node scripts/publish-local.js",
+    "test:e2e": "node --test test/e2e-packaged.test.js"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11",
+    "systeminformation": "^5.33.19"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "electron": "^45.2.3",
+    "electron-builder": "^26.18.0",
+    "eslint": "^9.39.5",
+    "globals": "^15.15.0"
+  },
+  "build": {
+    "appId": "com.ezuryseth.app",
+    "asarUnpack": [
+      "src/device-guard.vbs"
+    ],
+    "productName": "Ezuryseth",
+    "copyright": "Copyright © 2026 Ezuryseth",
+    "asar": true,
+    "npmRebuild": false,
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**/*",
+      "renderer/**/*",
+      "assets/icon.png",
+      "assets/icon.ico",
+      "LICENSE",
+      "SECURITY.md",
+      "PRIVACY.md",
+      "package.json"
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "signtoolOptions": {
+        "signingHashAlgorithms": [
+          "sha256"
+        ],
+        "rfc3161TimeStampServer": "http://timestamp.digicert.com"
+      },
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Ezuryseth",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerHeaderIcon": "assets/icon.ico",
+      "artifactName": "Ezuryseth-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Ezuryseth-Portable-${version}.${ext}"
+    }
+  }
+}

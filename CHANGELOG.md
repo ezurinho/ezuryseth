@@ -1,0 +1,18 @@
+# Changelog
+
+## Unreleased
+
+- The startup manager now covers both per-user and per-machine `Run` keys and both Windows Startup folders. Folder entries are moved to an app-owned backup instead of deleted; all-users entries require elevation.
+- The storage scan now reports Windows disk health, operational status, temperature, wear, power-on hours and I/O error counters. A health warning is surfaced without blocking maintenance.
+- Fixed the startup list so a registry toggle also returns the current folder entries instead of dropping them from the panel.
+
+## 1.38.0
+
+- Removed the remaining game workflow: game detection, Boost game, Game Focus, pause-background apps and game-specific profiles are gone.
+- The main screen is a single **OPTIMIZE PC** action for a general Windows 10/11 desktop or laptop.
+- Expanded the reversible Windows privacy and UI pass. It now covers 70 values on Windows 11 and 61 on Windows 10.
+- Added a taskbar layout backup and restore: it saves the pinned shortcuts and the `Taskband` order, keeps a pre-restore copy, and restarts Explorer after confirmation.
+- Kept the safety model: Windows values are snapshotted before the first change, and cache, network, service, TCP and RAM steps remain reversible or opt-in.
+- Added the current visual layer and the custom Ezuryseth mark.
+
+Older release notes are in the repository history. The current behavior is documented in `README.md`.

@@ -1,0 +1,1472 @@
+'use strict';
+
+const path = require('node:path');
+const os = require('node:os');
+const fs = require('node:fs');
+const crypto = require('node:crypto');
+const { execFile } = require('node:child_process');
+const { app, BrowserWindow, Menu, ipcMain, shell, clipboard, dialog, screen } = require('electron');
+const { isTrustedIpcSender } = require('./src/ipc-trust');
+const { createOperationLock } = require('./src/operation-lock');
+const { createScanCache } = require('./src/scan-cache');
+const {
+  classifyDevice,
+  detectDeviceProfile,
+  parseWindowsBuild,
+} = require('./src/device-profile');
+
+const { runOptimization, clearShaderCaches } = require('./src/optimizer');
+const { runFullOptimization } = require('./src/full-optimization');
+const { optimizeMemory } = require('./src/memory-optimizer');
+const { applyNetworkTweaks } = require('./src/network-tweaks');
+const { auditNetwork, applyTcpProfile, restoreTcpProfile } = require('./src/network-audit');
+const {
+  applyDnsProvider,
+  benchmarkDns,
+  readDnsBackup,
+  restoreDns,
+} = require('./src/dns-resolver');
+const { listStorageVolumes, trimStorageVolumes } = require('./src/storage-optimize');
+const {
+  applyPowerTweaks,
+  readPowerTweaksState,
+  restorePowerTweaks,
+} = require('./src/power-tweaks');
+const {
+  applyPowerThrottling,
+  readPowerThrottlingState,
+  restorePowerThrottling,
+} = require('./src/power-throttling');
+const {
+  applyUltimatePerformance,
+  readUltimatePerformanceState,
+  restoreUltimatePerformance,
+} = require('./src/ultimate-performance');
+const { measureConnection } = require('./src/latency');
+const { AutoOptimizer } = require('./src/auto-optimizer');
+const { listStartupApps, setStartupAppEnabled } = require('./src/startup-apps');
+const {
+  backupTaskbarLayout,
+  readTaskbarLayout,
+  restoreTaskbarLayout,
+} = require('./src/taskbar-layout');
+const { applyServiceTweaks, restoreServiceBackup, getServiceState } = require('./src/service-tweaks');
+const { listTopProcesses } = require('./src/process-list');
+const { auditSystem } = require('./src/system-audit');
+const { getTweakAudit } = require('./src/tweak-audit');
+const { buildPerformanceScore } = require('./src/performance-score');
+const { classifyBottleneck, readGpuLoad } = require('./src/gpu-load');
+const { readWindowsGpuInfo } = require('./src/gpu-hardware');
+const {
+  SNAPSHOT_FILE_NAME,
+  archiveSnapshotFile,
+  clearSnapshot,
+  ensureSnapshotFile,
+  inspectSnapshot,
+  restoreSystemSnapshot,
+  runWithSnapshotGate,
+  snapshotStateSummary,
+} = require('./src/windows-rollback');
+const { parseUpdateFeedUrl } = require('./src/update-feed');
+const Store = require('./src/store');
+
+const APP_NAME = 'Ezuryseth';
+const AUDIT_CACHE_TTL_MS = 10 * 60 * 1000;
+const GPU_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const CPU_SAMPLE_WINDOWS = 3;
+const CPU_SAMPLE_WINDOW_MS = 120;
+const LEGACY_USER_DATA_NAMES = ['FPS Booster Pro', 'fps-booster-pro'];
+const LEGACY_USER_DATA_ITEMS = [
+  'settings.json',
+  'windows-rollback.json',
+  'startup-apps.json',
+];
+
+app.setName(APP_NAME);
+Menu.setApplicationMenu(null);
+
+const isSmokeTest = process.argv.includes('--smoke-test');
+const isMinimizedTest = process.argv.includes('--minimized');
+const isOffscreenTest = process.argv.includes('--test-offscreen');
+const isUnattendedTest = isMinimizedTest || isOffscreenTest;
+const hasSingleInstanceLock = isSmokeTest ? true : app.requestSingleInstanceLock();
+
+let mainWindow = null;
+let store = null;
+let autoOptimizer = null;
+let autoUpdater = null;
+let auditCache = null;
+let gpuCache = null;
+let quitting = false;
+let quitCleanupDone = false;
+
+function getAutoUpdater() {
+  if (!autoUpdater) {
+    ({ autoUpdater } = require('electron-updater'));
+  }
+  return autoUpdater;
+}
+
+function cacheFilePath(name) {
+  return path.join(app.getPath('userData'), name);
+}
+
+const AUDIT_CACHE_VERSION = 2;
+
+function getAuditCache() {
+  if (!auditCache) {
+    auditCache = createScanCache({
+      filePath: cacheFilePath('windows-audit-cache.json'),
+      ttlMs: AUDIT_CACHE_TTL_MS,
+    });
+  }
+  return auditCache;
+}
+
+function getGpuCache() {
+  if (!gpuCache) {
+    gpuCache = createScanCache({
+      filePath: cacheFilePath('gpu-cache.json'),
+      ttlMs: GPU_CACHE_TTL_MS,
+    });
+  }
+  return gpuCache;
+}
+
+function invalidateAuditCache() {
+  if (!auditCache) return;
+  void auditCache.clear().catch((error) => console.warn('Audit cache:', error.message));
+}
+
+function invalidateGpuCache() {
+  gpuInfoPromise = null;
+  if (!gpuCache) return;
+  void gpuCache.clear().catch((error) => console.warn('GPU cache:', error.message));
+}
+let staticInfoPromise = null;
+let gpuInfoPromise = null;
+let adminPromise = null;
+let deviceProfilePromise = null;
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1280,
+    height: 920,
+    minWidth: 1000,
+    minHeight: 720,
+    show: false,
+    ...(isUnattendedTest ? { x: -32000, y: -32000, skipTaskbar: true } : {}),
+    frame: false,
+    backgroundColor: '#06080d',
+    title: APP_NAME,
+    icon: path.join(__dirname, 'assets', 'icon.png'),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+    },
+  });
+
+  mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html')).catch((error) => {
+    console.error('Could not load the application window:', error);
+  });
+
+  mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    if (!isMainFrame || errorCode === -3) return;
+    console.error(`Renderer failed to load (${errorCode}): ${errorDescription} · ${validatedURL}`);
+    if (isSmokeTest || isUnattendedTest) return;
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.show();
+    dialog.showErrorBox(
+      'Ezuryseth could not load',
+      'The application window failed to load. Close the app and start it again.'
+    );
+  });
+
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    console.error('Renderer process exited:', details);
+    if (isSmokeTest || isUnattendedTest) return;
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.show();
+      dialog.showErrorBox(
+        'Ezuryseth needs to reload',
+        'The interface process stopped unexpectedly. The window will reload once.'
+      );
+      mainWindow.reload();
+    }
+  });
+
+  mainWindow.once('ready-to-show', () => {
+    if (isSmokeTest) return;
+    if (isMinimizedTest) {
+      // Keep test runs out of the user's way: off-screen, hidden and without a
+      // taskbar entry. This is quieter than minimizing, which can still flash.
+      mainWindow.setSkipTaskbar(true);
+      mainWindow.hide();
+      return;
+    }
+    if (isOffscreenTest) {
+      // The interface test needs a live renderer. Showing an off-screen window
+      // avoids Chromium's hidden-page throttling while staying out of the way.
+      mainWindow.setSkipTaskbar(true);
+      mainWindow.showInactive();
+      return;
+    }
+    mainWindow.show();
+  });
+
+  if (isSmokeTest) {
+    mainWindow.webContents.once('did-finish-load', () => {
+      setTimeout(() => app.exit(0), 1500);
+    });
+  }
+
+  const notifyState = () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.webContents.send('window:state', { maximized: mainWindow.isMaximized() });
+  };
+
+  mainWindow.on('maximize', notifyState);
+  mainWindow.on('unmaximize', notifyState);
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+
+  mainWindow.webContents.on('will-navigate', (event) => {
+    event.preventDefault();
+  });
+}
+
+function showMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow();
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+function broadcastAutoStatus(status) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.webContents.send('auto:status', status);
+}
+
+function createAutoOptimizer() {
+  return new AutoOptimizer({
+    trimMemory: async () => optimizeMemory({ isAdmin: await getAdminStatus() }),
+    onStatus: broadcastAutoStatus,
+  });
+}
+
+function migrateLegacyUserData() {
+  const current = app.getPath('userData');
+  const appData = app.getPath('appData');
+  if (!current || !appData) return;
+
+  for (const legacyName of LEGACY_USER_DATA_NAMES) {
+    const legacy = path.join(appData, legacyName);
+    if (legacy === current || !fs.existsSync(legacy)) continue;
+
+    try {
+      fs.mkdirSync(current, { recursive: true });
+      for (const item of LEGACY_USER_DATA_ITEMS) {
+        const source = path.join(legacy, item);
+        const destination = path.join(current, item);
+        if (!fs.existsSync(source) || fs.existsSync(destination)) continue;
+        fs.cpSync(source, destination, { recursive: true, force: false, errorOnExist: false });
+      }
+    } catch (error) {
+      console.warn(`Could not migrate ${legacyName} data: ${error.message}`);
+    }
+  }
+}
+
+const EXCLUSIVE_IPC_OPERATIONS = new Map([
+  ['optimize:run', 'an optimization'],
+  ['optimize:full', 'the full optimization'],
+  ['system:rollback', 'a Windows rollback'],
+  ['system:rollback-archive', 'rollback maintenance'],
+  ['services:apply', 'the service profile'],
+  ['services:restore', 'the service restore'],
+  ['startup:set', 'a startup change'],
+  ['taskbar:backup', 'the taskbar layout backup'],
+  ['taskbar:restore', 'the taskbar layout restore'],
+  ['cache:clear-shaders', 'the shader cache repair'],
+  ['memory:optimize', 'the memory trim'],
+  ['network:optimize', 'the network optimization'],
+  ['network:tcp-apply', 'the TCP profile'],
+  ['network:tcp-restore', 'the TCP restore'],
+  ['dns:apply', 'the DNS change'],
+  ['dns:restore', 'the DNS restore'],
+  ['storage:trim', 'the SSD TRIM'],
+  ['power:apply', 'the USB/PCIe power change'],
+  ['power:restore', 'the USB/PCIe restore'],
+  ['experimental:power-throttling-apply', 'the power-throttling change'],
+  ['experimental:power-throttling-restore', 'the power-throttling restore'],
+  ['experimental:ultimate-performance-apply', 'the Ultimate Performance change'],
+  ['experimental:ultimate-performance-restore', 'the Ultimate Performance restore'],
+  ['auto:set-enabled', 'the auto-optimize change'],
+]);
+const operationLock = createOperationLock();
+
+function handle(channel, fn) {
+  ipcMain.handle(channel, async (event, ...args) => {
+    if (!isTrustedIpcSender(event, mainWindow)) {
+      return { ok: false, error: 'Untrusted IPC sender.' };
+    }
+    const operation = EXCLUSIVE_IPC_OPERATIONS.get(channel);
+    try {
+      const data = operation
+        ? await operationLock.run(operation, () => fn(...args))
+        : await fn(...args);
+      if (operation) invalidateAuditCache();
+      return { ok: true, data };
+    } catch (error) {
+      if (operation) invalidateAuditCache();
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  });
+}
+
+function detectAdmin() {
+  return new Promise((resolve) => {
+    if (process.platform !== 'win32') return resolve(false);
+    const whoami = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'whoami.exe');
+    execFile(
+      whoami,
+      ['/groups', '/fo', 'csv', '/nh'],
+      { windowsHide: true, timeout: 3000, maxBuffer: 512 * 1024 },
+      (error, stdout) => {
+        // High (12288) or System (16384) integrity means the process is elevated.
+        resolve(!error && /S-1-16-(12288|16384)\b/i.test(String(stdout)));
+      }
+    );
+  });
+}
+
+function getAdminStatus() {
+  if (!adminPromise) adminPromise = detectAdmin();
+  return adminPromise;
+}
+
+function getDeviceProfile() {
+  if (!deviceProfilePromise) {
+    deviceProfilePromise = detectDeviceProfile().catch((error) => {
+      console.warn('Device profile:', error.message);
+      return classifyDevice();
+    });
+  }
+  return deviceProfilePromise;
+}
+
+function rollbackFilePath() {
+  return path.join(app.getPath('userData'), SNAPSHOT_FILE_NAME);
+}
+
+function startupAppsPath() {
+  return path.join(app.getPath('userData'), 'startup-apps.json');
+}
+
+function serviceBackupPath() {
+  return path.join(app.getPath('userData'), 'service-backup.json');
+}
+
+function networkBackupPath() {
+  return path.join(app.getPath('userData'), 'network-backup.json');
+}
+
+function dnsBackupPath() {
+  return path.join(app.getPath('userData'), 'dns-backup.json');
+}
+
+function powerBackupPath() {
+  return path.join(app.getPath('userData'), 'power-backup.json');
+}
+
+function powerThrottlingBackupPath() {
+  return path.join(app.getPath('userData'), 'power-throttling-backup.json');
+}
+
+function ultimatePerformanceBackupPath() {
+  return path.join(app.getPath('userData'), 'ultimate-performance-backup.json');
+}
+
+async function ensureWindowsSnapshot() {
+  return ensureSnapshotFile(rollbackFilePath());
+}
+
+function quotePowerShell(value) {
+  const text = String(value);
+  if (/[\r\n]/.test(text)) throw new Error('The path contains invalid characters.');
+  return `'${text.replace(/'/g, "''")}'`;
+}
+
+function relaunchElevated() {
+  return new Promise((resolve, reject) => {
+    const executable = process.execPath;
+    const appArguments = app.isPackaged ? [] : [app.getAppPath()];
+    const argumentList = appArguments.length
+      ? ` -ArgumentList @(${appArguments.map(quotePowerShell).join(', ')})`
+      : '';
+    const script = [
+      "$uac = Get-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System' -Name EnableLUA -ErrorAction SilentlyContinue",
+      "if ($null -ne $uac -and [int]$uac.EnableLUA -eq 0) { Write-Output 'UAC_DISABLED'; exit 87 }",
+      `Start-Process -FilePath ${quotePowerShell(executable)}${argumentList} -Verb RunAs`,
+    ].join('; ');
+
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script],
+      { windowsHide: true, timeout: 60000 },
+      (error, stdout, stderr) => {
+        if (error) {
+          const stderrText = String(stderr || '').trim();
+          const stdoutText = String(stdout || '').trim();
+          if (String(error.code) === '87' || stdoutText.includes('UAC_DISABLED')) {
+            reject(
+              new Error(
+                `UAC is disabled in Windows. Enable UAC or start ${APP_NAME} as administrator.`
+              )
+            );
+            return;
+          }
+          reject(new Error(stderrText || error.message || 'Windows rejected the elevation request.'));
+          return;
+        }
+        resolve(String(stdout || ''));
+      }
+    );
+  });
+}
+
+function getStaticInfo() {
+  if (!staticInfoPromise) {
+    staticInfoPromise = Promise.resolve().then(() => {
+      const cpus = os.cpus();
+      const first = cpus[0] || {};
+      const platform = classifyDevice({ release: os.release(), totalmem: os.totalmem() });
+      return {
+        cpu: {
+          brand: String(first.model || '').trim() || 'CPU not detected',
+          cores: cpus.length,
+          physicalCores: 0,
+          speed: Number(first.speed) / 1000 || 0,
+        },
+        ram: {
+          total: os.totalmem(),
+        },
+        os: {
+          label: `${os.type()} ${os.release()}`.trim(),
+          name: platform.windowsName,
+          build: platform.windowsBuild,
+          isWindows11: platform.isWindows11,
+          arch: process.arch,
+          hostname: os.hostname(),
+        },
+        system: {
+          manufacturer: '',
+          model: '',
+        },
+      };
+    });
+  }
+  return staticInfoPromise;
+}
+
+function withTimeout(promise, milliseconds, label) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${label} timed out`)), milliseconds);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+}
+
+function gpuCacheKey() {
+  return `${process.platform}|${os.release()}|${process.versions.electron}`;
+}
+
+async function computeGpuInfo() {
+  if (process.platform === 'win32') {
+    try {
+      const fast = await readWindowsGpuInfo({ display: currentDisplayInfo() });
+      if (fast) return fast;
+    } catch {
+      // A policy can block reg.exe; keep the WMI path as the fallback.
+    }
+  }
+  return computeGpuInfoSlow();
+}
+
+async function computeGpuInfoSlow() {
+  const si = require('systeminformation');
+  const graphics = await withTimeout(si.graphics(), 8000, 'GPU detection');
+  const controllers = Array.isArray(graphics.controllers) ? graphics.controllers : [];
+  const displays = Array.isArray(graphics.displays) ? graphics.displays : [];
+  const mainDisplay = displays.find((display) => display.main) || displays[0] || {};
+  const refreshCandidates = displays
+    .map((display) => Number(display.currentRefreshRate) || 0)
+    .filter((value) => value > 0);
+  const refreshRate = refreshCandidates.length ? Math.max(...refreshCandidates) : 0;
+  const vramValues = controllers
+    .map((controller) => Number(controller.vram) || 0)
+    .filter((value) => value > 0);
+  const gpuModels = [...new Set(controllers.map((controller) => controller.model).filter(Boolean))];
+
+  return {
+    gpu: {
+      model: gpuModels[0] || 'GPU not detected',
+      allModels: gpuModels,
+      vramGB: vramValues.length ? Math.round((Math.max(...vramValues) / 1024) * 10) / 10 : 0,
+      vendor: controllers[0] ? controllers[0].vendor || '' : '',
+    },
+    display: {
+      width: Number(mainDisplay.currentResX || mainDisplay.resolutionX) || 0,
+      height: Number(mainDisplay.currentResY || mainDisplay.resolutionY) || 0,
+      refreshRate,
+      model: mainDisplay.model || '',
+    },
+    refreshRate,
+  };
+}
+
+function currentDisplayInfo() {
+  try {
+    const primary = screen.getPrimaryDisplay();
+    if (!primary) return null;
+    const size = primary.size || {};
+    return {
+      width: Number(size.width) || 0,
+      height: Number(size.height) || 0,
+      refreshRate: Number(primary.displayFrequency) || 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function refreshGpuCache(cache) {
+  const info = await computeGpuInfo();
+  await cache.set({ cacheKey: gpuCacheKey(), info });
+  return info;
+}
+
+function getGpuInfo() {
+  if (!gpuInfoPromise) {
+    gpuInfoPromise = (async () => {
+      const cache = getGpuCache();
+      const cached = await cache.read({ allowStale: true });
+      if (cached?.value?.cacheKey === gpuCacheKey() && cached.value.info) {
+        if (cached.stale) {
+          void refreshGpuCache(cache).catch((error) => console.warn('GPU cache:', error.message));
+        }
+        const current = currentDisplayInfo();
+        if (!current) return cached.value.info;
+        const info = cached.value.info;
+        return {
+          ...info,
+          display: {
+            ...info.display,
+            width: current.width || info.display.width,
+            height: current.height || info.display.height,
+            refreshRate: current.refreshRate || info.display.refreshRate,
+          },
+          refreshRate: current.refreshRate || info.refreshRate,
+        };
+      }
+      return refreshGpuCache(cache);
+    })().catch((error) => {
+      console.warn('Hardware:', error.message);
+      return {
+        gpu: { model: 'GPU not detected', allModels: [], vramGB: 0, vendor: '' },
+        display: { width: 0, height: 0, refreshRate: 0, model: '' },
+        refreshRate: 0,
+      };
+    });
+  }
+  return gpuInfoPromise;
+}
+
+async function loadSystemAudit({ refresh = false } = {}) {
+  const cache = getAuditCache();
+  const windowsBuild = os.release();
+  const isAdmin = await getAdminStatus();
+  const cached = await cache.read({ allowStale: true });
+  const usable =
+    cached?.value?.audit &&
+    cached.value.auditVersion === AUDIT_CACHE_VERSION &&
+    cached.value.windowsBuild === windowsBuild &&
+    cached.value.isAdmin === isAdmin
+      ? cached
+      : null;
+
+  if (!refresh && usable) {
+    return { ...usable.value.audit, stale: usable.stale, cached: true };
+  }
+
+  try {
+    const audit = await auditSystem({ isAdmin });
+    await cache.set({ auditVersion: AUDIT_CACHE_VERSION, windowsBuild, isAdmin, audit });
+    return { ...audit, stale: false, cached: false };
+  } catch (error) {
+    if (usable) {
+      return {
+        ...usable.value.audit,
+        stale: true,
+        cached: true,
+        warning: error.message,
+      };
+    }
+    throw error;
+  }
+}
+
+function sampleCpuTimes() {
+  let idle = 0;
+  let total = 0;
+  for (const cpu of os.cpus()) {
+    const times = cpu.times;
+    idle += times.idle;
+    total += times.user + times.nice + times.sys + times.idle + times.irq;
+  }
+  return { idle, total };
+}
+
+let previousCpuTimes = sampleCpuTimes();
+
+function cpuLoadBetween(start, end) {
+  const idleDelta = end.idle - start.idle;
+  const totalDelta = end.total - start.total;
+  return totalDelta > 0 ? Math.min(100, Math.max(0, 100 - (idleDelta / totalDelta) * 100)) : 0;
+}
+
+function getLiveInfo() {
+  const current = sampleCpuTimes();
+  const cpuLoad = cpuLoadBetween(previousCpuTimes, current);
+  previousCpuTimes = current;
+  const memTotal = os.totalmem();
+  const memUsed = Math.max(0, memTotal - os.freemem());
+  return {
+    cpuLoad,
+    memUsed,
+    memTotal,
+    uptime: os.uptime(),
+  };
+}
+
+/**
+ * The dashboard uses the instant delta. The score takes the median of three
+ * short 120 ms windows (~360 ms). A 120 ms window still covers several Windows
+ * scheduler ticks; longer windows made the score wait without improving the
+ * stable median in the local profile. The caller measures before the audit.
+ */
+async function getStableCpuLoad({
+  windows = CPU_SAMPLE_WINDOWS,
+  windowMs = CPU_SAMPLE_WINDOW_MS,
+} = {}) {
+  const samples = [];
+  for (let index = 0; index < windows; index += 1) {
+    const start = sampleCpuTimes();
+    await new Promise((resolve) => setTimeout(resolve, windowMs));
+    samples.push(cpuLoadBetween(start, sampleCpuTimes()));
+  }
+  samples.sort((a, b) => a - b);
+  return samples[Math.floor(samples.length / 2)];
+}
+
+function getSystemDiskInfo() {
+  try {
+    const drive = String(process.env.SystemDrive || 'C:').replace(/[\\/]+$/, '');
+    const root = `${drive}\\`;
+    const stats = fs.statfsSync(root);
+    const total = Number(stats.blocks) * Number(stats.bsize);
+    const free = Number(stats.bavail) * Number(stats.bsize);
+    if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(free) || free < 0) return null;
+    return {
+      root,
+      total,
+      free,
+      freePercent: (free / total) * 100,
+    };
+  } catch (error) {
+    console.warn('Disk score:', error.message);
+    return null;
+  }
+}
+
+/* ---------------- Auto-updates ---------------- */
+
+const UPDATE_CHECK_DELAY_MS = 7000;
+let updateStatus = {
+  state: 'idle',
+  currentVersion: app.getVersion(),
+  version: null,
+  percent: 0,
+  message: 'Checking the update feed…',
+  canCheck: false,
+  canDownload: false,
+  canInstall: false,
+  feedConfigured: false,
+  portable: false,
+};
+let updateCheckTimer = null;
+let updaterInitialized = false;
+
+function publicUpdateStatus() {
+  return { ...updateStatus, currentVersion: app.getVersion() };
+}
+
+function broadcastUpdateStatus() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.webContents.send('updates:status', publicUpdateStatus());
+}
+
+function setUpdateStatus(patch) {
+  updateStatus = { ...updateStatus, ...patch, currentVersion: app.getVersion() };
+  broadcastUpdateStatus();
+  return publicUpdateStatus();
+}
+
+function updateErrorMessage(error) {
+  const raw = error instanceof Error ? error.message : String(error || '');
+  if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|net::ERR_/i.test(raw)) {
+    return 'Could not reach the update server.';
+  }
+  if (/404|latest\.yml|Cannot find app-update/i.test(raw)) {
+    return 'The update feed has no published version.';
+  }
+  if (/sha512|checksum|integrity/i.test(raw)) {
+    return 'The update failed the integrity check.';
+  }
+  return 'Could not check for updates. Try again.';
+}
+
+function updateReadiness() {
+  if (process.env.FPSBOOSTER_DISABLE_UPDATES === '1') {
+    return {
+      state: 'disabled',
+      message: 'Updates are disabled for this run.',
+    };
+  }
+  if (process.platform !== 'win32') {
+    return {
+      state: 'unsupported',
+      message: 'Automatic updates are only available on Windows.',
+    };
+  }
+  if (process.env.PORTABLE_EXECUTABLE_DIR || process.env.PORTABLE_EXECUTABLE_FILE) {
+    return {
+      state: 'portable',
+      message:
+        'The portable build does not support automatic updates. Download the new version manually.',
+    };
+  }
+  if (!app.isPackaged) {
+    return {
+      state: 'dev',
+      message: 'Automatic updates are enabled in the installed build.',
+    };
+  }
+
+  const explicitFeed = process.env.FPSBOOSTER_UPDATE_URL;
+  if (explicitFeed) {
+    try {
+      return { ok: true, feedUrl: parseUpdateFeedUrl(explicitFeed) };
+    } catch (error) {
+      return { state: 'error', message: error.message };
+    }
+  }
+
+  if (!fs.existsSync(path.join(process.resourcesPath, 'app-update.yml'))) {
+    return {
+      state: 'unconfigured',
+      message: 'This build has no update feed configured.',
+    };
+  }
+  return { ok: true };
+}
+
+function setupAutoUpdater() {
+  if (updaterInitialized) return;
+  updaterInitialized = true;
+
+  const updater = getAutoUpdater();
+  updater.autoDownload = false;
+  updater.autoInstallOnAppQuit = true;
+  updater.allowDowngrade = false;
+  updater.allowPrerelease = false;
+
+  updater.on('checking-for-update', () => {
+    setUpdateStatus({
+      state: 'checking',
+      percent: 0,
+      message: 'Checking for updates…',
+      canCheck: false,
+      canDownload: false,
+      canInstall: false,
+    });
+  });
+
+  updater.on('update-available', (info) => {
+    setUpdateStatus({
+      state: 'available',
+      version: info?.version || null,
+      percent: 0,
+      message: info?.version ? `Version ${info.version} is available.` : 'A new version is available.',
+      canCheck: false,
+      canDownload: true,
+      canInstall: false,
+    });
+  });
+
+  updater.on('update-not-available', () => {
+    setUpdateStatus({
+      state: 'up-to-date',
+      version: app.getVersion(),
+      percent: 0,
+      message: `You are up to date. Installed version: ${app.getVersion()}.`,
+      canCheck: true,
+      canDownload: false,
+      canInstall: false,
+    });
+  });
+
+  updater.on('download-progress', (progress) => {
+    const percent = Math.max(0, Math.min(100, Math.round(Number(progress?.percent) || 0)));
+    setUpdateStatus({
+      state: 'downloading',
+      percent,
+      message: `Downloading the update… ${percent}%.`,
+      canCheck: false,
+      canDownload: false,
+      canInstall: false,
+    });
+  });
+
+  updater.on('update-downloaded', (info) => {
+    setUpdateStatus({
+      state: 'downloaded',
+      version: info?.version || updateStatus.version,
+      percent: 100,
+      message: info?.version
+        ? `Version ${info.version} is ready. Restart to install it.`
+        : 'Update ready. Restart to install it.',
+      canCheck: false,
+      canDownload: false,
+      canInstall: true,
+    });
+  });
+
+  updater.on('error', (error) => {
+    console.warn('Updates:', error);
+    setUpdateStatus({
+      state: 'error',
+      message: updateErrorMessage(error),
+      canCheck: updateStatus.feedConfigured,
+      canDownload: false,
+      canInstall: false,
+    });
+  });
+
+  const readiness = updateReadiness();
+  if (!readiness.ok) {
+    setUpdateStatus({
+      state: readiness.state,
+      message: readiness.message,
+      canCheck: false,
+      feedConfigured: false,
+      portable: readiness.state === 'portable',
+    });
+    return;
+  }
+
+  if (readiness.feedUrl) {
+    updater.setFeedURL({ provider: 'generic', url: readiness.feedUrl });
+  }
+
+  setUpdateStatus({
+    state: 'idle',
+    message: 'Check for a new version.',
+    canCheck: true,
+    feedConfigured: true,
+    portable: false,
+  });
+
+  if (!isSmokeTest) {
+    updateCheckTimer = setTimeout(() => {
+      checkForUpdates(false).catch(() => {});
+    }, UPDATE_CHECK_DELAY_MS);
+  }
+}
+
+async function checkForUpdates(manual) {
+  const readiness = updateReadiness();
+  if (!readiness.ok) {
+    setUpdateStatus({
+      state: readiness.state,
+      message: readiness.message,
+      canCheck: false,
+      feedConfigured: false,
+      portable: readiness.state === 'portable',
+    });
+    if (manual) throw new Error(readiness.message);
+    return publicUpdateStatus();
+  }
+
+  if (updateStatus.state === 'checking' || updateStatus.state === 'downloading') {
+    return publicUpdateStatus();
+  }
+
+  try {
+    setUpdateStatus({
+      state: 'checking',
+      percent: 0,
+      message: 'Checking for updates…',
+      canCheck: false,
+      canDownload: false,
+      canInstall: false,
+      feedConfigured: true,
+    });
+    await getAutoUpdater().checkForUpdates();
+  } catch (error) {
+    console.warn('Updates:', error);
+    setUpdateStatus({
+      state: 'error',
+      message: updateErrorMessage(error),
+      canCheck: true,
+      canDownload: false,
+      canInstall: false,
+    });
+    if (manual) throw new Error(updateErrorMessage(error));
+  }
+
+  return publicUpdateStatus();
+}
+
+async function downloadUpdate() {
+  if (updateStatus.state !== 'available') {
+    throw new Error('No update is available to download.');
+  }
+
+  try {
+    setUpdateStatus({
+      state: 'downloading',
+      percent: 0,
+      message: 'Starting the update download…',
+      canCheck: false,
+      canDownload: false,
+      canInstall: false,
+    });
+    await getAutoUpdater().downloadUpdate();
+  } catch (error) {
+    console.warn('Updates:', error);
+    setUpdateStatus({
+      state: 'error',
+      message: updateErrorMessage(error),
+      canCheck: true,
+      canDownload: false,
+      canInstall: false,
+    });
+    throw new Error(updateErrorMessage(error));
+  }
+
+  return publicUpdateStatus();
+}
+
+function installUpdate() {
+  if (updateStatus.state !== 'downloaded') {
+    throw new Error('The update has not been downloaded yet.');
+  }
+  setImmediate(() => {
+    setUpdateStatus({ message: 'Restarting to install the update…', canInstall: false });
+    getAutoUpdater().quitAndInstall(false, true);
+  });
+  return { installing: true };
+}
+
+function sanitizePreferences(input) {
+  const safe = {};
+  if (!input || typeof input !== 'object') return safe;
+  if (typeof input.autoOptimize === 'boolean') safe.autoOptimize = input.autoOptimize;
+  return safe;
+}
+
+function registerIpc() {
+  handle('app:info', async () => ({
+    version: app.getVersion(),
+    name: APP_NAME,
+    electron: process.versions.electron,
+    chrome: process.versions.chrome,
+    node: process.versions.node,
+    isAdmin: await getAdminStatus(),
+    isWindows: process.platform === 'win32',
+  }));
+
+  handle('system:static', () => getStaticInfo());
+  handle('system:gpu', () => getGpuInfo());
+  handle('system:live', () => getLiveInfo());
+  handle('system:bottleneck', async () => {
+    const live = getLiveInfo();
+    const gpu = await readGpuLoad();
+    return {
+      live,
+      gpu,
+      verdict: classifyBottleneck({
+        gpuLoad: gpu.available ? gpu.utilization : null,
+        cpuLoad: live.cpuLoad,
+      }),
+    };
+  });
+  handle('system:audit', (payload) => loadSystemAudit({ refresh: payload?.refresh === true }));
+  handle('system:tweak-audit', () =>
+    getTweakAudit({ windowsBuild: parseWindowsBuild(os.release()) })
+  );
+  handle('performance:score', async (payload = {}) => {
+    const providedLatency = payload?.latency || null;
+    const providedAudit =
+      payload?.audit && Array.isArray(payload.audit.items) ? payload.audit : null;
+    const networkPromise =
+      !providedLatency && payload?.measureNetwork === true
+        ? measureConnection().catch(() => null)
+        : Promise.resolve(providedLatency);
+
+    // Measure CPU headroom before starting any new PowerShell audit, otherwise
+    // the audit itself inflates the load it is trying to score.
+    const cpuLoad = await getStableCpuLoad();
+
+    const [audit, disk, latency] = await Promise.all([
+      providedAudit
+        ? Promise.resolve(providedAudit)
+        : auditSystem({ isAdmin: await getAdminStatus() }).catch((error) => {
+            console.warn('Windows score:', error.message);
+            return null;
+          }),
+      Promise.resolve(getSystemDiskInfo()),
+      networkPromise,
+    ]);
+
+    const live = getLiveInfo();
+    return buildPerformanceScore({
+      live: { ...live, cpuLoad },
+      audit,
+      disk,
+      latency,
+    });
+  });
+  handle('system:rollback-state', async () => snapshotStateSummary(rollbackFilePath()));
+  handle('system:rollback-archive', async () => {
+    const filePath = rollbackFilePath();
+    const inspection = inspectSnapshot(filePath);
+    if (inspection.status === 'ready') {
+      throw new Error('The Windows rollback snapshot is readable and cannot be archived.');
+    }
+    if (inspection.status === 'missing') {
+      throw new Error('No Windows rollback snapshot is available to archive.');
+    }
+    return archiveSnapshotFile(filePath);
+  });
+  handle('system:rollback', async () => {
+    const filePath = rollbackFilePath();
+    const inspection = inspectSnapshot(filePath);
+    if (inspection.status === 'corrupt') {
+      throw new Error(`${inspection.reason} It was left untouched.`);
+    }
+    if (inspection.status !== 'ready') {
+      throw new Error('No Windows rollback snapshot is available.');
+    }
+    const snapshot = inspection.snapshot;
+    const result = await restoreSystemSnapshot(snapshot);
+    if (result.ok) clearSnapshot(filePath);
+    return result;
+  });
+  handle('services:state', () => getServiceState({ statePath: serviceBackupPath() }));
+  handle('services:apply', async () =>
+    applyServiceTweaks({ statePath: serviceBackupPath(), isAdmin: await getAdminStatus() })
+  );
+  handle('services:restore', async () =>
+    restoreServiceBackup({ statePath: serviceBackupPath(), isAdmin: await getAdminStatus() })
+  );
+  handle('system:processes', () => listTopProcesses());
+  handle('startup:list', () => listStartupApps({ statePath: startupAppsPath() }));
+  handle('startup:set', async (payload) => {
+    return setStartupAppEnabled({
+      statePath: startupAppsPath(),
+      scope: payload?.scope,
+      name: payload?.name,
+      enabled: payload?.enabled === true,
+      isAdmin: await getAdminStatus(),
+    });
+  });
+  handle('taskbar:state', () =>
+    readTaskbarLayout({ userDataPath: app.getPath('userData') })
+  );
+  handle('taskbar:backup', () =>
+    backupTaskbarLayout({
+      userDataPath: app.getPath('userData'),
+      appVersion: app.getVersion(),
+    })
+  );
+  handle('taskbar:restore', () =>
+    restoreTaskbarLayout({
+      userDataPath: app.getPath('userData'),
+      restartExplorer: true,
+    })
+  );
+  handle('cache:clear-shaders', () => clearShaderCaches());
+  handle('memory:optimize', async () => {
+    const result = await optimizeMemory({
+      isAdmin: await getAdminStatus(),
+    });
+    if (!result.simulated && autoOptimizer) {
+      autoOptimizer.noteManualTrim(result.workingSetFreedBytes);
+    }
+    return result;
+  });
+  handle('network:optimize', async () => {
+    const isAdmin = await getAdminStatus();
+    return applyNetworkTweaks({ isAdmin });
+  });
+  handle('network:latency', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('The latency test is only available on Windows.');
+    }
+    return measureConnection();
+  });
+  handle('network:audit', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('The network audit is only available on Windows.');
+    }
+    return auditNetwork({ backupPath: networkBackupPath() });
+  });
+  handle('network:tcp-apply', async () => {
+    return applyTcpProfile({
+      statePath: networkBackupPath(),
+      isAdmin: await getAdminStatus(),
+    });
+  });
+  handle('network:tcp-restore', async () => {
+    return restoreTcpProfile({
+      statePath: networkBackupPath(),
+      isAdmin: await getAdminStatus(),
+    });
+  });
+  handle('dns:state', () => ({ backup: readDnsBackup(dnsBackupPath()) }));
+  handle('dns:benchmark', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('The DNS benchmark is only available on Windows.');
+    }
+    return benchmarkDns();
+  });
+  handle('dns:apply', async (payload) => {
+    if (process.platform !== 'win32') {
+      throw new Error('DNS changes are only available on Windows.');
+    }
+    return applyDnsProvider({
+      providerId: payload?.providerId,
+      statePath: dnsBackupPath(),
+      isAdmin: await getAdminStatus(),
+    });
+  });
+  handle('dns:restore', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('DNS restore is only available on Windows.');
+    }
+    return restoreDns({
+      statePath: dnsBackupPath(),
+      isAdmin: await getAdminStatus(),
+    });
+  });
+  handle('storage:state', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('The storage scan is only available on Windows.');
+    }
+    return listStorageVolumes();
+  });
+  handle('storage:trim', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('SSD TRIM is only available on Windows.');
+    }
+    return trimStorageVolumes({ isAdmin: await getAdminStatus() });
+  });
+  handle('power:state', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('USB/PCIe power settings are only available on Windows.');
+    }
+    return readPowerTweaksState({ statePath: powerBackupPath() });
+  });
+  handle('power:apply', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('USB/PCIe power settings are only available on Windows.');
+    }
+    return applyPowerTweaks({
+      statePath: powerBackupPath(),
+      isAdmin: await getAdminStatus(),
+    });
+  });
+  handle('power:restore', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('USB/PCIe power settings are only available on Windows.');
+    }
+    return restorePowerTweaks({
+      statePath: powerBackupPath(),
+      isAdmin: await getAdminStatus(),
+    });
+  });
+  handle('experimental:power-throttling-state', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('Power throttling is only available on Windows.');
+    }
+    return readPowerThrottlingState({ statePath: powerThrottlingBackupPath() });
+  });
+  handle('experimental:power-throttling-apply', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('Power throttling is only available on Windows.');
+    }
+    return applyPowerThrottling({
+      statePath: powerThrottlingBackupPath(),
+      isAdmin: await getAdminStatus(),
+    });
+  });
+  handle('experimental:power-throttling-restore', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('Power throttling is only available on Windows.');
+    }
+    return restorePowerThrottling({
+      statePath: powerThrottlingBackupPath(),
+      isAdmin: await getAdminStatus(),
+    });
+  });
+  handle('experimental:ultimate-performance-state', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('Ultimate Performance is only available on Windows.');
+    }
+    return readUltimatePerformanceState({ statePath: ultimatePerformanceBackupPath() });
+  });
+  handle('experimental:ultimate-performance-apply', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('Ultimate Performance is only available on Windows.');
+    }
+    return applyUltimatePerformance({
+      statePath: ultimatePerformanceBackupPath(),
+      isAdmin: await getAdminStatus(),
+    });
+  });
+  handle('experimental:ultimate-performance-restore', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('Ultimate Performance is only available on Windows.');
+    }
+    return restoreUltimatePerformance({
+      statePath: ultimatePerformanceBackupPath(),
+      isAdmin: await getAdminStatus(),
+    });
+  });
+  handle('prefs:get', () => store.get());
+  handle('prefs:save', async (prefs) => {
+    const sanitized = sanitizePreferences(prefs);
+    const saved = store.set(sanitized);
+    if (autoOptimizer && Object.prototype.hasOwnProperty.call(sanitized, 'autoOptimize')) {
+      autoOptimizer.setEnabled(saved.autoOptimize);
+      if (saved.autoOptimize) autoOptimizer.tick().catch(() => {});
+    }
+    return saved;
+  });
+  handle('auto:state', () => autoOptimizer.snapshot());
+  handle('auto:set-enabled', async (enabled) => {
+    const next = enabled === true;
+    store.set({ autoOptimize: next });
+    autoOptimizer.setEnabled(next);
+    if (next) autoOptimizer.tick().catch(() => {});
+    return autoOptimizer.snapshot();
+  });
+  handle('clipboard:write', (text) => {
+    clipboard.writeText(String(text || '').slice(0, 2000));
+    return true;
+  });
+
+  handle('optimize:run', async () => {
+    const [isAdmin, deviceProfile] = await Promise.all([getAdminStatus(), getDeviceProfile()]);
+    const report = await runWithSnapshotGate({
+      ensureSnapshot: ensureWindowsSnapshot,
+      run: () =>
+        runOptimization({
+          isAdmin,
+          deviceProfile,
+        }),
+    });
+
+    store.set({ lastRunAt: new Date().toISOString() });
+
+    const hasError = report.steps.some((step) => step.status === 'error');
+    const hasWarn = report.steps.some((step) => step.status === 'warn');
+    store.appendHistory({
+      id: crypto.randomUUID(),
+      date: new Date().toISOString(),
+      profileId: report.profile.id,
+      profileName: report.profile.name,
+      accent: report.profile.accent,
+      freedBytes: report.summary.freedBytes,
+      deletedFiles: report.summary.deletedFiles,
+      failedFiles: report.summary.failedFiles,
+      durationMs: report.durationMs,
+      status: hasError ? 'error' : hasWarn ? 'warn' : 'ok',
+    });
+
+    return report;
+  });
+
+  handle('optimize:full', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('The full optimization is only available on Windows.');
+    }
+    const [isAdmin, deviceProfile] = await Promise.all([getAdminStatus(), getDeviceProfile()]);
+    const report = await runFullOptimization({
+      isAdmin,
+      deviceProfile,
+      ensureSnapshot: ensureWindowsSnapshot,
+      networkStatePath: networkBackupPath(),
+      serviceStatePath: serviceBackupPath(),
+      optimizeMemory,
+      measureLatency: measureConnection,
+    });
+
+    const hasError = report.steps.some((step) => step.status === 'error');
+    const hasWarn = report.steps.some((step) => step.status === 'warn');
+    store.appendHistory({
+      id: crypto.randomUUID(),
+      date: new Date().toISOString(),
+      profileId: report.profile.id,
+      profileName: report.profile.name,
+      accent: report.profile.accent,
+      freedBytes: report.summary.freedBytes || 0,
+      deletedFiles: 0,
+      failedFiles: 0,
+      durationMs: report.durationMs,
+      status: hasError ? 'error' : hasWarn ? 'warn' : 'ok',
+    });
+
+    return report;
+  });
+
+  handle('history:list', () => store.history());
+  handle('history:clear', () => {
+    store.clearHistory();
+    return [];
+  });
+
+  handle('app:relaunch-admin', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('Elevation is only available on Windows.');
+    }
+    if (await getAdminStatus()) return { alreadyAdmin: true, relaunching: false };
+
+    app.releaseSingleInstanceLock();
+    try {
+      await relaunchElevated();
+    } catch (error) {
+      app.requestSingleInstanceLock();
+      throw new Error(`Could not restart as administrator: ${error.message}`);
+    }
+
+    setTimeout(() => app.quit(), 400);
+    return { alreadyAdmin: false, relaunching: true };
+  });
+
+  handle('updates:state', () => publicUpdateStatus());
+  handle('updates:check', () => checkForUpdates(true));
+  handle('updates:download', () => downloadUpdate());
+  handle('updates:install', () => installUpdate());
+
+  ipcMain.on('window:minimize', (event) => {
+    if (!isTrustedIpcSender(event, mainWindow) || !mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.minimize();
+  });
+
+  ipcMain.on('window:toggle-maximize', (event) => {
+    if (!isTrustedIpcSender(event, mainWindow) || !mainWindow || mainWindow.isDestroyed()) return;
+    if (mainWindow.isMaximized()) mainWindow.unmaximize();
+    else mainWindow.maximize();
+  });
+
+  ipcMain.on('window:close', (event) => {
+    if (!isTrustedIpcSender(event, mainWindow) || !mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.close();
+  });
+}
+
+async function bootstrap() {
+  app.setAppUserModelId('com.ezuryseth.app');
+  migrateLegacyUserData();
+  store = new Store(path.join(app.getPath('userData'), 'settings.json'));
+  autoOptimizer = createAutoOptimizer();
+  registerIpc();
+
+  createWindow();
+  screen.on('display-added', invalidateGpuCache);
+  screen.on('display-removed', invalidateGpuCache);
+
+  setTimeout(() => {
+    try {
+      setupAutoUpdater();
+    } catch (error) {
+      console.warn('Updates:', error.message);
+    }
+  }, 1200);
+
+  if (store.get().autoOptimize) {
+    autoOptimizer.setEnabled(true);
+    autoOptimizer.tick().catch(() => {});
+  }
+}
+
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    showMainWindow();
+  });
+
+  app.whenReady().then(bootstrap).catch((error) => {
+    console.error('Startup failed:', error);
+    dialog.showErrorBox(
+      'Ezuryseth could not start',
+      error instanceof Error ? error.message : String(error)
+    );
+    app.quit();
+  });
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+
+  app.on('window-all-closed', () => {
+    app.quit();
+  });
+
+  app.on('before-quit', (event) => {
+    if (quitCleanupDone) return;
+    event.preventDefault();
+    if (quitting) return;
+    quitting = true;
+    if (updateCheckTimer) {
+      clearTimeout(updateCheckTimer);
+      updateCheckTimer = null;
+    }
+    if (autoOptimizer) autoOptimizer.stop();
+    quitCleanupDone = true;
+    app.quit();
+  });
+}

@@ -1,0 +1,171 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const { buildPerformanceScore, comparePerformanceScores, gradeFor } = require('../src/performance-score');
+
+const GB = 1024 ** 3;
+
+function auditItems({
+  gameMode = 'ok',
+  capture = 'ok',
+  windowed = 'ok',
+  powerPlan = 'High performance',
+  memoryIntegrity = 'warn',
+} = {}) {
+  return [
+    { id: 'game-mode', title: 'Game Mode', state: gameMode, value: gameMode === 'ok' ? 'On' : 'Off' },
+    { id: 'capture', title: 'Game capture', state: capture, value: capture === 'ok' ? 'Off' : 'On' },
+    {
+      id: 'memory-integrity',
+      title: 'Memory integrity',
+      state: memoryIntegrity,
+      value: memoryIntegrity === 'warn' ? 'Off' : 'Running',
+    },
+    { id: 'hags', title: 'Hardware GPU scheduling', state: 'info', value: 'Default' },
+    {
+      id: 'windowed-optimizations',
+      title: 'Windowed game optimizations',
+      state: windowed,
+      value: windowed === 'ok' ? 'On' : 'Off',
+    },
+    { id: 'power-plan', title: 'Power plan', state: 'info', value: powerPlan },
+  ];
+}
+
+function healthyScore() {
+  return buildPerformanceScore({
+    live: { cpuLoad: 8, memUsed: 8 * GB, memTotal: 32 * GB },
+    disk: { total: 1000 * GB, free: 400 * GB },
+    audit: { items: auditItems(), warnings: 1 },
+    latency: {
+      quality: 'good',
+      targets: [{ id: 'internet', sent: 5, received: 5, avg: 18, jitter: 2, lossPercent: 0 }],
+    },
+    now: new Date('2026-11-08T00:00:00.000Z'),
+  });
+}
+
+test('puntúa un equipo sano sin contar la integridad de memoria como rendimiento', () => {
+  const score = healthyScore();
+
+  assert.equal(score.score, 98);
+  assert.equal(score.grade, 'Excellent');
+  assert.equal(score.confidence, 'high');
+  assert.equal(score.categories.length, 5);
+  assert.equal(score.categories.find((category) => category.id === 'memory-integrity'), undefined);
+  assert.equal(score.categories.find((category) => category.id === 'windows').score, 100);
+  assert.equal(score.categories.find((category) => category.id === 'network').available, true);
+  assert.match(score.summary, /No obvious bottleneck/);
+  assert.equal(gradeFor(98), 'Excellent');
+});
+
+test('penaliza presión real y no inventa una categoría de red sin muestra', () => {
+  const score = buildPerformanceScore({
+    live: { cpuLoad: 85, memUsed: 30 * GB, memTotal: 32 * GB },
+    disk: { total: 1000 * GB, free: 50 * GB },
+    audit: {
+      items: auditItems({
+        gameMode: 'warn',
+        capture: 'info',
+        windowed: 'warn',
+        powerPlan: 'Power saver',
+      }),
+      warnings: 2,
+    },
+  });
+
+  assert.ok(score.score < 45, `expected a low score, got ${score.score}`);
+  assert.equal(score.grade, 'Poor');
+  assert.equal(score.confidence, 'medium');
+  assert.equal(score.categories.find((category) => category.id === 'network').available, false);
+  assert.equal(score.categories.find((category) => category.id === 'network').score, null);
+  assert.ok(score.score < healthyScore().score);
+  assert.ok(score.recommendations.length > 0);
+});
+
+test('compara antes y después por categoría y conserva la red ausente como nula', () => {
+  const after = healthyScore();
+  const before = buildPerformanceScore({
+    live: { cpuLoad: 70, memUsed: 28 * GB, memTotal: 32 * GB },
+    disk: { total: 1000 * GB, free: 100 * GB },
+    audit: {
+      items: auditItems({ gameMode: 'warn', powerPlan: 'Balanced' }),
+      warnings: 1,
+    },
+  });
+
+  const comparison = comparePerformanceScores(before, after);
+  assert.equal(comparison.before, before.score);
+  assert.equal(comparison.after, after.score);
+  assert.equal(comparison.delta, after.score - before.score);
+  assert.ok(comparison.delta > 0);
+  assert.equal(comparison.categories.length, 5);
+  assert.equal(comparison.categories.find((category) => category.id === 'network').before, null);
+  assert.ok(comparison.categories.find((category) => category.id === 'cpu').delta > 0);
+});
+
+test('tolera un reply ICMP perdido y reconoce un plan de energía OEM de rendimiento', () => {
+  const score = buildPerformanceScore({
+    live: { cpuLoad: 20, memUsed: 11.5 * GB, memTotal: 32 * GB },
+    disk: { total: 1800 * GB, free: 1150 * GB },
+    audit: {
+      items: auditItems({ powerPlan: 'Paragon Perf V4 Power Plan' }),
+      warnings: 1,
+    },
+    latency: {
+      targets: [
+        { id: 'internet', sent: 5, received: 4, lossCount: 1, avg: 13, jitter: 1.7, lossPercent: 20 },
+      ],
+    },
+  });
+
+  const network = score.categories.find((category) => category.id === 'network');
+  const windows = score.categories.find((category) => category.id === 'windows');
+  assert.equal(network.available, true);
+  assert.ok(network.score >= 85, `expected a tolerant network score, got ${network.score}`);
+  assert.match(network.detail, /4\/5 replies/);
+  assert.equal(windows.score, 100);
+  assert.ok(score.score >= 90, `expected a high score, got ${score.score}`);
+});
+
+test('marca una muestra ICMP casi perdida como inconclusa en vez de puntuarla', () => {
+  const score = buildPerformanceScore({
+    live: { cpuLoad: 20, memUsed: 12 * GB, memTotal: 32 * GB },
+    disk: { total: 1000 * GB, free: 400 * GB },
+    audit: { items: auditItems(), warnings: 1 },
+    latency: {
+      targets: [
+        { id: 'internet', sent: 5, received: 1, lossCount: 4, avg: 40, jitter: 10, lossPercent: 80 },
+      ],
+    },
+  });
+
+  const network = score.categories.find((category) => category.id === 'network');
+  assert.equal(network.available, false);
+  assert.equal(network.score, null);
+  assert.match(network.detail, /Inconclusive/);
+  assert.equal(score.confidence, 'medium');
+  assert.ok(score.score > 80);
+});
+
+test('la comparación conserva la red inconclusa como nula en vez de inventar una caída', () => {
+  const before = healthyScore();
+  const after = buildPerformanceScore({
+    live: { cpuLoad: 10, memUsed: 9 * GB, memTotal: 32 * GB },
+    disk: { total: 1000 * GB, free: 400 * GB },
+    audit: { items: auditItems(), warnings: 1 },
+    latency: {
+      targets: [
+        { id: 'internet', sent: 5, received: 1, lossCount: 4, avg: 40, jitter: 10, lossPercent: 80 },
+      ],
+    },
+  });
+
+  const comparison = comparePerformanceScores(before, after);
+  const network = comparison.categories.find((category) => category.id === 'network');
+  assert.equal(network.before, 100);
+  assert.equal(network.after, null);
+  assert.equal(network.delta, null);
+});
