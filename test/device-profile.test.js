@@ -24,6 +24,7 @@ test('reconoce Windows 10 y Windows 11 por el build', () => {
 
 test('distingue portátil, escritorio y equipo desconocido', () => {
   const laptop = classifyDevice({
+    platform: 'win32',
     release: '10.0.19045',
     totalmem: 8 * 1024 ** 3,
     battery: { hasbattery: true, acconnected: false },
@@ -36,6 +37,7 @@ test('distingue portátil, escritorio y equipo desconocido', () => {
   assert.equal(laptop.lowMemory, false);
 
   const desktop = classifyDevice({
+    platform: 'win32',
     release: '10.0.26200',
     totalmem: 16 * 1024 ** 3,
     battery: { hasbattery: false, acconnected: true },
@@ -47,6 +49,7 @@ test('distingue portátil, escritorio y equipo desconocido', () => {
   assert.equal(desktop.onBattery, false);
 
   const unknown = classifyDevice({
+    platform: 'win32',
     release: '10.0.22631',
     totalmem: 4 * 1024 ** 3,
     battery: null,
@@ -55,6 +58,14 @@ test('distingue portátil, escritorio y equipo desconocido', () => {
   assert.equal(unknown.isLaptop, null);
   assert.equal(unknown.deviceKind, 'unknown');
   assert.equal(unknown.lowMemory, true);
+});
+
+test('un host que no es Windows no se declara soportado', () => {
+  const linux = classifyDevice({ platform: 'linux', release: '6.8.0-45-generic', totalmem: 16 * 1024 ** 3 });
+  assert.equal(linux.windowsBuild, null);
+  assert.equal(linux.isSupported, false);
+  assert.equal(linux.isLaptop, null);
+  assert.equal(linux.deviceKind, 'unknown');
 });
 
 test('Windows 10 omite los valores exclusivos y un portátil conserva su plan de energía', async () => {
