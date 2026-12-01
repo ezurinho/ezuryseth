@@ -394,9 +394,6 @@ async function loadStaticInfo() {
     els.cpuCoresTag.textContent = data.cpu.cores ? `${data.cpu.cores} threads` : '—';
     els.cpuDetail.textContent = data.cpu.physicalCores ? `${data.cpu.physicalCores} cores` : 'Processor';
     els.cpuSpeed.textContent = data.cpu.speed ? `${data.cpu.speed.toFixed(2)} GHz` : '';
-    if (els.quickDialogDevice) {
-      els.quickDialogDevice.textContent = data.device?.label || 'Unknown device';
-    }
 
     if (data.ram.total) {
       els.ramTag.textContent = `${Math.round(data.ram.total / GB)} GB`;
@@ -408,6 +405,17 @@ async function loadStaticInfo() {
     els.cpuModel.textContent = 'CPU unavailable';
   } finally {
     markBoot('staticReady');
+  }
+}
+
+async function loadDeviceInfo() {
+  try {
+    const device = await invoke(api.getDeviceInfo);
+    if (els.quickDialogDevice) {
+      els.quickDialogDevice.textContent = device?.label || 'Unknown device';
+    }
+  } catch {
+    if (els.quickDialogDevice) els.quickDialogDevice.textContent = 'Unknown device';
   }
 }
 
@@ -3632,6 +3640,10 @@ async function openModeDialog(mode = 'full') {
       els.quickDialogSystem.textContent = full
         ? 'Windows + privacy + RAM + network + optional services + TCP'
         : 'Windows + privacy + cleanup + network';
+    }
+    if (els.quickDialogDevice) {
+      els.quickDialogDevice.textContent = 'Detecting…';
+      void loadDeviceInfo();
     }
     if (els.quickDialogRamRow) els.quickDialogRamRow.hidden = !full;
     if (els.quickDialogRam) els.quickDialogRam.textContent = 'Smart trim above 80%';

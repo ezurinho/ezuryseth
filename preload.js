@@ -7,6 +7,7 @@ const invoke = (channel, ...args) => ipcRenderer.invoke(channel, ...args);
 contextBridge.exposeInMainWorld('fps', {
   getInfo: () => invoke('app:info'),
   getStaticInfo: () => invoke('system:static'),
+  getDeviceInfo: () => invoke('system:device'),
   getGpuInfo: () => invoke('system:gpu'),
   getLiveInfo: () => invoke('system:live'),
   getBottleneck: (payload) => invoke('system:bottleneck', payload),

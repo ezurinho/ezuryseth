@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The optimization confirmation now names the detected device (laptop on battery, laptop plugged in, desktop or unknown), so the power-policy choice is visible before anything runs. The read happens when the dialog opens, not on the boot path.
+
 - The startup manager now covers both per-user and per-machine `Run` keys and both Windows Startup folders. Folder entries are moved to an app-owned backup instead of deleted; all-users entries require elevation.
 - The storage scan now reports Windows disk health, operational status, temperature, wear, power-on hours and I/O error counters. A health warning is surfaced without blocking maintenance. A failed scan now shows the real error and keeps TRIM disabled instead of looking like an empty disk list; the last successful scan time is shown too.
 - Fixed the startup list so a registry toggle also returns the current folder entries instead of dropping them from the panel, and a Startup folder path containing the app name no longer hides its valid entries.
