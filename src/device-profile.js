@@ -75,6 +75,18 @@ function classifyDevice({
   });
 }
 
+function deviceLabel(profile) {
+  if (!profile) return 'Unknown device';
+  const kind = profile.deviceKind === 'laptop'
+    ? 'Laptop'
+    : profile.deviceKind === 'desktop'
+      ? 'Desktop'
+      : 'Unknown device';
+  if (profile.onBattery === true) return `${kind} · on battery`;
+  if (profile.onBattery === false) return `${kind} · plugged in`;
+  return kind;
+}
+
 function withTimeout(promise, milliseconds, label) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`${label} timed out`)), milliseconds);
@@ -128,6 +140,7 @@ module.exports = {
   WINDOWS_11_BUILD,
   classifyDevice,
   detectDeviceProfile,
+  deviceLabel,
   isTweakAvailable,
   parseWindowsBuild,
   windowsNameForBuild,

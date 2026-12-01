@@ -155,6 +155,7 @@ function cacheElements() {
   els.quickDialogProfileValue = $('#quickDialogProfileValue');
   els.quickDialogRamRow = $('#quickDialogRamRow');
   els.quickDialogRam = $('#quickDialogRam');
+  els.quickDialogDevice = $('#quickDialogDevice');
   els.quickDialogSystem = $('#quickDialogSystem');
   els.quickDialogScore = $('#quickDialogScore');
   els.quickDialogWarning = $('#quickDialogWarning');
@@ -393,6 +394,9 @@ async function loadStaticInfo() {
     els.cpuCoresTag.textContent = data.cpu.cores ? `${data.cpu.cores} threads` : '—';
     els.cpuDetail.textContent = data.cpu.physicalCores ? `${data.cpu.physicalCores} cores` : 'Processor';
     els.cpuSpeed.textContent = data.cpu.speed ? `${data.cpu.speed.toFixed(2)} GHz` : '';
+    if (els.quickDialogDevice) {
+      els.quickDialogDevice.textContent = data.device?.label || 'Unknown device';
+    }
 
     if (data.ram.total) {
       els.ramTag.textContent = `${Math.round(data.ram.total / GB)} GB`;

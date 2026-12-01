@@ -12,6 +12,7 @@ const { createScanCache } = require('./src/scan-cache');
 const {
   classifyDevice,
   detectDeviceProfile,
+  deviceLabel,
   parseWindowsBuild,
 } = require('./src/device-profile');
 
@@ -448,11 +449,20 @@ function relaunchElevated() {
 
 function getStaticInfo() {
   if (!staticInfoPromise) {
-    staticInfoPromise = Promise.resolve().then(() => {
+    staticInfoPromise = (async () => {
       const cpus = os.cpus();
       const first = cpus[0] || {};
+      const profile = await getDeviceProfile();
       const platform = classifyDevice({ release: os.release(), totalmem: os.totalmem() });
       return {
+        // The confirmation dialog names the machine the tweaks will meet: a laptop
+        // on battery keeps its power plan, a desktop uses the high-performance one.
+        device: {
+          label: deviceLabel(profile),
+          kind: profile.deviceKind,
+          onBattery: profile.onBattery,
+          lowMemory: profile.lowMemory,
+        },
         cpu: {
           brand: String(first.model || '').trim() || 'CPU not detected',
           cores: cpus.length,

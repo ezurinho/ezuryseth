@@ -7,6 +7,7 @@ const { applySystemTweaks, DEFAULT_TWEAKS } = require('../src/system-tweaks');
 const { getTweakAudit } = require('../src/tweak-audit');
 const {
   classifyDevice,
+  deviceLabel,
   isTweakAvailable,
   parseWindowsBuild,
   windowsNameForBuild,
@@ -58,6 +59,14 @@ test('distingue portátil, escritorio y equipo desconocido', () => {
   assert.equal(unknown.isLaptop, null);
   assert.equal(unknown.deviceKind, 'unknown');
   assert.equal(unknown.lowMemory, true);
+});
+
+test('describe el equipo y su alimentación para el diálogo', () => {
+  assert.equal(deviceLabel({ deviceKind: 'laptop', onBattery: true }), 'Laptop · on battery');
+  assert.equal(deviceLabel({ deviceKind: 'laptop', onBattery: false }), 'Laptop · plugged in');
+  assert.equal(deviceLabel({ deviceKind: 'desktop', onBattery: false }), 'Desktop · plugged in');
+  assert.equal(deviceLabel({ deviceKind: 'unknown', onBattery: null }), 'Unknown device');
+  assert.equal(deviceLabel(null), 'Unknown device');
 });
 
 test('un host que no es Windows no se declara soportado', () => {
