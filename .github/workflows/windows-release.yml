@@ -31,6 +31,11 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: npx electron-builder --win --publish never
+      - name: Prove the packaged application launches
+        shell: pwsh
+        env:
+          FPSBOOSTER_E2E_EXE: dist/win-unpacked/Ezuryseth.exe
+        run: npm run test:e2e
       - name: Verify artifacts and write checksums
         shell: pwsh
         run: |
