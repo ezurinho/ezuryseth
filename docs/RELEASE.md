@@ -150,3 +150,19 @@ Providing the CA-issued PFX/password, choosing an HTTPS feed host and publishing
 the signed 1.38.0 release are the remaining steps to activate automatic updates.
 
 NO RESTRICTIONS
+
+## Unsigned Windows preview releases
+
+This repository now publishes working Windows `.exe` assets from
+`.github/workflows/windows-release.yml` when a `v*` tag is pushed. They are
+marked as GitHub pre-releases and their notes state that they are unsigned.
+
+The workflow runs the unit suite, builds the NSIS installer and portable
+executable, checks both files exist and are larger than 1 MB, writes
+`SHA256SUMS.txt`, and publishes the result. A tag that does not match the
+`package.json` version fails the build rather than publishing a mislabeled file.
+
+This does **not** replace the signed stable release gate above. Never represent
+an unsigned artifact as production-ready, and keep the SmartScreen/code-signing
+warning visible in the release notes. When a trusted certificate is configured,
+use `npm run dist:release` and the signature verification commands instead.

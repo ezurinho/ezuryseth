@@ -1,0 +1,83 @@
+name: Windows .exe release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run the unit suite
+        run: npm test
+      - name: Build installer and portable .exe
+        shell: pwsh
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npx electron-builder --win --publish never
+      - name: Verify artifacts and write checksums
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $expectedTag = "v$version"
+          if ("${{ github.event_name }}" -eq "push" -and "${{ github.ref_name }}" -ne $expectedTag) {
+            throw "Tag ${{ github.ref_name }} does not match package version $version"
+          }
+          $installer = "dist/Ezuryseth-Setup-$version.exe"
+          $portable = "dist/Ezuryseth-Portable-$version.exe"
+          foreach ($file in @($installer, $portable)) {
+            if (-not (Test-Path $file)) { throw "Missing expected artifact: $file" }
+            if ((Get-Item $file).Length -lt 1MB) { throw "Artifact is too small: $file" }
+          }
+          $hashes = foreach ($file in @($installer, $portable)) {
+            $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+            "$hash  $(Split-Path $file -Leaf)"
+          }
+          $hashes | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+          Get-Content dist/SHA256SUMS.txt
+      - name: Publish the unsigned Windows preview
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tag = "v$version"
+          $notes = @"
+          Unsigned Windows preview build for Ezuryseth $version.
+
+          This is a working .exe release, not a signed stable release. Windows SmartScreen may warn because no trusted code-signing certificate is configured. Verify downloads against SHA256SUMS.txt, and use the signed release process in docs/RELEASE.md before calling a build production-ready.
+
+          The portable executable needs no installer. The setup executable installs per-user, lets you choose the destination and creates Start Menu and desktop shortcuts.
+          "@
+          $notes | Set-Content -Encoding utf8 dist/RELEASE_NOTES.txt
+          $files = @(
+            "dist/Ezuryseth-Setup-$version.exe",
+            "dist/Ezuryseth-Portable-$version.exe",
+            "dist/SHA256SUMS.txt",
+            "dist/RELEASE_NOTES.txt",
+            "LICENSE",
+            "SECURITY.md",
+            "PRIVACY.md",
+            "docs/RELEASE.md"
+          )
+          if (gh release view $tag 2>$null) {
+            gh release upload $tag $files --clobber
+          } else {
+            gh release create $tag $files --title "Ezuryseth $version (unsigned Windows preview)" --notes-file dist/RELEASE_NOTES.txt --prerelease
+          }
