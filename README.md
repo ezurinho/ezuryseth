@@ -49,6 +49,7 @@ npm start
 
 ```bash
 npm test              # unit and integration suite
+npm run test:coverage # the same suite with CI's 84/74/88 coverage floors
 npm run lint          # ESLint
 npm run pack          # unpacked Windows build, packaged smoke test, local copy refresh
 npm run test:e2e      # DOM/layout test of the packaged app
