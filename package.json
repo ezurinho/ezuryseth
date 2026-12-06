@@ -1,7 +1,7 @@
 {
   "name": "ezuryseth",
   "productName": "Ezuryseth",
-  "version": "1.38.2",
+  "version": "1.38.3",
   "description": "General Windows 10/11 desktop and laptop optimizer: reversible privacy and responsiveness tweaks, Windows rollback, safe cleanup, memory care and network tools.",
   "main": "main.js",
   "author": {
