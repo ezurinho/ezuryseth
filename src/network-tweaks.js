@@ -36,7 +36,7 @@ const ADMIN_COMMANDS = Object.freeze([
     title: 'TCP autotuning',
     command: 'netsh',
     args: ['int', 'tcp', 'set', 'global', 'autotuninglevel=normal'],
-    success: "Windows receive-window autotuning verified at the recommended Normal level.",
+    success: "Windows receive-window autotuning set to the recommended Normal level.",
     failure: 'Could not verify TCP autotuning.',
   }),
   Object.freeze({
@@ -154,9 +154,11 @@ async function applyNetworkTweaks({
       continue;
     }
 
-    applied.push(item.id);
     if (item.id === 'adapter-power') {
       const adapters = parseAdapterResult(result.stdout);
+      // The script exits 0 even when it found nothing to change; the summary
+      // counts what changed, so an empty result is not an applied tweak.
+      if (adapters.count) applied.push(item.id);
       steps.push({
         id: 'network-adapter',
         status: adapters.count ? 'ok' : 'info',
@@ -166,6 +168,7 @@ async function applyNetworkTweaks({
           : 'No active adapters with a configurable power setting were found.',
       });
     } else {
+      applied.push(item.id);
       steps.push({ id: `network-${item.id}`, status: 'ok', title: item.title, detail: item.success });
     }
   }

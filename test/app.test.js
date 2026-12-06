@@ -785,6 +785,28 @@ test('aplica DNS, TCP, RSS y energía del adaptador con administrador', async ()
   assert.match(result.steps.find((step) => step.id === 'network-adapter').detail, /Ethernet 4/);
 });
 
+test('un adaptador sin ahorro configurable no cuenta como aplicado', async () => {
+  const result = await applyNetworkTweaks({
+    isAdmin: true,
+    skip: false,
+    runner: async (command, args) => {
+      const line = [command, ...args].join(' ');
+      if (line.includes('MSPower_DeviceEnable')) {
+        return { ok: true, stdout: 'ADAPTERS|0|\r\n', stderr: '' };
+      }
+      return { ok: true, stdout: '', stderr: '' };
+    },
+  });
+
+  // The command exits 0, but no adapter was changed: the summary must not
+  // count it as an applied tweak.
+  assert.equal(result.applied.length, 3);
+  assert.ok(!result.applied.includes('adapter-power'));
+  const step = result.steps.find((entry) => entry.id === 'network-adapter');
+  assert.equal(step.status, 'info');
+  assert.match(step.detail, /No active adapters/);
+});
+
 test('la energía del adaptador usa MSPower_DeviceEnable y conserva Wake-on-LAN', () => {
   assert.match(ADAPTER_POWER_SCRIPT, /MSPower_DeviceEnable/);
   assert.match(ADAPTER_POWER_SCRIPT, /Set-CimInstance/);
