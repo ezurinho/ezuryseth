@@ -17,8 +17,8 @@ function fail(message) {
 
 if (!feedUrl) {
   fail(
-    'Falta FPSBOOSTER_UPDATE_URL. Ejemplo:\n' +
-      '  FPSBOOSTER_UPDATE_URL=https://updates.tudominio.com/ezuryseth npm run dist:release'
+    'Missing FPSBOOSTER_UPDATE_URL. Example:\n' +
+      '  FPSBOOSTER_UPDATE_URL=https://updates.example.com/ezuryseth npm run dist:release'
   );
 }
 
@@ -31,24 +31,24 @@ try {
 
 if (!certificate) {
   fail(
-    'Falta el certificado de firma. Define WIN_CSC_LINK (o CSC_LINK) con un .pfx/.p12 o una URL al certificado.'
+    'Missing the signing certificate. Set WIN_CSC_LINK (or CSC_LINK) to a .pfx/.p12 or a URL to the certificate.'
   );
 }
 if (!certificatePassword) {
-  fail('Falta WIN_CSC_KEY_PASSWORD (o CSC_KEY_PASSWORD) para desbloquear el certificado.');
+  fail('Missing WIN_CSC_KEY_PASSWORD (or CSC_KEY_PASSWORD) to unlock the certificate.');
 }
 if (/^http:\/\//i.test(certificate)) {
-  fail('La URL del certificado debe usar HTTPS.');
+  fail('The certificate URL must use HTTPS.');
 }
 if (!/^https?:\/\//i.test(certificate) && !/^[A-Za-z0-9+/=\r\n]+$/.test(certificate)) {
   const certificatePath = path.resolve(certificate);
   if (!fs.existsSync(certificatePath)) {
-    fail(`No se encontró el certificado: ${certificatePath}`);
+    fail(`Certificate not found: ${certificatePath}`);
   }
 }
 
 if (process.argv.includes('--check')) {
-  console.log(`[release] Configuración válida. Canal: ${normalizedFeed}`);
+  console.log(`[release] Configuration is valid. Channel: ${normalizedFeed}`);
   process.exit(0);
 }
 
@@ -61,7 +61,7 @@ const builderCli = path.join(
   'cli.js'
 );
 if (!fs.existsSync(builderCli)) {
-  fail('No se encontró electron-builder. Ejecuta npm install.');
+  fail('electron-builder not found. Run npm install.');
 }
 
 const args = [
@@ -75,7 +75,7 @@ const args = [
   '-c.win.verifyUpdateCodeSignature=true',
 ];
 
-console.log(`[release] Compilando artefactos firmados para ${normalizedFeed}`);
+console.log(`[release] Building signed artifacts for ${normalizedFeed}`);
 const result = spawnSync(process.execPath, args, {
   cwd: process.cwd(),
   env: process.env,
@@ -83,17 +83,17 @@ const result = spawnSync(process.execPath, args, {
 });
 
 if (result.error) fail(result.error.message);
-if (result.status !== 0) fail('electron-builder no pudo generar el release firmado.');
+if (result.status !== 0) fail('electron-builder could not produce the signed release.');
 
-console.log('[release] Build completado. Verificando firma y metadatos del feed…');
+console.log('[release] Build complete. Verifying signature and feed metadata...');
 try {
   const verified = verifyReleaseArtifacts({ feedUrl: normalizedFeed });
-  console.log(`[release] Firma Authenticode válida: ${verified.installer}`);
-  console.log(`[release] latest.yml coincide con el instalador (${verified.size} bytes).`);
-  console.log(`[release] Feed configurado: ${verified.feedUrl}`);
+  console.log(`[release] Authenticode signature valid: ${verified.installer}`);
+  console.log(`[release] latest.yml matches the installer (${verified.size} bytes).`);
+  console.log(`[release] Feed configured: ${verified.feedUrl}`);
   console.log(
-    `[release] Sube en este orden: ${verified.blockmap}, ${verified.installer}, latest.yml.`
+    `[release] Upload in this order: ${verified.blockmap}, ${verified.installer}, latest.yml.`
   );
 } catch (error) {
-  fail(`La verificación del release falló: ${error.message}`);
+  fail(`Release verification failed: ${error.message}`);
 }

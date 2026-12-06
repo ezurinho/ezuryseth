@@ -22,7 +22,7 @@ function main() {
   const files = releaseExecutables();
 
   if (!files.length) {
-    console.error('[verify] No se encontraron ejecutables de la versión actual en dist/.');
+    console.error('[verify] No executables for the current version were found in dist/.');
     process.exit(1);
   }
 
@@ -49,11 +49,11 @@ foreach ($file in $files) {
   });
 
   if (verification.error) {
-    console.error(`[verify] No se pudo ejecutar PowerShell: ${verification.error.message}`);
+    console.error(`[verify] Could not run PowerShell: ${verification.error.message}`);
     process.exit(1);
   }
   if (verification.status !== 0) {
-    console.error(verification.stderr || '[verify] PowerShell falló.');
+    console.error(verification.stderr || '[verify] PowerShell failed.');
     process.exit(1);
   }
 
@@ -61,7 +61,7 @@ foreach ($file in $files) {
   try {
     results = JSON.parse(verification.stdout.trim());
   } catch {
-    console.error('[verify] No se pudo interpretar el resultado de PowerShell.');
+    console.error('[verify] Could not parse the PowerShell result.');
     process.exit(1);
   }
   if (!Array.isArray(results)) results = [results];
@@ -71,7 +71,7 @@ foreach ($file in $files) {
     const signed = item.status !== 'NotSigned' && item.status !== 'HashMismatch';
     const trusted = item.status === 'Valid';
     console.log(
-      `${signed ? '[firma]' : '[sin firma]'} ${path.basename(item.file)} · ${item.status}` +
+      `${signed ? '[signed]' : '[unsigned]'} ${path.basename(item.file)} · ${item.status}` +
         `${item.signer ? ` · ${item.signer}` : ''}`
     );
     if (!signed) failed = true;
@@ -79,7 +79,7 @@ foreach ($file in $files) {
   }
 
   if (strict && results.some((item) => item.status !== 'Valid')) {
-    console.error('[verify] Se requiere una cadena de confianza válida (--strict).');
+    console.error('[verify] A valid trust chain is required (--strict).');
   }
 
   process.exit(failed ? 1 : 0);
