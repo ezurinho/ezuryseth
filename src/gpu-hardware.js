@@ -66,7 +66,10 @@ function parseWindowsGpuInfo(driverOutput, memoryOutput, display = null) {
   const models = parseRegistryValues(driverOutput, 'DriverDesc');
   const memories = parseRegistryValues(memoryOutput, 'HardwareInformation.qwMemorySize');
   const allModels = [];
-  let vramBytes = 0;
+  // La memoria y el nombre tienen que salir del mismo adaptador. Tomar el
+  // modelo del primero y el maximo de todos describia una GPU que no existe
+  // (una iGPU listada primero con los 8 GB de la tarjeta dedicada).
+  let primary = null;
 
   for (const [key, rawModel] of models) {
     const model = String(rawModel || '').trim();
@@ -74,7 +77,8 @@ function parseWindowsGpuInfo(driverOutput, memoryOutput, display = null) {
     if (!allModels.some((existing) => existing.toLowerCase() === model.toLowerCase())) {
       allModels.push(model);
     }
-    vramBytes = Math.max(vramBytes, parseMemoryBytes(memories.get(key)));
+    const bytes = parseMemoryBytes(memories.get(key));
+    if (!primary || bytes > primary.bytes) primary = { model, bytes };
   }
 
   if (!allModels.length) return null;
@@ -83,10 +87,10 @@ function parseWindowsGpuInfo(driverOutput, memoryOutput, display = null) {
   const refreshRate = Number(current.refreshRate) || 0;
   return {
     gpu: {
-      model: allModels[0],
+      model: primary.model,
       allModels,
-      vramGB: vramBytes ? Math.round((vramBytes / (1024 ** 3)) * 10) / 10 : 0,
-      vendor: allModels.map(detectVendor).find(Boolean) || '',
+      vramGB: primary.bytes ? Math.round((primary.bytes / (1024 ** 3)) * 10) / 10 : 0,
+      vendor: detectVendor(primary.model),
     },
     display: {
       width: Number(current.width) || 0,

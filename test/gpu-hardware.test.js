@@ -66,6 +66,26 @@ test('parsea adaptadores físicos y memoria desde el registro de Windows', () =>
   assert.equal(info.refreshRate, 165);
 });
 
+test('la memoria reportada pertenece al adaptador que se muestra', () => {
+  // El registro no garantiza el orden: una iGPU listada primero no puede
+  // heredar los 8 GB de la dedicada que aparece despues.
+  const reversedDrivers = [
+    SECOND_ADAPTER_KEY,
+    '    DriverDesc    REG_SZ    Intel(R) UHD Graphics 770',
+    '',
+    ADAPTER_KEY,
+    '    DriverDesc    REG_SZ    NVIDIA GeForce RTX 4060 Ti',
+  ].join('\r\n');
+  const info = parseWindowsGpuInfo(reversedDrivers, memoryOutput);
+  assert.deepEqual(info.gpu.allModels, [
+    'Intel(R) UHD Graphics 770',
+    'NVIDIA GeForce RTX 4060 Ti',
+  ]);
+  assert.equal(info.gpu.model, 'NVIDIA GeForce RTX 4060 Ti', 'the discrete card leads');
+  assert.equal(info.gpu.vendor, 'NVIDIA');
+  assert.equal(info.gpu.vramGB, 8, 'and the memory is its own');
+});
+
 test('descarta adaptadores virtuales y no inventa hardware si no queda ninguno', () => {
   const virtualOnly = [
     VIRTUAL_ADAPTER_KEY,
