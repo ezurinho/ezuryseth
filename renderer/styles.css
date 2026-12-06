@@ -253,94 +253,11 @@ button:disabled {
   background: transparent;
 }
 
-.hero {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 28px;
-  padding: 6px 2px 24px;
-}
-
-.hero-copy {
-  max-width: 660px;
-}
-
-.eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.2em;
-  color: #7dd3fc;
-}
-
-.eyebrow-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--cyan);
-  box-shadow: 0 0 10px rgba(34, 211, 238, 0.9);
-}
-
-.hero h1 {
-  margin: 0 0 10px;
-  font-family: var(--display);
-  font-size: clamp(30px, 3.4vw, 42px);
-  font-weight: 700;
-  line-height: 1.04;
-  letter-spacing: -0.025em;
-}
-
 .grad-text {
   background: linear-gradient(100deg, #67e8f9, #818cf8 52%, #c084fc);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-}
-
-.hero p {
-  margin: 0;
-  max-width: 560px;
-  font-size: 13.5px;
-  line-height: 1.6;
-  color: var(--muted);
-}
-
-.hero-status {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 196px;
-  padding: 14px 16px 12px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: linear-gradient(180deg, rgba(18, 24, 37, 0.68), rgba(10, 14, 22, 0.62));
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
-}
-
-.hero-status-label {
-  font-size: 9.5px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--faint);
-}
-
-.hero-status-value {
-  font-family: var(--display);
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-}
-
-.hero-status-bar {
-  height: 3px;
-  margin-top: 4px;
-  border-radius: 99px;
-  background: linear-gradient(90deg, var(--cyan), var(--violet));
-  box-shadow: 0 0 12px rgba(34, 211, 238, 0.35);
-  transition: background 0.3s ease;
 }
 
 .section {
@@ -1552,10 +1469,6 @@ button:disabled {
     padding: 22px;
   }
 
-  .hero h1 {
-    font-size: 32px;
-  }
-
   .cta {
     flex-basis: 330px;
   }
@@ -1569,12 +1482,6 @@ button:disabled {
   .system-grid,
   .profile-grid {
     grid-template-columns: 1fr;
-  }
-
-  .hero {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 16px;
   }
 
   .cta-wrap {
