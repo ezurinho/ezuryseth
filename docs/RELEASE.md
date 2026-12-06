@@ -2,10 +2,9 @@
 
 This project can build signed NSIS and portable artifacts, but a production
 release is **blocked until a trusted code-signing certificate is configured**.
-The public HTTPS feed is live at
-`https://ezurinho.github.io/ezuryseth-releases/`, but it is intentionally empty
-until a CA-signed release is published. No certificate or signing credential is
-included in the repository.
+There is no public update feed in this repository. A build can point the generic
+updater at an HTTPS directory you control; use the loopback feed for local tests.
+No certificate or signing credential is included in the repository.
 
 ## 1. Code signing
 
@@ -25,7 +24,7 @@ included in the repository.
 ```powershell
 $env:WIN_CSC_LINK = "C:\secure\ezuryseth.pfx"
 $env:WIN_CSC_KEY_PASSWORD = "<password>"
-$env:FPSBOOSTER_UPDATE_URL = "https://ezurinho.github.io/ezuryseth-releases/"
+$env:FPSBOOSTER_UPDATE_URL = "https://updates.example.com/ezuryseth/"
 npm run release:check
 npm run dist:release
 ```
@@ -73,23 +72,15 @@ certificate does not avoid the warning.
 
 The updater uses electron-updater's generic provider. The feed must be a real
 HTTPS URL with a valid certificate; localhost HTTP is accepted only for local
-testing. Do not use a placeholder URL. The URL is the directory that contains
-`latest.yml`, not the file itself; query strings and fragments are rejected.
+testing. The URL is the directory that contains `latest.yml`, not the file
+itself; query strings and fragments are rejected. This repository does not
+publish a public feed, so replace the example host in the commands below with a
+directory you control.
 
-The public feed is:
-
-```text
-https://ezurinho.github.io/ezuryseth-releases/
-```
-
-It is backed by the public repository
-`https://github.com/ezurinho/ezuryseth-releases`. GitHub Releases stores the
-installer, its `.blockmap` and the locally verified `latest.yml`; GitHub Pages
-serves the generated `latest.yml` and a small download page. The Pages copy uses
-absolute GitHub Release asset URLs, so the 117 MB installer is not stored in
-Pages. The Pages workflow rejects pre-releases and validates the version,
-SHA-512 and size before deploying. The feed is intentionally empty until a
-CA-signed release is uploaded.
+That directory must serve the installer, its gzipped `.blockmap` and the
+locally verified `latest.yml`. Keep release assets immutable and use a new
+version for every change. The `dist:release` check below rejects a feed whose
+version, SHA-512, size or blockmap does not match the signed installer.
 
 A release directory contains at least:
 
@@ -102,7 +93,7 @@ Ezuryseth-Setup-1.38.0.exe.blockmap
 Build with the feed URL:
 
 ```powershell
-$env:FPSBOOSTER_UPDATE_URL = "https://ezurinho.github.io/ezuryseth-releases/"
+$env:FPSBOOSTER_UPDATE_URL = "https://updates.example.com/ezuryseth/"
 $env:WIN_CSC_LINK = "C:\secure\ezuryseth.pfx"
 $env:WIN_CSC_KEY_PASSWORD = "<password>"
 npm run dist:release
@@ -110,12 +101,10 @@ npm run dist:release
 
 The release script creates `dist/latest.yml` and embeds the same generic feed in
 `dist/win-unpacked/resources/app-update.yml`. It verifies both files and the
-installer hash before returning success. For the public feed, upload the
-installer, blockmap and `dist/latest.yml` as assets of a stable GitHub Release in
-`ezurinho/ezuryseth-releases`. The release event runs the Pages workflow, which
-re-validates the local metadata, rewrites the installer URL to the release asset
-and deploys the Pages `latest.yml`. Do not upload the internal self-signed
-build. Keep release assets immutable and use a new version for every change.
+installer hash before returning success. Upload the installer, blockmap and
+`dist/latest.yml` to the HTTPS directory you control. Do not upload the internal
+self-signed build. Keep release assets immutable and use a new version for every
+change.
 
 The portable build cannot install updates automatically. The unpacked local
 test copy in `Downloads\ezuryseth` is also manual: it is for fast testing, not
@@ -150,16 +139,14 @@ At the time of this release:
 
 - No production OV/EV code-signing certificate is configured.
 - The public HTTPS feed infrastructure is configured at
-  `https://ezurinho.github.io/ezuryseth-releases/`; its Pages placeholder is
-  live, but no `latest.yml` exists until a CA-signed 1.38.0 is published.
+  There is no public HTTPS feed; a build uses a feed URL supplied at build time.
 - An internal self-signed 1.38.0 build exists only for local testing and must
-  not be uploaded to the public release repository.
+  not be uploaded to a public feed.
 - `release:check` and `dist:release` remain blocked until a trusted certificate
   and PFX password are provided.
-- The internal feed is local only and is not a substitute for public
-  distribution.
+- The internal feed is local only and is not a substitute for a public feed.
 
-Providing the CA-issued PFX/password and publishing the signed 1.38.0 release
-are the remaining steps to activate the public feed and automatic updates.
+Providing the CA-issued PFX/password, choosing an HTTPS feed host and publishing
+the signed 1.38.0 release are the remaining steps to activate automatic updates.
 
 NO RESTRICTIONS

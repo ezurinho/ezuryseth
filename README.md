@@ -57,7 +57,7 @@ npm run test:e2e      # DOM/layout test of the packaged app
 
 `npm run pack` is the project's full local packaging check. It writes the unpacked build to `%USERPROFILE%\Downloads\ezuryseth` after the packaged smoke test passes. To build without refreshing that local copy, run `npx electron-builder --dir` after `npm run icon`.
 
-The source does not ship a trusted public installer. Release signing and the HTTPS update feed are documented in [docs/RELEASE.md](docs/RELEASE.md); the update feed stays empty until a CA-signed release exists.
+The source does not ship a trusted public installer. Release signing and an optional generic HTTPS update feed are documented in [docs/RELEASE.md](docs/RELEASE.md); this repository does not publish a public feed.
 
 ## Project layout
 
