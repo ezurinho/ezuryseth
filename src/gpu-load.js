@@ -196,7 +196,7 @@ function classifyBottleneck({ gpuLoad, cpuLoad } = {}) {
       state: 'unavailable',
       label: 'GPU load unavailable',
       detail: 'The driver and Windows counters did not expose a utilization sample. CPU load is still shown.',
-      advice: 'Use Task Manager or an in-game overlay for a second opinion; this app never hooks the driver.',
+      advice: 'Use Task Manager for a second opinion; this app never hooks the graphics driver.',
     };
   }
 
