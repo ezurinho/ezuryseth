@@ -21,6 +21,22 @@ test.after(() => {
   }
 });
 
+test('clearing the cache waits for a write that is already in flight', async () => {
+  const filePath = path.join(sandbox('scan-cache-clear-race'), 'scan.json');
+  const cache = createScanCache({ filePath, ttlMs: 1000 });
+
+  const writing = cache.set({ value: 'pending' });
+  const clearing = cache.clear();
+  await Promise.all([writing, clearing]);
+
+  assert.equal(
+    fs.existsSync(filePath),
+    false,
+    'a write in flight must not resurrect the cache after clear()'
+  );
+  assert.equal(await cache.read(), null);
+});
+
 test('scan cache reads fresh data, marks stale data and persists across instances', async () => {
   let now = 1_000;
   const filePath = path.join(sandbox('scan-cache'), 'scan.json');
