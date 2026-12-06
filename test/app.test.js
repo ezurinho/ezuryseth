@@ -874,6 +874,23 @@ test('publica la carpeta desempaquetada en Downloads\\ezuryseth y sobrescribe la
   assert.equal(buildInfo.size, Buffer.byteLength('segunda version'));
 });
 
+// Un runner no tiene escritorio: publicar en su Downloads puede fallar (el
+// smoke test deja el exe tomado) y no le sirve a nadie. El paso se salta salvo
+// que se pida una ruta explicita.
+test('en CI no publica en Downloads sin una ruta explicita', () => {
+  const previous = process.env.CI;
+  process.env.CI = 'true';
+  try {
+    const skipped = publishLocal({ source: path.join('no', 'existe'), logger: () => {} });
+    assert.equal(skipped.skipped, true);
+    assert.equal(skipped.reason, 'ci');
+    assert.equal(skipped.destination, undefined);
+  } finally {
+    if (previous === undefined) delete process.env.CI;
+    else process.env.CI = previous;
+  }
+});
+
 test('parsea latencia localizada, jitter y pérdida de paquetes', () => {
   const sample = [
     'Haciendo ping a 1.1.1.1 con 32 bytes de datos:',

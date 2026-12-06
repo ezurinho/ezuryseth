@@ -65,6 +65,16 @@ function publishLocal(options = {}) {
   const targetDir = path.join(downloadsDir, FOLDER_NAME);
   const destination = path.join(targetDir, EXE_NAME);
   const log = options.logger || ((message) => console.log(`[local] ${message}`));
+  const explicitDownloads =
+    Boolean(options.downloadsDir) || Boolean(process.env.FPSBOOSTER_DOWNLOADS_DIR);
+
+  // Un runner no tiene instalacion local: escribir en su carpeta Downloads solo
+  // puede fallar (el smoke test deja el exe tomado) y a nadie le sirve. Quien
+  // quiera publicar en CI tiene que decir donde.
+  if (process.env.CI && !explicitDownloads) {
+    log('CI: skipping the local install.');
+    return { skipped: true, reason: 'ci' };
+  }
 
   if (!fs.existsSync(source) || !fs.statSync(source).isDirectory()) {
     throw new Error(`Unpacked build not found: ${source}. Run "npm run pack" first.`);
