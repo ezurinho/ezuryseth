@@ -82,10 +82,15 @@ function parseNvidiaSmi(stdout) {
   }
 
   if (!samples.length) return null;
-  const primary = samples[0];
+  // Todas las cifras salen del mismo adaptador: mezclar la utilizacion del mas
+  // cargado con la memoria o la temperatura del primero describe una GPU que no
+  // existe (90% con 1 GB y 50 C cuando esos datos son de otra tarjeta).
+  const primary = samples.reduce((best, sample) =>
+    sample.utilization > best.utilization ? sample : best
+  );
   return {
     source: 'nvidia-smi',
-    utilization: Math.max(...samples.map((sample) => sample.utilization)),
+    utilization: primary.utilization,
     memoryUsedMiB: primary.memoryUsedMiB,
     memoryTotalMiB: primary.memoryTotalMiB,
     temperatureC: primary.temperatureC,

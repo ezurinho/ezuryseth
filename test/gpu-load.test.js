@@ -20,6 +20,14 @@ test('parsea la salida CSV de nvidia-smi y elige el adaptador más cargado', () 
   assert.equal(parsed.gpuCount, 2);
 });
 
+test('el adaptador mas cargado aporta tambien su memoria y temperatura', () => {
+  const parsed = parseNvidiaSmi('12, 512, 8192, 48\n98, 5120, 16384, 71\n');
+  assert.equal(parsed.utilization, 98);
+  assert.equal(parsed.memoryUsedMiB, 5120);
+  assert.equal(parsed.memoryTotalMiB, 16384);
+  assert.equal(parsed.temperatureC, 71);
+});
+
 test('ignora filas de nvidia-smi sin utilización válida', () => {
   const parsed = parseNvidiaSmi('[Not Supported], [N/A], [N/A], [N/A]\n45, 1024, 8192, [N/A]');
   assert.equal(parsed.utilization, 45);
