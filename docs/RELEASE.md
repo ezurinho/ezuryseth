@@ -131,15 +131,15 @@ To validate the signing and feed pipeline without a CA certificate, an internal
 
 **Do not upload the internal staging folder to a public feed.** Windows does
 not trust the self-signed certificate, and new clients will still warn. The
-public release path in sections 1 and 2 is unchanged.
+internal feed is local only and does not publish a public release.
 
 ## 4. Current local state
 
 At the time of this release:
 
 - No production OV/EV code-signing certificate is configured.
-- The public HTTPS feed infrastructure is configured at
-  There is no public HTTPS feed; a build uses a feed URL supplied at build time.
+- There is no public HTTPS feed; a build uses `FPSBOOSTER_UPDATE_URL` supplied
+  at build time.
 - An internal self-signed 1.38.0 build exists only for local testing and must
   not be uploaded to a public feed.
 - `release:check` and `dist:release` remain blocked until a trusted certificate
