@@ -141,8 +141,6 @@ function cacheElements() {
   els.primarySectionTitleText = $('#primarySectionTitleText');
   els.primarySectionNote = $('#primarySectionNote');
   els.quickKickerText = $('#quickKickerText');
-  els.quickHeadlineLead = $('#quickHeadlineLead');
-  els.quickHeadlineAccent = $('#quickHeadlineAccent');
   els.quickRamFact = $('#quickRamFact');
   els.quickNetworkFact = $('#quickNetworkFact');
   els.quickNote = $('#quickNote');
@@ -350,8 +348,6 @@ function renderQuickMode() {
   els.quickCard.dataset.state = dataState;
   els.quickStatus.textContent = status;
   if (els.quickKickerText) els.quickKickerText.textContent = 'Local · reversible';
-  if (els.quickHeadlineLead) els.quickHeadlineLead.textContent = 'Windows,';
-  if (els.quickHeadlineAccent) els.quickHeadlineAccent.textContent = 'cared for.';
   if (els.quickRamFact) els.quickRamFact.textContent = 'Smart trim';
   if (els.quickNetworkFact) els.quickNetworkFact.textContent = 'DNS + TCP';
   if (els.quickNote) {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.38.4 - 2026-12-06
+
+- Replace the "Windows, cared for." heading with "Windows maintenance" and remove the hidden duplicate hero.
+- Correct the current tweak counts and purpose lists in `docs/TWEAK-AUDIT.md`.
+
 ## Unreleased
 
 - The optimization confirmation now names the detected device (laptop on battery, laptop plugged in, desktop or unknown), so the power-policy choice is visible before anything runs. The read happens when the dialog opens, not on the boot path.
