@@ -63,7 +63,7 @@ jobs:
 
           This is a working .exe release, not a signed stable release. Windows SmartScreen may warn because no trusted code-signing certificate is configured. Verify downloads against SHA256SUMS.txt, and use the signed release process in docs/RELEASE.md before calling a build production-ready.
 
-          The portable executable needs no installer. The setup executable installs per-user, lets you choose the destination and creates Start Menu and desktop shortcuts.
+          The portable build is a self-extracting executable that needs no installer; it is not a raw application binary. The setup executable installs per-user, lets you choose the destination and creates Start Menu and desktop shortcuts.
           "@
           $notes | Set-Content -Encoding utf8 dist/RELEASE_NOTES.txt
           $files = @(

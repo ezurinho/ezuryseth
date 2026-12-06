@@ -41,9 +41,11 @@ The app is Windows-only. It does not run on macOS or Linux.
 ## Download for Windows
 
 GitHub Releases carries `Ezuryseth-Setup-*.exe` and
-`Ezuryseth-Portable-*.exe`, plus `SHA256SUMS.txt`. They are unsigned preview
-builds: Windows SmartScreen can warn because no trusted certificate is
-configured. The signed stable process remains in [docs/RELEASE.md](docs/RELEASE.md).
+`Ezuryseth-Portable-*.exe`, plus `SHA256SUMS.txt`. The portable build is a
+self-extracting executable that runs without an install step; it is not a raw
+application binary. They are unsigned preview builds: Windows SmartScreen can
+warn because no trusted certificate is configured. The signed stable process
+remains in [docs/RELEASE.md](docs/RELEASE.md).
 
 ## Run from source
 
