@@ -31,3 +31,27 @@ jobs:
 
       - name: Unit tests with coverage
         run: npm run test:coverage
+
+  packaged:
+    # The unit suite loads the source and mocks Electron; it cannot see a
+    # missing asset, a bad Builder config or a packaged-only layout bug.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Package the app
+        run: npm run pack
+
+      - name: Packaged app E2E
+        run: npm run test:e2e
