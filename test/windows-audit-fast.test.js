@@ -142,3 +142,19 @@ test('auditSystem cae al script de PowerShell si la ruta rápida falla', async (
   assert.equal(result.items.find((item) => item.id === 'pcie-link').value, 'Gen3 x8');
   assert.equal(result.items.find((item) => item.id === 'pcie-link').state, 'info');
 });
+
+test('lee un plan de energia con parentesis en el nombre', () => {
+  assert.equal(
+    parsePowerPlan(
+      'Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Paragon Performance (V4))'
+    ),
+    'Paragon Performance (V4)'
+  );
+  assert.equal(
+    parsePowerPlan(
+      'GUID del esquema de energia: 381b4222-f694-41f0-9685-ff5bb260df2e  (Equilibrado)'
+    ),
+    'Equilibrado'
+  );
+});
+

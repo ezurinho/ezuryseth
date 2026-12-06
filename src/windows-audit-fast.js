@@ -92,7 +92,10 @@ function parseDirectXSettings(value) {
 function parsePowerPlan(stdout) {
   const text = String(stdout || '').trim();
   if (!text) return null;
-  const match = text.match(/\(([^)]+)\)/);
+  // El nombre del plan puede llevar parentesis propios ("Paragon Performance
+  // (V4)"), asi que se toma el ultimo grupo completo y no el primero: con
+  // `[^)]+` el plan se leia como "Paragon Performance (V4" y puntuaba mal.
+  const match = text.match(/\((.+)\)\s*$/);
   return match ? match[1].trim() : text;
 }
 
