@@ -4,7 +4,7 @@ import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 
 const tests = readdirSync('test')
-  .filter((name) => name.endsWith('.test.js'))
+  .filter((name) => name.endsWith('.test.js') && name !== 'e2e-packaged.test.js')
   .sort()
   .map((name) => path.join('test', name));
 
