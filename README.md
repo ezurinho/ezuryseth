@@ -38,6 +38,13 @@ Ezuryseth is intentionally a **PC-care tool**, not an FPS benchmark or a registr
 
 The app is Windows-only. It does not run on macOS or Linux.
 
+## Download for Windows
+
+GitHub Releases carries `Ezuryseth-Setup-*.exe` and
+`Ezuryseth-Portable-*.exe`, plus `SHA256SUMS.txt`. They are unsigned preview
+builds: Windows SmartScreen can warn because no trusted certificate is
+configured. The signed stable process remains in [docs/RELEASE.md](docs/RELEASE.md).
+
 ## Run from source
 
 ```bash
