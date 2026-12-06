@@ -1,0 +1,20 @@
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+const tests = readdirSync('test')
+  .filter((name) => name.endsWith('.test.js'))
+  .sort()
+  .map((name) => path.join('test', name));
+
+const args = ['--test'];
+if (process.argv.includes('--coverage')) {
+  args.push(
+    '--experimental-test-coverage',
+    '--test-coverage-lines=84',
+    '--test-coverage-branches=74',
+    '--test-coverage-functions=88'
+  );
+}
+const result = spawnSync(process.execPath, [...args, ...tests], { stdio: 'inherit' });
+process.exit(result.status ?? 1);

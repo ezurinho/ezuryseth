@@ -21,7 +21,7 @@
     "start": "electron .",
     "icon": "node scripts/make-icon.js",
     "smoke": "electron . --smoke-test",
-    "test": "node --test test/app.test.js test/hygiene.test.js test/full-optimization.test.js test/performance-score.test.js test/power-tweaks.test.js test/power-throttling.test.js test/tweak-audit.test.js test/ultimate-performance.test.js test/gpu-load.test.js test/gpu-hardware.test.js test/pcie-link.test.js test/windows-audit-fast.test.js test/security.test.js test/device-profile.test.js test/scan-cache.test.js test/taskbar-layout.test.js",
+    "test": "node scripts/run-tests.mjs",
     "lint": "eslint .",
     "check": "npm run lint && npm test",
     "pack": "npm run icon && electron-builder --dir && node scripts/publish-local.js",
@@ -39,7 +39,8 @@
     "release:local": "npm run dist && npm run test:e2e",
     "predist:portable": "npm test",
     "postdist:portable": "node scripts/publish-local.js",
-    "test:e2e": "node --test test/e2e-packaged.test.js"
+    "test:e2e": "node --test test/e2e-packaged.test.js",
+    "test:coverage": "node scripts/run-tests.mjs --coverage"
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
@@ -58,7 +59,7 @@
       "src/device-guard.vbs"
     ],
     "productName": "Ezuryseth",
-    "copyright": "Copyright © 2026 Ezuryseth",
+    "copyright": "Copyright \u00a9 2026 Ezuryseth",
     "asar": true,
     "npmRebuild": false,
     "directories": {
