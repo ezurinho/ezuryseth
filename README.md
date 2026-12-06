@@ -2,7 +2,7 @@
 
 A local, reversible Windows 10/11 maintenance utility for desktops and laptops. No account, no telemetry, no game-detection layer.
 
-Ezuryseth is intentionally a **PC-care tool**, not an FPS benchmark or a registry cleaner. It shows what it can read, keeps a restore path for what it changes, and skips steps that do not apply to the machine.
+Ezuryseth is a **PC-care tool**, not an FPS benchmark or a registry cleaner. It shows what it can read, keeps a restore path for what it changes, and skips steps that do not apply to the machine.
 
 ## What it does
 
