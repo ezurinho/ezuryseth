@@ -1,7 +1,7 @@
 {
   "name": "ezuryseth",
   "productName": "Ezuryseth",
-  "version": "1.38.1",
+  "version": "1.38.2",
   "description": "General Windows 10/11 desktop and laptop optimizer: reversible privacy and responsiveness tweaks, Windows rollback, safe cleanup, memory care and network tools.",
   "main": "main.js",
   "author": {
@@ -59,7 +59,7 @@
       "src/device-guard.vbs"
     ],
     "productName": "Ezuryseth",
-    "copyright": "Copyright \u00a9 2026 Ezuryseth",
+    "copyright": "Copyright © 2026 Ezuryseth",
     "asar": true,
     "npmRebuild": false,
     "directories": {
