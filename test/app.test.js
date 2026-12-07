@@ -552,6 +552,32 @@ test('ignora la preferencia antigua de inicio en segundo plano', () => {
   assert.equal(store.get().profileId, undefined);
 });
 
+test('conserva los ajustes actuales al abrir un settings.json anterior', () => {
+  const root = sandbox('store-release-migration');
+  const file = path.join(root, 'settings.json');
+  fs.writeFileSync(
+    file,
+    JSON.stringify({
+      startInBackground: true,
+      profileId: 'equilibrado',
+      launchFlags: ['-high'],
+      customArgs: '--old',
+      pauseBackgroundApps: true,
+      autoOptimize: true,
+      lastRunAt: '2026-12-01T10:00:00.000Z',
+      history: [{ id: 'old-run', profileName: 'Equilibrado', freedBytes: 42 }],
+    })
+  );
+
+  const store = new Store(file);
+  assert.equal(store.get().autoOptimize, true);
+  assert.equal(store.get().lastRunAt, '2026-12-01T10:00:00.000Z');
+  assert.equal(store.history()[0].id, 'old-run');
+  for (const removed of ['startInBackground', 'profileId', 'launchFlags', 'customArgs', 'pauseBackgroundApps']) {
+    assert.equal(store.get()[removed], undefined, `${removed} should be dropped`);
+  }
+});
+
 test('simula los ajustes de Windows sin tocar el registro', async () => {
   let calls = 0;
   const result = await applySystemTweaks({

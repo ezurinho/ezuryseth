@@ -48,6 +48,23 @@ double-click the portable executable. They are unsigned preview builds: Windows 
 warn because no trusted certificate is configured. The signed stable process
 remains in [docs/RELEASE.md](docs/RELEASE.md).
 
+### Upgrade and rollback
+
+Automatic updates stay disabled until a trusted signing certificate and a
+public HTTPS feed exist. To upgrade an unsigned build, download the newer
+`Ezuryseth-Setup-*.exe`, run it over the installed copy, and keep the existing
+settings (they live in `%APPDATA%\Ezuryseth\settings.json`). The portable build
+is replaced by running the newer portable executable; it does not install over
+the old one. Back up `%APPDATA%\Ezuryseth` before a version jump.
+
+To roll back, stop Ezuryseth, download the previous release and run its setup
+(or portable executable). If the installer refuses to downgrade, uninstall the
+current version first; `%APPDATA%\Ezuryseth` is not removed by the uninstaller.
+The automatic updater is not a rollback path. The maintainer's rollback is to
+unpublish the bad release in GitHub, keep the previous signed installer and
+feed on the server, and point the feed's `latest.yml` back to that version.
+
+
 ## Run from source
 
 ```bash
