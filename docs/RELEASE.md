@@ -51,7 +51,8 @@ must verify the resulting Authenticode signature.
 ### Verify the result
 
 ```powershell
-Get-AuthenticodeSignature .\dist\Ezuryseth-Setup-1.38.0.exe
+$version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+Get-AuthenticodeSignature ".\dist\Ezuryseth-Setup-$version.exe"
 npm run verify:signature -- --strict
 npm run verify:release
 ```
@@ -86,8 +87,8 @@ A release directory contains at least:
 
 ```text
 latest.yml
-Ezuryseth-Setup-1.38.0.exe
-Ezuryseth-Setup-1.38.0.exe.blockmap
+Ezuryseth-Setup-<version>.exe
+Ezuryseth-Setup-<version>.exe.blockmap
 ```
 
 Build with the feed URL:
@@ -140,14 +141,14 @@ At the time of this release:
 - No production OV/EV code-signing certificate is configured.
 - There is no public HTTPS feed; a build uses `FPSBOOSTER_UPDATE_URL` supplied
   at build time.
-- An internal self-signed 1.38.0 build exists only for local testing and must
-  not be uploaded to a public feed.
+- An internal self-signed build exists only for local testing and must not be
+  uploaded to a public feed.
 - `release:check` and `dist:release` remain blocked until a trusted certificate
   and PFX password are provided.
 - The internal feed is local only and is not a substitute for a public feed.
 
 Providing the CA-issued PFX/password, choosing an HTTPS feed host and publishing
-the signed 1.38.0 release are the remaining steps to activate automatic updates.
+the signed release are the remaining steps to activate automatic updates.
 
 NO RESTRICTIONS
 

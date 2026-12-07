@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.38.5 - 2026-12-07
+
+- The footer and update card now fall back to the shipped version instead of a stale 1.38.0 string when the IPC status has not arrived yet.
+- The release checklist derives the installer name from `package.json` instead of naming an old build.
+
 ## 1.38.4 - 2026-12-06
 
 - Replace the "Windows, cared for." heading with "Windows maintenance" and remove the hidden duplicate hero.
