@@ -17,6 +17,9 @@
   },
   "homepage": "https://github.com/ezurinho/ezuryseth#readme",
   "private": true,
+  "overrides": {
+    "tar": "^8.1.4"
+  },
   "scripts": {
     "start": "electron .",
     "icon": "node scripts/make-icon.js",
