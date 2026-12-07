@@ -1,7 +1,10 @@
 # Dependencies and build output
 node_modules/
 dist/
+out/
+build/
 *.log
+coverage/
 
 # Local configuration and signing material
 .env
@@ -11,6 +14,11 @@ dist/
 *.p12
 *.cer
 *.key
+
+# Local data
+*.db
+*.sqlite
+*.sqlite3
 
 # Local test and editor state
 test/artifacts/
