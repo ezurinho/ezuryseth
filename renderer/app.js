@@ -2300,12 +2300,12 @@ async function restorePowerProfile() {
 
 function formatLatencyValue(target) {
   if (!target || !target.ok || target.avg === null || target.avg === undefined) return '—';
-  return `${Number(target.avg).toFixed(1)} ms`;
+  return `${Math.round(Number(target.avg))} ms`;
 }
 
 function formatLatencyMetric(value, suffix = '') {
   if (value === null || value === undefined || !Number.isFinite(Number(value))) return '—';
-  return `${Number(value).toFixed(1)}${suffix}`;
+  return `${Math.round(Number(value))}${suffix}`;
 }
 
 function latencyLinkLabel(connection) {
@@ -3456,7 +3456,7 @@ async function runOptimization({ quick = false } = {}) {
     addLog({
       status: 'info',
       title: 'Optimization finished',
-      detail: `${report.profile.name} · ${(report.durationMs / 1000).toFixed(1)} s.`,
+      detail: `${report.profile.name} · ${Math.round(report.durationMs / 1000)} s.`,
     });
     for (const step of report.steps) {
       addLog({ status: step.status, title: step.title, detail: step.detail, meta: step.meta });
@@ -3527,7 +3527,7 @@ async function runFullOptimization() {
     addLog({
       status: 'info',
       title: 'Full PC optimization finished',
-      detail: `${report.steps.length} steps · ${(report.durationMs / 1000).toFixed(1)} s.`,
+      detail: `${report.steps.length} steps · ${Math.round(report.durationMs / 1000)} s.`,
     });
     for (const step of report.steps) {
       addLog({ status: step.status, title: step.title, detail: step.detail, meta: step.meta });
@@ -3927,7 +3927,7 @@ function buildReportText(report) {
     'Ezuryseth — Optimization report',
     `Date: ${new Date(report.startedAt).toLocaleString('en-US')}`,
     `Plan: ${report.profile.name}`,
-    `Duration: ${(report.durationMs / 1000).toFixed(1)} s`,
+    `Duration: ${Math.round(report.durationMs / 1000)} s`,
     '',
     ...report.steps.map((step) => `[${String(step.status).toUpperCase()}] ${step.title}: ${step.detail}`),
     '',
