@@ -89,7 +89,7 @@ function parseWindowsGpuInfo(driverOutput, memoryOutput, display = null) {
     gpu: {
       model: primary.model,
       allModels,
-      vramGB: primary.bytes ? Math.round((primary.bytes / (1024 ** 3)) * 10) / 10 : 0,
+      vramGB: primary.bytes ? Math.round(primary.bytes / (1024 ** 3)) : 0,
       vendor: detectVendor(primary.model),
     },
     display: {

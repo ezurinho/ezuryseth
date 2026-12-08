@@ -310,7 +310,7 @@ function formatBytes(bytes) {
 }
 
 function formatGb(bytes) {
-  return (Number(bytes) / GB).toFixed(1);
+  return String(Math.round(Number(bytes) / GB));
 }
 
 /* ---------------- Rendering ---------------- */
@@ -389,7 +389,7 @@ async function loadStaticInfo() {
     els.cpuModel.title = data.cpu.brand || '';
     els.cpuCoresTag.textContent = data.cpu.cores ? `${data.cpu.cores} threads` : '—';
     els.cpuDetail.textContent = data.cpu.physicalCores ? `${data.cpu.physicalCores} cores` : 'Processor';
-    els.cpuSpeed.textContent = data.cpu.speed ? `${data.cpu.speed.toFixed(2)} GHz` : '';
+    els.cpuSpeed.textContent = data.cpu.speed ? `${Math.round(data.cpu.speed)} GHz` : '';
 
     if (data.ram.total) {
       els.ramTag.textContent = `${Math.round(data.ram.total / GB)} GB`;

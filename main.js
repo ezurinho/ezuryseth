@@ -532,7 +532,7 @@ async function computeGpuInfoSlow() {
     gpu: {
       model: gpuModels[0] || 'GPU not detected',
       allModels: gpuModels,
-      vramGB: vramValues.length ? Math.round((Math.max(...vramValues) / 1024) * 10) / 10 : 0,
+      vramGB: vramValues.length ? Math.round(Math.max(...vramValues) / 1024) : 0,
       vendor: controllers[0] ? controllers[0].vendor || '' : '',
     },
     display: {
