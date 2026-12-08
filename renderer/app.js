@@ -145,6 +145,7 @@ function cacheElements() {
   els.quickNetworkFact = $('#quickNetworkFact');
   els.quickNote = $('#quickNote');
   els.quickActionTitle = $('#quickActionTitle');
+  els.quickActionDetail = $('#quickActionDetail');
   els.scoreSectionNote = $('#scoreSectionNote');
   els.quickDialog = $('#quickDialog');
   els.quickDialogTitle = $('#quickDialogTitle');
@@ -393,6 +394,11 @@ async function loadStaticInfo() {
       els.ramTag.textContent = `${Math.round(data.ram.total / GB)} GB`;
       els.ramTotal.textContent = `/ ${formatGb(data.ram.total)} GB`;
       els.ramFree.textContent = '— free';
+    }
+    if (els.quickActionDetail) {
+      const system = data.os.name || 'Windows 10/11';
+      const ram = data.ram.total ? `${Math.round(data.ram.total / GB)} GB RAM` : 'RAM check';
+      els.quickActionDetail.textContent = `${system} · ${ram}`;
     }
   } catch (error) {
     console.warn('Could not read hardware:', error);
