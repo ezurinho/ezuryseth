@@ -3,13 +3,6 @@
 ## 1.38.10 - 2026-12-08
 
 - Say "Windows 10/11 · RAM check unavailable" when the hardware read fails.
-
-## 1.38.9 - 2026-12-08
-
-- Keep the fallback line naming the platform.
-
-## 1.38.8 - 2026-12-08
-
 - Remove the decorative body, card and network glows.
 
 ## 1.38.7 - 2026-12-08
