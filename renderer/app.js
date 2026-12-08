@@ -403,7 +403,7 @@ async function loadStaticInfo() {
   } catch (error) {
     console.warn('Could not read hardware:', error);
     els.cpuModel.textContent = 'CPU unavailable';
-    if (els.quickActionDetail) els.quickActionDetail.textContent = 'System details unavailable';
+    if (els.quickActionDetail) els.quickActionDetail.textContent = 'Windows details unavailable';
   } finally {
     markBoot('staticReady');
   }
