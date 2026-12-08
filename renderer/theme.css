@@ -31,9 +31,7 @@ html {
 }
 
 body {
-  background:
-    radial-gradient(1000px 620px at 50% -12%, rgba(34, 211, 238, 0.055), transparent 64%),
-    linear-gradient(180deg, #06080d 0%, #04060a 100%);
+  background: #06080d;
   color: var(--text);
   font-family: var(--font-body);
   letter-spacing: 0.005em;
@@ -259,9 +257,7 @@ body {
   padding: 20px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background:
-    radial-gradient(120% 100% at 0% 0%, rgba(148, 163, 184, 0.05), transparent 55%),
-    linear-gradient(165deg, rgba(15, 23, 42, 0.66), rgba(7, 11, 19, 0.72));
+  background: rgba(10, 16, 28, 0.78);
   box-shadow: var(--shadow-card);
   transition: transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
 }
@@ -596,10 +592,7 @@ body {
 
 .quick-card.network-card {
   border-color: rgba(45, 212, 191, 0.2);
-  background:
-    radial-gradient(circle at 92% 16%, rgba(45, 212, 191, 0.13), transparent 38%),
-    radial-gradient(circle at 4% 90%, rgba(34, 211, 238, 0.08), transparent 42%),
-    linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(6, 20, 34, 0.9));
+  background: rgba(8, 22, 34, 0.92);
 }
 
 .network-card .quick-kicker {
@@ -1230,7 +1223,7 @@ body {
   width: 320px;
   height: 320px;
   border-radius: 50%;
-  background: radial-gradient(circle, var(--score-soft), transparent 68%);
+  background: none;
   pointer-events: none;
 }
 
