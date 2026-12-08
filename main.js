@@ -461,7 +461,7 @@ function getStaticInfo() {
           speed: Number(first.speed) / 1000 || 0,
         },
         ram: {
-          total: os.totalmem(),
+          total: Number(os.totalmem()) || 0,
         },
         os: {
           label: `${os.type()} ${os.release()}`.trim(),
@@ -1017,7 +1017,7 @@ function registerIpc() {
     isWindows: process.platform === 'win32',
   }));
 
-  handle('system:static', () => getStaticInfo());
+  handle('system:static', async () => JSON.parse(JSON.stringify(await getStaticInfo())));
   // Battery and chassis detection can take seconds; the confirmation dialog asks
   // for this only when it opens, so the static hardware card stays instant.
   handle('system:device', async () => {
