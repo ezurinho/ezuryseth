@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.38.6 - 2026-12-08
+
+- Show latency deltas, jitter and loss as whole numbers.
+- Keep the optimization report duration in whole seconds.
+
+
 ## 1.38.5 - 2026-12-07
 
 - The footer and update card now fall back to the shipped version instead of a stale 1.38.0 string when the IPC status has not arrived yet.

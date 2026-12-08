@@ -1114,7 +1114,7 @@ function latencyDeltaText(previous, current) {
   const currentInternet = current?.targets?.find((target) => target.id === 'internet');
   if (!previousInternet?.received || !currentInternet?.received) return '';
 
-  const signed = (value) => `${value > 0 ? '+' : ''}${value.toFixed(1)}`;
+  const signed = (value) => `${value > 0 ? '+' : ''}${Math.round(value)}`;
   const parts = [];
   if (Number.isFinite(previousInternet.avg) && Number.isFinite(currentInternet.avg)) {
     parts.push(`${signed(currentInternet.avg - previousInternet.avg)} ms internet`);

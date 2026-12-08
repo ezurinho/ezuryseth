@@ -180,7 +180,7 @@ function networkMetric(latency = null) {
 
   return {
     score: round(clamp(score)),
-    detail: `${round(avg)} ms · ${round(safeJitter, 1)} ms jitter · ${round(safeLoss, 1)}% loss · ${replies}`,
+    detail: `${round(avg)} ms · ${round(safeJitter)} ms jitter · ${round(safeLoss)}% loss · ${replies}`,
   };
 }
 
