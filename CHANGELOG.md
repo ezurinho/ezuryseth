@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.38.8 - 2026-12-08
+
+- Say "System details unavailable" when the hardware read fails.
+- Remove the decorative body, card and network glows.
+
 ## 1.38.7 - 2026-12-08
 
 - Wrap the score labels instead of clipping them at narrow widths.
