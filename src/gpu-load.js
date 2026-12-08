@@ -253,10 +253,44 @@ function classifyBottleneck({ gpuLoad, cpuLoad } = {}) {
   };
 }
 
+/**
+ * The dashboard asks for a GPU sample every five seconds, but starting
+ * nvidia-smi or PowerShell is the expensive part. Reuse a recent sample and
+ * keep an unavailable result longer: retrying a missing driver every five
+ * seconds only adds process churn.
+ */
+function createGpuLoadCache({
+  read = readGpuLoad,
+  now = () => Date.now(),
+  ttlMs = 15000,
+  unavailableTtlMs = 60000,
+} = {}) {
+  let cached = null;
+  let expiresAt = 0;
+  let pending = null;
+
+  return async function getGpuLoad() {
+    if (cached && now() < expiresAt) return cached;
+    if (pending) return pending;
+    pending = (async () => {
+      try {
+        const sample = await read();
+        cached = sample;
+        expiresAt = now() + (sample.available ? ttlMs : unavailableTtlMs);
+        return sample;
+      } finally {
+        pending = null;
+      }
+    })();
+    return pending;
+  };
+}
+
 module.exports = {
   NVIDIA_ARGS,
   WINDOWS_GPU_SCRIPT,
   classifyBottleneck,
+  createGpuLoadCache,
   nvidiaCommandCandidates,
   parseNvidiaSmi,
   parseWindowsGpuLoad,

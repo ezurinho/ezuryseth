@@ -56,7 +56,7 @@ const { listTopProcesses } = require('./src/process-list');
 const { auditSystem } = require('./src/system-audit');
 const { getTweakAudit } = require('./src/tweak-audit');
 const { buildPerformanceScore } = require('./src/performance-score');
-const { classifyBottleneck, readGpuLoad } = require('./src/gpu-load');
+const { classifyBottleneck, createGpuLoadCache } = require('./src/gpu-load');
 const { readWindowsGpuInfo } = require('./src/gpu-hardware');
 const {
   SNAPSHOT_FILE_NAME,
@@ -1006,6 +1006,8 @@ function sanitizePreferences(input) {
   return safe;
 }
 
+const readGpuLoadCached = createGpuLoadCache();
+
 function registerIpc() {
   handle('app:info', async () => ({
     version: app.getVersion(),
@@ -1015,6 +1017,7 @@ function registerIpc() {
     node: process.versions.node,
     isAdmin: await getAdminStatus(),
     isWindows: process.platform === 'win32',
+    settingsWarning: store?.warning || null,
   }));
 
   handle('system:static', async () => JSON.parse(JSON.stringify(await getStaticInfo())));
@@ -1033,7 +1036,7 @@ function registerIpc() {
   handle('system:live', () => getLiveInfo());
   handle('system:bottleneck', async () => {
     const live = getLiveInfo();
-    const gpu = await readGpuLoad();
+    const gpu = await readGpuLoadCached();
     return {
       live,
       gpu,

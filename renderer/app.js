@@ -4065,6 +4065,10 @@ async function loadCore() {
     renderAdmin(info);
     renderQuickMode();
     els.appVersion.textContent = `v${info.version}`;
+    if (info.settingsWarning) {
+      addLog({ status: 'warn', title: 'Settings reset', detail: info.settingsWarning });
+      showToast(info.settingsWarning, 'warn');
+    }
     markBoot('coreReady');
   } catch (error) {
     addLog({ status: 'error', title: 'Startup error', detail: error.message });

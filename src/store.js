@@ -8,6 +8,7 @@ const MAX_HISTORY = 12;
 class Store {
   constructor(filePath) {
     this.filePath = filePath;
+    this.warning = null;
     this.data = this.load();
   }
 
@@ -20,8 +21,17 @@ class Store {
   }
 
   load() {
+    let raw;
     try {
-      const raw = fs.readFileSync(this.filePath, 'utf8');
+      raw = fs.readFileSync(this.filePath, 'utf8');
+    } catch (error) {
+      if (error.code !== 'ENOENT') {
+        this.warning = 'Settings could not be read; defaults restored.';
+      }
+      return this.defaults();
+    }
+
+    try {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
         const merged = { ...this.defaults(), ...parsed };
@@ -37,8 +47,9 @@ class Store {
         return merged;
       }
     } catch {
-      // First run or a corrupt file: start clean.
+      // A corrupt file is reported once, then the app starts clean.
     }
+    this.warning = 'Settings could not be read; defaults restored.';
     return this.defaults();
   }
 

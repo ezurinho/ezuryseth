@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 
 const {
   classifyBottleneck,
+  createGpuLoadCache,
   parseNvidiaSmi,
   parseWindowsGpuLoad,
   readGpuLoad,
@@ -104,4 +105,62 @@ test('muestra headroom o espera cuando la carga es ligera', () => {
     classifyBottleneck({ gpuLoad: 5, cpuLoad: 8 }).state,
     'warming'
   );
+});
+
+test('reuses a GPU sample instead of starting a probe every five seconds', async () => {
+  let now = 0;
+  let reads = 0;
+  const cached = createGpuLoadCache({
+    read: async () => {
+      reads += 1;
+      return { available: true, utilization: 40 };
+    },
+    now: () => now,
+    ttlMs: 15000,
+  });
+
+  await cached();
+  now = 5000;
+  await cached();
+  assert.equal(reads, 1);
+  now = 15001;
+  await cached();
+  assert.equal(reads, 2);
+});
+
+test('keeps an unavailable GPU result longer than a live one', async () => {
+  let now = 0;
+  let reads = 0;
+  const cached = createGpuLoadCache({
+    read: async () => {
+      reads += 1;
+      return { available: false, reason: 'no driver' };
+    },
+    now: () => now,
+    ttlMs: 15000,
+    unavailableTtlMs: 60000,
+  });
+
+  await cached();
+  now = 30000;
+  await cached();
+  assert.equal(reads, 1);
+  now = 60001;
+  await cached();
+  assert.equal(reads, 2);
+});
+
+test('shares one in-flight GPU probe between callers', async () => {
+  let reads = 0;
+  const cached = createGpuLoadCache({
+    read: async () => {
+      reads += 1;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return { available: true, utilization: 55 };
+    },
+  });
+
+  const [first, second] = await Promise.all([cached(), cached()]);
+  assert.equal(reads, 1);
+  assert.equal(first.utilization, second.utilization);
 });

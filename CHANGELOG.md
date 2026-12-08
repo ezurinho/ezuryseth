@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.38.11 - 2026-12-08
+
+- Reuse the GPU load sample for 15 seconds; the dashboard no longer starts a driver or PowerShell probe every five seconds.
+- Say "Settings could not be read; defaults restored." once when the settings file is corrupt, and keep the app usable.
+
 ## 1.38.10 - 2026-12-08
 
 - Say "Windows 10/11 · RAM check unavailable" when the hardware read fails.

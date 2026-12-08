@@ -542,6 +542,20 @@ test('guarda y limita el historial de optimizaciones', () => {
   );
 });
 
+test('reports a corrupt settings file and starts with defaults', () => {
+  const root = sandbox('store-corrupt');
+  const file = path.join(root, 'settings.json');
+  fs.writeFileSync(file, '{not json');
+
+  const store = new Store(file);
+  assert.equal(store.warning, 'Settings could not be read; defaults restored.');
+  assert.equal(store.get().autoOptimize, false);
+  assert.deepEqual(store.history(), []);
+
+  const missing = new Store(path.join(root, 'missing.json'));
+  assert.equal(missing.warning, null);
+});
+
 test('ignora la preferencia antigua de inicio en segundo plano', () => {
   const root = sandbox('store-background-migration');
   const file = path.join(root, 'settings.json');
