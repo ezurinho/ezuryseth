@@ -11,7 +11,7 @@ npm ci
 npm start
 ```
 
-The app opens as a desktop window. `npm test` runs the unit and integration suite; `npm run check` adds the English gate and ESLint. `npm run pack` builds an unpacked Windows app and runs the packaged smoke test.
+The app opens as a desktop window. `npm test` runs the unit and integration suite; `npm run check` adds the English gate and ESLint. `npm run pack` builds an unpacked Windows app in `dist\win-unpacked` and publishes it locally; `npm run test:e2e` runs the packaged smoke test.
 
 ## What it does
 
