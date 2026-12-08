@@ -27,3 +27,7 @@ The app opens as a desktop window. `npm test` runs the unit and integration suit
 - It is Windows 10/11 x64 only and does not run on macOS or Linux.
 
 Administrator rights are optional. Some entries require elevation and are skipped without it.
+
+## Uninstall
+
+Use Settings > Apps > Ezuryseth > Uninstall. The uninstaller removes the app. `%APPDATA%\Ezuryseth` holds settings and the restore snapshots, so it is kept by default; delete that folder only after you no longer need the restore data.
