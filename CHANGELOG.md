@@ -1,8 +1,12 @@
 # Changelog
 
+## 1.38.10 - 2026-12-08
+
+- Say "Windows 10/11 · RAM check unavailable" when the hardware read fails.
+
 ## 1.38.9 - 2026-12-08
 
-- Say "Windows details unavailable" when the hardware read fails.
+- Keep the fallback line naming the platform.
 
 ## 1.38.8 - 2026-12-08
 
