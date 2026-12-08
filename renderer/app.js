@@ -145,7 +145,6 @@ function cacheElements() {
   els.quickNetworkFact = $('#quickNetworkFact');
   els.quickNote = $('#quickNote');
   els.quickActionTitle = $('#quickActionTitle');
-  els.quickActionDetail = $('#quickActionDetail');
   els.scoreSectionNote = $('#scoreSectionNote');
   els.quickDialog = $('#quickDialog');
   els.quickDialogTitle = $('#quickDialogTitle');
@@ -355,7 +354,6 @@ function renderQuickMode() {
       'Windows 10/11 desktop or laptop. Reversible Windows and privacy tuning, memory care, network and power. Nothing runs until you confirm.';
   }
   if (els.quickActionTitle) els.quickActionTitle.textContent = state.busy ? 'WORKING…' : 'OPTIMIZE PC';
-  if (els.quickActionDetail) els.quickActionDetail.textContent = 'Windows · privacy · RAM · network';
   if (els.optimizePcBtn) {
     els.optimizePcBtn.disabled = state.busy || !ready;
     els.optimizePcBtn.title = state.busy

@@ -1036,8 +1036,8 @@ body {
 
 .simple-card {
   grid-template-columns: minmax(0, 1fr) 380px;
-  min-height: 390px;
-  padding: 42px;
+  min-height: 330px;
+  padding: 36px 40px;
   border-radius: 26px;
   animation: simpleCardIn 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -1051,7 +1051,7 @@ body {
 .simple-card h3 {
   max-width: 600px;
   margin: 14px 0 12px;
-  font-size: clamp(34px, 4.4vw, 54px);
+  font-size: clamp(34px, 4vw, 48px);
   line-height: 0.98;
 }
 
@@ -1598,13 +1598,12 @@ body {
 }
 
 .score-recommendations li {
-  padding: 4px 9px;
-  border: 1px solid rgba(251, 191, 36, 0.2);
-  border-radius: 999px;
-  background: rgba(251, 191, 36, 0.06);
-  color: #fcd34d;
-  font-size: 9.5px;
-  line-height: 1.4;
+  padding: 0 0 0 10px;
+  border: 0;
+  border-left: 2px solid rgba(201, 167, 189, 0.45);
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.5;
 }
 
 .score-trend {

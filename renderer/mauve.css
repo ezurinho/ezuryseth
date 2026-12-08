@@ -35,22 +35,6 @@ body {
   color: var(--text);
 }
 
-/* The canvas already gives the page texture. No second grid. */
-body::before {
-  display: none;
-}
-
-.neural-field {
-  position: fixed;
-  inset: 0;
-  z-index: 1;
-  display: block;
-  width: 100vw;
-  height: 100vh;
-  pointer-events: none;
-  opacity: 0.66;
-}
-
 .app {
   position: relative;
   z-index: 2;
@@ -631,9 +615,5 @@ body::before {
   .simple-card,
   .simple-card .quick-fact {
     animation: none;
-  }
-
-  .neural-field {
-    opacity: 0.60;
   }
 }

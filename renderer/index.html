@@ -10,7 +10,6 @@
   <link rel="stylesheet" href="mauve.css">
 </head>
 <body>
-  <canvas class="neural-field" id="neuralField" aria-hidden="true"></canvas>
   <div class="app">
     <header class="titlebar" id="titlebar">
       <div class="brand">
@@ -160,7 +159,6 @@
             <p class="quick-status" id="quickStatus" aria-live="polite">Scanning Windows, memory and network…</p>
             <div class="quick-facts">
               <span class="quick-fact"><span>Windows</span><strong id="quickSystemState">Checking…</strong></span>
-              <span class="quick-fact"><span>Privacy</span><strong>Reversible</strong></span>
               <span class="quick-fact"><span>RAM</span><strong id="quickRamFact">Smart trim</strong></span>
               <span class="quick-fact"><span>Network</span><strong id="quickNetworkFact">DNS + TCP</strong></span>
               <span class="quick-fact"><span>Power</span><strong>Balanced</strong></span>
@@ -173,7 +171,6 @@
               <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h13.8l-2.2 3.2H8.3v2.7h6.9l-1.8 3.1H8.3v3.7h8.7L14.8 20H5V4Z" fill="currentColor"/></svg></span>
               <span class="quick-action-copy">
                 <strong id="quickActionTitle">OPTIMIZE PC</strong>
-                <small id="quickActionDetail">Windows · privacy · RAM · network</small>
               </span>
               <span class="quick-action-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
             </button>
@@ -649,6 +646,5 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="app.js"></script>
-  <script src="neural.js"></script>
 </body>
 </html>
