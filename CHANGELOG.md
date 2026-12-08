@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.38.7 - 2026-12-08
+
+- Wrap the score labels instead of clipping them at narrow widths.
+
 ## 1.38.6 - 2026-12-08
 
 - Show latency deltas, jitter and loss as whole numbers.
