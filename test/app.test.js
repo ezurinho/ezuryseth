@@ -104,7 +104,7 @@ test.after(() => {
   for (const dir of sandboxes) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('limpia una carpeta recursivamente y contabiliza bytes', async () => {
+test('purges a folder recursively and counts bytes', async () => {
   const root = sandbox('clean');
   fs.mkdirSync(path.join(root, 'nested', 'deeper'), { recursive: true });
   fs.writeFileSync(path.join(root, 'a.tmp'), Buffer.alloc(2048));

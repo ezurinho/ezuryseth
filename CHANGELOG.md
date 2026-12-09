@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.38.17 - 2026-12-09
+
+- Both byte formatters round: the optimizer's count and the health card
+  no longer disagree on the same size.
+
 ## 1.38.16 - 2026-12-09
 
 - The health card prints whole sizes: `2 KB`, not `1.5 KB`; `1 GB`, not

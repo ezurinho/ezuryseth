@@ -22,7 +22,7 @@ function formatBytes(bytes) {
     scaled /= 1024;
     unit = units[index];
   }
-  return `${numberFormat.format(Math.round(scaled * 10) / 10)} ${unit}`;
+  return `${numberFormat.format(Math.round(scaled))} ${unit}`;
 }
 
 function browserCacheTargets(local) {
