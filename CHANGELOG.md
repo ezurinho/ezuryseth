@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.38.19 - 2026-12-09
+
+- A volume with no Windows label now falls back to the local disk name
+  instead of repeating its drive letter.
+
 ## 1.38.18 - 2026-12-09
 
 - The action card's detail wraps at the 1000 px minimum instead of cutting
