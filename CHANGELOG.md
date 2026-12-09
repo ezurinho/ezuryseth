@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.38.23 - 2026-12-09
+
+- The update progress stays below 100% until the file is ready, so a download
+  that is still running no longer looks stuck at full.
+- The byte formatter carries a rounded size into the next unit, and RAM and
+  network figures stay whole numbers.
+- Test titles and comments are English only, and the release check covers the
+  README and the portable executable.
+
 ## 1.38.22 - 2026-12-09
 
 - The optimizer's byte formatter rounds sub-kilobyte counts, so it no longer
