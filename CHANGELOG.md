@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.38.15 - 2026-12-09
+
+- Drop the pressed profile card's coloured halo; the accent fill and border
+  mark the choice without a shadow.
+- The style test reads a multi-line `box-shadow` declaration as one value,
+  so a halo on the next line can no longer pass.
+
 ## 1.38.14 - 2026-12-09
 
 - Remove the last coloured halo shadows: status dots, chips, update buttons and pressed cards are flat now.

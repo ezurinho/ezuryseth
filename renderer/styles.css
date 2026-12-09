@@ -538,9 +538,6 @@ button:disabled {
 .profile-card[aria-pressed="true"] {
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
   background: var(--accent);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent),
-    0 26px 60px -42px color-mix(in srgb, var(--accent) 90%, transparent);
 }
 
 .profile-card[aria-pressed="true"]::before {

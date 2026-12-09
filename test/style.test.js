@@ -34,17 +34,51 @@ test('no loaded sheet paints a colour gradient', () => {
   }
 });
 
+// A shadow can span several lines; reading only the line with
+// "box-shadow:" let a coloured halo sit on the next one.
+function shadows(source) {
+  const found = [];
+  const lines = source.split('\n');
+  for (let index = 0; index < lines.length; index += 1) {
+    if (!/box-shadow:/.test(lines[index])) continue;
+    let value = lines[index].slice(lines[index].indexOf('box-shadow:') + 'box-shadow:'.length).trim();
+    while (!value.endsWith(';') && index + 1 < lines.length) {
+      index += 1;
+      value += ` ${lines[index].trim()}`;
+    }
+    found.push({ line: index + 1, value: value.replace(/;$/, '') });
+  }
+  return found;
+}
+
+function layers(value) {
+  const parts = [];
+  let depth = 0;
+  let current = '';
+  for (const char of value) {
+    if (char === '(') depth += 1;
+    if (char === ')') depth -= 1;
+    if (char === ',' && depth === 0) {
+      parts.push(current.trim());
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+  if (current.trim()) parts.push(current.trim());
+  return parts;
+}
+
 test('no sheet paints a coloured halo behind a control', () => {
   for (const name of sheets) {
-    for (const [index, line] of readSheet(name).split('\n').entries()) {
-      if (!/box-shadow:/.test(line)) continue;
-      if (/0 0 0 \d+px/.test(line)) continue; // a flat ring, not a halo
-      if (/inset/.test(line)) continue; // an inner highlight
-      assert.doesNotMatch(
-        line,
-        /rgba?\((?!0,\s*0,\s*0)|color-mix|var\(--(?:accent|card-accent|green|cyan|violet|amber|red)\)/,
-        `${name}:${index + 1}: coloured shadow: ${line.trim()}`
-      );
+    for (const { line, value } of shadows(readSheet(name))) {
+      for (const layer of layers(value)) {
+        const coloured = /rgba?\((?!0,\s*0,\s*0)|color-mix|var\(--(?:accent|card-accent|green|cyan|violet|amber|red)\)/.test(layer);
+        if (!coloured) continue;
+        if (/^0 0 0 \d+px/.test(layer)) continue; // a flat ring, not a halo
+        if (/inset/.test(layer)) continue; // an inner highlight
+        assert.fail(`${name}:${line}: coloured shadow: ${layer}`);
+      }
     }
   }
 });
