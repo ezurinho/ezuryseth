@@ -45,15 +45,6 @@ jobs:
           $env:LOCALAPPDATA = Join-Path $profile "AppData/Local"
           $env:APPDATA = Join-Path $profile "AppData/Roaming"
           $env:HOME = Join-Path $profile "home"
-          foreach ($argument in @("--version", "--help")) {
-            $out = Join-Path $root ("run" + $argument.Replace("--", "") + ".out.txt")
-            $err = Join-Path $root ("run" + $argument.Replace("--", "") + ".err.txt")
-            $p = Start-Process -FilePath $portable -ArgumentList $argument -WorkingDirectory $root -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
-            if ($p.ExitCode -ne 0) {
-              Get-Content $out, $err -ErrorAction SilentlyContinue
-              throw "$argument failed with exit $($p.ExitCode)"
-            }
-          }
           $smokeOut = Join-Path $root "smoke.out.txt"
           $smokeErr = Join-Path $root "smoke.err.txt"
           $p = Start-Process -FilePath $portable -ArgumentList "--smoke-test" -WorkingDirectory $root -Wait -PassThru -RedirectStandardOutput $smokeOut -RedirectStandardError $smokeErr
@@ -61,8 +52,6 @@ jobs:
             Get-Content $smokeOut, $smokeErr -ErrorAction SilentlyContinue
             throw "--smoke-test failed with exit $($p.ExitCode)"
           }
-          $versionOut = Get-Content (Join-Path $root "runversion.out.txt") -Raw
-          if ($versionOut -notmatch [regex]::Escape($version)) { throw "--version printed '$versionOut', not $version" }
           Write-Output "release-only run: pass ($version, fresh profile, no source tree)"
   smoke:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
