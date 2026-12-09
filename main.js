@@ -267,7 +267,11 @@ function createWindow() {
   mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
     if (!isMainFrame || errorCode === -3) return;
     console.error(`Renderer failed to load (${errorCode}): ${errorDescription} · ${validatedURL}`);
-    if (isSmokeTest || isUnattendedTest) return;
+    if (isSmokeTest) {
+      app.exit(1);
+      return;
+    }
+    if (isUnattendedTest) return;
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.show();
     dialog.showErrorBox(
       'Ezuryseth could not load',
@@ -277,7 +281,11 @@ function createWindow() {
 
   mainWindow.webContents.on('render-process-gone', (_event, details) => {
     console.error('Renderer process exited:', details);
-    if (isSmokeTest || isUnattendedTest) return;
+    if (isSmokeTest) {
+      app.exit(1);
+      return;
+    }
+    if (isUnattendedTest) return;
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.show();
       dialog.showErrorBox(
