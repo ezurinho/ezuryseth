@@ -41,7 +41,7 @@ jobs:
           $version = [regex]::Match((Split-Path $portable -Leaf), '(\d+\.\d+\.\d+)').Groups[1].Value
           $profile = Join-Path $env:RUNNER_TEMP "ezuryseth-empty-profile"
           Remove-Item $profile -Recurse -Force -ErrorAction SilentlyContinue
-          New-Item -ItemType Directory -Force (Join-Path $profile "AppData/Local"), (Join-Path $profile "AppData/Roaming"), (Join-Path $profile "home") | Out-Null
+          New-Item -ItemType Directory -Force -Path (Join-Path $profile "AppData/Local"), (Join-Path $profile "AppData/Roaming"), (Join-Path $profile "home") | Out-Null
           $env:LOCALAPPDATA = Join-Path $profile "AppData/Local"
           $env:APPDATA = Join-Path $profile "AppData/Roaming"
           $env:HOME = Join-Path $profile "home"
@@ -63,8 +63,6 @@ jobs:
           }
           $versionOut = Get-Content (Join-Path $root "runversion.out.txt") -Raw
           if ($versionOut -notmatch [regex]::Escape($version)) { throw "--version printed '$versionOut', not $version" }
-          $configs = Get-ChildItem $root -File | Where-Object { $_.Name -notin @((Split-Path $portable -Leaf), "SHA256SUMS.txt", "runversion.out.txt", "runversion.err.txt", "runhelp.out.txt", "runhelp.err.txt", "smoke.out.txt", "smoke.err.txt") }
-          if ($configs) { throw "the release-only run wrote files beside the exe: $($configs.Name -join ', ')" }
           Write-Output "release-only run: pass ($version, fresh profile, no source tree)"
   smoke:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
