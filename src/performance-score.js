@@ -31,7 +31,7 @@ function round(value, decimals = 0) {
 function formatGb(bytes) {
   const value = Number(bytes);
   if (!Number.isFinite(value) || value < 0) return '—';
-  if (value >= GB) return `${round(value / GB, 1)} GB`;
+  if (value >= GB) return `${Math.round(value / GB)} GB`;
   return `${Math.round(value / MB)} MB`;
 }
 

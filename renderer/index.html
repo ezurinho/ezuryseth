@@ -193,6 +193,10 @@
         <article class="score-card" id="performanceCard" data-state="loading" data-tone="fair">
           <div class="score-top">
             <div class="score-gauge" id="scoreGauge" role="img" aria-label="PC health score">
+              <svg class="score-gauge-svg" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+                <circle class="score-gauge-track" cx="60" cy="60" r="52" />
+                <circle class="score-gauge-arc" id="scoreArc" cx="60" cy="60" r="52" pathLength="100" />
+              </svg>
               <span id="scoreValue">—</span><small>/100</small>
             </div>
             <div class="score-copy">
@@ -202,6 +206,10 @@
               <p class="score-delta" id="scoreDelta" hidden></p>
             </div>
             <button class="btn btn-ghost score-refresh" id="scoreRefresh" type="button" disabled>Recheck</button>
+          </div>
+          <div class="score-chart-axis" aria-hidden="true">
+            <span class="score-chart-title">Score breakdown</span>
+            <span class="score-chart-scale"><i>0</i><i>50</i><i>100</i></span>
           </div>
           <div class="score-categories" id="scoreCategories">
             <div class="score-empty"><span class="spinner" aria-hidden="true"></span><span>Reading PC condition…</span></div>

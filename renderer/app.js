@@ -239,6 +239,7 @@ function cacheElements() {
   els.auditMeta = $('#auditMeta');
   els.performanceCard = $('#performanceCard');
   els.scoreGauge = $('#scoreGauge');
+  els.scoreArc = $('#scoreArc');
   els.scoreValue = $('#scoreValue');
   els.scoreGrade = $('#scoreGrade');
   els.scoreSummary = $('#scoreSummary');
@@ -602,6 +603,7 @@ function renderPerformanceScore(score, { before = null, record = true } = {}) {
   els.performanceCard.dataset.state = 'ready';
   els.performanceCard.dataset.tone = tone;
   els.scoreGauge.style.setProperty('--score-angle', `${value * 3.6}deg`);
+  if (els.scoreArc) els.scoreArc.style.strokeDashoffset = String(100 - value);
   els.scoreGauge.setAttribute(
     'aria-label',
     `PC health score ${value} out of 100, ${score.grade || 'checked'}`
