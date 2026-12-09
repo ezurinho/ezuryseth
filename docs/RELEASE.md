@@ -150,8 +150,6 @@ At the time of this release:
 Providing the CA-issued PFX/password, choosing an HTTPS feed host and publishing
 the signed release are the remaining steps to activate automatic updates.
 
-NO RESTRICTIONS
-
 ## Unsigned Windows preview releases
 
 This repository now publishes working Windows `.exe` assets from
