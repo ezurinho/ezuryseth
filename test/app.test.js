@@ -118,6 +118,7 @@ test('purges a folder recursively and counts bytes', async () => {
   assert.equal(stats.bytes, 3584);
   assert.deepEqual(fs.readdirSync(root), []);
   assert.equal(formatBytes(1536), '2 KB');
+  assert.equal(formatBytes(10.5), '11 B');
   assert.equal(formatBytes(1.3 * 1024 ** 3), '1 GB');
 });
 

@@ -12,7 +12,7 @@ const PC_CARE_PROFILE = Object.freeze({ id: 'pc-care', name: 'PC care', accent: 
 const numberFormat = new Intl.NumberFormat('en-US');
 
 function formatBytes(bytes) {
-  const value = Number(bytes) || 0;
+  const value = Math.round(Number(bytes) || 0);
   if (value < 1024) return `${numberFormat.format(value)} B`;
   const units = ['KB', 'MB', 'GB', 'TB'];
   let scaled = value / 1024;
