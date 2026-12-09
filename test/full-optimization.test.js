@@ -255,10 +255,13 @@ test('incluye la RAM en el pase único y solo recorta bajo presión', async () =
   });
 
   assert.equal(memoryCalls, 1);
-  assert.equal(report.summary.ram.usedPercent, 93.8);
+  assert.equal(report.summary.ram.usedPercent, 94);
   assert.equal(report.summary.ram.trimmed, 2);
   assert.equal(report.summary.freedBytes, 256 * MB);
-  assert.ok(report.steps.some((step) => step.id === 'full-ram' && step.status === 'ok'));
+  const ramStep = report.steps.find((step) => step.id === 'full-ram');
+  assert.ok(ramStep && ramStep.status === 'ok');
+  assert.match(ramStep.meta, /94% used/);
+  assert.doesNotMatch(ramStep.meta, /\d\.\d%/);
 });
 
 test('no recorta RAM si la presión es baja', async () => {

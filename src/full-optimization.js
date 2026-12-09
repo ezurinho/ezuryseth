@@ -53,7 +53,7 @@ function memoryUsage(readMemory) {
       total,
       free,
       used,
-      usedPercent: Math.round((used / total) * 1000) / 10,
+      usedPercent: Math.round((used / total) * 100),
     };
   } catch {
     return null;
