@@ -66,6 +66,25 @@ button:disabled {
 
 /* ---------------- Title bar ---------------- */
 
+.smoke-tweak {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  margin: 10px 18px 0;
+  padding: 10px 14px;
+  border: 1px solid #6b4a5f;
+  background: #1a1218;
+  color: #f3e7ee;
+  font-size: 13px;
+}
+.smoke-tweak strong {
+  color: #e7b9d2;
+  font-weight: 600;
+}
+.smoke-tweak[hidden] {
+  display: none;
+}
+
 .titlebar {
   -webkit-app-region: drag;
   display: flex;

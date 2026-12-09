@@ -4180,6 +4180,20 @@ function start() {
     startLivePolling();
   });
 
+  if (api.getSmokeTweak) {
+    void api
+      .getSmokeTweak()
+      .then((tweak) => {
+        if (!tweak || !tweak.active) return;
+        const banner = $('#smokeTweak');
+        const text = $('#smokeTweakText');
+        if (!banner || !text) return;
+        text.textContent = `${tweak.label}: off. ${tweak.name} = ${tweak.value}. Restores after ${tweak.restoreSeconds} seconds.`;
+        banner.hidden = false;
+      })
+      .catch(() => {});
+  }
+
   markBoot('rendererReady');
   // The read-only audit only needs the bridge. Start it alongside the core
   // data load instead of waiting for preferences; the score still waits for

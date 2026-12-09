@@ -17,6 +17,11 @@ const {
 } = require('./src/device-profile');
 
 const { runOptimization, clearShaderCaches } = require('./src/optimizer');
+const {
+  REGISTRY_TWEAKS,
+  buildRegistryArguments,
+  runProcess: runRegistryProcess,
+} = require('./src/system-tweaks');
 const { runFullOptimization } = require('./src/full-optimization');
 const { optimizeMemory } = require('./src/memory-optimizer');
 const { applyNetworkTweaks } = require('./src/network-tweaks');
@@ -87,6 +92,7 @@ app.setName(APP_NAME);
 Menu.setApplicationMenu(null);
 
 const isSmokeTest = process.argv.includes('--smoke-test');
+const isSmokeTweak = process.argv.includes('--smoke-tweak');
 const isMinimizedTest = process.argv.includes('--minimized');
 const isOffscreenTest = process.argv.includes('--test-offscreen');
 const isUnattendedTest = isMinimizedTest || isOffscreenTest;
@@ -97,6 +103,8 @@ let store = null;
 let autoOptimizer = null;
 let autoUpdater = null;
 let auditCache = null;
+let smokeTweakState = null;
+let smokeTweakTimer = null;
 let gpuCache = null;
 let quitting = false;
 let quitCleanupDone = false;
@@ -148,6 +156,88 @@ let staticInfoPromise = null;
 let gpuInfoPromise = null;
 let adminPromise = null;
 let deviceProfilePromise = null;
+
+const SMOKE_TWEAK = REGISTRY_TWEAKS.find((tweak) => tweak.id === 'transparency');
+const SMOKE_TWEAK_RESTORE_MS = 60000;
+
+function parseRegistryDword(stdout, name) {
+  const pattern = new RegExp(`^\\s*${name}\\s+REG_DWORD\\s+(0x[0-9a-f]+|\\d+)$`, 'mi');
+  const match = String(stdout || '').match(pattern);
+  return match ? Number.parseInt(match[1], match[1].startsWith('0x') ? 16 : 10) : null;
+}
+
+async function readSmokeTweak() {
+  if (!SMOKE_TWEAK) throw new Error('The transparency tweak definition is missing.');
+  const result = await runRegistryProcess('reg', ['query', SMOKE_TWEAK.key, '/v', SMOKE_TWEAK.name]);
+  if (!result.ok) return { exists: false, value: null };
+  return { exists: true, value: parseRegistryDword(result.stdout, SMOKE_TWEAK.name) };
+}
+
+async function applySmokeTweak() {
+  if (!SMOKE_TWEAK) throw new Error('The transparency tweak definition is missing.');
+  const before = await readSmokeTweak();
+  const applied = await runRegistryProcess('reg', buildRegistryArguments(SMOKE_TWEAK));
+  if (!applied.ok) throw new Error(`Could not apply the transparency tweak: ${applied.stderr || applied.code}`);
+  const after = await readSmokeTweak();
+  if (after.value !== 0) throw new Error('The transparency tweak did not write value 0.');
+  smokeTweakState = {
+    active: true,
+    status: 'applied',
+    label: SMOKE_TWEAK.label,
+    key: SMOKE_TWEAK.key,
+    name: SMOKE_TWEAK.name,
+    value: 0,
+    before,
+    restoreSeconds: Math.round(SMOKE_TWEAK_RESTORE_MS / 1000),
+  };
+  smokeTweakTimer = setTimeout(() => {
+    restoreSmokeTweak().catch((error) => console.error('Smoke tweak restore failed:', error.message));
+  }, SMOKE_TWEAK_RESTORE_MS);
+}
+
+function restoreSmokeTweakSync() {
+  if (!smokeTweakState || smokeTweakState.status !== 'applied' || !SMOKE_TWEAK) return;
+  const { before } = smokeTweakState;
+  try {
+    if (before && before.exists) {
+      const value = Number.isInteger(before.value) ? before.value : 1;
+      require('node:child_process').execFileSync('reg', [
+        'add', SMOKE_TWEAK.key, '/v', SMOKE_TWEAK.name, '/t', 'REG_DWORD', '/d', String(value), '/f',
+      ]);
+    } else {
+      require('node:child_process').execFileSync('reg', [
+        'delete', SMOKE_TWEAK.key, '/v', SMOKE_TWEAK.name, '/f',
+      ], { stdio: 'ignore' });
+    }
+    smokeTweakState = { ...smokeTweakState, status: 'restored' };
+  } catch (error) {
+    console.error('Smoke tweak restore failed:', error.message);
+  }
+}
+
+async function restoreSmokeTweak() {
+  if (!smokeTweakState || smokeTweakState.status !== 'applied' || !SMOKE_TWEAK) return;
+  if (smokeTweakTimer) {
+    clearTimeout(smokeTweakTimer);
+    smokeTweakTimer = null;
+  }
+  const { before } = smokeTweakState;
+  let result;
+  if (before && before.exists) {
+    const value = Number.isInteger(before.value) ? before.value : 1;
+    result = await runRegistryProcess('reg', [
+      'add', SMOKE_TWEAK.key, '/v', SMOKE_TWEAK.name, '/t', 'REG_DWORD', '/d', String(value), '/f',
+    ]);
+  } else {
+    result = await runRegistryProcess('reg', ['delete', SMOKE_TWEAK.key, '/v', SMOKE_TWEAK.name, '/f']);
+    if (result.code === 1) result = { ok: true };
+  }
+  if (!result.ok) throw new Error('Could not restore the transparency value.');
+  const after = await readSmokeTweak();
+  const expected = before && before.exists ? before.value : null;
+  if (after.value !== expected) throw new Error('The transparency value did not return to its first state.');
+  smokeTweakState = { ...smokeTweakState, status: 'restored', value: expected };
+}
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -1009,6 +1099,7 @@ function sanitizePreferences(input) {
 const readGpuLoadCached = createGpuLoadCache();
 
 function registerIpc() {
+  handle('smoke:tweak-state', () => smokeTweakState);
   handle('app:info', async () => ({
     version: app.getVersion(),
     name: APP_NAME,
@@ -1429,6 +1520,7 @@ async function bootstrap() {
   autoOptimizer = createAutoOptimizer();
   registerIpc();
 
+  if (isSmokeTweak) await applySmokeTweak();
   createWindow();
   screen.on('display-added', invalidateGpuCache);
   screen.on('display-removed', invalidateGpuCache);
@@ -1481,6 +1573,7 @@ if (!hasSingleInstanceLock) {
       updateCheckTimer = null;
     }
     if (autoOptimizer) autoOptimizer.stop();
+    if (isSmokeTweak) restoreSmokeTweakSync();
     quitCleanupDone = true;
     app.quit();
   });

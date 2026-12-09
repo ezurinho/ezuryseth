@@ -35,12 +35,58 @@ jobs:
           $test = Start-Process -FilePath $portable -ArgumentList "--smoke-test" -Wait -PassThru
           if ($test.ExitCode -ne 0) { throw "Ezuryseth --smoke-test failed with exit $($test.ExitCode)" }
           Write-Output "packaged smoke test: pass"
-      - name: Start the portable build and capture its window
+      - name: Save the transparency value before the test
+        shell: pwsh
+        run: |
+          $regPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+          $item = Get-ItemProperty -Path $regPath -Name EnableTransparency -ErrorAction SilentlyContinue
+          $had = $null -ne $item
+          $value = if ($had) { [int]$item.EnableTransparency } else { $null }
+          @{ path = $regPath; name = "EnableTransparency"; had = $had; value = $value } |
+            ConvertTo-Json | Set-Content -Encoding utf8 "smoke/transparency-before.json"
+          Write-Output "before: had=$had value=$value"
+      - name: Apply one real tweak and capture its window
         shell: pwsh
         run: |
           $portable = (Get-ChildItem "smoke/Ezuryseth-Portable-*.exe" | Select-Object -First 1).FullName
-          ./tools/window-smoke.ps1 -Exe $portable -WindowTitle "Ezuryseth" `
-            -Out "smoke/window-smoke.png" -TimeoutSeconds 120
+          ./tools/window-smoke.ps1 -Exe $portable -Arguments "--smoke-tweak" -WindowTitle "Ezuryseth" `
+            -Out "smoke/window-smoke.png" -TimeoutSeconds 120 -KeepRunning
+          $regPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+          $applied = $null
+          for ($attempt = 0; $attempt -lt 30; $attempt++) {
+            $applied = (Get-ItemProperty -Path $regPath -Name EnableTransparency -ErrorAction SilentlyContinue).EnableTransparency
+            if ($applied -eq 0) { break }
+            Start-Sleep -Seconds 1
+          }
+          if ($applied -ne 0) { throw "EnableTransparency was $applied while the smoke window was open; expected 0" }
+          Write-Output "applied: EnableTransparency=$applied"
+      - name: Wait for the app to restore the value
+        shell: pwsh
+        run: |
+          Start-Sleep -Seconds 70
+          $before = Get-Content "smoke/transparency-before.json" -Raw | ConvertFrom-Json
+          $regPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+          $after = (Get-ItemProperty -Path $regPath -Name EnableTransparency -ErrorAction SilentlyContinue).EnableTransparency
+          if ($before.had) {
+            if ($after -ne $before.value) { throw "restore wrote $after; expected $($before.value)" }
+          } elseif ($null -ne $after) {
+            throw "restore left EnableTransparency=$after; expected it to be absent"
+          }
+          Write-Output "restored: had=$($before.had) value=$after"
+          Get-Process Ezuryseth -ErrorAction SilentlyContinue | Stop-Process -Force
+      - name: Restore the value if the job failed
+        if: always()
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "smoke/transparency-before.json")) { exit 0 }
+          $before = Get-Content "smoke/transparency-before.json" -Raw | ConvertFrom-Json
+          $regPath = $before.path
+          New-Item -Path $regPath -Force | Out-Null
+          if ($before.had) {
+            New-ItemProperty -Path $regPath -Name $before.name -Value ([int]$before.value) -PropertyType DWord -Force | Out-Null
+          } else {
+            Remove-ItemProperty -Path $regPath -Name $before.name -ErrorAction SilentlyContinue
+          }
       - name: Keep the screenshot
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -49,6 +95,7 @@ jobs:
           path: |
             smoke/window-smoke.png
             smoke/window-smoke.json
+            smoke/transparency-before.json
             smoke/window-smoke.out.txt
             smoke/window-smoke.err.txt
           if-no-files-found: warn
