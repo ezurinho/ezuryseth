@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- The English gate reads `docs/`, the workflows and the tool headers; a Spanish
+  sentence in one of them fails the check instead of shipping next to English
+  release notes. The tweak audit, the workflow comments and the tool docstrings
+  are translated.
+
 ## 1.38.11 - 2026-12-08
 
 - Reuse the GPU load sample for 15 seconds; the dashboard no longer starts a driver or PowerShell probe every five seconds.
