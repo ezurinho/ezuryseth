@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.38.20 - 2026-12-09
+
+- The packaged app accepts `--smoke-tweak` for its Windows smoke: it turns
+  transparency off through the same HKCU value the optimizer writes, shows
+  the applied value in the window, and restores the first value after 60
+  seconds or on quit.
+
 ## 1.38.19 - 2026-12-09
 
 - A volume with no Windows label now falls back to the local disk name

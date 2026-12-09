@@ -2,7 +2,7 @@
 
 Ezuryseth is a local Windows maintenance utility for people who want a small, reversible cleanup pass and a read-only view of the machine, without an account or a cloud service.
 
-Release [1.38.19](https://github.com/ezurinho/ezuryseth/releases/tag/v1.38.19) carries `Ezuryseth-Setup-1.38.19.exe`, `Ezuryseth-Portable-1.38.19.exe` and `SHA256SUMS.txt`. The portable file is a self-extracting executable, not a raw application binary. Run the setup and launch Ezuryseth from the Start menu, or double-click the portable file. Both builds are unsigned, so SmartScreen may warn.
+Release [1.38.20](https://github.com/ezurinho/ezuryseth/releases/tag/v1.38.20) carries `Ezuryseth-Setup-1.38.20.exe`, `Ezuryseth-Portable-1.38.20.exe` and `SHA256SUMS.txt`. The portable file is a self-extracting executable, not a raw application binary. Run the setup and launch Ezuryseth from the Start menu, or double-click the portable file. Both builds are unsigned, so SmartScreen may warn.
 
 ## Run from source
 
