@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.38.18 - 2026-12-09
+
+- The action card's detail wraps at the 1000 px minimum instead of cutting
+  `RAM check unavailable` to `RAM ch...`.
+- Remove the two remaining icon glows; the style test now rejects any
+  `drop-shadow` in a loaded sheet.
+
 ## 1.38.17 - 2026-12-09
 
 - Both byte formatters round: the optimizer's count and the health card

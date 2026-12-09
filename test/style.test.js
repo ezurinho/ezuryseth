@@ -99,3 +99,16 @@ test('the quick card keeps its flat panel and neutral shadow', () => {
   assert.match(card, /background: #0b111c;/);
   assert.match(card, /box-shadow: var\(--shadow-card\);/);
 });
+
+test('the action detail wraps instead of cutting its words', () => {
+  const detail = rule(readSheet('styles.css'), '.quick-action-copy small');
+  assert.doesNotMatch(detail, /white-space: nowrap/);
+  assert.doesNotMatch(detail, /text-overflow: ellipsis/);
+  assert.match(detail, /white-space: normal/);
+});
+
+test('no loaded sheet paints a glow filter', () => {
+  for (const name of sheets) {
+    assert.doesNotMatch(readSheet(name), /drop-shadow\(/, `${name} paints a glow`);
+  }
+});

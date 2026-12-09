@@ -725,7 +725,6 @@ button:disabled {
 .cta-icon svg {
   width: 24px;
   height: 24px;
-  filter: drop-shadow(0 0 12px rgba(236, 254, 255, 0.45));
 }
 
 .cta-text {
@@ -2061,7 +2060,6 @@ button:disabled {
 .quick-action-icon svg {
   width: 20px;
   height: 20px;
-  filter: drop-shadow(0 0 10px rgba(236, 254, 255, 0.45));
 }
 
 .quick-action-copy {
@@ -2079,11 +2077,10 @@ button:disabled {
 }
 
 .quick-action-copy small {
-  overflow: hidden;
   font-size: 9px;
   color: rgba(236, 254, 255, 0.66);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  line-height: 1.35;
+  white-space: normal;
 }
 
 .quick-action-arrow {
