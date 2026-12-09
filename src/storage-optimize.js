@@ -104,7 +104,7 @@ function parseStorageVolumes(stdout) {
       const bus = text(entry.bus);
       return {
         letter,
-        label: text(entry.label) || `${letter}:`,
+        label: text(entry.label) || 'Local disk',
         fileSystem: text(entry.fileSystem),
         size: integer(entry.size),
         free: integer(entry.free),

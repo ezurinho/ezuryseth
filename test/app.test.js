@@ -1267,6 +1267,16 @@ test('detecta SSD y deja los HDD sin TRIM', async () => {
   assert.equal(skipped.reason, 'no-ssd');
 });
 
+test('uses a readable label when Windows reports no volume name', () => {
+  const volumes = parseStorageVolumes(
+    JSON.stringify([
+      { letter: 'D', label: '', fileSystem: 'NTFS', size: 2000, free: 800, media: 'HDD', bus: 'SATA' },
+    ])
+  );
+  assert.equal(volumes[0].label, 'Local disk');
+  assert.notEqual(volumes[0].label, 'D:');
+});
+
 test('parsea salud, temperatura y desgaste del disco sin inventar valores', () => {
   const volumes = parseStorageVolumes(
     JSON.stringify([
