@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.38.14 - 2026-12-09
+
+- Remove the last coloured halo shadows: status dots, chips, update buttons and pressed cards are flat now.
+- The style test fails on a coloured shadow behind a control and still allows a flat ring, an inset highlight and a black shadow.
+
 ## 1.38.13 - 2026-12-09
 
 - Flatten every colour gradient in the loaded sheets: the last gradients on panels, buttons and bars are flat colours now.

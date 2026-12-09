@@ -34,6 +34,21 @@ test('no loaded sheet paints a colour gradient', () => {
   }
 });
 
+test('no sheet paints a coloured halo behind a control', () => {
+  for (const name of sheets) {
+    for (const [index, line] of readSheet(name).split('\n').entries()) {
+      if (!/box-shadow:/.test(line)) continue;
+      if (/0 0 0 \d+px/.test(line)) continue; // a flat ring, not a halo
+      if (/inset/.test(line)) continue; // an inner highlight
+      assert.doesNotMatch(
+        line,
+        /rgba?\((?!0,\s*0,\s*0)|color-mix|var\(--(?:accent|card-accent|green|cyan|violet|amber|red)\)/,
+        `${name}:${index + 1}: coloured shadow: ${line.trim()}`
+      );
+    }
+  }
+});
+
 test('the body, stat cards and action bar use flat backgrounds', () => {
   const styles = readSheet('styles.css');
   assert.doesNotMatch(rule(styles, 'body'), /gradient\(/);
