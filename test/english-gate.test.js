@@ -32,7 +32,7 @@ test('the gate reads the docs folder and the workflows, not only the three files
   fs.writeFileSync(path.join(folder, 'docs', 'audit.md'), '# Auditoría\n\nEl pase aplica 70 valores.\n');
   const spanish = runGate(folder);
   assert.equal(spanish.status, 1, spanish.stderr);
-  assert.match(spanish.stderr, /docs\/audit\.md:1: Spanish accented text/);
+  assert.match(spanish.stderr, /docs[\\/]audit\.md:1: Spanish accented text/);
 
   fs.rmSync(folder, { recursive: true, force: true });
 });
