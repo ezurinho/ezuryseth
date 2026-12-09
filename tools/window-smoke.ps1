@@ -160,4 +160,7 @@ try {
         if ($window -and $window.ProcessId) { Stop-Tree $window.ProcessId }
         Stop-Tree $started.Id
     }
+    # taskkill can fail when the process already exited; that must not fail a
+    # smoke that already passed.
+    $global:LASTEXITCODE = 0
 }
