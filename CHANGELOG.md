@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.38.16 - 2026-12-09
+
+- The health card prints whole sizes: `2 KB`, not `1.5 KB`; `1 GB`, not
+  `1.3 GB`. One formatter rounded, the other did not.
+
 ## 1.38.15 - 2026-12-09
 
 - Drop the pressed profile card's coloured halo; the accent fill and border

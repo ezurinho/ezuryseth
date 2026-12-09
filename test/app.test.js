@@ -117,7 +117,8 @@ test('limpia una carpeta recursivamente y contabiliza bytes', async () => {
   assert.equal(stats.deleted, 3);
   assert.equal(stats.bytes, 3584);
   assert.deepEqual(fs.readdirSync(root), []);
-  assert.equal(formatBytes(1536), '1.5 KB');
+  assert.equal(formatBytes(1536), '2 KB');
+  assert.equal(formatBytes(1.3 * 1024 ** 3), '1 GB');
 });
 
 test('la auditoría es honesta sobre HAGS, HVCI y el plan de energía', () => {

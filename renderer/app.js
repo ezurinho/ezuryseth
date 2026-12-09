@@ -306,7 +306,7 @@ function formatBytes(bytes) {
     scaled /= 1024;
     index += 1;
   }
-  return `${scaled.toLocaleString('en-US', { maximumFractionDigits: 1 })} ${units[index]}`;
+  return `${scaled.toLocaleString('en-US', { maximumFractionDigits: 0 })} ${units[index]}`;
 }
 
 function formatGb(bytes) {
