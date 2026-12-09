@@ -188,7 +188,7 @@ function main() {
   fs.writeFileSync(path.join(assetsDir, 'icon.png'), png256);
   fs.writeFileSync(path.join(assetsDir, 'icon.ico'), buildIco(images));
 
-  console.log(`icon.png (${png256.length} bytes) e icon.ico (${sizes.join(', ')} px) generados en assets/.`);
+  console.log(`icon.png (${png256.length} bytes) and icon.ico (${sizes.join(', ')} px) written to assets/.`);
 }
 
 main();

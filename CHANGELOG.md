@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.38.22 - 2026-12-09
+
+- The optimizer's byte formatter rounds sub-kilobyte counts, so it no longer
+  shows `10.5 B` beside the renderer's whole number.
+- The release checksum covers every published asset, not only the two `.exe`
+  files.
+
 ## 1.38.21 - 2026-12-09
 
 - The smoke banner now reads the IPC envelope, so the captured window shows
