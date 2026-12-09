@@ -1,42 +1,42 @@
-# Auditoría de los tweaks contra documentación de Microsoft
+# Tweak audit against Microsoft documentation
 
-> **Actualización 1.38.0:** el pase actual aplica **70 valores en Windows 11** y **61 en Windows 10**; `REGISTRY_TWEAKS` conserva **88** definiciones, incluidas las 18 excluidas para rollbacks antiguos. La tabla siguiente mantiene la auditoría histórica de los 70 IDs originales; los nueve valores nuevos se detallan al final.
+> **1.38.0 update:** the current pass applies **70 values on Windows 11** and **61 on Windows 10**; `REGISTRY_TWEAKS` keeps **88** definitions, including the 18 excluded for old rollbacks. The table below keeps the historical audit of the 70 original IDs; the nine new values are listed at the end.
 
-**Versión auditada:** Ezuryseth 1.23.0; pase recortado en 1.27.0; `power-throttling` experimental en 1.30.0; dos valores de rendimiento añadidos en 1.31.0; política de apps en segundo plano añadida en 1.32.0; indicador GPU/CPU de solo lectura añadido en 1.33.0 sin valores de registro nuevos; recomendaciones de Inicio, Widgets y VRR añadidos en 1.34.0; detección de Windows 10/11 y política segura para portátiles en 1.35.0; optimización live-safe con un juego abierto en 1.36.0; tres preferencias/política reversibles añadidas en 1.38.0  
-**Fecha:** 9 de noviembre de 2026  
-**Alcance:** los 70 valores históricos de `REGISTRY_TWEAKS` en `src/system-tweaks.js`. Desde 1.38.0 el pase aplica **70 en Windows 11 y 61 en Windows 10** de `DEFAULT_TWEAKS`.  
-**Naturaleza:** auditoría documental y de mecanismo. No es un benchmark A/B de FPS.  
-**Vista en la app:** desde 1.30.0, **Advanced → Tweak audit** agrupa los valores aplicables del pase en **Performance**, **Privacy** y **UI/UX**, con filtros de propósito y de evidencia y los valores reales del registro. En Windows 10 muestra 61 y explica que nueve valores son exclusivos de Windows 11.
+**Audited version:** Ezuryseth 1.23.0; pass trimmed in 1.27.0; `power-throttling` experimental in 1.30.0; two performance values added in 1.31.0; background app policy added in 1.32.0; read-only GPU/CPU indicator added in 1.33.0 with no new registry values; Start, Widgets and VRR recommendations added in 1.34.0; Windows 10/11 detection and the safe laptop policy in 1.35.0; live-safe optimization with a game open in 1.36.0; three reversible preferences/policies added in 1.38.0  
+**Date:** 9 November 2026  
+**Scope:** the 70 historical values of `REGISTRY_TWEAKS` in `src/system-tweaks.js`. Since 1.38.0 the pass applies **70 on Windows 11 and 61 on Windows 10** from `DEFAULT_TWEAKS`.  
+**Nature:** document and mechanism audit. It is not an A/B FPS benchmark.  
+**View in the app:** since 1.30.0, **Advanced → Tweak audit** groups the applicable values of the pass into **Performance**, **Privacy** and **UI/UX**, with purpose and evidence filters and the real registry values. On Windows 10 it shows 61 and explains that nine values are Windows 11 only.
 
-## Cómo leer los veredictos
+## How to read the verdicts
 
-| Código | Significado |
+| Code | Meaning |
 | --- | --- |
-| **DF** | **Documentado y funcional.** Microsoft documenta el mecanismo, la política o el ajuste. No implica que el nombre exacto del valor de registro esté documentado, ni que mejore FPS. |
-| **RC** | **Real pero condicional.** El mecanismo existe, pero depende de la app, la edición de Windows, el hardware o una función que debe estar activa. |
-| **CU** | **Cosmético / UX.** Cambia la interfaz, el arranque, menús o notificaciones. No es una mejora de rendimiento en juegos. |
-| **SO** | **Sin efecto / obsoleto / duplicado.** Microsoft lo declara no usado, la función fue retirada, o el valor es una copia que no controla el comportamiento efectivo. Candidato a eliminar. |
-| **SD** | **Sin documentación oficial.** Es un valor de comunidad o de una versión concreta; puede funcionar, pero no hay evidencia documental suficiente. No debe venderse como mejora garantizada. |
+| **DF** | **Documented and functional.** Microsoft documents the mechanism, the policy or the setting. It does not imply that the exact registry value name is documented, nor that it improves FPS. |
+| **RC** | **Real but conditional.** The mechanism exists, but it depends on the app, the Windows edition, the hardware or a feature that must be on. |
+| **CU** | **Cosmetic / UX.** It changes the interface, startup, menus or notifications. It is not a game performance gain. |
+| **SO** | **No effect / obsolete / duplicate.** Microsoft declares it unused, the feature was removed, or the value is a copy that does not control the effective behaviour. Candidate for removal. |
+| **SD** | **No official documentation.** It is a community value or one from a specific version; it may work, but there is not enough documentary evidence. It must not be sold as a guaranteed gain. |
 
-**Resumen histórico de los 70:** 19 DF, 21 RC, 13 CU, 11 SO y 6 SD. En conjunto: 40 valores tienen un efecto documentado o condicional; 11 no deberían seguir en el pase por defecto; 13 son preferencias visuales/de interfaz; 6 carecen de documentación oficial. **Ninguno tiene evidencia de mejorar FPS**; la evidencia es de mecanismo, no de rendimiento en juegos. El pase actual usa **70 en Windows 11 (31 DF, 20 RC, 19 CU, 0 SO y 0 SD)** y **61 en Windows 10 (25 DF, 20 RC, 16 CU, 0 SO y 0 SD)**; `power-throttling` y **Ultimate Performance** quedan fuera como controles experimentales opt-in.
+**Historical summary of the 70:** 19 DF, 21 RC, 13 CU, 11 SO and 6 SD. Overall: 40 values have a documented or conditional effect; 11 should not stay in the default pass; 13 are visual/interface preferences; 6 have no official documentation. **None has evidence of improving FPS**; the evidence is about mechanism, not game performance. The current pass uses **70 on Windows 11 (31 DF, 20 RC, 19 CU, 0 SO and 0 SD)** and **61 on Windows 10 (25 DF, 20 RC, 16 CU, 0 SO and 0 SD)**; `power-throttling` and **Ultimate Performance** stay out as opt-in experimental controls.
 
-## Pase por defecto y control experimental desde 1.38.0
+## Default pass and experimental control since 1.38.0
 
-El pase aplica los **70** valores en Windows 11 y **61** en Windows 10. Se retiraron de `DEFAULT_TWEAKS` los 11 IDs de la sección “Candidatos a limpiar”, `power-throttling` y los seis SD restantes: `games-priority`, `games-gpu-priority`, `telemetry`, `error-reporting`, `remote-assistance`, `preinstalled-ever`, `activity-history`, `activity-upload`, `activity-feed-policy`, `activity-publish-policy`, `activity-upload-policy`, `power-throttling`, `feedback-requests`, `feature-management`, `settings-suggestions`, `welcome-tips`, `windows-tips` y `settings-tips`.
+The pass applies the **70** values on Windows 11 and **61** on Windows 10. The 11 IDs in the "Candidates to clean" section, `power-throttling` and the six remaining SD values were removed from `DEFAULT_TWEAKS`: `games-priority`, `games-gpu-priority`, `telemetry`, `error-reporting`, `remote-assistance`, `preinstalled-ever`, `activity-history`, `activity-upload`, `activity-feed-policy`, `activity-publish-policy`, `activity-upload-policy`, `power-throttling`, `feedback-requests`, `feature-management`, `settings-suggestions`, `welcome-tips`, `windows-tips` and `settings-tips`.
 
-`power-throttling` se retiró del pase en 1.28.0 y en 1.30.0 recuperó la clave documentada: `HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling`, valor `PowerThrottlingOff`. Ahora es exclusivamente un control **Experimental** de Advanced, con backup y restore; no forma parte de Optimize y no aparece en la vista Audit. Es una política real, pero global, con posible coste de consumo/calor y sin evidencia de FPS; por eso se clasifica **RC**, no como mejora de rendimiento. Los seis SD se retiraron por no tener documentación oficial suficiente; no se reclasifican como SO. Las 18 definiciones siguen en `REGISTRY_TWEAKS` para snapshots antiguos; `power-throttling` además alimenta el control experimental. En 1.31.0 se añadieron dos valores reversibles con mecanismo documentado: `network-throttling` (`NetworkThrottlingIndex=0xFFFFFFFF`, MMCSS/NDIS) y `ntfs-last-access` (`NtfsDisableLastAccessUpdate=1`, NTFS). Ambos requieren administrador y reinicio, se clasifican **RC** y no se presentan como FPS. En 1.32.0 se añadió `background-apps-policy` (`LetAppsRunInBackground=0`, AppPrivacy), una política documentada que deja el control de las apps UWP/Store al usuario; el valor anterior (2, Force Deny) bloqueaba sincronización/notificaciones. No afecta a apps Win32, requiere administrador y se clasifica **RC**. En 1.34.0 se añadieron `start-recommendations` (`Start_IrisRecommendations=0`) y `widgets` (`TaskbarDa=0`), ambos por usuario y reversibles; además `windowed-optimizations` ahora activa `VRROptimizeEnable=1` junto a `SwapEffectUpgradeEnable=1`. Start recommendations es privacidad, Widgets es UI/UX y VRR solo importa con una pantalla compatible. En 1.35.0 ambos se marcan como exclusivos de Windows 11: se aplican en Windows 11 y se omiten en Windows 10. En 1.38.0 se añadieron `taskbar-animations` (`TaskbarAnimations=0`) y `aero-shake` (`DisableAeroShake=1`), dos preferencias por usuario que reducen animaciones del shell y se clasifican **CU**; y `delivery-optimization` (`DODownloadMode=0`), una política documentada de Delivery Optimization que desactiva el peering y mantiene las descargas HTTP. Esta última requiere administrador, se clasifica **RC** y es privacidad/red, no FPS. El desglose queda en **31 DF, 20 RC, 19 CU, 0 SO y 0 SD** en Windows 11, y **25 DF, 20 RC, 16 CU, 0 SO y 0 SD** (61) en Windows 10.
+`power-throttling` left the pass in 1.28.0 and in 1.30.0 it got the documented key back: `HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling`, value `PowerThrottlingOff`. It is now only an **Experimental** control in Advanced, with backup and restore; it is not part of Optimize and does not appear in the Audit view. It is a real policy, but global, with a possible power/heat cost and no FPS evidence; that is why it is classified **RC**, not as a performance gain. The six SD values were removed for lack of enough official documentation; they are not reclassified as SO. The 18 definitions stay in `REGISTRY_TWEAKS` for old snapshots; `power-throttling` also feeds the experimental control. In 1.31.0 two reversible values with a documented mechanism were added: `network-throttling` (`NetworkThrottlingIndex=0xFFFFFFFF`, MMCSS/NDIS) and `ntfs-last-access` (`NtfsDisableLastAccessUpdate=1`, NTFS). Both need administrator rights and a restart, are classified **RC** and are not presented as FPS. In 1.32.0 `background-apps-policy` was added (`LetAppsRunInBackground=0`, AppPrivacy), a documented policy that leaves control of UWP/Store apps to the user; the earlier value (2, Force Deny) blocked sync and notifications. It does not affect Win32 apps, needs administrator rights and is classified **RC**. In 1.34.0 `start-recommendations` (`Start_IrisRecommendations=0`) and `widgets` (`TaskbarDa=0`) were added, both per user and reversible; `windowed-optimizations` now also turns on `VRROptimizeEnable=1` next to `SwapEffectUpgradeEnable=1`. Start recommendations is privacy, Widgets is UI/UX and VRR only matters with a supported display. In 1.35.0 both are marked as Windows 11 only: they are applied on Windows 11 and skipped on Windows 10. In 1.38.0 `taskbar-animations` (`TaskbarAnimations=0`) and `aero-shake` (`DisableAeroShake=1`) were added, two per-user preferences that reduce shell animations and are classified **CU**; and `delivery-optimization` (`DODownloadMode=0`) was added, a documented policy that turns off Delivery Optimization peering and keeps HTTP downloads, classified **RC** because it is network/privacy, needs administrator rights and may take time to apply. The six privacy values `recent-docs`, `ink-collection`, `online-speech`, `spotlight-policy`, `cloud-content` and the three UI values `task-view-button`, `chat-taskbar` and `taskbar-search-icon` complete the nine additions.
 
-**Ultimate Performance (opt-in, no cuenta en el pase):** la tarjeta experimental de Advanced usa la plantilla `e9a42b02-d5df-448d-aa00-03f14749eb61` con `powercfg -duplicatescheme`, guarda el plan activo y lo restaura al desactivar. No es un valor de registro, no entra en la auditoría de 70 y puede aumentar consumo/calor; no se presenta como FPS. [MS-POWERCFG]
+**Ultimate Performance (opt-in, not counted in the pass):** the experimental card in Advanced uses the template `e9a42b02-d5df-448d-aa00-03f14749eb61` with `powercfg -duplicatescheme`, saves the active plan and restores it when turned off. It is not a registry value, it does not enter the audit of 70 and it can raise power use and heat; it is not presented as FPS. [MS-POWERCFG]
 
-## Agrupación por propósito en la app
+## Grouping by purpose in the app
 
-La clasificación de evidencia responde “¿está documentado?”. La agrupación por propósito responde “¿para qué sirve?”. La app usa tres grupos disjuntos:
+The evidence classification answers "is it documented?". The purpose grouping answers "what is it for?". The app uses three disjoint groups:
 
-| Propósito | Total | Qué incluye |
+| Purpose | Total | What it includes |
 | --- | ---: | --- |
-| **Performance** | 11 | Mecanismos de captura, scheduling, presentación, MMCSS, energía o actividad de apps UWP en segundo plano. Es el único grupo relacionado con rendimiento, y aun así no promete FPS. |
-| **Privacy** | 36 | Telemetría, publicidad, sugerencias, búsqueda, actividad, contenido y peering de actualizaciones. Protege privacidad; no es una mejora de juego. |
-| **UI/UX** | 23 | Efectos visuales, input del puntero, menús, animaciones, notificaciones y reinicio de updates. Son preferencias, no rendimiento. |
+| **Performance** | 11 | Capture, scheduling, presentation, MMCSS, power or activity of background UWP apps. It is the only group related to performance, and even so it does not promise FPS. |
+| **Privacy** | 36 | Telemetry, advertising, suggestions, search, activity, content and update peering. It protects privacy; it is not a game gain. |
+| **UI/UX** | 23 | Visual effects, pointer input, menus, animations, notifications and update restart. They are preferences, not performance. |
 
 **Performance (11):** `game-dvr`, `app-capture`, `game-dvr-policy`, `game-mode`, `windowed-optimizations`, `win32-priority`, `system-responsiveness`, `games-scheduling`, `network-throttling`, `ntfs-last-access`, `background-apps-policy`.
 
@@ -44,200 +44,200 @@ La clasificación de evidencia responde “¿está documentado?”. La agrupaci�
 
 **UI/UX (23):** `visual-effects`, `min-animate`, `transparency`, `lock-screen-suggestions`, `welcome-experience`, `sync-provider-notifications`, `mouse-acceleration`, `mouse-threshold-1`, `mouse-threshold-2`, `game-bar-tips`, `widgets`, `task-view-button`, `chat-taskbar`, `taskbar-search-icon`, `file-extensions`, `startup-delay`, `menu-delay`, `copilot-button`, `account-notifications`, `startup-app-notifications`, `no-auto-restart`, `taskbar-animations`, `aero-shake`.
 
-El grupo Performance contiene 2 DF y 9 RC. Es decir, pertenecer a Performance no equivale a mejorar rendimiento: los badges de evidencia siguen mostrando qué está documentado y qué es condicional.
+The Performance group has 2 DF and 9 RC. That is, belonging to Performance does not mean improving performance: the evidence badges still show what is documented and what is conditional.
 
-## Clasificación explícita: evidencia real vs cosmético
+## Explicit classification: real evidence vs cosmetic
 
-La columna **Veredicto** de la tabla histórica completa es la marca individual. Este es el desglose de los 70 IDs:
+The **Verdict** column of the full historical table is the individual mark. This is the breakdown of the 70 IDs:
 
-### Evidencia real de mecanismo: 40
+### Real mechanism evidence: 40
 
-Incluye los valores que Microsoft documenta de forma directa (**DF**) o cuyo mecanismo existe pero depende de la app, edición, hardware o configuración (**RC**). No es evidencia de FPS.
+It includes the values Microsoft documents directly (**DF**) or whose mechanism exists but depends on the app, edition, hardware or configuration (**RC**). It is not FPS evidence.
 
 - **DF (19):** `game-mode`, `start-recommendations`, `mouse-acceleration`, `mouse-threshold-1`, `mouse-threshold-2`, `advertising-id`, `tailored-experiences`, `search-cloud-msa`, `search-cloud-aad`, `search-history`, `search-highlights`, `app-launch-tracking`, `language-access`, `input-collection`, `contacts-harvest`, `tailored-policy`, `consumer-features-policy`, `error-reporting-policy`, `remote-assistance-policy`.
 - **RC (21):** `game-dvr`, `app-capture`, `windowed-optimizations`, `win32-priority`, `system-responsiveness`, `games-scheduling`, `power-throttling`, `suggested-apps`, `preinstalled-apps`, `start-suggestions`, `tips-suggestions`, `content-delivery`, `subscribed-content`, `oem-apps`, `telemetry-policy`, `wifi-sense-policy`, `no-auto-restart`, `network-throttling`, `ntfs-last-access`, `background-apps-policy`, `delivery-optimization`.
 
-De estos, solo una parte toca rendimiento de juegos: Game Mode, Game DVR/captura, optimizaciones de ventana, `Win32PrioritySeparation`, MMCSS (`SystemResponsiveness`, `Scheduling Category` y `NetworkThrottlingIndex`), NTFS last-access y la actividad de apps UWP en segundo plano. El resto es privacidad, input o contenido.
+Of these, only some touch game performance: Game Mode, Game DVR/capture, windowed optimizations, `Win32PrioritySeparation`, MMCSS (`SystemResponsiveness`, `Scheduling Category` and `NetworkThrottlingIndex`), NTFS last access and the activity of background UWP apps. The rest is privacy, input or content.
 
-### Solo cosmético/UX: 13
+### Cosmetic/UX only: 13
 
 `visual-effects`, `transparency`, `game-bar-tips`, `widgets`, `startup-delay`, `menu-delay`, `lock-screen-suggestions`, `welcome-experience`, `sync-provider-notifications`, `account-notifications`, `startup-app-notifications`, `taskbar-animations`, `aero-shake`.
 
-Cambian animaciones, menús, avisos o contenido visual. Son preferencias válidas; no son optimizaciones de juego ni tienen evidencia de FPS.
+They change animations, menus, notices or visual content. They are valid preferences; they are not game optimizations and have no FPS evidence.
 
-### Sin efecto, obsoleto o duplicado: 11
+### No effect, obsolete or duplicate: 11
 
 `games-priority`, `games-gpu-priority`, `telemetry`, `error-reporting`, `remote-assistance`, `preinstalled-ever`, `activity-history`, `activity-upload`, `activity-feed-policy`, `activity-publish-policy`, `activity-upload-policy`.
 
-### Sin documentación oficial suficiente: 6
+### Without enough official documentation: 6
 
 `feedback-requests`, `feature-management`, `settings-suggestions`, `welcome-tips`, `windows-tips`, `settings-tips`.
 
-Estos seis también se retiraron del pase por defecto en 1.29.0. Permanecen aquí como clasificación histórica y en `REGISTRY_TWEAKS` solo para rollback.
+These six also left the default pass in 1.29.0. They stay here as a historical classification and in `REGISTRY_TWEAKS` only for rollback.
 
-**Verificación de integridad histórica:** `REGISTRY_TWEAKS` tiene 70 IDs; la tabla tiene 70 filas, sin IDs faltantes, sobrantes ni duplicados. Conteos comprobados: 19 + 21 + 13 + 11 + 6 = 70. El pase actual usa 70: 31 + 20 + 19 + 0 + 0 = 70.
+**Historical integrity check:** `REGISTRY_TWEAKS` has 70 IDs; the table has 70 rows, with no missing, extra or duplicate IDs. Counts checked: 19 + 21 + 13 + 11 + 6 = 70. The current pass uses 70: 31 + 20 + 19 + 0 + 0 = 70.
 
-## Hallazgos principales
+## Main findings
 
-1. **`GPU Priority=8` no hace nada.** La documentación de MMCSS dice literalmente que la prioridad de GPU “no se usa” (`is not yet used`). No es HAGS ni una prioridad real de GPU. [MS-MCSS]
-2. **`Priority=6` se ignora cuando `Scheduling Category=High`.** Microsoft indica que, para tareas con categoría High, `Priority` siempre se trata como 2. Los dos valores se contradicen: el 6 no aporta nada. [MS-MCSS]
-3. **`SystemResponsiveness=10` y `Scheduling Category=High` solo afectan a apps que usan MMCSS.** Si el juego no registra sus hilos con `AvSetMmThreadCharacteristics`, el cambio no lo alcanza. El 10 es válido: por debajo de 10 se fuerza a 20. [MS-MCSS]
-4. **`Win32PrioritySeparation=38` es un cambio real de scheduling, no un “FPS boost”.** 38 decimal es `0x26`, que reparte quanta 18/6 entre primer plano y fondo. Cambia la longitud del quantum, no la prioridad del proceso. Microsoft mantiene el valor por defecto 2 y no recomienda ajustarlo a ciegas. [MS-QUANTUM]
-5. **`PowerThrottlingOff=1` no tiene configuración oficial documentada.** Microsoft Q&A lo describe como un ajuste no oficial que puede ser ignorado por futuras versiones; desactivarlo globalmente puede aumentar consumo y calor. [MS-QOS][MS-POWER-QA]
-6. **La telemetría “off” no es universal.** `AllowTelemetry=0` solo está soportado en Enterprise, Education y Server. En Windows 11 Home/Pro equivale a 1 (Required). La copia HKCU no es la política efectiva. [MS-TELEMETRY]
-7. **El reinicio automático es parcial.** `NoAutoRebootWithLoggedOnUsers=1` requiere `AUOptions=4` para el comportamiento clásico. La app no configura `AUOptions`, así que no puede prometer que Windows 11 no reinicie; las actualizaciones siguen activas. [MS-RESTART]
-8. **Activity History/Timeline fue retirado en Windows 11.** Los cinco valores de actividad son legado para Windows 11; la configuración local puede existir, pero Timeline ya no está. [MS-DEPRECATED]
-9. **Wi-Fi Sense solo está documentado para Windows 10.** `AutoConnectAllowedOEM=0` sigue siendo un valor real, pero no hay evidencia de que cambie algo en Windows 11. [MS-WIFI]
-10. **Hay duplicados HKCU/HKLM.** Telemetría, error reporting y remote assistance se aplican dos veces. La política HKLM es la que manda; las copias HKCU no aportan y complican el rollback.
+1. **`GPU Priority=8` does nothing.** The MMCSS documentation says literally that the GPU priority "is not yet used". It is not HAGS and not a real GPU priority. [MS-MCSS]
+2. **`Priority=6` is ignored when `Scheduling Category=High`.** Microsoft states that, for tasks with the High category, `Priority` is always treated as 2. The two values contradict each other: the 6 adds nothing. [MS-MCSS]
+3. **`SystemResponsiveness=10` and `Scheduling Category=High` only affect apps that use MMCSS.** If the game does not register its threads with `AvSetMmThreadCharacteristics`, the change does not reach it. The 10 is valid: below 10 it is forced to 20. [MS-MCSS]
+4. **`Win32PrioritySeparation=38` is a real scheduling change, not an "FPS boost".** 38 decimal is `0x26`, which splits quanta 18/6 between foreground and background. It changes the quantum length, not the process priority. Microsoft keeps the default value 2 and does not recommend changing it blindly. [MS-QUANTUM]
+5. **`PowerThrottlingOff=1` has no documented official configuration.** Microsoft Q&A describes it as an unofficial setting that future versions may ignore; turning it off globally can raise power use and heat. [MS-QOS][MS-POWER-QA]
+6. **Telemetry "off" is not universal.** `AllowTelemetry=0` is only supported on Enterprise, Education and Server. On Windows 11 Home/Pro it means 1 (Required). The HKCU copy is not the effective policy. [MS-TELEMETRY]
+7. **Automatic restart is partial.** `NoAutoRebootWithLoggedOnUsers=1` needs `AUOptions=4` for the classic behaviour. The app does not set `AUOptions`, so it cannot promise that Windows 11 will not restart; updates stay on. [MS-RESTART]
+8. **Activity History/Timeline was removed in Windows 11.** The five activity values are legacy for Windows 11; the local setting may exist, but Timeline is gone. [MS-DEPRECATED]
+9. **Wi-Fi Sense is only documented for Windows 10.** `AutoConnectAllowedOEM=0` is still a real value, but there is no evidence that it changes anything on Windows 11. [MS-WIFI]
+10. **There are HKCU/HKLM duplicates.** Telemetry, error reporting and remote assistance are applied twice. The HKLM policy is the one that rules; the HKCU copies add nothing and make rollback harder.
 
-## Tabla completa
+## Full table
 
-### Gaming, scheduling y presentación
+### Gaming, scheduling and presentation
 
-| # | Tweak | Valor | Veredicto | Evidencia / lectura |
+| # | Tweak | Value | Verdict | Evidence / reading |
 | --- | --- | --- | --- | --- |
-| 1 | `game-dvr` | `GameDVR_Enabled=0` | RC | Desactiva la captura de Game DVR. Solo cambia algo si la captura estaba activa; si ya estaba off, no hay efecto. [MS-GAMEDVR-QA] |
-| 2 | `app-capture` | `AppCaptureEnabled=0` | RC | Igual que el anterior: es el interruptor de captura en segundo plano, no un boost universal. [MS-GAMEDVR-QA] |
-| 3 | `game-mode` | `AutoGameModeEnabled=1` | DF | Game Mode da prioridad a recursos del juego; Microsoft dice que la ganancia depende de cuánta actividad de fondo haya. [MS-GAMEMODE] |
-| 4 | `visual-effects` | `VisualFXSetting=2` | CU | “Adjust for best performance” cambia animaciones y sombras. Puede liberar algo en equipos muy limitados, pero no es un tweak de FPS. |
-| 5 | `transparency` | `EnableTransparency=0` | CU | Efecto puramente visual. |
-| 18 | `mouse-acceleration` | `MouseSpeed=0` | DF | Desactiva “Enhance pointer precision”. Es un cambio de input real, no de rendimiento. |
-| 19 | `mouse-threshold-1` | `MouseThreshold1=0` | DF | Forma parte del mismo ajuste de aceleración del puntero. |
-| 20 | `mouse-threshold-2` | `MouseThreshold2=0` | DF | Forma parte del mismo ajuste de aceleración del puntero. |
-| 21 | `windowed-optimizations` | `SwapEffectUpgradeEnable=1;VRROptimizeEnable=1` | RC | La función “Optimizations for windowed games” existe y la VRR optimization solo importa con una pantalla compatible. El registro no está documentado y solo aplica a DX10/11 en ventana; no es universal. |
-| 22 | `game-bar-tips` | `ShowStartupPanel=0` | CU | Solo evita el panel de consejos de Game Bar. |
-| 23 | `startup-delay` | `StartupDelayInMSec=0` | CU | Quita el retraso de apps de inicio; es UX de arranque, no gaming. |
-| 24 | `menu-delay` | `MenuShowDelay=0` | CU | Menús instantáneos; cosmético. |
-| 25 | `win32-priority` | `Win32PrioritySeparation=38` | RC | `0x26` = quanta 18/6; mecanismo real, beneficio gaming no demostrado. [MS-QUANTUM] |
-| 26 | `system-responsiveness` | `SystemResponsiveness=10` | RC | MMCSS reserva 10% a tareas de baja prioridad; solo apps MMCSS. [MS-MCSS] |
-| 27 | `games-priority` | `Priority=6` | SO | Con `Scheduling Category=High`, Microsoft fuerza Priority=2; el 6 se ignora. [MS-MCSS] |
-| 28 | `games-scheduling` | `Scheduling Category=High` | RC | Categoría High de MMCSS; solo apps que usan MMCSS. [MS-MCSS] |
-| 29 | `games-gpu-priority` | `GPU Priority=8` | SO | Microsoft: “This priority is not yet used”. [MS-MCSS] |
-| 30 | `power-throttling` | `PowerThrottlingOff=1` | RC | Política documentada en `...\Control\Power\PowerThrottling`. Es global, puede subir consumo/calor y no tiene evidencia de FPS; desde 1.30.0 es opt-in experimental en Advanced, fuera del pase. [MS-POWER-QA] |
-| 63 | `network-throttling` | `NetworkThrottlingIndex=0xFFFFFFFF` | RC | Quita el límite de paquetes por milisegundo que MMCSS/NDIS aplica al tráfico no multimedia. Solo actúa mientras una tarea MMCSS está activa; no reduce el ping por sí solo. La página de MMCSS no lista el nombre del valor, así que se clasifica RC por el mecanismo, no como DF. Puede requerir reinicio. [MS-MMCSS] |
-| 64 | `ntfs-last-access` | `NtfsDisableLastAccessUpdate=1` | RC | Reduce escrituras de metadatos de último acceso. Windows 10 1803+ ya lo gestiona; el efecto es de I/O, no de FPS, y puede afectar backups que dependen de esa marca. Requiere reinicio. [MS-FSUTIL] |
-| 65 | `background-apps-policy` | HKLM `LetAppsRunInBackground=0` | RC | Política AppPrivacy documentada: deja el control de las apps UWP/Store al usuario. El valor 2 (Force Deny) bloqueaba sincronización, notificaciones o tareas en segundo plano; 0 restaura el comportamiento configurable de Windows. No afecta a apps Win32. Requiere admin. No es un tweak de FPS. [MS-APPPRIVACY] |
-| 66 | `start-recommendations` | `Start_IrisRecommendations=0` | DF | Microsoft documenta esta preferencia de Inicio para tips, accesos directos y apps nuevas. Es privacidad/UI; no es rendimiento. |
-| 67 | `widgets` | `TaskbarDa=0` | CU | Microsoft documenta el botón de Widgets de la barra de tareas. Oculta el botón; no desinstala Widgets. Es UI/UX, no rendimiento. |
-| 68 | `taskbar-animations` | `TaskbarAnimations=0` | CU | Evita la animación de la barra de tareas; preferencia de UI/UX, no un boost. |
-| 69 | `aero-shake` | `DisableAeroShake=1` | CU | Evita que agitar una ventana minimice las demás; preferencia de UI/UX, no un boost. |
+| 1 | `game-dvr` | `GameDVR_Enabled=0` | RC | Turns off Game DVR capture. It only changes something if capture was on; if it was already off, there is no effect. [MS-GAMEDVR-QA] |
+| 2 | `app-capture` | `AppCaptureEnabled=0` | RC | Same as the previous one: it is the background capture switch, not a universal boost. [MS-GAMEDVR-QA] |
+| 3 | `game-mode` | `AutoGameModeEnabled=1` | DF | Game Mode gives the game priority on resources; Microsoft says the gain depends on how much background activity there is. [MS-GAMEMODE] |
+| 4 | `visual-effects` | `VisualFXSetting=2` | CU | "Adjust for best performance" changes animations and shadows. It may free a little on very limited machines, but it is not an FPS tweak. |
+| 5 | `transparency` | `EnableTransparency=0` | CU | Purely visual effect. |
+| 18 | `mouse-acceleration` | `MouseSpeed=0` | DF | Turns off "Enhance pointer precision". It is a real input change, not performance. |
+| 19 | `mouse-threshold-1` | `MouseThreshold1=0` | DF | Part of the same pointer acceleration setting. |
+| 20 | `mouse-threshold-2` | `MouseThreshold2=0` | DF | Part of the same pointer acceleration setting. |
+| 21 | `windowed-optimizations` | `SwapEffectUpgradeEnable=1;VRROptimizeEnable=1` | RC | The "Optimizations for windowed games" feature exists and VRR optimization only matters with a supported display. The registry entry is not documented and only applies to DX10/11 in a window; it is not universal. |
+| 22 | `game-bar-tips` | `ShowStartupPanel=0` | CU | Only avoids the Game Bar tips panel. |
+| 23 | `startup-delay` | `StartupDelayInMSec=0` | CU | Removes the startup app delay; it is startup UX, not gaming. |
+| 24 | `menu-delay` | `MenuShowDelay=0` | CU | Instant menus; cosmetic. |
+| 25 | `win32-priority` | `Win32PrioritySeparation=38` | RC | `0x26` = quanta 18/6; real mechanism, gaming benefit not shown. [MS-QUANTUM] |
+| 26 | `system-responsiveness` | `SystemResponsiveness=10` | RC | MMCSS reserves 10% for low priority tasks; MMCSS apps only. [MS-MCSS] |
+| 27 | `games-priority` | `Priority=6` | SO | With `Scheduling Category=High`, Microsoft forces Priority=2; the 6 is ignored. [MS-MCSS] |
+| 28 | `games-scheduling` | `Scheduling Category=High` | RC | MMCSS High category; apps that use MMCSS only. [MS-MCSS] |
+| 29 | `games-gpu-priority` | `GPU Priority=8` | SO | Microsoft: "This priority is not yet used". [MS-MCSS] |
+| 30 | `power-throttling` | `PowerThrottlingOff=1` | RC | Policy documented at `...\Control\Power\PowerThrottling`. It is global, it can raise power use and heat and it has no FPS evidence; since 1.30.0 it is an opt-in experimental control in Advanced, outside the pass. [MS-POWER-QA] |
+| 63 | `network-throttling` | `NetworkThrottlingIndex=0xFFFFFFFF` | RC | Removes the packets-per-millisecond limit that MMCSS/NDIS applies to non-multimedia traffic. It only acts while an MMCSS task is active; it does not lower ping on its own. The MMCSS page does not list the value name, so it is classified RC by mechanism, not as DF. It may need a restart. [MS-MMCSS] |
+| 64 | `ntfs-last-access` | `NtfsDisableLastAccessUpdate=1` | RC | Reduces last-access metadata writes. Windows 10 1803+ already manages it; the effect is I/O, not FPS, and it may affect backups that rely on that mark. It needs a restart. [MS-FSUTIL] |
+| 65 | `background-apps-policy` | HKLM `LetAppsRunInBackground=0` | RC | Documented AppPrivacy policy: it leaves control of UWP/Store apps to the user. The value 2 (Force Deny) blocked sync, notifications or background tasks; 0 restores the configurable Windows behaviour. It does not affect Win32 apps. It needs administrator rights. It is not an FPS tweak. [MS-APPPRIVACY] |
+| 66 | `start-recommendations` | `Start_IrisRecommendations=0` | DF | Microsoft documents this Start preference for tips, shortcuts and new apps. It is privacy/UI; it is not performance. |
+| 67 | `widgets` | `TaskbarDa=0` | CU | Microsoft documents the taskbar Widgets button. It hides the button; it does not uninstall Widgets. It is UI/UX, not performance. |
+| 68 | `taskbar-animations` | `TaskbarAnimations=0` | CU | Avoids the taskbar animation; a UI/UX preference, not a boost. |
+| 69 | `aero-shake` | `DisableAeroShake=1` | CU | Stops shaking a window from minimizing the others; a UI/UX preference, not a boost. |
 
-### Privacidad y contenido
+### Privacy and content
 
-| # | Tweak | Valor | Veredicto | Evidencia / lectura |
+| # | Tweak | Value | Verdict | Evidence / reading |
 | --- | --- | --- | --- | --- |
-| 6 | `telemetry` | HKCU `AllowTelemetry=0` | SO | La política efectiva está en HKLM; esta copia no es la ruta documentada. [MS-TELEMETRY] |
-| 7 | `error-reporting` | HKCU `Disabled=1` | SO | La política efectiva es HKLM; la copia HKCU es redundante. [MS-WER] |
-| 8 | `remote-assistance` | HKCU `fAllowToGetHelp=0` | SO | La política de sistema es HKLM; la copia HKCU es redundante. |
-| 9 | `advertising-id` | `Enabled=0` | DF | Desactiva el ID de publicidad; privacidad real, no rendimiento. |
-| 10 | `feedback-requests` | `NumberOfSIUFInPeriod=0` | SD | Ajuste de feedback sin documentación oficial clara. |
-| 11 | `suggested-apps` | `SilentInstalledAppsEnabled=0` | RC | Corta instalaciones sugeridas; el efecto depende de la versión y del contenido. |
-| 12 | `preinstalled-apps` | `PreInstalledAppsEnabled=0` | RC | Sugerencias de apps preinstaladas; dependiente de edición/versión. |
-| 13 | `start-suggestions` | `SystemPaneSuggestionsEnabled=0` | RC | Sugerencias del menú Inicio; UX/contenido, no FPS. |
-| 14 | `tips-suggestions` | `SoftLandingEnabled=0` | RC | Consejos de Windows; UX/contenido. |
-| 15 | `lock-screen-suggestions` | `RotatingLockScreenOverlayEnabled=0` | CU | Sugerencias en pantalla de bloqueo; cosmético. |
-| 16 | `welcome-experience` | `ScoobeSystemSettingEnabled=0` | CU | Experiencia de bienvenida; cosmético. |
-| 17 | `sync-provider-notifications` | `ShowSyncProviderNotifications=0` | CU | Anuncios de proveedores de sincronización; cosmético. |
-| 33 | `tailored-experiences` | `TailoredExperiencesWithDiagnosticDataEnabled=0` | DF | Evita usar datos de diagnóstico para recomendaciones; privacidad documentada. [MS-EXPERIENCE] |
-| 34 | `content-delivery` | `ContentDeliveryAllowed=0` | RC | Contenido/sugerencias; el efecto varía por versión. |
-| 35 | `subscribed-content` | `SubscribedContentEnabled=0` | RC | Contenido suscrito/sugerencias; dependiente de versión. |
-| 36 | `feature-management` | `FeatureManagementEnabled=0` | SD | Sin documentación oficial individual. |
-| 37 | `oem-apps` | `OemPreInstalledAppsEnabled=0` | RC | Solo relevante en imágenes OEM; no en un PC ya configurado. |
-| 38 | `preinstalled-ever` | `PreInstalledAppsEverEnabled=0` | SO | Valor legado; no hay efecto actual documentado. |
-| 39 | `search-cloud-msa` | `IsMSACloudSearchEnabled=0` | DF | Privacidad de búsqueda en la nube con cuenta Microsoft. |
-| 40 | `search-cloud-aad` | `IsAADCloudSearchEnabled=0` | DF | Privacidad de búsqueda en la nube con cuenta laboral. |
-| 41 | `search-history` | `IsDeviceSearchHistoryEnabled=0` | DF | Historial de búsqueda local; privacidad. |
-| 42 | `search-highlights` | `IsDynamicSearchBoxEnabled=0` | DF | Search highlights; ajuste de usuario, puede estar impuesto por política. |
-| 43 | `app-launch-tracking` | `Start_TrackProgs=0` | DF | Evita que Windows rastree lanzamientos para Inicio/búsqueda; privacidad. |
-| 44 | `language-access` | `HttpAcceptLanguageOptOut=1` | DF | Impide que los sitios accedan a la lista de idiomas; privacidad. |
-| 45 | `input-collection` | `RestrictImplicitTextCollection=1` | DF | Restringe recolección implícita de texto; privacidad de teclado. |
-| 46 | `contacts-harvest` | `HarvestContacts=0` | DF | Evita recolectar contactos para personalización; privacidad. |
-| 47 | `settings-suggestions` | `SubscribedContent-338393Enabled=0` | SD | ID de contenido específico; sin doc oficial individual. |
-| 48 | `welcome-tips` | `SubscribedContent-353694Enabled=0` | SD | ID de contenido específico; sin doc oficial individual. |
-| 49 | `windows-tips` | `SubscribedContent-353696Enabled=0` | SD | ID de contenido específico; sin doc oficial individual. |
-| 50 | `settings-tips` | `SubscribedContent-353698Enabled=0` | SD | ID de contenido específico; sin doc oficial individual. |
-| 51 | `account-notifications` | `EnableAccountNotifications=0` | CU | Solo notificaciones de cuenta; UX. |
-| 52 | `startup-app-notifications` | `Enabled=0` | CU | Solo notificaciones de apps de inicio; UX. |
+| 6 | `telemetry` | HKCU `AllowTelemetry=0` | SO | The effective policy is in HKLM; this copy is not the documented path. [MS-TELEMETRY] |
+| 7 | `error-reporting` | HKCU `Disabled=1` | SO | The effective policy is HKLM; the HKCU copy is redundant. [MS-WER] |
+| 8 | `remote-assistance` | HKCU `fAllowToGetHelp=0` | SO | The system policy is HKLM; the HKCU copy is redundant. |
+| 9 | `advertising-id` | `Enabled=0` | DF | Turns off the advertising ID; real privacy, not performance. |
+| 10 | `feedback-requests` | `NumberOfSIUFInPeriod=0` | SD | Feedback setting with no clear official documentation. |
+| 11 | `suggested-apps` | `SilentInstalledAppsEnabled=0` | RC | Stops suggested installs; the effect depends on the version and on the content. |
+| 12 | `preinstalled-apps` | `PreInstalledAppsEnabled=0` | RC | Preinstalled app suggestions; edition/version dependent. |
+| 13 | `start-suggestions` | `SystemPaneSuggestionsEnabled=0` | RC | Start menu suggestions; UX/content, not FPS. |
+| 14 | `tips-suggestions` | `SoftLandingEnabled=0` | RC | Windows tips; UX/content. |
+| 15 | `lock-screen-suggestions` | `RotatingLockScreenOverlayEnabled=0` | CU | Lock screen suggestions; cosmetic. |
+| 16 | `welcome-experience` | `ScoobeSystemSettingEnabled=0` | CU | Welcome experience; cosmetic. |
+| 17 | `sync-provider-notifications` | `ShowSyncProviderNotifications=0` | CU | Sync provider ads; cosmetic. |
+| 33 | `tailored-experiences` | `TailoredExperiencesWithDiagnosticDataEnabled=0` | DF | Stops diagnostic data from being used for recommendations; documented privacy. [MS-EXPERIENCE] |
+| 34 | `content-delivery` | `ContentDeliveryAllowed=0` | RC | Content/suggestions; the effect varies by version. |
+| 35 | `subscribed-content` | `SubscribedContentEnabled=0` | RC | Subscribed content/suggestions; version dependent. |
+| 36 | `feature-management` | `FeatureManagementEnabled=0` | SD | No individual official documentation. |
+| 37 | `oem-apps` | `OemPreInstalledAppsEnabled=0` | RC | Only relevant on OEM images; not on a PC that is already set up. |
+| 38 | `preinstalled-ever` | `PreInstalledAppsEverEnabled=0` | SO | Legacy value; no documented current effect. |
+| 39 | `search-cloud-msa` | `IsMSACloudSearchEnabled=0` | DF | Cloud search privacy with a Microsoft account. |
+| 40 | `search-cloud-aad` | `IsAADCloudSearchEnabled=0` | DF | Cloud search privacy with a work account. |
+| 41 | `search-history` | `IsDeviceSearchHistoryEnabled=0` | DF | Local search history; privacy. |
+| 42 | `search-highlights` | `IsDynamicSearchBoxEnabled=0` | DF | Search highlights; a user setting, it may be set by policy. |
+| 43 | `app-launch-tracking` | `Start_TrackProgs=0` | DF | Stops Windows from tracking launches for Start/search; privacy. |
+| 44 | `language-access` | `HttpAcceptLanguageOptOut=1` | DF | Stops sites from reading the language list; privacy. |
+| 45 | `input-collection` | `RestrictImplicitTextCollection=1` | DF | Restricts implicit text collection; keyboard privacy. |
+| 46 | `contacts-harvest` | `HarvestContacts=0` | DF | Stops contact harvesting for personalization; privacy. |
+| 47 | `settings-suggestions` | `SubscribedContent-338393Enabled=0` | SD | Specific content ID; no individual official doc. |
+| 48 | `welcome-tips` | `SubscribedContent-353694Enabled=0` | SD | Specific content ID; no individual official doc. |
+| 49 | `windows-tips` | `SubscribedContent-353696Enabled=0` | SD | Specific content ID; no individual official doc. |
+| 50 | `settings-tips` | `SubscribedContent-353698Enabled=0` | SD | Specific content ID; no individual official doc. |
+| 51 | `account-notifications` | `EnableAccountNotifications=0` | CU | Account notifications only; UX. |
+| 52 | `startup-app-notifications` | `Enabled=0` | CU | Startup app notifications only; UX. |
 
-### Políticas de sistema, actividad y updates
+### System, activity and update policies
 
-| # | Tweak | Valor | Veredicto | Evidencia / lectura |
+| # | Tweak | Value | Verdict | Evidence / reading |
 | --- | --- | --- | --- | --- |
-| 31 | `activity-history` | HKCU `PublishUserActivities=0` | SO | Timeline fue retirado en Windows 11; valor legado. [MS-DEPRECATED] |
-| 32 | `activity-upload` | HKCU `UploadUserActivities=0` | SO | La sincronización de actividad se retiró; valor legado. [MS-DEPRECATED] |
-| 53 | `telemetry-policy` | HKLM `AllowTelemetry=0` | RC | 0 solo Enterprise/Education/Server; en Home/Pro equivale a 1. [MS-TELEMETRY] |
-| 54 | `activity-feed-policy` | HKLM `EnableActivityFeed=0` | SO | Timeline retirado en Windows 11; política legada. [MS-DEPRECATED] |
-| 55 | `activity-publish-policy` | HKLM `PublishUserActivities=0` | SO | Timeline retirado en Windows 11; política legada. [MS-DEPRECATED] |
-| 56 | `activity-upload-policy` | HKLM `UploadUserActivities=0` | SO | Timeline retirado en Windows 11; política legada. [MS-DEPRECATED] |
-| 57 | `tailored-policy` | HKLM `DisableTailoredExperiencesWithDiagnosticData=1` | DF | Política documentada de privacidad. [MS-EXPERIENCE] |
-| 58 | `consumer-features-policy` | HKLM `DisableWindowsConsumerFeatures=1` | DF | Política documentada; reduce sugerencias/experiencias de consumo, no FPS. [MS-EXPERIENCE] |
-| 59 | `error-reporting-policy` | HKLM `Disabled=1` | DF | Política documentada de Windows Error Reporting. [MS-WER] |
-| 60 | `remote-assistance-policy` | HKLM `fAllowToGetHelp=0` | DF | Política de sistema; desactiva la ayuda remota. |
-| 61 | `wifi-sense-policy` | HKLM `AutoConnectAllowedOEM=0` | RC | Política documentada para Windows 10 1507 y posteriores; controla hotspots sugeridos/contactos, no rendimiento. [MS-WIFI] |
-| 62 | `no-auto-restart` | HKLM `NoAutoRebootWithLoggedOnUsers=1` | RC | Documentado, pero requiere `AUOptions=4`; la app no lo configura. Parcial. [MS-RESTART] |
-| 70 | `delivery-optimization` | HKLM `DODownloadMode=0` | RC | Política documentada: HTTP only, sin peering. Desactiva subidas P2P de Delivery Optimization, pero Windows Update sigue descargando por HTTP. Requiere admin y puede tardar en aplicarse; es privacidad/red, no FPS. [MS-DO] |
+| 31 | `activity-history` | HKCU `PublishUserActivities=0` | SO | Timeline was removed in Windows 11; legacy value. [MS-DEPRECATED] |
+| 32 | `activity-upload` | HKCU `UploadUserActivities=0` | SO | Activity sync was removed; legacy value. [MS-DEPRECATED] |
+| 53 | `telemetry-policy` | HKLM `AllowTelemetry=0` | RC | 0 only on Enterprise/Education/Server; on Home/Pro it means 1. [MS-TELEMETRY] |
+| 54 | `activity-feed-policy` | HKLM `EnableActivityFeed=0` | SO | Timeline removed in Windows 11; legacy policy. [MS-DEPRECATED] |
+| 55 | `activity-publish-policy` | HKLM `PublishUserActivities=0` | SO | Timeline removed in Windows 11; legacy policy. [MS-DEPRECATED] |
+| 56 | `activity-upload-policy` | HKLM `UploadUserActivities=0` | SO | Timeline removed in Windows 11; legacy policy. [MS-DEPRECATED] |
+| 57 | `tailored-policy` | HKLM `DisableTailoredExperiencesWithDiagnosticData=1` | DF | Documented privacy policy. [MS-EXPERIENCE] |
+| 58 | `consumer-features-policy` | HKLM `DisableWindowsConsumerFeatures=1` | DF | Documented policy; it reduces suggestions/consumer experiences, not FPS. [MS-EXPERIENCE] |
+| 59 | `error-reporting-policy` | HKLM `Disabled=1` | DF | Documented Windows Error Reporting policy. [MS-WER] |
+| 60 | `remote-assistance-policy` | HKLM `fAllowToGetHelp=0` | DF | System policy; turns off remote assistance. |
+| 61 | `wifi-sense-policy` | HKLM `AutoConnectAllowedOEM=0` | RC | Policy documented for Windows 10 1507 and later; it controls suggested/contact hotspots, not performance. [MS-WIFI] |
+| 62 | `no-auto-restart` | HKLM `NoAutoRebootWithLoggedOnUsers=1` | RC | Documented, but it needs `AUOptions=4`; the app does not set it. Partial. [MS-RESTART] |
+| 70 | `delivery-optimization` | HKLM `DODownloadMode=0` | RC | Documented policy: HTTP only, no peering. It turns off Delivery Optimization P2P uploads, but Windows Update still downloads over HTTP. It needs administrator rights and may take time to apply; it is privacy/network, not FPS. [MS-DO] |
 
-## Qué tiene evidencia real de rendimiento
+## What has real performance evidence
 
-Nada de esta lista garantiza más FPS. Lo que tiene un mecanismo documentado es:
+Nothing in this list guarantees more FPS. What has a documented mechanism is:
 
-- **MMCSS:** `SystemResponsiveness=10` y `Scheduling Category=High` para apps que usan MMCSS. `Priority=6` y `GPU Priority=8` no aportan en la combinación actual. [MS-MCSS]
-- **Scheduling de CPU:** `Win32PrioritySeparation=38` cambia quanta 18/6; es real, pero no hay evidencia de FPS y Microsoft no recomienda ajustarlo a ciegas. [MS-QUANTUM]
-- **Game Mode:** prioridad de recursos documentada; depende de la carga de fondo. [MS-GAMEMODE]
-- **Game DVR/captura:** desactivar la captura ayuda solo si estaba activa. [MS-GAMEDVR-QA]
-- **Windowed optimizations:** función real, condicionada a DX10/11 en ventana y a la app. El registro no está documentado; VRR solo aplica con una pantalla compatible.
-- **Power Throttling off:** política real de energía, global y con coste térmico/energético; sin evidencia de FPS. [MS-POWER-QA]
-- **Network throttling (MMCSS/NDIS):** `NetworkThrottlingIndex=0xFFFFFFFF` elimina el límite de paquetes/ms para tráfico no multimedia mientras una tarea MMCSS está activa. No reduce el ping por sí solo y depende de que el juego use MMCSS. La página de MMCSS no documenta el nombre del valor, por eso es RC y no DF. [MS-MMCSS]
-- **NTFS last-access:** `NtfsDisableLastAccessUpdate=1` reduce escrituras de metadatos de último acceso. Microsoft ya lo gestiona desde Windows 10 1803; el efecto es de I/O, no de FPS, y puede afectar backups. [MS-FSUTIL]
-- **UWP background apps:** `LetAppsRunInBackground=0` deja que el usuario decida qué apps UWP/Store pueden ejecutarse en segundo plano. No afecta a apps Win32. El valor 2 (Force Deny) se retiró porque rompía sincronización y notificaciones. [MS-APPPRIVACY]
+- **MMCSS:** `SystemResponsiveness=10` and `Scheduling Category=High` for apps that use MMCSS. `Priority=6` and `GPU Priority=8` add nothing in the current combination. [MS-MCSS]
+- **CPU scheduling:** `Win32PrioritySeparation=38` changes quanta 18/6; it is real, but there is no FPS evidence and Microsoft does not recommend changing it blindly. [MS-QUANTUM]
+- **Game Mode:** documented resource priority; it depends on background load. [MS-GAMEMODE]
+- **Game DVR/capture:** turning capture off helps only if it was on. [MS-GAMEDVR-QA]
+- **Windowed optimizations:** a real feature, tied to DX10/11 in a window and to the app. The registry entry is not documented; VRR only applies with a supported display.
+- **Power Throttling off:** a real power policy, global and with a heat/power cost; no FPS evidence. [MS-POWER-QA]
+- **Network throttling (MMCSS/NDIS):** `NetworkThrottlingIndex=0xFFFFFFFF` removes the packets/ms limit for non-multimedia traffic while an MMCSS task is active. It does not lower ping on its own and it depends on the game using MMCSS. The MMCSS page does not document the value name, which is why it is RC and not DF. [MS-MMCSS]
+- **NTFS last access:** `NtfsDisableLastAccessUpdate=1` reduces last-access metadata writes. Microsoft already manages it since Windows 10 1803; the effect is I/O, not FPS, and it may affect backups. [MS-FSUTIL]
+- **UWP background apps:** `LetAppsRunInBackground=0` lets the user decide which UWP/Store apps may run in the background. It does not affect Win32 apps. The value 2 (Force Deny) was removed because it broke sync and notifications. [MS-APPPRIVACY]
 
-## Qué es privacidad, no rendimiento
+## What is privacy, not performance
 
-`advertising-id`, `start-recommendations`, `tailored-experiences`, `search-cloud-msa`, `search-cloud-aad`, `search-history`, `search-highlights`, `app-launch-tracking`, `language-access`, `input-collection`, `contacts-harvest`, `tailored-policy`, `consumer-features-policy`, `error-reporting-policy`, `remote-assistance-policy` y `delivery-optimization` reducen recolección, experiencias o subidas de red. Son ajustes legítimos de privacidad, pero no deben presentarse como “más FPS”.
+`advertising-id`, `start-recommendations`, `tailored-experiences`, `search-cloud-msa`, `search-cloud-aad`, `search-history`, `search-highlights`, `app-launch-tracking`, `language-access`, `input-collection`, `contacts-harvest`, `tailored-policy`, `consumer-features-policy`, `error-reporting-policy`, `remote-assistance-policy` and `delivery-optimization` reduce collection, experiences or network uploads. They are legitimate privacy settings, but they must not be presented as "more FPS".
 
-## Qué es cosmético o UX
+## What is cosmetic or UX
 
-`visual-effects`, `transparency`, `lock-screen-suggestions`, `welcome-experience`, `sync-provider-notifications`, `game-bar-tips`, `widgets`, `startup-delay`, `menu-delay`, `account-notifications`, `startup-app-notifications`, `taskbar-animations` y `aero-shake` cambian la experiencia visual o de arranque. Son preferencias válidas, no optimizaciones de juego.
+`visual-effects`, `transparency`, `lock-screen-suggestions`, `welcome-experience`, `sync-provider-notifications`, `game-bar-tips`, `widgets`, `startup-delay`, `menu-delay`, `account-notifications`, `startup-app-notifications`, `taskbar-animations` and `aero-shake` change the visual or startup experience. They are valid preferences, not game optimizations.
 
-## Candidatos a limpiar del pase por defecto
+## Candidates to clean from the default pass
 
-Estos 11 valores ya no forman parte del pase por defecto desde 1.27.0 y no deberían volver a venderse como optimización en Windows 11:
+These 11 values are no longer part of the default pass since 1.27.0 and should not be sold again as an optimization on Windows 11:
 
-1. `telemetry` (HKCU; duplicado)
-2. `error-reporting` (HKCU; duplicado)
-3. `remote-assistance` (HKCU; duplicado)
-4. `games-priority` (ignorado con High)
-5. `games-gpu-priority` (no usado)
-6. `activity-history` (Timeline retirado)
-7. `activity-upload` (Timeline retirado)
-8. `preinstalled-ever` (legado)
-9. `activity-feed-policy` (legado)
-10. `activity-publish-policy` (legado)
-11. `activity-upload-policy` (legado)
+1. `telemetry` (HKCU; duplicate)
+2. `error-reporting` (HKCU; duplicate)
+3. `remote-assistance` (HKCU; duplicate)
+4. `games-priority` (ignored with High)
+5. `games-gpu-priority` (not used)
+6. `activity-history` (Timeline removed)
+7. `activity-upload` (Timeline removed)
+8. `preinstalled-ever` (legacy)
+9. `activity-feed-policy` (legacy)
+10. `activity-publish-policy` (legacy)
+11. `activity-upload-policy` (legacy)
 
-En 1.28.0 se retiró también `power-throttling`: la ruta usada por la app no era la documentada. En 1.30.0 se corrigió la clave y se añadió como control **Experimental** opt-in de Advanced, con backup y restore. No vuelve al pase ni se presenta como mejora de FPS; su clasificación histórica pasa de SO a RC.
+In 1.28.0 `power-throttling` was also removed: the path the app used was not the documented one. In 1.30.0 the key was fixed and it was added as an opt-in **Experimental** control in Advanced, with backup and restore. It does not return to the pass and is not presented as an FPS gain; its historical classification goes from SO to RC.
 
-En 1.29.0 se retiraron los seis SD restantes: `feedback-requests`, `feature-management`, `settings-suggestions`, `welcome-tips`, `windows-tips` y `settings-tips`. Siguen clasificados como SD en este histórico, pero ya no se aplican.
+In 1.29.0 the six remaining SD values were removed: `feedback-requests`, `feature-management`, `settings-suggestions`, `welcome-tips`, `windows-tips` and `settings-tips`. They stay classified as SD in this history, but they are no longer applied.
 
-Además:
+Also:
 
-- **Mover a Advanced/experimental:** `win32-priority`. No es basura, pero no tiene evidencia suficiente para el pase principal. `power-throttling` ya está en Advanced como opt-in experimental; no debe volver al pase de un clic.
-- **Reetiquetar:** todos los valores de privacidad como “Privacy”, no como “Performance”. Los de interfaz como “UI preferences”. Esto ya está implementado en la vista Audit de 1.26.0; no cambia el pase.
-- **Corregir `telemetry-policy`:** usar 0 solo en Enterprise/Education; en Home/Pro usar 1 y explicar que Windows no permite apagarla del todo.
-- **Corregir `no-auto-restart`:** o se configura `AUOptions=4` con backup, o se quita y se confía en Active Hours. La media solución actual no garantiza nada.
-- **Mantener solo lo defendible:** `SystemResponsiveness=10` y `Scheduling Category=High`; quitar `Priority=6` y `GPU Priority=8`. Si se quiere que `Priority` tenga efecto, habría que usar Scheduling Category Medium, pero entonces se pierde la categoría High. La opción más honesta es High sin Priority.
+- **Move to Advanced/experimental:** `win32-priority`. It is not junk, but it does not have enough evidence for the main pass. `power-throttling` is already in Advanced as an opt-in experimental control; it must not return to the one-click pass.
+- **Relabel:** all privacy values as "Privacy", not as "Performance". Interface values as "UI preferences". This is already implemented in the 1.26.0 Audit view; it does not change the pass.
+- **Fix `telemetry-policy`:** use 0 only on Enterprise/Education; on Home/Pro use 1 and explain that Windows does not let it be turned off completely.
+- **Fix `no-auto-restart`:** either set `AUOptions=4` with backup, or remove it and rely on Active Hours. The current half solution guarantees nothing.
+- **Keep only what is defensible:** `SystemResponsiveness=10` and `Scheduling Category=High`; remove `Priority=6` and `GPU Priority=8`. If `Priority` should have an effect, Scheduling Category Medium would be needed, but then the High category is lost. The most honest option is High without Priority.
 
-## Limitaciones de esta auditoría
+## Limits of this audit
 
-- Es documental, no una prueba A/B de FPS. No se midió input latency, frame time ni 1% lows.
-- Algunos valores no tienen documentación individual de Microsoft; se marcan SD, no “funciona”.
-- El comportamiento puede cambiar entre Windows 11 23H2, 24H2, 25H2 y 26H2.
-- No se probaron los 70 valores en una VM limpia; la app ya tiene tests de aplicación/rollback, pero no de efecto real.
-- La auditoría original de 1.23.0 no modificó el código. La retirada de los 11 valores se implementó en 1.27.0, la de `power-throttling` en 1.28.0, la de los seis SD en 1.29.0 y su vuelta como opt-in experimental con clave corregida en 1.30.0; la tabla de 70 se conserva como historial; los dos valores nuevos se añadieron en 1.31.0, la política de apps UWP en 1.32.0 y las recomendaciones de Inicio, Widgets y VRR en 1.34.0. La detección de Windows 10/11 y la política segura para portátiles llegaron en 1.35.0. En 1.36.0 el pase de Windows puede aplicarse con un juego abierto; limpieza, red/TCP, servicios y recorte de RAM quedan aplazados y el snapshot se captura igualmente. En 1.38.0 se añadieron las dos preferencias de UI y la política de Delivery Optimization, todas dentro del snapshot y del rollback.
+- It is documentary, not an A/B FPS test. Input latency, frame time and 1% lows were not measured.
+- Some values have no individual Microsoft documentation; they are marked SD, not "it works".
+- The behaviour may change between Windows 11 23H2, 24H2, 25H2 and 26H2.
+- The 70 values were not tested on a clean VM; the app already has apply/rollback tests, but none of real effect.
+- The original 1.23.0 audit did not change the code. Removing the 11 values was implemented in 1.27.0, `power-throttling` in 1.28.0, the six SD values in 1.29.0 and their return as an opt-in experimental control with the fixed key in 1.30.0; the table of 70 is kept as history; the two new values were added in 1.31.0, the UWP app policy in 1.32.0 and the Start, Widgets and VRR recommendations in 1.34.0. Windows 10/11 detection and the safe laptop policy arrived in 1.35.0. In 1.36.0 the Windows pass can be applied with a game open; cleanup, network/TCP, services and RAM trimming are postponed and the snapshot is captured anyway. In 1.38.0 the two UI preferences and the Delivery Optimization policy were added, all inside the snapshot and the rollback.
 
-## Adiciones 1.38.0 (9 valores)
+## 1.38.0 additions (9 values)
 
-| ID | Valor | Veredicto | Propósito | Lectura |
+| ID | Value | Verdict | Purpose | Reading |
 | --- | --- | --- | --- | --- |
 | `recent-docs` | `Start_TrackDocs=0` | DF | Privacy | Documented Start/File Explorer recent-item preference; affects recommendations and Jump Lists, not performance. |
 | `ink-collection` | `RestrictImplicitInkCollection=1` | DF | Privacy | Disables implicit ink collection for inking/typing personalization. |
@@ -251,28 +251,26 @@ Además:
 
 All nine are captured in the Windows rollback snapshot before they are applied. The five privacy values reduce collection or promoted content; the four UI values only change shell preferences. None is presented as an FPS or latency gain. Windows 10 receives 61 of the 70 active values because nine are Windows 11-only.
 
-## Referencias
+## References
 
 - [MS-MCSS] [Multimedia Class Scheduler Service](https://learn.microsoft.com/en-us/windows/win32/procthread/multimedia-class-scheduler-service) — `SystemResponsiveness`, `Priority`, `Scheduling Category`, `GPU Priority`.
-- [MS-FSUTIL] [fsutil behavior](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/fsutil-behavior) — `disablelastaccess` y la clave `NtfsDisableLastAccessUpdate`.
-- [MS-APPPRIVACY] [Privacy Policy CSP — LetAppsRunInBackground](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-privacy) — valores 0/1/2 y ámbito UWP.
-- [MS-POWERCFG] [powercfg command-line options](https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/powercfg-command-line-options) — `-duplicatescheme`, `/setactive` y `/delete`.
-- [MS-QUANTUM] [Win32PrioritySeparation](https://learn.microsoft.com/en-us/previous-versions/cc976120(v=technet.10)) — valor 0x26 y quanta 18/6.
-- [MS-TELEMETRY] [System Policy CSP — AllowTelemetry](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-system) — 0 solo Enterprise/Education/Server.
-- [MS-RESTART] [Manage device restarts after updates](https://learn.microsoft.com/en-us/windows/deployment/update/waas-restart?tabs=registry) — `AUOptions=4` y `NoAutoRebootWithLoggedOnUsers`.
-- [MS-DEPRECATED] [Deprecated features in the Windows client](https://learn.microsoft.com/en-us/windows/whats-new/deprecated-features) — Timeline retirado en Windows 11.
-- [MS-GAMEMODE] [Game Mode](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/gamemode/game-mode-portal) — prioridad de recursos y dependencia de actividad de fondo.
-- [MS-EXPERIENCE] [Experience Policy CSP](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-experience) — tailored experiences y consumer features.
-- [MS-WER] [ErrorReporting Policy CSP](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-errorreporting) — `Disabled` en HKLM.
-- [MS-WIFI] [Wifi Policy CSP](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-wifi) — `AutoConnectAllowedOEM`, aplicable a Windows 10 1507 y posteriores.
-- [MS-DO] [Delivery Optimization reference](https://learn.microsoft.com/en-us/windows/deployment/do/waas-delivery-optimization-reference) — `DODownloadMode=0` desactiva el peering y mantiene la descarga HTTP.
-- [MS-QOS] [Quality of Service](https://learn.microsoft.com/en-us/windows/win32/procthread/quality-of-service) — power throttling y QoS.
-- [MS-POWER-QA] [Microsoft Q&A: Efficiency Mode](https://learn.microsoft.com/en-us/answers/questions/2224687/how-do-i-permanently-disable-efficiency-mode-that) — `PowerThrottlingOff` descrito como no oficial.
-- [MS-GAMEDVR-QA] [Microsoft Q&A: Game DVR registry](https://learn.microsoft.com/en-us/answers/questions/3218609/windows-10-xbox-game-dvr-background-recording-pick) — `GameDVR_Enabled` y `AppCaptureEnabled`.
-- [MS-WIN11SETTINGS] [Reference for Windows 11 settings](https://learn.microsoft.com/en-us/windows/apps/develop/settings/settings-windows-11) — `Start_IrisRecommendations`, `TaskbarDa`, Game Bar y Game Mode.
-- [MS-VRR] [OS Variable Refresh Rate](https://devblogs.microsoft.com/directx/os-variable-refresh-rate/) — variable refresh rate en Windows.
-- [MS-PRIVACY] [Windows Privacy Compliance Guide](https://learn.microsoft.com/en-us/windows/privacy/windows-privacy-compliance-guide) — controles de privacidad y datos de diagnóstico.
-- [MS-SPEECH] [Speech, voice activation, inking, typing and privacy](https://support.microsoft.com/en-US/Windows/privacy/speech-voice-activation-inking-typing-and-privacy) — online speech recognition e inking/typing personalization.
-- [MS-EXPERIENCE] [Experience Policy CSP](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-experience) — `DisableWindowsSpotlightFeatures` y `DisableCloudOptimizedContent`.
-
-NO RESTRICTIONS
+- [MS-FSUTIL] [fsutil behavior](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/fsutil-behavior) — `disablelastaccess` and the `NtfsDisableLastAccessUpdate` key.
+- [MS-APPPRIVACY] [Privacy Policy CSP — LetAppsRunInBackground](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-privacy) — values 0/1/2 and UWP scope.
+- [MS-POWERCFG] [powercfg command-line options](https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/powercfg-command-line-options) — `-duplicatescheme`, `/setactive` and `/delete`.
+- [MS-QUANTUM] [Win32PrioritySeparation](https://learn.microsoft.com/en-us/previous-versions/cc976120(v=technet.10)) — the 0x26 value and quanta 18/6.
+- [MS-TELEMETRY] [System Policy CSP — AllowTelemetry](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-system) — 0 only on Enterprise/Education/Server.
+- [MS-RESTART] [Manage device restarts after updates](https://learn.microsoft.com/en-us/windows/deployment/update/waas-restart?tabs=registry) — `AUOptions=4` and `NoAutoRebootWithLoggedOnUsers`.
+- [MS-DEPRECATED] [Deprecated features in the Windows client](https://learn.microsoft.com/en-us/windows/whats-new/deprecated-features) — Timeline removed in Windows 11.
+- [MS-GAMEMODE] [Game Mode](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/gamemode/game-mode-portal) — resource priority and dependence on background activity.
+- [MS-EXPERIENCE] [Experience Policy CSP](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-experience) — tailored experiences and consumer features.
+- [MS-WER] [ErrorReporting Policy CSP](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-errorreporting) — `Disabled` in HKLM.
+- [MS-WIFI] [Wifi Policy CSP](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-wifi) — `AutoConnectAllowedOEM`, valid for Windows 10 1507 and later.
+- [MS-DO] [Delivery Optimization reference](https://learn.microsoft.com/en-us/windows/deployment/do/waas-delivery-optimization-reference) — `DODownloadMode=0` turns off peering and keeps the HTTP download.
+- [MS-QOS] [Quality of Service](https://learn.microsoft.com/en-us/windows/win32/procthread/quality-of-service) — power throttling and QoS.
+- [MS-POWER-QA] [Microsoft Q&A: Efficiency Mode](https://learn.microsoft.com/en-us/answers/questions/2224687/how-do-i-permanently-disable-efficiency-mode-that) — `PowerThrottlingOff` described as unofficial.
+- [MS-GAMEDVR-QA] [Microsoft Q&A: Game DVR registry](https://learn.microsoft.com/en-us/answers/questions/3218609/windows-10-xbox-game-dvr-background-recording-pick) — `GameDVR_Enabled` and `AppCaptureEnabled`.
+- [MS-WIN11SETTINGS] [Reference for Windows 11 settings](https://learn.microsoft.com/en-us/windows/apps/develop/settings/settings-windows-11) — `Start_IrisRecommendations`, `TaskbarDa`, Game Bar and Game Mode.
+- [MS-VRR] [OS Variable Refresh Rate](https://devblogs.microsoft.com/directx/os-variable-refresh-rate/) — variable refresh rate on Windows.
+- [MS-PRIVACY] [Windows Privacy Compliance Guide](https://learn.microsoft.com/en-us/windows/privacy/windows-privacy-compliance-guide) — privacy controls and diagnostic data.
+- [MS-SPEECH] [Speech, voice activation, inking, typing and privacy](https://support.microsoft.com/en-US/Windows/privacy/speech-voice-activation-inking-typing-and-privacy) — online speech recognition and inking/typing personalization.
+- [MS-EXPERIENCE] [Experience Policy CSP](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-experience) — `DisableWindowsSpotlightFeatures` and `DisableCloudOptimizedContent`.
