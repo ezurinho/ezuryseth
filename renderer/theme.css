@@ -23,7 +23,6 @@
   --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-body: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
   --shadow-card: 0 18px 45px -28px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.035);
-  --shadow-glow: 0 24px 70px -32px rgba(34, 211, 238, 0.45);
 }
 
 html {
@@ -828,11 +827,8 @@ body {
   overflow: hidden;
   padding: 30px;
   border-radius: 22px;
-  background:
-    radial-gradient(110% 160% at 0% 0%, rgba(34, 211, 238, 0.10), transparent 55%),
-    radial-gradient(100% 160% at 100% 100%, rgba(139, 92, 246, 0.12), transparent 55%),
-    linear-gradient(150deg, rgba(15, 23, 42, 0.82), rgba(6, 10, 18, 0.9));
-  box-shadow: var(--shadow-glow), var(--shadow-card);
+  background: #0b111c;
+  box-shadow: var(--shadow-card);
 }
 
 .quick-card::after {

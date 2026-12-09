@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.38.12 - 2026-12-09
 
+- Finish the glow removal: the body, stat cards, action bar and quick card now use flat colors.
+- Add a style test that fails if the `--shadow-glow` token or those gradients come back.
 - The English gate reads `docs/`, the workflows and the tool headers; a Spanish
   sentence in one of them fails the check instead of shipping next to English
   release notes. The tweak audit, the workflow comments and the tool docstrings
