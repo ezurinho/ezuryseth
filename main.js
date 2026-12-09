@@ -158,7 +158,7 @@ let adminPromise = null;
 let deviceProfilePromise = null;
 
 const SMOKE_TWEAK = REGISTRY_TWEAKS.find((tweak) => tweak.id === 'transparency');
-const SMOKE_TWEAK_RESTORE_MS = 60000;
+const SMOKE_TWEAK_RESTORE_MS = 20000;
 
 function parseRegistryDword(stdout, name) {
   const pattern = new RegExp(`^\\s*${name}\\s+REG_DWORD\\s+(0x[0-9a-f]+|\\d+)$`, 'mi');

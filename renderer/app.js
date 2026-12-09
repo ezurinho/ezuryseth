@@ -4183,15 +4183,18 @@ function start() {
   if (api.getSmokeTweak) {
     void api
       .getSmokeTweak()
-      .then((tweak) => {
-        if (!tweak || !tweak.active) return;
+      .then((result) => {
+        const tweak = unwrap(result);
         const banner = $('#smokeTweak');
         const text = $('#smokeTweakText');
-        if (!banner || !text) return;
-        text.textContent = `${tweak.label}: off. ${tweak.name} = ${tweak.value}. Restores after ${tweak.restoreSeconds} seconds.`;
-        banner.hidden = false;
+        if (tweak && tweak.active && banner && text) {
+          text.textContent = `${tweak.label}: off. ${tweak.name} = ${tweak.value}. Restores after ${tweak.restoreSeconds} seconds.`;
+          banner.hidden = false;
+        }
       })
-      .catch(() => {});
+      .catch(() => {
+        // The banner is only for the Windows smoke run.
+      });
   }
 
   markBoot('rendererReady');

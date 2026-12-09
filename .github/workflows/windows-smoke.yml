@@ -60,12 +60,8 @@ jobs:
           }
           if ($applied -ne 0) { throw "EnableTransparency was $applied while the smoke window was open; expected 0" }
           Write-Output "applied: EnableTransparency=$applied"
-      - name: Wait for the app to restore the value
-        shell: pwsh
-        run: |
-          Start-Sleep -Seconds 70
+          Start-Sleep -Seconds 25
           $before = Get-Content "smoke/transparency-before.json" -Raw | ConvertFrom-Json
-          $regPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
           $after = (Get-ItemProperty -Path $regPath -Name EnableTransparency -ErrorAction SilentlyContinue).EnableTransparency
           if ($before.had) {
             if ($after -ne $before.value) { throw "restore wrote $after; expected $($before.value)" }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.38.21 - 2026-12-09
+
+- The smoke banner now reads the IPC envelope, so the captured window shows
+  the transparency value. The app restores the first value after 20 seconds.
+
 ## 1.38.20 - 2026-12-09
 
 - The packaged app accepts `--smoke-tweak` for its Windows smoke: it turns
