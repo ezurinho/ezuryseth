@@ -2,12 +2,16 @@ name: Windows window smoke
 
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Windows .exe release"]
+    types: [completed]
 
 permissions:
   contents: read
 
 jobs:
   smoke:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -24,6 +28,13 @@ jobs:
           $portable = Get-ChildItem "smoke/Ezuryseth-Portable-*.exe" | Select-Object -First 1
           if (-not $portable) { throw "the portable exe was not downloaded" }
           Write-Output "portable: $($portable.FullName) $($portable.Length) bytes"
+      - name: Run the packaged smoke test
+        shell: pwsh
+        run: |
+          $portable = (Get-ChildItem "smoke/Ezuryseth-Portable-*.exe" | Select-Object -First 1).FullName
+          $test = Start-Process -FilePath $portable -ArgumentList "--smoke-test" -Wait -PassThru
+          if ($test.ExitCode -ne 0) { throw "Ezuryseth --smoke-test failed with exit $($test.ExitCode)" }
+          Write-Output "packaged smoke test: pass"
       - name: Start the portable build and capture its window
         shell: pwsh
         run: |
