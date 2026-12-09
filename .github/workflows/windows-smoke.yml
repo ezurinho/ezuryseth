@@ -10,6 +10,62 @@ permissions:
   contents: read
 
 jobs:
+  release-only:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download and verify the published portable exe
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP "ezuryseth-release-only"
+          Remove-Item $root -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force $root | Out-Null
+          gh release download --repo $env:GITHUB_REPOSITORY --pattern "Ezuryseth-Portable-*.exe" --pattern "SHA256SUMS.txt" --dir $root
+          $portable = Get-ChildItem "$root/Ezuryseth-Portable-*.exe" | Select-Object -First 1
+          if (-not $portable) { throw "the published portable exe was not downloaded" }
+          $line = Get-Content "$root/SHA256SUMS.txt" | Where-Object { $_ -match "  $([regex]::Escape($portable.Name))\r?$" } | Select-Object -First 1
+          if (-not $line) { throw "SHA256SUMS.txt does not cover $($portable.Name)" }
+          $expected = ($line -split '\s+')[0].ToLower()
+          $actual = (Get-FileHash $portable.FullName -Algorithm SHA256).Hash.ToLower()
+          if ($actual -ne $expected) { throw "$($portable.Name) does not match SHA256SUMS.txt" }
+          $extra = Get-ChildItem $root -File | Where-Object { $_.Name -notin @($portable.Name, "SHA256SUMS.txt") }
+          if ($extra) { throw "the release-only folder has extra files: $($extra.Name -join ', ')" }
+          Write-Output "verified: $($portable.Name) $($portable.Length) bytes"
+      - name: Run from a fresh profile with no source tree
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP "ezuryseth-release-only"
+          $portable = (Get-ChildItem "$root/Ezuryseth-Portable-*.exe" | Select-Object -First 1).FullName
+          $version = [regex]::Match((Split-Path $portable -Leaf), '(\d+\.\d+\.\d+)').Groups[1].Value
+          $profile = Join-Path $env:RUNNER_TEMP "ezuryseth-empty-profile"
+          Remove-Item $profile -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force (Join-Path $profile "AppData/Local"), (Join-Path $profile "AppData/Roaming"), (Join-Path $profile "home") | Out-Null
+          $env:LOCALAPPDATA = Join-Path $profile "AppData/Local"
+          $env:APPDATA = Join-Path $profile "AppData/Roaming"
+          $env:HOME = Join-Path $profile "home"
+          foreach ($argument in @("--version", "--help")) {
+            $out = Join-Path $root ("run" + $argument.Replace("--", "") + ".out.txt")
+            $err = Join-Path $root ("run" + $argument.Replace("--", "") + ".err.txt")
+            $p = Start-Process -FilePath $portable -ArgumentList $argument -WorkingDirectory $root -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+            if ($p.ExitCode -ne 0) {
+              Get-Content $out, $err -ErrorAction SilentlyContinue
+              throw "$argument failed with exit $($p.ExitCode)"
+            }
+          }
+          $smokeOut = Join-Path $root "smoke.out.txt"
+          $smokeErr = Join-Path $root "smoke.err.txt"
+          $p = Start-Process -FilePath $portable -ArgumentList "--smoke-test" -WorkingDirectory $root -Wait -PassThru -RedirectStandardOutput $smokeOut -RedirectStandardError $smokeErr
+          if ($p.ExitCode -ne 0) {
+            Get-Content $smokeOut, $smokeErr -ErrorAction SilentlyContinue
+            throw "--smoke-test failed with exit $($p.ExitCode)"
+          }
+          $versionOut = Get-Content (Join-Path $root "runversion.out.txt") -Raw
+          if ($versionOut -notmatch [regex]::Escape($version)) { throw "--version printed '$versionOut', not $version" }
+          $configs = Get-ChildItem $root -File | Where-Object { $_.Name -notin @((Split-Path $portable -Leaf), "SHA256SUMS.txt", "runversion.out.txt", "runversion.err.txt", "runhelp.out.txt", "runhelp.err.txt", "smoke.out.txt", "smoke.err.txt") }
+          if ($configs) { throw "the release-only run wrote files beside the exe: $($configs.Name -join ', ')" }
+          Write-Output "release-only run: pass ($version, fresh profile, no source tree)"
   smoke:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: windows-latest
