@@ -29,6 +29,9 @@ jobs:
       - name: Audit the runtime dependencies
         run: npm audit --omit=dev --audit-level=high
 
+      - name: Check the README names the real CLI
+        run: node tools/check-readme.js
+
       - name: Lint
         run: npm run lint
 

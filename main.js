@@ -91,6 +91,25 @@ const LEGACY_USER_DATA_ITEMS = [
 app.setName(APP_NAME);
 Menu.setApplicationMenu(null);
 
+if (process.argv.includes('--help') || process.argv.includes('-h')) {
+  console.log(`Ezuryseth ${app.getVersion()}`);
+  console.log('Usage: Ezuryseth [options]');
+  console.log('');
+  console.log('Options:');
+  console.log('  -h, --help          show this help and exit');
+  console.log('  --version           show the version and exit');
+  console.log('  --smoke-test        open the window, check it loads and exit');
+  console.log('  --smoke-tweak       apply and restore the transparency check');
+  console.log('  --minimized         start hidden for an automated check');
+  console.log('  --test-offscreen    show an off-screen window for an automated check');
+  process.exit(0);
+}
+
+if (process.argv.includes('--version')) {
+  console.log(`Ezuryseth ${app.getVersion()}`);
+  process.exit(0);
+}
+
 const isSmokeTest = process.argv.includes('--smoke-test');
 const isSmokeTweak = process.argv.includes('--smoke-tweak');
 const isMinimizedTest = process.argv.includes('--minimized');

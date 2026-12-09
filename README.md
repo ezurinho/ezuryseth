@@ -13,6 +13,10 @@ npm start
 
 The app opens as a desktop window. `npm test` runs the unit and integration suite; `npm run check` adds the English gate and ESLint. `npm run pack` builds an unpacked Windows app in `dist\win-unpacked` and publishes it locally; `npm run test:e2e` runs the packaged smoke test.
 
+## Command line
+
+The app answers `--help` and `--version` without opening the window. The automated checks use `--smoke-test`, `--smoke-tweak`, `--minimized` and `--test-offscreen`.
+
 ## What it does
 
 - Runs one confirmed optimization pass: documented Windows privacy and responsiveness values, temporary and browser cache cleanup, a memory-pressure check and network maintenance. It saves the registry values and active power plan before the first change and offers a restore path in Advanced.
