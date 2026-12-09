@@ -284,7 +284,7 @@ body {
 }
 
 .score-gauge {
-  background: conic-gradient(var(--score-accent) var(--score-angle, 0deg), rgba(214, 193, 205, 0.13) 0);
+  background: var(--score-accent);
 }
 
 .score-gauge::before {

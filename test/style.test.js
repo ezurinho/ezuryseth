@@ -24,6 +24,16 @@ test('the decorative glows stay removed from every loaded sheet', () => {
   }
 });
 
+test('no loaded sheet paints a colour gradient', () => {
+  for (const name of sheets) {
+    for (const [index, line] of readSheet(name).split('\n').entries()) {
+      if (!/gradient\(/.test(line)) continue;
+      // A mask uses a gradient as geometry, not as paint.
+      assert.match(line, /mask:/, `${name}:${index + 1}: colour gradient: ${line.trim()}`);
+    }
+  }
+});
+
 test('the body, stat cards and action bar use flat backgrounds', () => {
   const styles = readSheet('styles.css');
   assert.doesNotMatch(rule(styles, 'body'), /gradient\(/);

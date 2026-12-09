@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.38.13 - 2026-12-09
+
+- Flatten every colour gradient in the loaded sheets: the last gradients on panels, buttons and bars are flat colours now.
+- The style test reads all three sheets and fails on any colour gradient; it allows a mask, which uses a gradient as geometry.
+- The simple action ring is a plain border instead of a spinning gradient.
+
 ## 1.38.12 - 2026-12-09
 
 - Finish the glow removal: the body, stat cards, action bar and quick card now use flat colors.
