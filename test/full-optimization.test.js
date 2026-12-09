@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { runFullOptimization } = require('../src/full-optimization');
+const { latencySummary, runFullOptimization } = require('../src/full-optimization');
 
 const GB = 1024 ** 3;
 const MB = 1024 ** 2;
@@ -72,6 +72,13 @@ function makeRunner(events) {
     return { ok: true, stdout: '', stderr: '' };
   };
 }
+
+test('the network sample keeps whole milliseconds and percent', () => {
+  const detail = latencySummary({
+    targets: [{ id: 'internet', received: 3, avg: 14.5, jitter: 2.4, lossPercent: 0.5 }],
+  });
+  assert.match(detail, /^internet 15 ms · jitter 2 ms · loss 1%\./);
+});
 
 const guid = '11111111-2222-3333-8444-555555555555';
 

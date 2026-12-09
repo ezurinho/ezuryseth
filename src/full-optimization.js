@@ -17,10 +17,6 @@ function finite(value) {
   return value !== null && value !== undefined && Number.isFinite(Number(value));
 }
 
-function roundOne(value) {
-  return finite(value) ? Math.round(Number(value) * 10) / 10 : null;
-}
-
 function latencySummary(latency) {
   const internet = Array.isArray(latency?.targets)
     ? latency.targets.find((target) => target.id === 'internet')
@@ -31,9 +27,9 @@ function latencySummary(latency) {
   }
 
   const parts = [];
-  if (finite(internet.avg)) parts.push(`internet ${roundOne(internet.avg)} ms`);
-  if (finite(internet.jitter)) parts.push(`jitter ${roundOne(internet.jitter)} ms`);
-  if (finite(internet.lossPercent)) parts.push(`loss ${roundOne(internet.lossPercent)}%`);
+  if (finite(internet.avg)) parts.push(`internet ${Math.round(Number(internet.avg))} ms`);
+  if (finite(internet.jitter)) parts.push(`jitter ${Math.round(Number(internet.jitter))} ms`);
+  if (finite(internet.lossPercent)) parts.push(`loss ${Math.round(Number(internet.lossPercent))}%`);
   return `${parts.join(' · ') || 'ICMP replies received'}. A sample is not proof of a ping or FPS gain.`;
 }
 
