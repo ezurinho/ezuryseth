@@ -66,9 +66,9 @@ function parseWindowsGpuInfo(driverOutput, memoryOutput, display = null) {
   const models = parseRegistryValues(driverOutput, 'DriverDesc');
   const memories = parseRegistryValues(memoryOutput, 'HardwareInformation.qwMemorySize');
   const allModels = [];
-  // La memoria y el nombre tienen que salir del mismo adaptador. Tomar el
-  // modelo del primero y el maximo de todos describia una GPU que no existe
-  // (una iGPU listada primero con los 8 GB de la tarjeta dedicada).
+  // The memory and the name must come from the same adapter. Taking the model
+  // from the first and the maximum from all described a GPU that does not
+  // exist (an iGPU listed first with the dedicated card's 8 GB).
   let primary = null;
 
   for (const [key, rawModel] of models) {

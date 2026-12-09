@@ -10,7 +10,7 @@ const {
   readPcieLink,
 } = require('../src/pcie-link');
 
-test('parsea la generación y el ancho del enlace PCIe de nvidia-smi', () => {
+test('parses nvidia-smi PCIe link generation and width', () => {
   assert.deepEqual(parsePcieLink('\uFEFF3, 3, 8, 8\r\n'), {
     gen: 3,
     genMax: 3,
@@ -43,10 +43,10 @@ test('parsea la generación y el ancho del enlace PCIe de nvidia-smi', () => {
   assert.equal(parsePcieLink(''), null);
 });
 
-test('clasifica el enlace sin prometer FPS', () => {
+test('rank link without promising FPS', () => {
   const gen3 = pcieLinkItem({ gen: 3, genMax: 3, width: 8, widthMax: 8 });
   assert.equal(gen3.value, 'Gen3 x8');
-  assert.equal(gen3.state, 'info', 'un límite de plataforma no se marca como advertencia');
+  assert.equal(gen3.state, 'info', 'a platform limit is not marked as a warning');
   assert.match(gen3.detail, /cannot raise it/);
   assert.match(gen3.detail, /half the bandwidth/);
 
@@ -63,7 +63,7 @@ test('clasifica el enlace sin prometer FPS', () => {
   assert.doesNotMatch(gen3x16.detail, /half the bandwidth/, 'x16 en Gen3 no pierde la mitad');
 
   const broken = pcieLinkItem({ gen: 1, genMax: 1, width: 1, widthMax: 1 });
-  assert.equal(broken.state, 'warn', 'un enlace Gen1 x1 sí es un problema');
+  assert.equal(broken.state, 'warn', 'a Gen1 x1 link is a problem');
   assert.match(broken.detail, /far below/);
 
   const withDriver = pcieLinkItem({
@@ -80,8 +80,7 @@ test('clasifica el enlace sin prometer FPS', () => {
   assert.equal(missing.state, 'info');
 });
 
-test(
-  'lee el enlace con nvidia-smi y devuelve null si el driver no responde',
+test('reads the link with nvidia-smi and returns null if the driver does not respond',
   { skip: process.platform !== 'win32' },
   async () => {
     const calls = [];

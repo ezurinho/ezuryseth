@@ -28,7 +28,7 @@ const fastData = {
   powerPlan: 'Balanced',
 };
 
-test('parsea las lecturas directas del registro, DirectX, energía y DeviceGuard', () => {
+test('parses direct reads from the registry, DirectX, power and DeviceGuard', () => {
   const gameMode = registryOutput(
     'HKEY_CURRENT_USER\\Software\\Microsoft\\GameBar',
     'AutoGameModeEnabled',
@@ -57,8 +57,7 @@ test('parsea las lecturas directas del registro, DirectX, energía y DeviceGuard
   assert.equal(parseDeviceGuardOutput('Device Guard unavailable'), null);
 });
 
-test(
-  'lee la auditoría rápida con reg, powercfg y cscript inyectado',
+test('reads the fast audit with injected reg, powercfg and cscript',
   { skip: process.platform !== 'win32' },
   async () => {
     const calls = [];
@@ -95,7 +94,7 @@ test(
   }
 );
 
-test('auditSystem usa la ruta rápida y no lanza PowerShell cuando funciona', async () => {
+test('auditSystem uses the fast path and does not launch PowerShell when it works', async () => {
   let fallbackCalled = false;
   const result = await auditSystem({
     fastRunner: async () => fastData,
@@ -113,7 +112,7 @@ test('auditSystem usa la ruta rápida y no lanza PowerShell cuando funciona', as
   assert.equal(result.items.find((item) => item.id === 'memory-integrity').value, 'Off');
 });
 
-test('auditSystem cae al script de PowerShell si la ruta rápida falla', async () => {
+test('auditSystem falls back to PowerShell script if fast path fails', async () => {
   let fallbackCalled = false;
   const result = await auditSystem({
     fastRunner: async () => {
@@ -143,7 +142,7 @@ test('auditSystem cae al script de PowerShell si la ruta rápida falla', async (
   assert.equal(result.items.find((item) => item.id === 'pcie-link').state, 'info');
 });
 
-test('lee un plan de energia con parentesis en el nombre', () => {
+test('reads a power plan with parentheses in the name', () => {
   assert.equal(
     parsePowerPlan(
       'Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Paragon Performance (V4))'

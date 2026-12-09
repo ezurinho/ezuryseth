@@ -67,7 +67,7 @@ function makeHarness({ exists = false, type = 'REG_DWORD', data = null } = {}) {
   };
 }
 
-test('usa la clave documentada y lee el estado sin inventar un valor', async () => {
+test('uses the documented key and read the state without inventing a value', async () => {
   assert.equal(
     POWER_THROTTLING.key,
     'HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling'
@@ -92,7 +92,7 @@ test('usa la clave documentada y lee el estado sin inventar un valor', async () 
   assert.equal(state.backup.available, false);
 });
 
-test('exige administrador, guarda el valor original y restaura el estado previo', async () => {
+test('requires administrator, saves the original value and restores the previous state', async () => {
   const root = sandbox('power-throttling');
   const statePath = path.join(root, 'power-throttling-backup.json');
   const harness = makeHarness({ exists: true, data: '0x0' });
@@ -140,7 +140,7 @@ test('exige administrador, guarda el valor original y restaura el estado previo'
   assert.equal(restored.backup.available, false);
 });
 
-test('restaura una ausencia eliminando el valor y rechaza backups inexistentes', async () => {
+test('restores an absence by deleting the value and rejects non-existent backups', async () => {
   const root = sandbox('power-throttling-missing');
   const statePath = path.join(root, 'power-throttling-backup.json');
   const harness = makeHarness();

@@ -11,7 +11,7 @@ const {
   readGpuLoad,
 } = require('../src/gpu-load');
 
-test('parsea la salida CSV de nvidia-smi y elige el adaptador más cargado', () => {
+test('parses the CSV output of nvidia-smi and choose the most loaded adapter', () => {
   const parsed = parseNvidiaSmi('98, 5120, 8192, 71\n12, 512, 8192, 48\n');
   assert.equal(parsed.source, 'nvidia-smi');
   assert.equal(parsed.utilization, 98);
@@ -21,7 +21,7 @@ test('parsea la salida CSV de nvidia-smi y elige el adaptador más cargado', () 
   assert.equal(parsed.gpuCount, 2);
 });
 
-test('el adaptador mas cargado aporta tambien su memoria y temperatura', () => {
+test('The most loaded adapter also contributes its memory and temperature', () => {
   const parsed = parseNvidiaSmi('12, 512, 8192, 48\n98, 5120, 16384, 71\n');
   assert.equal(parsed.utilization, 98);
   assert.equal(parsed.memoryUsedMiB, 5120);
@@ -29,7 +29,7 @@ test('el adaptador mas cargado aporta tambien su memoria y temperatura', () => {
   assert.equal(parsed.temperatureC, 71);
 });
 
-test('ignora filas de nvidia-smi sin utilización válida', () => {
+test('ignores nvidia-smi rows without valid usage', () => {
   const parsed = parseNvidiaSmi('[Not Supported], [N/A], [N/A], [N/A]\n45, 1024, 8192, [N/A]');
   assert.equal(parsed.utilization, 45);
   assert.equal(parsed.temperatureC, null);
@@ -37,7 +37,7 @@ test('ignora filas de nvidia-smi sin utilización válida', () => {
   assert.equal(parseNvidiaSmi('not a sample'), null);
 });
 
-test('parsea y limita el contador de Windows', () => {
+test('parses and limit the Windows counter', () => {
   assert.deepEqual(parseWindowsGpuLoad('{"utilization":126.4,"engines":3}'), {
     source: 'windows-counters',
     utilization: 100,
@@ -47,7 +47,7 @@ test('parsea y limita el contador de Windows', () => {
   assert.equal(parseWindowsGpuLoad('no json here'), null);
 });
 
-test('usa nvidia-smi y cae a los contadores de Windows si falta', async () => {
+test('uses nvidia-smi and drop to windows counters if missing', async () => {
   const calls = [];
   const sample = await readGpuLoad({
     nvidiaCommands: ['nvidia-smi'],
@@ -65,7 +65,7 @@ test('usa nvidia-smi y cae a los contadores de Windows si falta', async () => {
   assert.ok(sample.sampledAt);
 });
 
-test('devuelve unavailable si no hay lector de GPU', async () => {
+test('returns unavailable if there is no GPU reader', async () => {
   const sample = await readGpuLoad({
     nvidiaCommands: ['nvidia-smi'],
     runner: async () => {
@@ -77,7 +77,7 @@ test('devuelve unavailable si no hay lector de GPU', async () => {
   assert.match(sample.reason, /not available/i);
 });
 
-test('clasifica GPU-bound, CPU-bound y ambos cerca del límite', () => {
+test('classifies GPU-bound, CPU-bound and both near the limit', () => {
   assert.equal(
     classifyBottleneck({ gpuLoad: 98, cpuLoad: 44 }).state,
     'gpu'
@@ -92,11 +92,11 @@ test('clasifica GPU-bound, CPU-bound y ambos cerca del límite', () => {
   );
 });
 
-test('no clasifica sin una muestra de GPU', () => {
+test('does not rank without a GPU sample', () => {
   assert.equal(classifyBottleneck({ gpuLoad: null, cpuLoad: 44 }).state, 'unavailable');
 });
 
-test('muestra headroom o espera cuando la carga es ligera', () => {
+test('shows headroom or standby when load is light', () => {
   assert.equal(
     classifyBottleneck({ gpuLoad: 51, cpuLoad: 40 }).state,
     'headroom'

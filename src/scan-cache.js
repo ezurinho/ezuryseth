@@ -93,9 +93,9 @@ function createScanCache({
 
   async function clear() {
     memory = null;
-    // Un `set` que ya esta en la cadena escribe despues del clear y deja el
-    // fichero resucitado con datos que la memoria ya no tiene. Se espera a la
-    // cadena para que el disco termine en el mismo estado que la memoria.
+    // A `set` already in the chain writes after the clear and leaves the file
+    // resurrected with data the memory no longer has. Wait for the chain so the
+    // disk ends in the same state as the memory.
     await writeChain.catch(() => {});
     try {
       await fs.promises.unlink(filePath);

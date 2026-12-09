@@ -38,7 +38,7 @@ const memoryOutput = [
   '',
 ].join('\r\n');
 
-test('parsea adaptadores físicos y memoria desde el registro de Windows', () => {
+test('parses physical adapters and memory from the Windows registry', () => {
   assert.equal(
     parseRegistryValues(driverOutput, 'DriverDesc').get(ADAPTER_KEY),
     'NVIDIA GeForce RTX 4060 Ti'
@@ -66,9 +66,9 @@ test('parsea adaptadores físicos y memoria desde el registro de Windows', () =>
   assert.equal(info.refreshRate, 165);
 });
 
-test('la memoria reportada pertenece al adaptador que se muestra', () => {
-  // El registro no garantiza el orden: una iGPU listada primero no puede
-  // heredar los 8 GB de la dedicada que aparece despues.
+test('the reported memory belongs to the adapter shown', () => {
+  // Registration does not guarantee order: an iGPU listed first cannot
+  // inherit the 8 GB of the dedicated one that appears later.
   const reversedDrivers = [
     SECOND_ADAPTER_KEY,
     '    DriverDesc    REG_SZ    Intel(R) UHD Graphics 770',
@@ -86,7 +86,7 @@ test('la memoria reportada pertenece al adaptador que se muestra', () => {
   assert.equal(info.gpu.vramGB, 8, 'and the memory is its own');
 });
 
-test('descarta adaptadores virtuales y no inventa hardware si no queda ninguno', () => {
+test('discards virtual adapters and does not invent hardware if none remain', () => {
   const virtualOnly = [
     VIRTUAL_ADAPTER_KEY,
     '    DriverDesc    REG_SZ    Microsoft Basic Display Adapter',
@@ -96,8 +96,7 @@ test('descarta adaptadores virtuales y no inventa hardware si no queda ninguno',
   assert.equal(parseWindowsGpuInfo('', ''), null);
 });
 
-test(
-  'lee DriverDesc y qwMemorySize mediante dos consultas reg',
+test('reads DriverDesc and qwMemorySize with two reg queries',
   { skip: process.platform !== 'win32' },
   async () => {
     const calls = [];

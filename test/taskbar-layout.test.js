@@ -63,7 +63,7 @@ test.after(() => {
   }
 });
 
-test('guarda accesos anclados y el blob Taskband, y los restaura', async () => {
+test('saves pinned shortcuts and the Taskband blob, and restores them', async () => {
   const { root, appData, paths, runner, commands } = fixture('roundtrip');
   const createdAt = new Date('2026-11-29T12:00:00.000Z');
   const backedUp = await backupTaskbarLayout({
@@ -111,7 +111,7 @@ test('guarda accesos anclados y el blob Taskband, y los restaura', async () => {
   );
 });
 
-test('reinicia Explorer solo cuando se pide', async () => {
+test('restarts explorer only when requested', async () => {
   const { root, appData, runner, commands } = fixture('explorer');
   await backupTaskbarLayout({ userDataPath: root, appDataPath: appData, runner });
 
@@ -129,7 +129,7 @@ test('reinicia Explorer solo cuando se pide', async () => {
   assert.match(powershell.join(' '), /Start-Process explorer\.exe/);
 });
 
-test('no restaura si falta el respaldo y conserva el anterior si falla uno nuevo', async () => {
+test('does not restore if the backup is missing and keeps the previous one if a new one fails', async () => {
   const { root, appData, paths, runner } = fixture('failure');
   await assert.rejects(
     () =>
@@ -155,7 +155,7 @@ test('no restaura si falta el respaldo y conserva el anterior si falla uno nuevo
   assert.ok(fs.existsSync(path.join(paths.backupDir, REGISTRY_FILE_NAME)));
 });
 
-test('marca como corrupto un manifiesto ilegible', async () => {
+test('marks an unreadable manifest as corrupt', async () => {
   const { root, appData, paths } = fixture('corrupt');
   fs.mkdirSync(paths.backupDir, { recursive: true });
   fs.writeFileSync(path.join(paths.backupDir, MANIFEST_FILE_NAME), '{not json');
@@ -166,7 +166,7 @@ test('marca como corrupto un manifiesto ilegible', async () => {
   assert.equal(state.undoAvailable, false);
 });
 
-test('el nombre de la copia y el estado público no exponen archivos ajenos', async () => {
+test('the copy name and public status do not expose other user files', async () => {
   const { root, appData, paths } = fixture('names');
   assert.equal(paths.backupDir, path.join(root, BACKUP_DIR_NAME));
   assert.equal(paths.undoDir, path.join(root, UNDO_DIR_NAME));

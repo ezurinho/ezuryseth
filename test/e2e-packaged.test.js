@@ -312,8 +312,7 @@ async function launch(executable, { hidden = false } = {}) {
   };
 }
 
-test(
-  'la app empaquetada muestra el optimizador general sin perfiles de juego',
+test('the packaged app shows the general optimizer without game profiles',
   { skip: process.platform !== 'win32', timeout: 240000 },
   async () => {
     const executable = resolveExecutable();
@@ -477,8 +476,7 @@ test(
   }
 );
 
-test(
-  'la ventana de pruebas se abre minimizada y no inicia el panel Live',
+test('the test window opens minimized and does not start the Live panel',
   { skip: process.platform !== 'win32', timeout: 60000 },
   async () => {
     const executable = resolveExecutable();

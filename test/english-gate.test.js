@@ -37,6 +37,23 @@ test('the gate reads the docs folder and the workflows, not only the three files
   fs.rmSync(folder, { recursive: true, force: true });
 });
 
+test('the gate reads Spanish test names and test comments', () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ezuryseth-test-english-'));
+  fs.mkdirSync(path.join(folder, 'test'), { recursive: true });
+  fs.writeFileSync(path.join(folder, 'README.md'), '# App\n');
+  fs.writeFileSync(
+    path.join(folder, 'test', 'sample.test.js'),
+    "// Comprueba el resultado.\ntest('guarda el valor', () => {});\n"
+  );
+
+  const result = runGate(folder);
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stderr, /sample\.test\.js:1: Spanish test comment/);
+  assert.match(result.stderr, /sample\.test\.js:2: Spanish test title/);
+
+  fs.rmSync(folder, { recursive: true, force: true });
+});
+
 test('the repository copy is English everywhere the gate reads', () => {
   const result = runGate(root);
   assert.equal(result.status, 0, result.stderr);

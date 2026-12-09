@@ -25,6 +25,18 @@ const STRONG = new Set([
   'ventana', 'versión', 'configuración', 'instalacion', 'ejecucion', 'funcion',
 ]);
 const ACCENTS = /[áéíóúüñ¿¡]/i;
+// Test names and comments are read by contributors, so they follow the same
+// rule. These verbs are Spanish but carry no accent.
+const TEST_STRONG = new Set([
+  ...STRONG,
+  'abre', 'activa', 'actualiza', 'añade', 'aplica', 'archiva', 'audita', 'avisa',
+  'bloquea', 'borra', 'calcula', 'cierra', 'compara', 'conserva', 'controla',
+  'crea', 'cuando', 'debe', 'detecta', 'devuelve', 'distingue', 'ejecuta',
+  'elige', 'elimina', 'empieza', 'escribe', 'excluye', 'exige', 'falla', 'fusiona',
+  'guarda', 'lanza', 'lee', 'libera', 'limpia', 'mantiene', 'muestra', 'omite',
+  'parsea', 'penaliza', 'preserva', 'pretende', 'prueba', 'puntúa', 'rechaza',
+  'reinicia', 'repara', 'restaura', 'serializa', 'tolera', 'toca', 'usa',
+]);
 
 function markdown(root) {
   const docs = path.join(root, 'docs');
@@ -59,8 +71,50 @@ function targets(root = ROOT) {
     .filter((relative) => fs.existsSync(path.join(root, relative)));
 }
 
-function check(root = ROOT) {
+function testFiles(root) {
+  const folder = path.join(root, 'test');
+  if (!fs.existsSync(folder)) return [];
+  return fs.readdirSync(folder)
+    .filter((name) => name.endsWith('.js'))
+    // This test holds Spanish samples: it is the one test file that must not be
+    // read by its own gate.
+    .filter((name) => name !== 'english-gate.test.js')
+    .map((name) => path.join('test', name));
+}
+
+function testCopy(root) {
   const failures = [];
+  for (const relative of testFiles(root)) {
+    const source = fs.readFileSync(path.join(root, relative), 'utf8');
+    const titles = source.matchAll(/test\(\s*(['"])([\s\S]*?)\1/g);
+    for (const match of titles) {
+      const text = match[2];
+      const line = source.slice(0, match.index).split('\n').length;
+      const words = new Set((text.toLowerCase().match(/[a-záéíóúüñ]+/g) || [])
+        .filter((word) => TEST_STRONG.has(word)));
+      if (!words.size && !ACCENTS.test(text)) continue;
+      const hits = [...words];
+      if (ACCENTS.test(text)) hits.unshift('accented text');
+      failures.push(`${relative}:${line}: Spanish test title ${hits.join(', ')}: ${text.trim().slice(0, 100)}`);
+    }
+    source.split('\n').forEach((line, index) => {
+      const mark = line.indexOf('//');
+      if (mark === -1) return;
+      const text = line.slice(mark + 2);
+      if (!text.trim() || text.startsWith('http:') || text.startsWith('https:')) return;
+      const words = new Set((text.toLowerCase().match(/[a-záéíóúüñ]+/g) || [])
+        .filter((word) => TEST_STRONG.has(word)));
+      if (!words.size && !ACCENTS.test(text)) return;
+      const hits = [...words];
+      if (ACCENTS.test(text)) hits.unshift('accented text');
+      failures.push(`${relative}:${index + 1}: Spanish test comment ${hits.join(', ')}: ${text.trim().slice(0, 100)}`);
+    });
+  }
+  return failures;
+}
+
+function check(root = ROOT) {
+  const failures = [...testCopy(root)];
   for (const relative of targets(root)) {
     const lines = fs.readFileSync(path.join(root, relative), 'utf8').split('\n');
     lines.forEach((line, index) => {
@@ -85,7 +139,7 @@ function main(argv) {
     failures.slice(0, 40).forEach((finding) => console.error(`  ${finding}`));
     return 1;
   }
-  console.log(`English copy check: ${targets(root).length} file(s) clean`);
+  console.log(`English copy check: ${targets(root).length + testFiles(root).length} file(s) clean`);
   return 0;
 }
 

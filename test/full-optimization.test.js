@@ -82,7 +82,7 @@ test('the network sample keeps whole milliseconds and percent', () => {
 
 const guid = '11111111-2222-3333-8444-555555555555';
 
-test('aplica el flujo completo con snapshot primero y backups locales', async () => {
+test('applies the complete flow with snapshot first and local backups', async () => {
   const root = sandbox('full-full');
   const networkStatePath = path.join(root, 'network-backup.json');
   const serviceStatePath = path.join(root, 'service-backup.json');
@@ -133,7 +133,7 @@ test('aplica el flujo completo con snapshot primero y backups locales', async ()
   assert.ok(events.some((entry) => entry.includes('TcpAckFrequency')));
 });
 
-test('no aplica nada si el snapshot de Windows falla', async () => {
+test('nothing applies if the Windows snapshot fails', async () => {
   const root = sandbox('full-snapshot-fail');
   const events = [];
 
@@ -159,7 +159,7 @@ test('no aplica nada si el snapshot de Windows falla', async () => {
   assert.deepEqual(events, ['snapshot']);
 });
 
-test('sin administrador aplica lo seguro y avisa de los pasos omitidos', async () => {
+test('without administrator applies the safe and warns of omitted steps', async () => {
   const root = sandbox('full-no-admin');
   const networkStatePath = path.join(root, 'network-backup.json');
   const serviceStatePath = path.join(root, 'service-backup.json');
@@ -190,7 +190,7 @@ test('sin administrador aplica lo seguro y avisa de los pasos omitidos', async (
   assert.ok(events.some((entry) => entry.startsWith('ipconfig')));
 });
 
-test('no reaplica TCP si ya existe un backup', async () => {
+test('does not reapply TCP if a backup already exists', async () => {
   const root = sandbox('full-tcp-backup');
   const networkStatePath = path.join(root, 'network-backup.json');
   const serviceStatePath = path.join(root, 'service-backup.json');
@@ -226,7 +226,7 @@ test('no reaplica TCP si ya existe un backup', async () => {
   assert.equal(events.some((entry) => entry.includes('TcpAckFrequency')), false);
 });
 
-test('incluye la RAM en el pase único y solo recorta bajo presión', async () => {
+test('includes RAM in single pass and only trims under pressure', async () => {
   const events = [];
   let memoryCalls = 0;
 
@@ -264,7 +264,7 @@ test('incluye la RAM en el pase único y solo recorta bajo presión', async () =
   assert.doesNotMatch(ramStep.meta, /\d\.\d%/);
 });
 
-test('no recorta RAM si la presión es baja', async () => {
+test('does not trim RAM if pressure is low', async () => {
   const events = [];
   let memoryCalls = 0;
 

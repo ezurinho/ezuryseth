@@ -93,7 +93,7 @@ function fakeRegistry(entries) {
   return { runner, commands, values: () => values };
 }
 
-test('parsea entradas de arranque con espacios y tipos expandidos', () => {
+test('parses boot entries with spaces and expanded types', () => {
   const oneDrive = `"C:${bs}Program Files${bs}Microsoft OneDrive${bs}OneDrive.exe" /background`;
   const security = `%windir%${bs}system32${bs}SecurityHealthSystray.exe`;
   const parsed = parseRunOutput(
@@ -112,7 +112,7 @@ test('parsea entradas de arranque con espacios y tipos expandidos', () => {
   ]);
 });
 
-test('desactiva y restaura una app de arranque con copia exacta', async () => {
+test('disable and restore a bootable app with an exact copy', async () => {
   const root = sandbox('startup');
   const statePath = path.join(root, 'startup-apps.json');
   const command = `"C:${bs}Program Files${bs}Microsoft OneDrive${bs}OneDrive.exe" /background`;
@@ -155,7 +155,7 @@ test('desactiva y restaura una app de arranque con copia exacta', async () => {
   assert.equal(readStartupState(statePath).entries.length, 0);
 });
 
-test('excluye entradas de seguridad y exige administrador para el sistema', async () => {
+test('excludes security entries and requires system administrator', async () => {
   const root = sandbox('startup-safe');
   const statePath = path.join(root, 'startup-apps.json');
   const fake = fakeRegistry([
@@ -197,7 +197,7 @@ test('excluye entradas de seguridad y exige administrador para el sistema', asyn
   );
 });
 
-test('incluye las carpetas Startup y mueve sus accesos de forma reversible', async () => {
+test('includes the Startup folders and moves their accesses reversibly', async () => {
   const root = sandbox('startup-folders');
   const statePath = path.join(root, 'startup-apps.json');
   const userDirectory = path.join(root, 'ezuryseth-user-startup');
@@ -285,7 +285,7 @@ test('incluye las carpetas Startup y mueve sus accesos de forma reversible', asy
   );
 });
 
-test('rechaza nombres de Startup fuera de la carpeta y tipos no gestionados', async () => {
+test('rejects Startup names outside the folder and unmanaged types', async () => {
   const root = sandbox('startup-file-validation');
   const startupDirectory = path.join(root, 'startup');
   fs.mkdirSync(startupDirectory, { recursive: true });
@@ -326,7 +326,7 @@ test('rechaza nombres de Startup fuera de la carpeta y tipos no gestionados', as
   );
 });
 
-test('los ajustes de privacidad y las cachés de navegador son seguros y reversibles', () => {
+test('Privacy settings and browser caches are secure and reversible', () => {
   const ids = [
     'advertising-id',
     'start-suggestions',
@@ -385,7 +385,7 @@ function fakeServices() {
   return { runner, state };
 }
 
-test('aplica y restaura los servicios opcionales con backup', async () => {
+test('applies and restore optional services with backup', async () => {
   const root = sandbox('services');
   const statePath = path.join(root, 'service-backup.json');
   const fake = fakeServices();
@@ -414,7 +414,7 @@ test('aplica y restaura los servicios opcionales con backup', async () => {
   assert.equal(fs.existsSync(statePath), false);
 });
 
-test('parsea y ordena el panel de procesos por memoria', () => {
+test('parses and sort the process panel by memory', () => {
   const parsed = parseProcessOutput(
     'noise\r\n[{"Name":"msedge","Id":2,"WorkingSet64":52428800},{"Name":"chrome","Id":1,"WorkingSet64":104857600}]\r\n'
   );
@@ -425,7 +425,7 @@ test('parsea y ordena el panel de procesos por memoria', () => {
   assert.throws(() => parseProcessOutput('nothing'), /readable/);
 });
 
-test('el debloat seguro corta sugerencias sin desinstalar aplicaciones', () => {
+test('safe debloat cuts suggestions without uninstalling apps', () => {
   const ids = [
     'suggested-apps',
     'preinstalled-apps',
@@ -445,7 +445,7 @@ test('el debloat seguro corta sugerencias sin desinstalar aplicaciones', () => {
   }
 });
 
-test('el pase profundo amplía gaming y privacidad sin tocar seguridad', () => {
+test('deep pass expands gaming and privacy without touching security', () => {
   assert.ok(REGISTRY_TWEAKS.length >= 40, 'the registry should keep the historical definitions');
   assert.equal(DEFAULT_TWEAKS.length, 70);
   assert.equal(REMOVED_TWEAKS.length, 18);
@@ -507,7 +507,7 @@ test('el pase profundo amplía gaming y privacidad sin tocar seguridad', () => {
   }
 });
 
-test('completa un snapshot antiguo antes de aplicar valores nuevos', async () => {
+test('complete an old snapshot before applying new values', async () => {
   const snapshot = {
     version: 1,
     createdAt: '2026-11-08T00:00:00.000Z',
@@ -540,7 +540,7 @@ test('completa un snapshot antiguo antes de aplicar valores nuevos', async () =>
   assert.equal(completed.registry.some((entry) => entry.id === 'telemetry'), false);
 });
 
-test('parsea la auditoría de red y resume el adaptador activo', () => {
+test('parses network audit and summarize active adapter', () => {
   const parsed = parseNetworkAudit(
     '\uFEFFnoise\r\n{"available":true,"adapter":{"name":"Ethernet","interfaceGuid":"11111111-2222-3333-8444-555555555555","linkSpeed":"1 Gbps","wireless":false,"driverVersion":"1.2.3"},"properties":[{"name":"Interrupt Moderation","keyword":"*InterruptModeration","value":"Enabled"},{"name":"Energy Efficient Ethernet","keyword":"*EEE","value":"Disabled"}],"rss":"True","dns":["1.1.1.1"],"tcp":{"ackFrequency":1,"noDelay":1},"initialRto":300,"doMode":0}\r\n'
   );
@@ -557,7 +557,7 @@ test('parsea la auditoría de red y resume el adaptador activo', () => {
   assert.match(items.find((item) => item.id === 'network-dns').detail, /HTTP only/);
 });
 
-test('aplica y restaura el perfil TCP con backup', async () => {
+test('applies and restore TCP profile with backup', async () => {
   const root = sandbox('tcp');
   const statePath = path.join(root, 'network-backup.json');
   const guid = '11111111-2222-3333-8444-555555555555';
@@ -618,7 +618,7 @@ test('aplica y restaura el perfil TCP con backup', async () => {
   assert.equal(values.has(`${targets[2].key}|InitialRto`), false);
 });
 
-test('la auditoría de red rechaza datos ilegibles y GUID inválidos', () => {
+test('network audit rejects garbled data and invalid GUIDs', () => {
   assert.throws(() => parseNetworkAudit('nothing'), /readable/);
   assert.throws(() => buildTcpTargets('not-a-guid'), /GUID/);
 

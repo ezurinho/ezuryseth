@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const { DEFAULT_TWEAKS, REMOVED_TWEAKS, REGISTRY_TWEAKS } = require('../src/system-tweaks');
 const { PURPOSE_ORDER, VERDICT_ORDER, getTweakAudit } = require('../src/tweak-audit');
 
-test('la vista Audit clasifica exactamente los 70 tweaks del pase por defecto', () => {
+test('the audit view exactly classifies the 70 tweaks in the default pass', () => {
   const audit = getTweakAudit();
   assert.equal(audit.total, 70);
   assert.equal(audit.items.length, 70);
@@ -21,7 +21,7 @@ test('la vista Audit clasifica exactamente los 70 tweaks del pase por defecto', 
   );
 });
 
-test('en Windows 10 la auditoría muestra 61 valores y omite los 9 exclusivos de Windows 11', () => {
+test('On Windows 10 the audit shows 61 values and omits the 9 exclusive to Windows 11', () => {
   const audit = getTweakAudit({ windowsBuild: 19045 });
   assert.equal(audit.total, 61);
   assert.equal(audit.allTotal, 70);
@@ -44,7 +44,7 @@ test('en Windows 10 la auditoría muestra 61 valores y omite los 9 exclusivos de
   assert.equal(audit.windowsName, 'Windows 10');
 });
 
-test('los grupos son disjuntos y llevan su etiqueta y descripción', () => {
+test('the groups are disjoint and have their label and description', () => {
   const audit = getTweakAudit();
   assert.deepEqual(audit.groups.map((group) => group.id), VERDICT_ORDER);
   for (const group of audit.groups) {
@@ -55,7 +55,7 @@ test('los grupos son disjuntos y llevan su etiqueta y descripción', () => {
   }
 });
 
-test('separa los 70 tweaks en Performance, Privacy y UI/UX', () => {
+test('separates the 70 tweaks into Performance, Privacy and UI/UX', () => {
   const audit = getTweakAudit();
   assert.deepEqual(audit.purposes.map((purpose) => purpose.id), PURPOSE_ORDER);
   assert.deepEqual(audit.purposeCounts, { performance: 11, privacy: 36, ui: 23 });
@@ -94,7 +94,7 @@ test('separa los 70 tweaks en Performance, Privacy y UI/UX', () => {
   );
 });
 
-test('el pase por defecto excluye los 18 valores no defendibles', () => {
+test('default pass excludes the 18 non-defensible values', () => {
   assert.equal(DEFAULT_TWEAKS.length, 70);
   assert.equal(REMOVED_TWEAKS.length, 18);
   assert.equal(REGISTRY_TWEAKS.length, 88);
@@ -135,7 +135,7 @@ test('el pase por defecto excluye los 18 valores no defendibles', () => {
   );
 });
 
-test('la vista conserva el valor real y separa los ajustes que requieren administrador', () => {
+test('the view preserves the actual value and separates the settings that require administrator', () => {
   const audit = getTweakAudit();
   const startRecommendations = audit.items.find((item) => item.id === 'start-recommendations');
   assert.equal(startRecommendations.verdict, 'DF');
@@ -203,7 +203,7 @@ test('la vista conserva el valor real y separa los ajustes que requieren adminis
   assert.equal(backgroundApps.purpose, 'performance');
 });
 
-test('añade privacidad y limpieza de la interfaz con valores documentados', () => {
+test('adds privacy and cleanliness of the interface with documented values', () => {
   const audit = getTweakAudit();
   const expected = {
     'recent-docs': ['Start_TrackDocs', '0', 'privacy', 'DF', false],
@@ -228,7 +228,7 @@ test('añade privacidad y limpieza de la interfaz con valores documentados', () 
   assert.equal(audit.items.find((item) => item.id === 'chat-taskbar').windows11Only, true);
 });
 
-test('añade dos preferencias de UI y una política de red reversibles', () => {
+test('adds two reversible UI preferences and a network policy', () => {
   const audit = getTweakAudit();
   const taskbar = audit.items.find((item) => item.id === 'taskbar-animations');
   assert.equal(taskbar.label, 'Taskbar animations');

@@ -103,7 +103,7 @@ function makeHarness(initial = {}) {
   };
 }
 
-test('lee los índices USB y PCIe sin depender del idioma de Windows', async () => {
+test('reads USB and PCIe indexes without depending on the Windows language', async () => {
   assert.equal(parseActiveScheme(`Esquema de energía actual: ${SCHEME} (Plan de prueba)`).guid, SCHEME);
   assert.deepEqual(
     parsePowerQuery(
@@ -124,7 +124,7 @@ test('lee los índices USB y PCIe sin depender del idioma de Windows', async () 
   assert.equal(state.items[1].value, 'AC Maximum · DC Maximum');
 });
 
-test('aplica USB/PCIe con backup y restaura los índices originales', async () => {
+test('applies USB/PCIe with backup and restores original indexes', async () => {
   const root = sandbox('power');
   const statePath = path.join(root, 'power-backup.json');
   const { runner, values } = makeHarness();
@@ -169,7 +169,7 @@ test('aplica USB/PCIe con backup y restaura los índices originales', async () =
   assert.equal(values['pcie-link-state'].dc, 2);
 });
 
-test('restaura en el plan activo si el usuario cambió de plan', async () => {
+test('restores to the active plan if the user changed plans', async () => {
   const root = sandbox('power-scheme');
   const statePath = path.join(root, 'power-backup.json');
   const harness = makeHarness();
@@ -193,7 +193,7 @@ test('restaura en el plan activo si el usuario cambió de plan', async () => {
   );
 });
 
-test('rechaza un backup ilegible y no restaura sin administrador', async () => {
+test('rejects an unreadable backup and does not restore without an administrator', async () => {
   const root = sandbox('power-invalid');
   const statePath = path.join(root, 'power-backup.json');
   fs.writeFileSync(statePath, '{"version":1}', 'utf8');

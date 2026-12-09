@@ -13,7 +13,7 @@ const {
   windowsNameForBuild,
 } = require('../src/device-profile');
 
-test('reconoce Windows 10 y Windows 11 por el build', () => {
+test('recognizes Windows 10 and Windows 11 by build', () => {
   assert.equal(parseWindowsBuild('10.0.19045'), 19045);
   assert.equal(parseWindowsBuild('10.0.22631.4169'), 22631);
   assert.equal(parseWindowsBuild('not-a-release'), null);
@@ -23,7 +23,7 @@ test('reconoce Windows 10 y Windows 11 por el build', () => {
   assert.equal(windowsNameForBuild(null), 'Windows');
 });
 
-test('distingue portátil, escritorio y equipo desconocido', () => {
+test('distinguishes laptop, desktop and unknown computer', () => {
   const laptop = classifyDevice({
     platform: 'win32',
     release: '10.0.19045',
@@ -61,7 +61,7 @@ test('distingue portátil, escritorio y equipo desconocido', () => {
   assert.equal(unknown.lowMemory, true);
 });
 
-test('describe el equipo y su alimentación para el diálogo', () => {
+test('describes the device and its power for the dialog', () => {
   assert.equal(deviceLabel({ deviceKind: 'laptop', onBattery: true }), 'Laptop · on battery');
   assert.equal(deviceLabel({ deviceKind: 'laptop', onBattery: false }), 'Laptop · plugged in');
   assert.equal(deviceLabel({ deviceKind: 'desktop', onBattery: false }), 'Desktop · plugged in');
@@ -69,7 +69,7 @@ test('describe el equipo y su alimentación para el diálogo', () => {
   assert.equal(deviceLabel(null), 'Unknown device');
 });
 
-test('un host que no es Windows no se declara soportado', () => {
+test('a non-Windows host is not declared supported', () => {
   const linux = classifyDevice({ platform: 'linux', release: '6.8.0-45-generic', totalmem: 16 * 1024 ** 3 });
   assert.equal(linux.windowsBuild, null);
   assert.equal(linux.isSupported, false);
@@ -77,7 +77,7 @@ test('un host que no es Windows no se declara soportado', () => {
   assert.equal(linux.deviceKind, 'unknown');
 });
 
-test('Windows 10 omite los valores exclusivos y un portátil conserva su plan de energía', async () => {
+test('Windows 10 ignores exclusive settings and a laptop keeps its power plan', async () => {
   const commands = [];
   const runner = async (command, args) => {
     commands.push([command, ...args].join(' '));
@@ -129,7 +129,7 @@ test('Windows 10 omite los valores exclusivos y un portátil conserva su plan de
   assert.equal(isTweakAvailable(start, 22631), true);
 });
 
-test('Windows 11 aplica los 70 y un escritorio confirmado usa Alto rendimiento', async () => {
+test('Windows 11 applies the 70 values and a confirmed desktop uses High Performance', async () => {
   const commands = [];
   const runner = async (command, args) => {
     commands.push([command, ...args].join(' '));
@@ -162,7 +162,7 @@ test('Windows 11 aplica los 70 y un escritorio confirmado usa Alto rendimiento',
   assert.ok(commands.some((line) => line.startsWith('powercfg /setactive SCHEME_MIN')));
 });
 
-test('la auditoría de Windows 10 muestra solo los 61 valores aplicables', () => {
+test('Windows 10 audit shows only the 61 applicable values', () => {
   const audit = getTweakAudit({ windowsBuild: 19045 });
   assert.equal(audit.total, 61);
   assert.equal(audit.allTotal, 70);

@@ -122,7 +122,7 @@ test('purges a folder recursively and counts bytes', async () => {
   assert.equal(formatBytes(1.3 * 1024 ** 3), '1 GB');
 });
 
-test('la auditoría es honesta sobre HAGS, HVCI y el plan de energía', () => {
+test('audit is honest about HAGS, HVCI and power plan', () => {
   const items = buildAuditItems({
     gameMode: 1,
     gameDvr: 1,
@@ -180,7 +180,7 @@ test('la auditoría es honesta sobre HAGS, HVCI y el plan de energía', () => {
   assert.equal(gen4.state, 'ok');
 });
 
-test('parsea la salida de PowerShell aunque incluya ruido', () => {
+test('parses PowerShell output even if it includes noise', () => {
   const parsed = parseAuditOutput(
     '\uFEFFnoise\r\n{"gameMode":1,"gameDvr":0,"appCapture":0,"hagsMode":2,"vbsStatus":2,"hvciRunning":true,"windowedOptimizations":1,"vrrOptimizations":1,"powerPlan":"High performance"}\r\n'
   );
@@ -199,7 +199,7 @@ test('parsea la salida de PowerShell aunque incluya ruido', () => {
   assert.throws(() => parseAuditOutput('no json here'), /readable/);
 });
 
-test('captura un snapshot de los valores HKCU y del plan de energía', async () => {
+test('captures a snapshot of the HKCU values and the power plan', async () => {
   const commands = [];
   const snapshot = await captureSystemSnapshot({
     now: new Date('2026-11-08T00:00:00.000Z'),
@@ -234,7 +234,7 @@ test('captura un snapshot de los valores HKCU y del plan de energía', async () 
   assert.equal(commands.filter((line) => line.startsWith('reg query')).length, DEFAULT_TWEAKS.length);
 });
 
-test('restaura valores existentes, elimina ausentes y devuelve el plan', async () => {
+test('restores existing values, eliminates missing ones and returns the plan', async () => {
   const gameMode = REGISTRY_TWEAKS.find((tweak) => tweak.id === 'game-mode');
   const appCapture = REGISTRY_TWEAKS.find((tweak) => tweak.id === 'app-capture');
   const snapshot = {
@@ -284,7 +284,7 @@ test('restaura valores existentes, elimina ausentes y devuelve el plan', async (
   assert.ok(commands.some((line) => line === 'powercfg /setactive 381b4222-f694-41f0-9685-ff5bb260df2e'));
 });
 
-test('guarda, resume y elimina el snapshot de rollback', () => {
+test('saves, summarizes and deletes the rollback snapshot', () => {
   const root = sandbox('rollback');
   const file = path.join(root, 'windows-rollback.json');
   const snapshot = {
@@ -317,7 +317,7 @@ test('guarda, resume y elimina el snapshot de rollback', () => {
   assert.equal(clearSnapshot(file), false);
 });
 
-test('preserva un snapshot corrupto y bloquea la optimización', async () => {
+test('preserves a corrupt snapshot and blocks optimization', async () => {
   const root = sandbox('rollback-corrupt');
   const file = path.join(root, 'windows-rollback.json');
   const corrupt = '{"version":1,"registry":[';
@@ -350,7 +350,7 @@ test('preserva un snapshot corrupto y bloquea la optimización', async () => {
   });
 });
 
-test('archiva un snapshot corrupto sin borrar su contenido', () => {
+test('archives a corrupt snapshot without deleting its contents', () => {
   const root = sandbox('rollback-archive');
   const file = path.join(root, 'windows-rollback.json');
   const corrupt = '{"version":1,"registry":[';
@@ -369,7 +369,7 @@ test('archiva un snapshot corrupto sin borrar su contenido', () => {
   assert.equal(fs.readFileSync(path.join(root, result.fileName), 'utf8'), corrupt);
 });
 
-test('no archiva un snapshot válido', () => {
+test('does not archive a valid snapshot', () => {
   const root = sandbox('rollback-archive-valid');
   const file = path.join(root, 'windows-rollback.json');
   writeSnapshot(file, {
@@ -383,7 +383,7 @@ test('no archiva un snapshot válido', () => {
   assert.equal(inspectSnapshot(file).status, 'ready');
 });
 
-test('serializa optimización y rollback en el proceso principal', async () => {
+test('serializes optimization and rollback in the main process', async () => {
   const lock = createOperationLock();
   let release;
   const gate = new Promise((resolve) => {
@@ -409,7 +409,7 @@ test('serializa optimización y rollback en el proceso principal', async () => {
   assert.equal(lock.active, null);
 });
 
-test('libera el bloqueo de operaciones si la acción falla', async () => {
+test('releases the operations lock if the action fails', async () => {
   const lock = createOperationLock();
 
   await assert.rejects(
@@ -422,7 +422,7 @@ test('libera el bloqueo de operaciones si la acción falla', async () => {
   assert.equal(lock.active, null);
 });
 
-test('aborta antes de optimizar si no puede guardar el snapshot de Windows', async () => {
+test('aborts before optimizing if unable to save Windows snapshot', async () => {
   let optimized = false;
   const failure = new Error('protected snapshot folder');
 
@@ -445,7 +445,7 @@ test('aborta antes de optimizar si no puede guardar el snapshot de Windows', asy
   assert.equal(optimized, false);
 });
 
-test('optimiza solo después de guardar el snapshot de Windows', async () => {
+test('optimizes only after saving Windows snapshot', async () => {
   const order = [];
   const result = await runWithSnapshotGate({
     ensureSnapshot: async () => order.push('snapshot'),
@@ -459,11 +459,11 @@ test('optimiza solo después de guardar el snapshot de Windows', async () => {
   assert.deepEqual(order, ['snapshot', 'optimize']);
 });
 
-test('la limpieza normal conserva los shaders y la reparación es explícita', () => {
+test('normal cleanup preserves shaders and repair is explicit', () => {
   assert.deepEqual(
     getCleanTargetGroups().map((group) => group.id),
     ['temp', 'browsers'],
-    'el flujo de un clic no borra cachés de shaders ni perfiles de navegador'
+    'the one-click flow does not delete shader caches or browser profiles'
   );
   assert.deepEqual(
     getCleanTargetGroups({ includeShaderCaches: true }).map((group) => group.id),
@@ -471,7 +471,7 @@ test('la limpieza normal conserva los shaders y la reparación es explícita', (
   );
 });
 
-test('la reparación de shaders borra solo el grupo solicitado', async () => {
+test('shader repair deletes only the requested group', async () => {
   const root = sandbox('shader');
   fs.writeFileSync(path.join(root, 'cache.bin'), Buffer.alloc(4096));
 
@@ -491,7 +491,7 @@ test('la reparación de shaders borra solo el grupo solicitado', async () => {
   assert.deepEqual(fs.readdirSync(root), []);
 });
 
-test('valida el canal de actualizaciones y exige HTTPS fuera de localhost', () => {
+test('validates the update channel and require HTTPS outside of localhost', () => {
   assert.equal(
     parseUpdateFeedUrl('https://updates.example.com/ezuryseth/'),
     'https://updates.example.com/ezuryseth'
@@ -508,7 +508,7 @@ test('valida el canal de actualizaciones y exige HTTPS fuera de localhost', () =
   assert.throws(() => parseUpdateFeedUrl(''), /missing/);
 });
 
-test('guarda la preferencia de auto optimize y arranca desactivada', () => {
+test('saves the auto optimize preference and start disabled', () => {
   const root = sandbox('store-auto');
   const file = path.join(root, 'settings.json');
   const store = new Store(file);
@@ -518,7 +518,7 @@ test('guarda la preferencia de auto optimize y arranca desactivada', () => {
   assert.equal(new Store(file).get().autoOptimize, true);
 });
 
-test('guarda y limita el historial de optimizaciones', () => {
+test('saves and limits optimization history', () => {
   const root = sandbox('store');
   const file = path.join(root, 'settings.json');
   const store = new Store(file);
@@ -540,7 +540,7 @@ test('guarda y limita el historial de optimizaciones', () => {
   assert.equal(
     reloaded.get().startInBackground,
     undefined,
-    'la app ya no guarda una preferencia de arranque oculto'
+    'the app no longer saves a hidden startup preference'
   );
 });
 
@@ -558,7 +558,7 @@ test('reports a corrupt settings file and starts with defaults', () => {
   assert.equal(missing.warning, null);
 });
 
-test('ignora la preferencia antigua de inicio en segundo plano', () => {
+test('ignores old background startup preference', () => {
   const root = sandbox('store-background-migration');
   const file = path.join(root, 'settings.json');
   fs.writeFileSync(file, JSON.stringify({ startInBackground: true, profileId: 'equilibrado' }));
@@ -568,7 +568,7 @@ test('ignora la preferencia antigua de inicio en segundo plano', () => {
   assert.equal(store.get().profileId, undefined);
 });
 
-test('conserva los ajustes actuales al abrir un settings.json anterior', () => {
+test('preserves current settings when opening a previous settings.json', () => {
   const root = sandbox('store-release-migration');
   const file = path.join(root, 'settings.json');
   fs.writeFileSync(
@@ -594,7 +594,7 @@ test('conserva los ajustes actuales al abrir un settings.json anterior', () => {
   }
 });
 
-test('simula los ajustes de Windows sin tocar el registro', async () => {
+test('simulates Windows settings without touching the registry', async () => {
   let calls = 0;
   const result = await applySystemTweaks({
     dryRun: true,
@@ -605,7 +605,7 @@ test('simula los ajustes de Windows sin tocar el registro', async () => {
     },
   });
 
-  assert.equal(calls, 0, 'no ejecuta ningún comando');
+  assert.equal(calls, 0, 'it runs no command');
   assert.equal(result.simulated, true);
   assert.match(result.steps[0].detail, /Simulation/);
   assert.ok(REGISTRY_TWEAKS.length >= 6);
@@ -615,7 +615,7 @@ test('simula los ajustes de Windows sin tocar el registro', async () => {
   ]);
 });
 
-test('aplica los ajustes con runner inyectado y activa Alto rendimiento', async () => {
+test('applies the settings with injected runner and activate High performance', async () => {
   const commands = [];
   const runner = async (command, args) => {
     commands.push([command, ...args].join(' '));
@@ -636,7 +636,7 @@ test('aplica los ajustes con runner inyectado y activa Alto rendimiento', async 
   assert.ok(commands.some((line) => line.startsWith('powercfg /setactive SCHEME_MIN')));
 });
 
-test('el pase estándar aplica Windows y red sin modos ni guardas de juego', async () => {
+test('standard pass applies Windows and network without modes or game saves', async () => {
   const commands = [];
   const runner = async (command, args = []) => {
     commands.push([command, ...args].join(' '));
@@ -660,7 +660,7 @@ test('el pase estándar aplica Windows y red sin modos ni guardas de juego', asy
   assert.ok(commands.some((line) => line.startsWith('reg add') || line.startsWith('powercfg')));
 });
 
-test('avisa de que el plan de energía requiere administrador', async () => {
+test('warns that the power plan requires an administrator', async () => {
   const result = await applySystemTweaks({
     isAdmin: false,
     skip: false,
@@ -680,7 +680,7 @@ test('avisa de que el plan de energía requiere administrador', async () => {
   assert.ok(!result.applied.includes('telemetry-policy'));
 });
 
-test('puede desactivar los ajustes del sistema en una ejecución', async () => {
+test('you can disable system settings in one run', async () => {
   const result = await applySystemTweaks({
     skip: true,
     runner: async () => {
@@ -692,7 +692,7 @@ test('puede desactivar los ajustes del sistema en una ejecución', async () => {
   assert.match(result.steps[0].detail, /disabled/);
 });
 
-test('parsea el resultado del recorte de RAM', () => {
+test('parses the result of RAM trimming', () => {
   assert.deepEqual(parseTrimResult('noise\r\nTRIM_RESULT|3|104857600|7\r\n'), {
     trimmed: 3,
     workingSetFreedBytes: 104857600,
@@ -701,7 +701,7 @@ test('parsea el resultado del recorte de RAM', () => {
   assert.throws(() => parseTrimResult('nothing'), /did not return/);
 });
 
-test('el modo automático recorta RAM solo con presión sostenida y respeta el enfriamiento', async () => {
+test('automatic mode cuts RAM only with sustained pressure and respects cooling', async () => {
   let now = 1_000_000;
   let trims = 0;
   const optimizer = new AutoOptimizer({
@@ -731,7 +731,7 @@ test('el modo automático recorta RAM solo con presión sostenida y respeta el e
   assert.equal(trims, 2);
 });
 
-test('el modo automático no toca la RAM si no hay presión real', async () => {
+test('automatic mode does not touch RAM if there is no real pressure', async () => {
   let trims = 0;
   const optimizer = new AutoOptimizer({
     getMemory: () => ({ total: 100, free: 50 }),
@@ -751,7 +751,7 @@ test('el modo automático no toca la RAM si no hay presión real', async () => {
   optimizer.stop();
 });
 
-test('recorta RAM con un runner inyectado', async () => {
+test('cuts RAM with an injected runner', async () => {
   const result = await optimizeMemory({
     isAdmin: true,
     runner: async () => 'TRIM_RESULT|2|52428800|4',
@@ -763,7 +763,7 @@ test('recorta RAM con un runner inyectado', async () => {
   assert.equal(result.limited, false);
 });
 
-test('simula el recorte de RAM sin tocar procesos', async () => {
+test('simulates RAM trimming without touching processes', async () => {
   let calls = 0;
   const result = await optimizeMemory({
     skip: true,
@@ -777,7 +777,7 @@ test('simula el recorte de RAM sin tocar procesos', async () => {
   assert.equal(result.simulated, true);
 });
 
-test('el script de RAM omite procesos críticos y usa EmptyWorkingSet', () => {
+test('RAM script skips critical processes and uses EmptyWorkingSet', () => {
   const script = buildTrimScript();
   assert.match(script, /EmptyWorkingSet/);
   assert.match(script, /TRIM_RESULT/);
@@ -786,7 +786,7 @@ test('el script de RAM omite procesos críticos y usa EmptyWorkingSet', () => {
   assert.match(script, /Ezuryseth/);
 });
 
-test('simula los ajustes de red sin tocar el adaptador', async () => {
+test('simulates network settings without touching the adapter', async () => {
   let calls = 0;
   const result = await applyNetworkTweaks({
     dryRun: true,
@@ -802,7 +802,7 @@ test('simula los ajustes de red sin tocar el adaptador', async () => {
   assert.match(result.steps[0].detail, /Simulation/);
 });
 
-test('aplica DNS, TCP, RSS y energía del adaptador con administrador', async () => {
+test('applies DNS, TCP, RSS and adapter power with administrator', async () => {
   const commands = [];
   const result = await applyNetworkTweaks({
     isAdmin: true,
@@ -827,7 +827,7 @@ test('aplica DNS, TCP, RSS y energía del adaptador con administrador', async ()
   assert.match(result.steps.find((step) => step.id === 'network-adapter').detail, /Ethernet 4/);
 });
 
-test('un adaptador sin ahorro configurable no cuenta como aplicado', async () => {
+test('an adapter without configurable savings does not count as applied', async () => {
   const result = await applyNetworkTweaks({
     isAdmin: true,
     skip: false,
@@ -849,7 +849,7 @@ test('un adaptador sin ahorro configurable no cuenta como aplicado', async () =>
   assert.match(step.detail, /No active adapters/);
 });
 
-test('la energía del adaptador usa MSPower_DeviceEnable y conserva Wake-on-LAN', () => {
+test('adapter power uses MSPower_DeviceEnable and preserves Wake-on-LAN', () => {
   assert.match(ADAPTER_POWER_SCRIPT, /MSPower_DeviceEnable/);
   assert.match(ADAPTER_POWER_SCRIPT, /Set-CimInstance/);
   assert.match(ADAPTER_POWER_SCRIPT, /Enable = \$false/);
@@ -857,7 +857,7 @@ test('la energía del adaptador usa MSPower_DeviceEnable y conserva Wake-on-LAN'
   assert.doesNotMatch(ADAPTER_POWER_SCRIPT, /WakeOnMagicPacket|WakeOnPattern/);
 });
 
-test('sin administrador solo limpia DNS y avisa de los ajustes pendientes', async () => {
+test('without administrator it only cleans DNS and warns of pending settings', async () => {
   const commands = [];
   const result = await applyNetworkTweaks({
     isAdmin: false,
@@ -873,14 +873,14 @@ test('sin administrador solo limpia DNS y avisa de los ajustes pendientes', asyn
   assert.match(result.steps.find((step) => step.id === 'network-admin').detail, /Administrator/);
 });
 
-test('el empaquetado publica la copia local sin un paso manual', () => {
+test('packaging publishes the local copy without a manual step', () => {
   const pkg = require('../package.json');
   assert.match(pkg.scripts.pack, /electron-builder --dir/);
   assert.match(pkg.scripts.pack, /scripts\/publish-local\.js/);
   assert.equal(pkg.scripts['publish:local'], 'node scripts/publish-local.js');
 });
 
-test('publica la carpeta desempaquetada en Downloads\\ezuryseth y sobrescribe la copia anterior', () => {
+test('publishes the unpacked folder to Downloads\\\\\\\\ezuryseth and overwrites the previous copy', () => {
   const root = sandbox('publish-local');
   const downloads = path.join(root, 'Downloads');
   const source = path.join(root, 'win-unpacked');
@@ -938,10 +938,10 @@ test('publica la carpeta desempaquetada en Downloads\\ezuryseth y sobrescribe la
   assert.equal(buildInfo.size, Buffer.byteLength('segunda version'));
 });
 
-// Un runner no tiene escritorio: publicar en su Downloads puede fallar (el
-// smoke test deja el exe tomado) y no le sirve a nadie. El paso se salta salvo
-// que se pida una ruta explicita.
-test('en CI no publica en Downloads sin una ruta explicita', () => {
+// A runner does not have a desktop: publishing to his Downloads may fail (the
+// smoke test leaves the exe taken) and is of no use to anyone. The step is skipped safely
+// ask for an explicit route.
+test('in CI it does not publish to Downloads without an explicit path', () => {
   const previous = process.env.CI;
   process.env.CI = 'true';
   try {
@@ -955,7 +955,7 @@ test('en CI no publica en Downloads sin una ruta explicita', () => {
   }
 });
 
-test('parsea latencia localizada, jitter y pérdida de paquetes', () => {
+test('parses localized latency, jitter and packet loss', () => {
   const sample = [
     'Haciendo ping a 1.1.1.1 con 32 bytes de datos:',
     'Respuesta desde 1.1.1.1: bytes=32 tiempo=12ms TTL=57',
@@ -989,7 +989,7 @@ test('parsea latencia localizada, jitter y pérdida de paquetes', () => {
   assert.equal(parsePingOutput('Request timed out.', 4).received, 0);
 });
 
-test('la prueba de conexión consulta gateway e internet en paralelo', async () => {
+test('the connection test queries gateway and internet in parallel', async () => {
   const pings = [];
   const result = await measureConnection({
     count: 2,
@@ -1022,7 +1022,7 @@ test('la prueba de conexión consulta gateway e internet en paralelo', async () 
   assert.equal(parseConnectionOutput('{}').gateway, null);
 });
 
-test('falla claramente si todavía no existe el build desempaquetado', () => {
+test('it clearly fails if the unpacked build does not yet exist', () => {
   const root = sandbox('publish-local-missing');
   assert.throws(
     () =>
@@ -1037,7 +1037,7 @@ test('falla claramente si todavía no existe el build desempaquetado', () => {
   );
 });
 
-test('verifica que latest.yml y app-update.yml coincidan con el instalador', () => {
+test('verifies that latest.yml and app-update.yml match the installer', () => {
   const dist = writeReleaseFixture(sandbox('release-verify'));
   const result = verifyReleaseArtifacts({
     distDir: dist,
@@ -1052,7 +1052,7 @@ test('verifica que latest.yml y app-update.yml coincidan con el instalador', () 
   assert.equal(result.publisherName, 'CN=Ezuryseth');
 });
 
-test('rechaza un latest.yml con un hash distinto al instalador', () => {
+test('rejects a latest.yml with a different hash than the installer', () => {
   const dist = writeReleaseFixture(sandbox('release-verify-hash'), { mismatch: true });
   assert.throws(
     () =>
@@ -1066,7 +1066,7 @@ test('rechaza un latest.yml con un hash distinto al instalador', () => {
   );
 });
 
-test('la verificación de firma solo cubre los ejecutables de la versión actual', () => {
+test('signature verification only covers current version executables', () => {
   const root = sandbox('signature-scope');
   const dist = path.join(root, 'dist');
   const unpacked = path.join(dist, 'win-unpacked');
@@ -1088,7 +1088,7 @@ test('la verificación de firma solo cubre los ejecutables de la versión actual
   );
 });
 
-test('rechaza un app-update.yml sin publisherName', () => {
+test('rejects an app-update.yml without publisherName', () => {
   const dist = writeReleaseFixture(sandbox('release-verify-publisher'), { publisher: '' });
   assert.throws(
     () =>
@@ -1102,7 +1102,7 @@ test('rechaza un app-update.yml sin publisherName', () => {
   );
 });
 
-test('las optimizaciones de ventana fusionan SwapEffect y VRR sin perder ajustes', () => {
+test('window optimizations merge SwapEffect and VRR without losing settings', () => {
   assert.equal(
     mergeDirectXGlobalSettings(''),
     'SwapEffectUpgradeEnable=1;VRROptimizeEnable=1;'
@@ -1134,7 +1134,7 @@ test('las optimizaciones de ventana fusionan SwapEffect y VRR sin perder ajustes
   assert.equal(tweak.type, 'REG_SZ');
 });
 
-test('escribe las optimizaciones de ventana conservando el valor actual', async () => {
+test('writes window optimizations preserving the current value', async () => {
   const commands = [];
   const result = await applySystemTweaks({
     isAdmin: false,
@@ -1166,7 +1166,7 @@ test('escribe las optimizaciones de ventana conservando el valor actual', async 
   );
 });
 
-test('el benchmark DNS elige el resolver más rápido y descarta IDs desconocidos', () => {
+test('DNS benchmark chooses the fastest resolver and discards unknown IDs', () => {
   const result = parseDnsBenchmark(
     JSON.stringify({
       checkedAt: '2026-11-09T00:00:00.000Z',
@@ -1183,7 +1183,7 @@ test('el benchmark DNS elige el resolver más rápido y descarta IDs desconocido
   assert.equal(result.recommended.averageMs, 12.2);
 });
 
-test('benchmarkDns ejecuta PowerShell y devuelve el recomendado', async () => {
+test('benchmarkDns runs PowerShell and returns the recommended', async () => {
   let command = '';
   const result = await benchmarkDns({
     runner: async (name, args) => {
@@ -1203,7 +1203,7 @@ test('benchmarkDns ejecuta PowerShell y devuelve el recomendado', async () => {
   assert.equal(result.recommended.id, 'quad9');
 });
 
-test('aplica y restaura DNS con backup y servidores permitidos', async () => {
+test('applies and restores DNS with backup and allowed servers', async () => {
   const root = sandbox('dns-apply');
   const statePath = path.join(root, 'dns-backup.json');
   const scripts = [];
@@ -1236,7 +1236,7 @@ test('aplica y restaura DNS con backup y servidores permitidos', async () => {
   assert.match(scripts[1], /192\.168\.1\.1/);
 });
 
-test('DNS y TRIM exigen administrador', async () => {
+test('DNS and TRIM require administrator', async () => {
   const root = sandbox('premium-admin');
   const statePath = path.join(root, 'dns-backup.json');
 
@@ -1247,7 +1247,7 @@ test('DNS y TRIM exigen administrador', async () => {
   await assert.rejects(() => trimStorageVolumes({ isAdmin: false }), /Administrator/);
 });
 
-test('detecta SSD y deja los HDD sin TRIM', async () => {
+test('detects SSD and leaves HDDs without TRIM', async () => {
   const volumes = parseStorageVolumes(
     JSON.stringify([
       { letter: 'C', label: 'System', fileSystem: 'NTFS', size: 1000, free: 400, media: 'SSD', bus: 'NVMe' },
@@ -1278,7 +1278,7 @@ test('uses a readable label when Windows reports no volume name', () => {
   assert.notEqual(volumes[0].label, 'D:');
 });
 
-test('parsea salud, temperatura y desgaste del disco sin inventar valores', () => {
+test('parses disk health, temperature and wear without inventing values', () => {
   const volumes = parseStorageVolumes(
     JSON.stringify([
       {
@@ -1334,7 +1334,7 @@ test('parsea salud, temperatura y desgaste del disco sin inventar valores', () =
   assert.equal(volumes[1].writeErrors, null);
 });
 
-test('ejecuta ReTrim solo en SSD', async () => {
+test('runs ReTrim only on SSD', async () => {
   const volumes = parseStorageVolumes(
     JSON.stringify([
       { letter: 'C', label: 'System', fileSystem: 'NTFS', size: 1000, free: 400, media: 'SSD', bus: 'NVMe' },

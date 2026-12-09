@@ -82,9 +82,9 @@ function parseNvidiaSmi(stdout) {
   }
 
   if (!samples.length) return null;
-  // Todas las cifras salen del mismo adaptador: mezclar la utilizacion del mas
-  // cargado con la memoria o la temperatura del primero describe una GPU que no
-  // existe (90% con 1 GB y 50 C cuando esos datos son de otra tarjeta).
+  // Every figure comes from the same adapter: mixing the busiest card's
+  // utilization with the first card's memory or temperature describes a GPU
+  // that does not exist (90% with 1 GB and 50 C from another card).
   const primary = samples.reduce((best, sample) =>
     sample.utilization > best.utilization ? sample : best
   );

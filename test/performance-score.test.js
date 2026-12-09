@@ -47,7 +47,7 @@ function healthyScore() {
   });
 }
 
-test('puntúa un equipo sano sin contar la integridad de memoria como rendimiento', () => {
+test('scores a healthy computer without counting memory integrity as performance', () => {
   const score = healthyScore();
 
   assert.equal(score.score, 98);
@@ -61,7 +61,7 @@ test('puntúa un equipo sano sin contar la integridad de memoria como rendimient
   assert.equal(gradeFor(98), 'Excellent');
 });
 
-test('penaliza presión real y no inventa una categoría de red sin muestra', () => {
+test('penalizes real pressure and does not invent a network category without sample', () => {
   const score = buildPerformanceScore({
     live: { cpuLoad: 85, memUsed: 30 * GB, memTotal: 32 * GB },
     disk: { total: 1000 * GB, free: 50 * GB },
@@ -85,7 +85,7 @@ test('penaliza presión real y no inventa una categoría de red sin muestra', ()
   assert.ok(score.recommendations.length > 0);
 });
 
-test('compara antes y después por categoría y conserva la red ausente como nula', () => {
+test('compare before and after by category and keep absent network as null', () => {
   const after = healthyScore();
   const before = buildPerformanceScore({
     live: { cpuLoad: 70, memUsed: 28 * GB, memTotal: 32 * GB },
@@ -106,7 +106,7 @@ test('compara antes y después por categoría y conserva la red ausente como nul
   assert.ok(comparison.categories.find((category) => category.id === 'cpu').delta > 0);
 });
 
-test('tolera un reply ICMP perdido y reconoce un plan de energía OEM de rendimiento', () => {
+test('tolerates a lost ICMP reply and recognizes a performance OEM power plan', () => {
   const score = buildPerformanceScore({
     live: { cpuLoad: 20, memUsed: 11.5 * GB, memTotal: 32 * GB },
     disk: { total: 1800 * GB, free: 1150 * GB },
@@ -130,7 +130,7 @@ test('tolera un reply ICMP perdido y reconoce un plan de energía OEM de rendimi
   assert.ok(score.score >= 90, `expected a high score, got ${score.score}`);
 });
 
-test('marca una muestra ICMP casi perdida como inconclusa en vez de puntuarla', () => {
+test('marks a nearly lost ICMP sample as unfinished instead of scoring it', () => {
   const score = buildPerformanceScore({
     live: { cpuLoad: 20, memUsed: 12 * GB, memTotal: 32 * GB },
     disk: { total: 1000 * GB, free: 400 * GB },
@@ -150,7 +150,7 @@ test('marca una muestra ICMP casi perdida como inconclusa en vez de puntuarla', 
   assert.ok(score.score > 80);
 });
 
-test('la comparación conserva la red inconclusa como nula en vez de inventar una caída', () => {
+test('the comparison preserves the unfinished network as null instead of inventing a crash', () => {
   const before = healthyScore();
   const after = buildPerformanceScore({
     live: { cpuLoad: 10, memUsed: 9 * GB, memTotal: 32 * GB },

@@ -114,7 +114,7 @@ function makeHarness({ withTemplate = false, activeGuid = BALANCED.guid } = {}) 
   };
 }
 
-test('parsea planes activos y listas localizadas por GUID', () => {
+test('parses active plans and localized lists by GUID', () => {
   const parsed = parseSchemes(
     'Power Scheme GUID: 381B4222-F694-41F0-9685-FF5BB260DF2E  (Equilibrado)\r\n' +
       'Power Scheme GUID: e9a42b02-d5df-448d-aa00-03f14749eb61  (Máximo rendimiento) *\r\n'
@@ -128,7 +128,7 @@ test('parsea planes activos y listas localizadas por GUID', () => {
   assert.equal(parsed[1].name, 'Máximo rendimiento');
 });
 
-test('detecta el plan plantilla y activa/restaura sin borrar planes existentes', async () => {
+test('detects the template plan and activates and restores without deleting existing plans', async () => {
   const root = sandbox('ultimate-template');
   const statePath = path.join(root, 'ultimate-performance-backup.json');
   const harness = makeHarness({ withTemplate: true });
@@ -172,7 +172,7 @@ test('detecta el plan plantilla y activa/restaura sin borrar planes existentes',
   assert.ok(harness.schemes.some((entry) => entry.guid === ULTIMATE_TEMPLATE_GUID));
 });
 
-test('crea un plan desde la plantilla y lo elimina al restaurar', async () => {
+test('creates a plan from the template and deletes it when restoring', async () => {
   const root = sandbox('ultimate-created');
   const statePath = path.join(root, 'ultimate-performance-backup.json');
   const harness = makeHarness();
@@ -205,7 +205,7 @@ test('crea un plan desde la plantilla y lo elimina al restaurar', async () => {
   assert.equal(readUltimatePerformanceBackup(statePath).available, false);
 });
 
-test('no crea un backup si el plan ya está activo y exige admin para restaurar', async () => {
+test('does not create a backup if the plan is already active and requires admin to restore', async () => {
   const root = sandbox('ultimate-active');
   const statePath = path.join(root, 'ultimate-performance-backup.json');
   const harness = makeHarness({
@@ -236,7 +236,7 @@ test('no crea un backup si el plan ya está activo y exige admin para restaurar'
 
 const RESERVED_COMMANDS = ['/getactivescheme', '/list', '-duplicatescheme', '/setactive', '/delete'];
 
-test('el comando de duplicación usa la plantilla documentada de Windows', async () => {
+test('duplication command uses documented Windows template', async () => {
   const root = sandbox('ultimate-command');
   const statePath = path.join(root, 'ultimate-performance-backup.json');
   const harness = makeHarness();

@@ -25,18 +25,18 @@ function makeEvent(mainWindow, senderFrame = mainWindow.webContents.mainFrame) {
   };
 }
 
-test('acepta una llamada del frame principal del renderer local', () => {
+test('accepts a call from the main frame of the local renderer', () => {
   const mainWindow = makeWindow();
   assert.equal(isTrustedIpcSender(makeEvent(mainWindow), mainWindow), true);
 });
 
-test('rechaza un subframe aunque comparta la URL del renderer', () => {
+test('rejects a subframe even if it shares the renderer URL', () => {
   const mainWindow = makeWindow();
   const subframe = { url: rendererUrl };
   assert.equal(isTrustedIpcSender(makeEvent(mainWindow, subframe), mainWindow), false);
 });
 
-test('rechaza un webContents que no es la ventana principal', () => {
+test('rejects a webContents that is not the main window', () => {
   const mainWindow = makeWindow();
   const event = {
     sender: {},
@@ -45,7 +45,7 @@ test('rechaza un webContents que no es la ventana principal', () => {
   assert.equal(isTrustedIpcSender(event, mainWindow), false);
 });
 
-test('rechaza una URL que no sea el archivo local esperado', () => {
+test('rejects a URL other than the expected local file', () => {
   const mainWindow = makeWindow({ frameUrl: 'https://example.com/renderer/index.html' });
   assert.equal(isTrustedIpcSender(makeEvent(mainWindow), mainWindow), false);
 
@@ -55,7 +55,7 @@ test('rechaza una URL que no sea el archivo local esperado', () => {
   assert.equal(isTrustedIpcSender(makeEvent(otherFile), otherFile), false);
 });
 
-test('rechaza una ventana destruida o un evento incompleto', () => {
+test('rejects a destroyed window or an incomplete event', () => {
   const destroyedWindow = makeWindow({ destroyed: true });
   assert.equal(isTrustedIpcSender(makeEvent(destroyedWindow), destroyedWindow), false);
   assert.equal(isTrustedIpcSender(null, makeWindow()), false);
