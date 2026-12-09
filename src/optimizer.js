@@ -16,13 +16,14 @@ function formatBytes(bytes) {
   if (value < 1024) return `${numberFormat.format(value)} B`;
   const units = ['KB', 'MB', 'GB', 'TB'];
   let scaled = value / 1024;
-  let unit = units[0];
-  for (let index = 1; index < units.length; index += 1) {
-    if (scaled < 1024) break;
+  let index = 0;
+  // Rounding can reach 1024 at one unit: 1023.6 MB must read 1 GB, not
+  // 1,024 MB. Step up until the rounded value fits the unit.
+  while (scaled >= 1023.5 && index < units.length - 1) {
     scaled /= 1024;
-    unit = units[index];
+    index += 1;
   }
-  return `${numberFormat.format(Math.round(scaled))} ${unit}`;
+  return `${numberFormat.format(Math.round(scaled))} ${units[index]}`;
 }
 
 function browserCacheTargets(local) {

@@ -120,6 +120,9 @@ test('purges a folder recursively and counts bytes', async () => {
   assert.equal(formatBytes(1536), '2 KB');
   assert.equal(formatBytes(10.5), '11 B');
   assert.equal(formatBytes(1.3 * 1024 ** 3), '1 GB');
+  assert.equal(formatBytes(1023.6 * 1024 ** 2), '1 GB');
+  assert.equal(formatBytes(1023.6 * 1024 ** 3), '1 TB');
+  assert.equal(formatBytes(1024 ** 4 - 1), '1 TB');
 });
 
 test('audit is honest about HAGS, HVCI and power plan', () => {
