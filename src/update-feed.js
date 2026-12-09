@@ -31,4 +31,12 @@ function parseUpdateFeedUrl(raw) {
   return parsed.toString().replace(/\/$/, '');
 }
 
-module.exports = { parseUpdateFeedUrl };
+// 100 is reserved for the downloaded event. A progress sample of 99.6 must
+// still read 99, or the window claims a finished download and looks stuck.
+function downloadPercent(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number) || number <= 0) return 0;
+  return Math.min(99, Math.floor(number));
+}
+
+module.exports = { parseUpdateFeedUrl, downloadPercent };

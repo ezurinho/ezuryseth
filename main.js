@@ -73,7 +73,7 @@ const {
   runWithSnapshotGate,
   snapshotStateSummary,
 } = require('./src/windows-rollback');
-const { parseUpdateFeedUrl } = require('./src/update-feed');
+const { parseUpdateFeedUrl, downloadPercent } = require('./src/update-feed');
 const Store = require('./src/store');
 
 const APP_NAME = 'Ezuryseth';
@@ -964,7 +964,7 @@ function setupAutoUpdater() {
   });
 
   updater.on('download-progress', (progress) => {
-    const percent = Math.max(0, Math.min(100, Math.round(Number(progress?.percent) || 0)));
+    const percent = downloadPercent(progress?.percent);
     setUpdateStatus({
       state: 'downloading',
       percent,

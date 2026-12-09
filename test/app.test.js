@@ -13,7 +13,7 @@ const {
   clearShaderCaches,
   runOptimization,
 } = require('../src/optimizer');
-const { parseUpdateFeedUrl } = require('../src/update-feed');
+const { parseUpdateFeedUrl, downloadPercent } = require('../src/update-feed');
 const { measureConnection, parseConnectionOutput, parsePingOutput } = require('../src/latency');
 const {
   applySystemTweaks,
@@ -492,6 +492,17 @@ test('shader repair deletes only the requested group', async () => {
   assert.equal(result.freedBytes, 4096);
   assert.equal(result.scannedTargets, 1);
   assert.deepEqual(fs.readdirSync(root), []);
+});
+
+test('the download percentage never reads 100 before the file is ready', () => {
+  // electron-updater can report 99.6 while the file is still arriving. Rounding
+  // that to 100 made the window say "Downloading the update… 100%" and look stuck.
+  assert.equal(downloadPercent(0.4), 0);
+  assert.equal(downloadPercent(42.9), 42);
+  assert.equal(downloadPercent(99.6), 99);
+  assert.equal(downloadPercent(100), 99);
+  assert.equal(downloadPercent(-1), 0);
+  assert.equal(downloadPercent('nonsense'), 0);
 });
 
 test('validates the update channel and require HTTPS outside of localhost', () => {
