@@ -31,10 +31,15 @@ function round(value, decimals = 0) {
 function formatGb(bytes) {
   const value = Number(bytes);
   if (!Number.isFinite(value) || value < 0) return '—';
-  if (value >= GB) return `${Math.round(value / GB)} GB`;
+  if (value === 0) return '0 MB';
   // 300 KB is free space, not zero: "0 MB" read as a full disk.
   if (value < MB) return '<1 MB';
-  return `${Math.round(value / MB)} MB`;
+  // Rounding to whole GB hid the last free slice: 0.4 GB printed "0 GB free"
+  // next to "98% used". Keep megabytes below one GB and one decimal below 10.
+  if (value < 1023.5 * MB) return `${Math.round(value / MB)} MB`;
+  const gb = value / GB;
+  if (gb < 10) return `${round(gb, 1)} GB`;
+  return `${Math.round(gb)} GB`;
 }
 
 function gradeFor(score) {

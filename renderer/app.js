@@ -310,8 +310,12 @@ function formatBytes(bytes) {
   return `${scaled.toLocaleString('en-US', { maximumFractionDigits: 0 })} ${units[index]}`;
 }
 
-function formatGb(bytes) {
-  return String(Math.round(Number(bytes) / GB));
+function formatMemory(bytes) {
+  const value = Math.max(0, Number(bytes) || 0);
+  if (value === 0) return '0 MB';
+  if (value < GB) return `${Math.max(1, Math.round(value / (1024 * 1024)))} MB`;
+  const gb = Math.round((value / GB) * 10) / 10;
+  return `${Number.isInteger(gb) ? gb : gb.toFixed(1)} GB`;
 }
 
 /* ---------------- Rendering ---------------- */
@@ -392,13 +396,13 @@ async function loadStaticInfo() {
     els.cpuSpeed.textContent = data.cpu.speed ? `${Math.round(data.cpu.speed)} GHz` : '';
 
     if (data.ram.total) {
-      els.ramTag.textContent = `${Math.round(data.ram.total / GB)} GB`;
-      els.ramTotal.textContent = `/ ${formatGb(data.ram.total)} GB`;
+      els.ramTag.textContent = formatMemory(data.ram.total);
+      els.ramTotal.textContent = `/ ${formatMemory(data.ram.total)}`;
       els.ramFree.textContent = '— free';
     }
     if (els.quickActionDetail) {
       const system = data.os.name || 'Windows 10/11';
-      const ram = data.ram.total ? `${Math.round(data.ram.total / GB)} GB RAM` : 'RAM check';
+      const ram = data.ram.total ? `${formatMemory(data.ram.total)} RAM` : 'RAM check';
       els.quickActionDetail.textContent = `${system} · ${ram}`;
     }
   } catch (error) {
@@ -452,12 +456,12 @@ function renderLive(live) {
   const total = Number(live.memTotal) || 0;
   const used = Math.max(0, Number(live.memUsed) || 0);
   const percent = total ? (used / total) * 100 : 0;
-  els.ramUsed.textContent = formatGb(used);
-  els.ramTotal.textContent = `/ ${formatGb(total)} GB`;
+  els.ramUsed.textContent = formatMemory(used);
+  els.ramTotal.textContent = `/ ${formatMemory(total)}`;
   els.ramBar.style.width = `${Math.max(0, Math.min(100, percent))}%`;
   els.ramBar.classList.toggle('is-hot', percent >= 88);
   els.ramPercent.textContent = `${Math.round(percent)}% in use`;
-  els.ramFree.textContent = `${formatGb(Math.max(0, total - used))} GB free`;
+  els.ramFree.textContent = `${formatMemory(Math.max(0, total - used))} free`;
   els.liveStamp.title = `Updated at ${new Date().toLocaleTimeString('en-US', { hour12: false })}`;
   renderBottleneck();
 }

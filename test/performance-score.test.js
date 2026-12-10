@@ -186,6 +186,27 @@ test('keeps the raw ratios inside 0 to 100 when a read is impossible', () => {
   assert.match(score.categories.find((category) => category.id === 'memory').detail, /^100% used/);
 });
 
+test('shows free memory below one gigabyte in megabytes, not zero', () => {
+  // 0.4 GB free on a 16 GB PC printed "0 GB free" next to "98% used".
+  const score = buildPerformanceScore({
+    live: { cpuLoad: 10, memUsed: 15.6 * GB, memTotal: 16 * GB },
+    disk: { total: 1000 * GB, free: 400 * GB },
+    audit: { items: auditItems(), warnings: 1 },
+  });
+  const memory = score.categories.find((category) => category.id === 'memory');
+  assert.equal(memory.detail, '98% used · 410 MB free');
+
+  const withDecimals = buildPerformanceScore({
+    live: { cpuLoad: 10, memUsed: 11.75 * GB, memTotal: 16 * GB },
+    disk: { total: 1000 * GB, free: 400 * GB },
+    audit: { items: auditItems(), warnings: 1 },
+  });
+  assert.equal(
+    withDecimals.categories.find((category) => category.id === 'memory').detail,
+    '73% used · 4.3 GB free'
+  );
+});
+
 test('shows small free space as less than one megabyte, not zero', () => {
   // A read with 300 KB free printed "0 MB", which reads as a full disk.
   const score = buildPerformanceScore({
