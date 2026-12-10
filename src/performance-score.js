@@ -262,14 +262,17 @@ function buildPerformanceScore({
         : ['No obvious bottleneck in these checks. This is not an FPS benchmark.'],
     metrics: {
       cpuLoad: Number.isFinite(Number(live.cpuLoad)) ? round(Number(live.cpuLoad)) : null,
+      // The category score clamps the ratio, so the raw metric must clamp too.
+      // A read where used is above total (compressed or cached memory) used to
+      // report 116% used next to a category that said 100%.
       memoryUsedPercent: memoryMetric(live)
-        ? round((Number(live.memUsed) / Number(live.memTotal)) * 100)
+        ? round(clamp((Number(live.memUsed) / Number(live.memTotal)) * 100))
         : null,
       memoryFree: Number.isFinite(Number(live.memTotal)) && Number.isFinite(Number(live.memUsed))
         ? Math.max(0, Number(live.memTotal) - Number(live.memUsed))
         : null,
       diskFreePercent: storageMetric(disk)
-        ? round((Number(disk.free) / Number(disk.total)) * 100)
+        ? round(clamp((Number(disk.free) / Number(disk.total)) * 100))
         : null,
       diskFree: Number.isFinite(Number(disk?.free)) ? Number(disk.free) : null,
       windowsWarnings: Array.isArray(audit?.items)

@@ -169,3 +169,19 @@ test('the comparison preserves the unfinished network as null instead of inventi
   assert.equal(network.after, null);
   assert.equal(network.delta, null);
 });
+
+test('keeps the raw ratios inside 0 to 100 when a read is impossible', () => {
+  // Windows can report more used memory than total (compressed memory), and a
+  // disk read can report more free space than the size. The category clamps
+  // that before scoring; the raw metric used to pass 116 straight through.
+  const score = buildPerformanceScore({
+    live: { cpuLoad: 10, memUsed: 40 * GB, memTotal: 32 * GB },
+    disk: { total: 1000 * GB, free: 1200 * GB },
+    audit: { items: auditItems(), warnings: 1 },
+  });
+
+  assert.equal(score.metrics.memoryUsedPercent, 100);
+  assert.equal(score.metrics.diskFreePercent, 100);
+  assert.equal(score.categories.find((category) => category.id === 'memory').score, 0);
+  assert.match(score.categories.find((category) => category.id === 'memory').detail, /^100% used/);
+});
