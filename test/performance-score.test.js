@@ -185,3 +185,14 @@ test('keeps the raw ratios inside 0 to 100 when a read is impossible', () => {
   assert.equal(score.categories.find((category) => category.id === 'memory').score, 0);
   assert.match(score.categories.find((category) => category.id === 'memory').detail, /^100% used/);
 });
+
+test('shows small free space as less than one megabyte, not zero', () => {
+  // A read with 300 KB free printed "0 MB", which reads as a full disk.
+  const score = buildPerformanceScore({
+    live: { cpuLoad: 10, memUsed: 1 * GB, memTotal: 32 * GB },
+    disk: { total: 1000 * GB, free: 300 * 1024 },
+    audit: { items: auditItems(), warnings: 1 },
+  });
+  const storage = score.categories.find((category) => category.id === 'storage');
+  assert.match(storage.detail, /<1 MB available/);
+});

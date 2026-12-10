@@ -32,6 +32,8 @@ function formatGb(bytes) {
   const value = Number(bytes);
   if (!Number.isFinite(value) || value < 0) return '—';
   if (value >= GB) return `${Math.round(value / GB)} GB`;
+  // 300 KB is free space, not zero: "0 MB" read as a full disk.
+  if (value < MB) return '<1 MB';
   return `${Math.round(value / MB)} MB`;
 }
 
