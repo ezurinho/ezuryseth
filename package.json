@@ -26,7 +26,7 @@
     "smoke": "electron . --smoke-test",
     "test": "node scripts/run-tests.mjs",
     "lint": "eslint .",
-    "check": "node tools/check-english.js && npm run lint && npm test",
+    "check": "node tools/check-english.js && npm run lint && npm test && npm run check:e2e",
     "pack": "npm run icon && electron-builder --dir && node scripts/publish-local.js",
     "dist": "npm run icon && electron-builder --win",
     "dist:nsis": "npm run icon && electron-builder --win nsis",

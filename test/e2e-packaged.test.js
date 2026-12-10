@@ -19,6 +19,15 @@ const CDP_TIMEOUT_MS = Number(process.env.E2E_CDP_TIMEOUT_MS) || 60000;
 
 const delay = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
+// The packaged check needs a screen. On a headless Linux box the whole file
+// skips with a message, so the gate can run on every machine. The skip names
+// the screen, not the app, so a reader does not think the package is broken.
+const NO_DISPLAY = process.platform === 'linux' && !process.env.DISPLAY
+  ? 'no DISPLAY: the packaged check needs a screen (run it under xvfb-run)'
+  : false;
+const SKIP_WINDOWS = NO_DISPLAY || (process.platform !== 'win32' && 'this check needs Windows');
+const SKIP_LINUX = NO_DISPLAY || (process.platform !== 'linux' && 'this check needs Linux');
+
 function resolveExecutable() {
   const candidates = [
     process.env.EZURYSETH_E2E_EXE,
@@ -333,7 +342,7 @@ async function launch(executable, { hidden = false } = {}) {
 }
 
 test('the packaged app shows the general optimizer without game profiles',
-  { skip: process.platform !== 'win32', timeout: 240000 },
+  { skip: SKIP_WINDOWS, timeout: 240000 },
   async () => {
     const executable = resolveExecutable();
     const app = await launch(executable);
@@ -497,7 +506,7 @@ test('the packaged app shows the general optimizer without game profiles',
 );
 
 test('the test window opens minimized and does not start the Live panel',
-  { skip: process.platform !== 'win32', timeout: 60000 },
+  { skip: SKIP_WINDOWS, timeout: 60000 },
   async () => {
     const executable = resolveExecutable();
     const app = await launch(executable, { hidden: true });
@@ -548,7 +557,7 @@ test('the test window opens minimized and does not start the Live panel',
 );
 
 test('the packaged app passes its own smoke check',
-  { skip: !['linux', 'win32'].includes(process.platform), timeout: 120000 },
+  { skip: NO_DISPLAY || !['linux', 'win32'].includes(process.platform), timeout: 120000 },
   () => {
     const executable = resolveExecutable();
     const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ezuryseth-smoke-e2e-'));
@@ -570,7 +579,7 @@ test('the packaged app passes its own smoke check',
 );
 
 test('the packaged app opens and shows the general optimizer',
-  { skip: process.platform !== 'linux', timeout: 120000 },
+  { skip: SKIP_LINUX, timeout: 120000 },
   async () => {
     const executable = resolveExecutable();
     const app = await launch(executable);
