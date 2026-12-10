@@ -9,6 +9,7 @@ const { spawn, spawnSync } = require('node:child_process');
 const test = require('node:test');
 
 const packageInfo = require('../package.json');
+const { readPackagedVersion, packagedAsarPath } = require('../scripts/packaged-version');
 
 const ROOT = path.join(__dirname, '..');
 const LOCAL_COPY = path.join(os.homedir(), 'Downloads', 'ezuryseth', 'Ezuryseth.exe');
@@ -345,6 +346,13 @@ test('the packaged app shows the general optimizer without game profiles',
   { skip: SKIP_WINDOWS, timeout: 240000 },
   async () => {
     const executable = resolveExecutable();
+    // The artifact and the source must agree before the window is read: a build
+    // made before a version bump would open and show the old number.
+    assert.equal(
+      readPackagedVersion(packagedAsarPath('linux')),
+      packageInfo.version,
+      'the packaged build carries another version than package.json'
+    );
     const app = await launch(executable);
     const { client } = app;
 
@@ -582,6 +590,13 @@ test('the packaged app opens and shows the general optimizer',
   { skip: SKIP_LINUX, timeout: 120000 },
   async () => {
     const executable = resolveExecutable();
+    // The artifact and the source must agree before the window is read: a build
+    // made before a version bump would open and show the old number.
+    assert.equal(
+      readPackagedVersion(packagedAsarPath('linux')),
+      packageInfo.version,
+      'the packaged build carries another version than package.json'
+    );
     const app = await launch(executable);
     const { client } = app;
 
