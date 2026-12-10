@@ -13,6 +13,7 @@ const packageInfo = require('../package.json');
 const ROOT = path.join(__dirname, '..');
 const LOCAL_COPY = path.join(os.homedir(), 'Downloads', 'ezuryseth', 'Ezuryseth.exe');
 const UNPACKED_COPY = path.join(ROOT, 'dist', 'win-unpacked', 'Ezuryseth.exe');
+const LINUX_COPY = path.join(ROOT, 'dist', 'linux-unpacked', 'ezuryseth');
 const VERSION = `v${packageInfo.version}`;
 const CDP_TIMEOUT_MS = Number(process.env.E2E_CDP_TIMEOUT_MS) || 60000;
 
@@ -20,9 +21,11 @@ const delay = (milliseconds) => new Promise((resolve) => setTimeout(resolve, mil
 
 function resolveExecutable() {
   const candidates = [
+    process.env.EZURYSETH_E2E_EXE,
     process.env.FPSBOOSTER_E2E_EXE,
     LOCAL_COPY,
     UNPACKED_COPY,
+    LINUX_COPY,
   ].filter(Boolean);
   const executable = candidates.find((candidate) => fs.existsSync(candidate));
   if (!executable) {
@@ -102,10 +105,19 @@ async function waitForExit(child, timeout = 10000) {
 
 function terminate(child) {
   if (!child || child.exitCode !== null || !child.pid) return;
-  spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
-    windowsHide: true,
-    stdio: 'ignore',
-  });
+  if (process.platform === 'win32') {
+    spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
+      windowsHide: true,
+      stdio: 'ignore',
+    });
+    return;
+  }
+  // Electron helper processes go away with the main process.
+  try {
+    child.kill('SIGTERM');
+  } catch {
+    // The app may already have exited.
+  }
 }
 
 class CdpClient {
@@ -264,16 +276,18 @@ function assertSimpleLayout(layout) {
 async function launch(executable, { hidden = false } = {}) {
   const port = await getFreePort();
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ezuryseth-e2e-'));
+  const args = [
+    `--remote-debugging-port=${port}`,
+    hidden ? '--minimized' : '--test-offscreen',
+    `--user-data-dir=${userDataDir}`,
+    '--disable-background-timer-throttling',
+    '--disable-backgrounding-occluded-windows',
+    '--disable-renderer-backgrounding',
+  ];
+  if (process.platform === 'linux') args.push('--no-sandbox');
   const child = spawn(
     executable,
-    [
-      `--remote-debugging-port=${port}`,
-      hidden ? '--minimized' : '--test-offscreen',
-      `--user-data-dir=${userDataDir}`,
-      '--disable-background-timer-throttling',
-      '--disable-backgrounding-occluded-windows',
-      '--disable-renderer-backgrounding',
-    ],
+    args,
     {
       cwd: path.dirname(executable),
       env: { ...process.env, FPSBOOSTER_DISABLE_UPDATES: '1' },
@@ -302,7 +316,13 @@ async function launch(executable, { hidden = false } = {}) {
     cleanup: async () => {
       client.close();
       terminate(child);
-      await waitForExit(child, 5000);
+      if (!(await waitForExit(child, 5000))) {
+        try {
+          child.kill('SIGKILL');
+        } catch {
+          // The process is already gone.
+        }
+      }
       try {
         fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
       } catch {
@@ -521,6 +541,86 @@ test('the test window opens minimized and does not start the Live panel',
 
       await client.evaluate('window.fps.window.close(); true').catch(() => {});
       await waitForExit(app.child, 10000);
+    } finally {
+      await app.cleanup();
+    }
+  }
+);
+
+test('the packaged app passes its own smoke check',
+  { skip: !['linux', 'win32'].includes(process.platform), timeout: 120000 },
+  () => {
+    const executable = resolveExecutable();
+    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ezuryseth-smoke-e2e-'));
+    const args = ['--smoke-test', `--user-data-dir=${userDataDir}`];
+    if (process.platform === 'linux') args.push('--no-sandbox');
+    const result = spawnSync(executable, args, {
+      cwd: path.dirname(executable),
+      timeout: 60000,
+      encoding: 'utf8',
+      env: { ...process.env, FPSBOOSTER_DISABLE_UPDATES: '1' },
+    });
+    fs.rmSync(userDataDir, { recursive: true, force: true });
+    assert.equal(
+      result.status,
+      0,
+      `smoke exit was ${result.status}\n${result.stdout || ''}\n${result.stderr || ''}`
+    );
+  }
+);
+
+test('the packaged app opens and shows the general optimizer',
+  { skip: process.platform !== 'linux', timeout: 120000 },
+  async () => {
+    const executable = resolveExecutable();
+    const app = await launch(executable);
+    const { client } = app;
+
+    try {
+      assert.match(app.target.url, /app\.asar\/renderer\/index\.html$/);
+
+      const view = await waitFor(
+        () =>
+          client
+            .evaluate(`(() => ({
+              ready: document.readyState,
+              version: document.querySelector('#appVersion')?.textContent?.trim() || '',
+              action: document.querySelector('#quickActionTitle')?.textContent?.trim() || '',
+              state: document.querySelector('#performanceCard')?.dataset.state || '',
+              categories: document.querySelectorAll('.score-category').length
+            }))()`)
+            .then((value) => (value.ready === 'complete' && value.state === 'ready' ? value : null)),
+        { label: 'the general optimizer', timeout: 40000 }
+      );
+      assert.equal(view.version, VERSION, 'the window shows another version');
+      assert.equal(view.action, 'OPTIMIZE PC');
+      assert.equal(view.categories, 5, 'the PC score categories are missing');
+
+      const layout = await client.evaluate(simpleLayoutExpression());
+      const seen = JSON.stringify(layout);
+      assert.equal(layout.horizontalOverflow, false, `horizontal overflow ${seen}`);
+      assert.ok(layout.primary.width > 0, `the primary section has no width ${seen}`);
+      assert.ok(layout.card.width > 0, `the optimization card is missing ${seen}`);
+      assert.equal(layout.action.visible, true, `the action is not visible ${seen}`);
+      assert.match(layout.action.label, /OPTIMIZE PC/i);
+      assert.equal(layout.ctaHidden, true, `the old CTA is visible ${seen}`);
+      assert.equal(layout.visibleLegacySections, 0, `a legacy section is visible ${seen}`);
+      assert.equal(layout.performance.state, 'ready', `the score is not ready ${seen}`);
+      assert.equal(layout.performance.categories, 5, `the score categories are missing ${seen}`);
+      assert.equal(layout.bottleneck.visible, true, `the bottleneck strip is missing ${seen}`);
+
+      // This build runs on Linux: the full pass must stay locked, and the card
+      // must say which check is missing instead of pretending the pass can run.
+      assert.equal(layout.action.disabled, true, `the action is not locked ${seen}`);
+      assert.match(layout.action.detail, /unavailable/i, `the action does not name the gap ${seen}`);
+
+      const copy = await client.evaluate(
+        `[document.querySelector('#quickCard')?.innerText, document.querySelector('#performanceCard')?.innerText].join(' ')`
+      );
+      assert.doesNotMatch(copy, /\b(game|gaming|fps|anti-cheat)\b/i);
+    } catch (error) {
+      console.error(`Packaged app output:\n${app.output()}`);
+      throw error;
     } finally {
       await app.cleanup();
     }

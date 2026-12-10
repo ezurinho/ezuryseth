@@ -43,6 +43,7 @@
     "predist:portable": "npm test",
     "postdist:portable": "node scripts/publish-local.js",
     "test:e2e": "node --test test/e2e-packaged.test.js",
+    "check:e2e": "node scripts/run-e2e.mjs",
     "test:coverage": "node scripts/run-tests.mjs --coverage"
   },
   "dependencies": {

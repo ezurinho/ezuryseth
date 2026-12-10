@@ -11,7 +11,9 @@ npm ci
 npm start
 ```
 
-The app opens as a desktop window. `npm test` runs the unit and integration suite; `npm run check` adds the English gate and ESLint. `npm run pack` builds an unpacked Windows app in `dist\win-unpacked` and publishes it locally; `npm run test:e2e` runs the packaged smoke test.
+The app opens as a desktop window. `npm test` runs the unit and integration suite; `npm run check` adds the English gate and ESLint. `npm run pack` builds an unpacked Windows app in `dist\win-unpacked` and publishes it locally; `npm run test:e2e` runs the packaged smoke test. `npm run check:e2e` builds the unpacked app when it is missing and runs the same tests on it.
+
+On Linux the check builds `dist/linux-unpacked/ezuryseth` and proves that the window, the version, the layout and the five score categories load from the package. The full pass stays locked there, because the Windows checks are missing.
 
 ## Command line
 
