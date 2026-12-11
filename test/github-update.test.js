@@ -43,6 +43,15 @@ test('selects the setup or portable asset and reads its SHA-256 digest', () => {
   assert.equal(updater.releaseAsset(release(assets), true).digest, 'a'.repeat(64));
 });
 
+test('rejects an asset that belongs to another release version', () => {
+  const digest = `sha256:${'a'.repeat(64)}`;
+  const stale = {
+    tag_name: 'v1.38.32',
+    assets: [asset('Ezuryseth-Setup-1.38.31.exe', digest)],
+  };
+  assert.throws(() => updater.releaseAsset(stale, false), /does not match release 1.38.32/);
+});
+
 test('rejects a release with no usable exe, digest or HTTPS URL', () => {
   assert.throws(() => updater.releaseAsset(release([]), false), /no setup executable/);
   assert.throws(() => updater.releaseAsset(release([asset('Ezuryseth-Setup-1.38.25.exe', '')]), false), /no SHA-256/);

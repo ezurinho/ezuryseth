@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.38.32 - 2026-12-11
+
+- The updater accepts only the setup or portable file that matches the release tag. A stale asset from another version is rejected with a clear error.
+
 ## 1.38.31 - 2026-12-11
 
 - The admin test runs in its own process, so the coverage gate measures the code the unit suite really loads.

@@ -27,14 +27,20 @@ function isNewer(latest, current) {
 
 function releaseAsset(release, portable) {
   const prefix = portable ? 'Ezuryseth-Portable-' : 'Ezuryseth-Setup-';
+  const version = String(release && release.tag_name || '').trim().replace(/^v/, '');
   const assets = Array.isArray(release && release.assets) ? release.assets : [];
-  const asset = assets.find((item) => (
+  const candidates = assets.filter((item) => (
     item
     && typeof item.name === 'string'
     && item.name.startsWith(prefix)
     && item.name.endsWith('.exe')
   ));
+  const expected = `${prefix}${version}.exe`;
+  const asset = candidates.find((item) => item.name === expected);
   if (!asset) {
+    if (candidates.length) {
+      throw new Error(`The release asset does not match release ${version}.`);
+    }
     throw new Error(`The release has no ${portable ? 'portable' : 'setup'} executable.`);
   }
 
