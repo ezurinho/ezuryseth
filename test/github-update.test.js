@@ -1,0 +1,123 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { Readable } = require('node:stream');
+
+const updater = require('../src/github-update');
+
+function sandbox(name) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), `ezuryseth-${name}-`));
+  return root;
+}
+
+function release(assets) {
+  return { tag_name: 'v1.38.25', assets };
+}
+
+function asset(name, digest, url = `https://github.com/ezurinho/ezuryseth/releases/download/v1.38.25/${name}`) {
+  return { name, digest, size: 3, browser_download_url: url };
+}
+
+test('compares release versions without a leading v', () => {
+  assert.deepEqual(updater.parseVersion('v1.38.24'), [1, 38, 24]);
+  assert.equal(updater.parseVersion('1.38'), null);
+  assert.equal(updater.isNewer('v1.38.25', '1.38.24'), true);
+  assert.equal(updater.isNewer('1.38.24', '1.38.24'), false);
+  assert.equal(updater.isNewer('1.37.99', '1.38.0'), false);
+  assert.equal(updater.isNewer('nonsense', '1.38.24'), false);
+});
+
+test('selects the setup or portable asset and reads its SHA-256 digest', () => {
+  const digest = `sha256:${'a'.repeat(64)}`;
+  const assets = [
+    asset('Ezuryseth-Setup-1.38.25.exe', digest),
+    asset('Ezuryseth-Portable-1.38.25.exe', digest),
+  ];
+  assert.equal(updater.releaseAsset(release(assets), false).name, 'Ezuryseth-Setup-1.38.25.exe');
+  assert.equal(updater.releaseAsset(release(assets), true).name, 'Ezuryseth-Portable-1.38.25.exe');
+  assert.equal(updater.releaseAsset(release(assets), true).digest, 'a'.repeat(64));
+});
+
+test('rejects a release with no usable exe, digest or HTTPS URL', () => {
+  assert.throws(() => updater.releaseAsset(release([]), false), /no setup executable/);
+  assert.throws(() => updater.releaseAsset(release([asset('Ezuryseth-Setup-1.38.25.exe', '')]), false), /no SHA-256/);
+  assert.throws(() => updater.releaseAsset(release([asset('Ezuryseth-Setup-1.38.25.exe', 'sha256:xyz')]), false), /no SHA-256/);
+  assert.throws(
+    () => updater.releaseAsset(release([asset('Ezuryseth-Setup-1.38.25.exe', `sha256:${'a'.repeat(64)}`, 'http://x/y.exe')]), false),
+    /no HTTPS/
+  );
+});
+
+test('downloads a file, reports progress and verifies the digest', async () => {
+  const root = sandbox('download');
+  const target = path.join(root, 'update.exe');
+  const payload = Buffer.from('new build');
+  const expected = crypto.createHash('sha256').update(payload).digest('hex');
+  let progress = 0;
+
+  await updater.downloadFile('https://example.test/update.exe', target, {
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => String(payload.length) },
+      body: Readable.toWeb(Readable.from([payload])),
+    }),
+    onProgress: (value) => { progress = value; },
+  });
+
+  assert.equal(fs.readFileSync(target, 'utf8'), 'new build');
+  assert.equal(progress, 100);
+  assert.equal(await updater.verifySha256(target, expected), expected);
+  await assert.rejects(updater.verifySha256(target, 'b'.repeat(64)), /SHA-256/);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('a failed HTTP download leaves no partial file', async () => {
+  const root = sandbox('http');
+  const target = path.join(root, 'update.exe');
+  await assert.rejects(
+    updater.downloadFile('https://example.test/update.exe', target, {
+      fetchImpl: async () => ({ ok: false, status: 503, headers: { get: () => null }, body: null }),
+    }),
+    /HTTP 503/
+  );
+  assert.equal(fs.existsSync(target), false);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('the portable swap keeps the old file until the next start', () => {
+  const root = sandbox('swap');
+  const exe = path.join(root, 'Ezuryseth-Portable.exe');
+  const staged = path.join(root, 'Ezuryseth-Portable.exe.new');
+  fs.writeFileSync(exe, 'old');
+  fs.writeFileSync(staged, 'new');
+
+  updater.stagePortable(exe, staged);
+  assert.equal(fs.readFileSync(exe, 'utf8'), 'new');
+  assert.equal(fs.readFileSync(`${exe}.old`, 'utf8'), 'old');
+  assert.equal(fs.existsSync(staged), false);
+  assert.equal(updater.removeOldApp(exe), true);
+  assert.equal(fs.existsSync(`${exe}.old`), false);
+  assert.equal(updater.removeOldApp(exe), false);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('reads the latest release from the GitHub API', async () => {
+  const seen = [];
+  const result = await updater.readRelease(async (url, options) => {
+    seen.push([url, options]);
+    return { ok: true, status: 200, json: async () => ({ tag_name: 'v1.38.25' }) };
+  });
+  assert.equal(result.tag_name, 'v1.38.25');
+  assert.equal(seen[0][0], updater.RELEASE_API);
+  assert.match(seen[0][1].headers['User-Agent'], /Ezuryseth/);
+  await assert.rejects(
+    updater.readRelease(async () => ({ ok: false, status: 403, json: async () => ({}) })),
+    /HTTP 403/
+  );
+});

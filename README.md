@@ -2,7 +2,7 @@
 
 Ezuryseth is a local Windows maintenance utility for people who want a small, reversible cleanup pass and a read-only view of the machine, without an account or a cloud service.
 
-Release [1.38.24](https://github.com/ezurinho/ezuryseth/releases/tag/v1.38.24) (2026-12-11) carries `Ezuryseth-Setup-1.38.24.exe`, `Ezuryseth-Portable-1.38.24.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `docs/RELEASE.md`. The portable file is a self-extracting executable, not a raw application binary. Run the setup and launch Ezuryseth from the Start menu, or double-click the portable file. Both builds are unsigned, so SmartScreen may warn.
+Release [1.38.25](https://github.com/ezurinho/ezuryseth/releases/tag/v1.38.25) (2026-12-11) carries `Ezuryseth-Setup-1.38.25.exe`, `Ezuryseth-Portable-1.38.25.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `docs/RELEASE.md`. The portable file is a self-extracting executable, not a raw application binary. Run the setup and launch Ezuryseth from the Start menu, or double-click the portable file. Both builds are unsigned, so SmartScreen may warn.
 
 ## Run from source
 
@@ -18,6 +18,13 @@ On Linux the check builds `dist/linux-unpacked/ezuryseth` and proves that the wi
 ## Command line
 
 The app answers `--help` and `--version` without opening the window. The automated checks use `--smoke-test`, `--smoke-tweak`, `--minimized` and `--test-offscreen`.
+
+## Updates
+
+The app checks the latest GitHub release. It downloads the setup or portable
+exe, checks the SHA-256 digest from the GitHub asset and then restarts. A
+portable build keeps the old exe as `.old` until the next start. A setup build
+runs the new installer. The update needs no account and no separate feed.
 
 ## What it does
 

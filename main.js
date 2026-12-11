@@ -4,7 +4,7 @@ const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
-const { execFile } = require('node:child_process');
+const { execFile, spawn } = require('node:child_process');
 const { app, BrowserWindow, Menu, ipcMain, shell, clipboard, dialog, screen } = require('electron');
 const { isTrustedIpcSender } = require('./src/ipc-trust');
 const { createOperationLock } = require('./src/operation-lock');
@@ -73,7 +73,8 @@ const {
   runWithSnapshotGate,
   snapshotStateSummary,
 } = require('./src/windows-rollback');
-const { parseUpdateFeedUrl, downloadPercent } = require('./src/update-feed');
+const { downloadPercent } = require('./src/update-feed');
+const githubUpdate = require('./src/github-update');
 const Store = require('./src/store');
 
 const APP_NAME = 'Ezuryseth';
@@ -102,6 +103,7 @@ if (process.argv.includes('--help') || process.argv.includes('-h')) {
   console.log('  --smoke-tweak       apply and restore the transparency check');
   console.log('  --minimized         start hidden for an automated check');
   console.log('  --test-offscreen    show an off-screen window for an automated check');
+  console.log('  --updated           finish a portable update and remove the old file');
   process.exit(0);
 }
 
@@ -120,20 +122,12 @@ const hasSingleInstanceLock = isSmokeTest ? true : app.requestSingleInstanceLock
 let mainWindow = null;
 let store = null;
 let autoOptimizer = null;
-let autoUpdater = null;
 let auditCache = null;
 let smokeTweakState = null;
 let smokeTweakTimer = null;
 let gpuCache = null;
 let quitting = false;
 let quitCleanupDone = false;
-
-function getAutoUpdater() {
-  if (!autoUpdater) {
-    ({ autoUpdater } = require('electron-updater'));
-  }
-  return autoUpdater;
-}
 
 function cacheFilePath(name) {
   return path.join(app.getPath('userData'), name);
@@ -834,7 +828,7 @@ let updateStatus = {
   currentVersion: app.getVersion(),
   version: null,
   percent: 0,
-  message: 'Checking the update feed…',
+  message: 'Checking GitHub for a new version…',
   canCheck: false,
   canDownload: false,
   canInstall: false,
@@ -867,7 +861,7 @@ function updateErrorMessage(error) {
   if (/404|latest\.yml|Cannot find app-update/i.test(raw)) {
     return 'The update feed has no published version.';
   }
-  if (/sha512|checksum|integrity/i.test(raw)) {
+  if (/sha512|sha-256|checksum|digest|integrity/i.test(raw)) {
     return 'The update failed the integrity check.';
   }
   return 'Could not check for updates. Try again.';
@@ -886,119 +880,23 @@ function updateReadiness() {
       message: 'Automatic updates are only available on Windows.',
     };
   }
-  if (process.env.PORTABLE_EXECUTABLE_DIR || process.env.PORTABLE_EXECUTABLE_FILE) {
-    return {
-      state: 'portable',
-      message:
-        'The portable build does not support automatic updates. Download the new version manually.',
-    };
-  }
   if (!app.isPackaged) {
     return {
       state: 'dev',
-      message: 'Automatic updates are enabled in the installed build.',
+      message: 'Automatic updates are enabled in the packaged build.',
     };
   }
-
-  const explicitFeed = process.env.FPSBOOSTER_UPDATE_URL;
-  if (explicitFeed) {
-    try {
-      return { ok: true, feedUrl: parseUpdateFeedUrl(explicitFeed) };
-    } catch (error) {
-      return { state: 'error', message: error.message };
-    }
-  }
-
-  if (!fs.existsSync(path.join(process.resourcesPath, 'app-update.yml'))) {
-    return {
-      state: 'unconfigured',
-      message: 'This build has no update feed configured.',
-    };
-  }
-  return { ok: true };
+  return {
+    ok: true,
+    portable: Boolean(process.env.PORTABLE_EXECUTABLE_FILE),
+  };
 }
+
+let pendingUpdate = null;
 
 function setupAutoUpdater() {
   if (updaterInitialized) return;
   updaterInitialized = true;
-
-  const updater = getAutoUpdater();
-  updater.autoDownload = false;
-  updater.autoInstallOnAppQuit = true;
-  updater.allowDowngrade = false;
-  updater.allowPrerelease = false;
-
-  updater.on('checking-for-update', () => {
-    setUpdateStatus({
-      state: 'checking',
-      percent: 0,
-      message: 'Checking for updates…',
-      canCheck: false,
-      canDownload: false,
-      canInstall: false,
-    });
-  });
-
-  updater.on('update-available', (info) => {
-    setUpdateStatus({
-      state: 'available',
-      version: info?.version || null,
-      percent: 0,
-      message: info?.version ? `Version ${info.version} is available.` : 'A new version is available.',
-      canCheck: false,
-      canDownload: true,
-      canInstall: false,
-    });
-  });
-
-  updater.on('update-not-available', () => {
-    setUpdateStatus({
-      state: 'up-to-date',
-      version: app.getVersion(),
-      percent: 0,
-      message: `You are up to date. Installed version: ${app.getVersion()}.`,
-      canCheck: true,
-      canDownload: false,
-      canInstall: false,
-    });
-  });
-
-  updater.on('download-progress', (progress) => {
-    const percent = downloadPercent(progress?.percent);
-    setUpdateStatus({
-      state: 'downloading',
-      percent,
-      message: `Downloading the update… ${percent}%.`,
-      canCheck: false,
-      canDownload: false,
-      canInstall: false,
-    });
-  });
-
-  updater.on('update-downloaded', (info) => {
-    setUpdateStatus({
-      state: 'downloaded',
-      version: info?.version || updateStatus.version,
-      percent: 100,
-      message: info?.version
-        ? `Version ${info.version} is ready. Restart to install it.`
-        : 'Update ready. Restart to install it.',
-      canCheck: false,
-      canDownload: false,
-      canInstall: true,
-    });
-  });
-
-  updater.on('error', (error) => {
-    console.warn('Updates:', error);
-    setUpdateStatus({
-      state: 'error',
-      message: updateErrorMessage(error),
-      canCheck: updateStatus.feedConfigured,
-      canDownload: false,
-      canInstall: false,
-    });
-  });
 
   const readiness = updateReadiness();
   if (!readiness.ok) {
@@ -1012,16 +910,20 @@ function setupAutoUpdater() {
     return;
   }
 
-  if (readiness.feedUrl) {
-    updater.setFeedURL({ provider: 'generic', url: readiness.feedUrl });
+  // A portable update renames the running file. The old copy is removed on the
+  // next start, after the new file has taken its place.
+  try {
+    githubUpdate.removeOldApp(process.env.PORTABLE_EXECUTABLE_FILE || process.execPath);
+  } catch (error) {
+    console.warn('Updates:', error.message);
   }
 
   setUpdateStatus({
     state: 'idle',
-    message: 'Check for a new version.',
+    message: 'Check GitHub for a new version.',
     canCheck: true,
     feedConfigured: true,
-    portable: false,
+    portable: readiness.portable,
   });
 
   if (!isSmokeTest) {
@@ -1053,13 +955,41 @@ async function checkForUpdates(manual) {
     setUpdateStatus({
       state: 'checking',
       percent: 0,
-      message: 'Checking for updates…',
+      message: 'Checking GitHub for a new version…',
       canCheck: false,
       canDownload: false,
       canInstall: false,
       feedConfigured: true,
+      portable: readiness.portable,
     });
-    await getAutoUpdater().checkForUpdates();
+
+    const release = await githubUpdate.readRelease();
+    const version = String(release.tag_name).replace(/^v/, '');
+    if (!githubUpdate.isNewer(version, app.getVersion())) {
+      pendingUpdate = null;
+      setUpdateStatus({
+        state: 'up-to-date',
+        version: app.getVersion(),
+        percent: 0,
+        message: `You are up to date. Installed version: ${app.getVersion()}.`,
+        canCheck: true,
+        canDownload: false,
+        canInstall: false,
+      });
+      return publicUpdateStatus();
+    }
+
+    const asset = githubUpdate.releaseAsset(release, readiness.portable);
+    pendingUpdate = { version, asset, portable: readiness.portable, staged: null };
+    setUpdateStatus({
+      state: 'available',
+      version,
+      percent: 0,
+      message: `Version ${version} is available.`,
+      canCheck: false,
+      canDownload: true,
+      canInstall: false,
+    });
   } catch (error) {
     console.warn('Updates:', error);
     setUpdateStatus({
@@ -1076,9 +1006,13 @@ async function checkForUpdates(manual) {
 }
 
 async function downloadUpdate() {
-  if (updateStatus.state !== 'available') {
+  if (!pendingUpdate || updateStatus.state !== 'available') {
     throw new Error('No update is available to download.');
   }
+
+  const target = pendingUpdate.portable
+    ? `${process.env.PORTABLE_EXECUTABLE_FILE}.new`
+    : path.join(app.getPath('temp'), pendingUpdate.asset.name);
 
   try {
     setUpdateStatus({
@@ -1089,7 +1023,27 @@ async function downloadUpdate() {
       canDownload: false,
       canInstall: false,
     });
-    await getAutoUpdater().downloadUpdate();
+
+    await githubUpdate.downloadFile(pendingUpdate.asset.url, target, {
+      onProgress: (value) => {
+        const percent = downloadPercent(value);
+        setUpdateStatus({
+          state: 'downloading',
+          percent,
+          message: `Downloading the update… ${percent}%.`,
+        });
+      },
+    });
+    await githubUpdate.verifySha256(target, pendingUpdate.asset.digest);
+    pendingUpdate.staged = target;
+    setUpdateStatus({
+      state: 'downloaded',
+      percent: 100,
+      message: `Version ${pendingUpdate.version} is ready. Restart to install it.`,
+      canCheck: false,
+      canDownload: false,
+      canInstall: true,
+    });
   } catch (error) {
     console.warn('Updates:', error);
     setUpdateStatus({
@@ -1106,12 +1060,31 @@ async function downloadUpdate() {
 }
 
 function installUpdate() {
-  if (updateStatus.state !== 'downloaded') {
+  if (!pendingUpdate || !pendingUpdate.staged || updateStatus.state !== 'downloaded') {
     throw new Error('The update has not been downloaded yet.');
   }
+
   setImmediate(() => {
     setUpdateStatus({ message: 'Restarting to install the update…', canInstall: false });
-    getAutoUpdater().quitAndInstall(false, true);
+    try {
+      if (pendingUpdate.portable) {
+        const exe = process.env.PORTABLE_EXECUTABLE_FILE;
+        githubUpdate.stagePortable(exe, pendingUpdate.staged);
+        spawn(exe, ['--updated'], { detached: true, stdio: 'ignore' }).unref();
+      } else {
+        spawn(pendingUpdate.staged, ['/S'], { detached: true, stdio: 'ignore' }).unref();
+      }
+      setTimeout(() => app.quit(), 500);
+    } catch (error) {
+      console.warn('Updates:', error);
+      setUpdateStatus({
+        state: 'error',
+        message: updateErrorMessage(error),
+        canCheck: true,
+        canDownload: false,
+        canInstall: false,
+      });
+    }
   });
   return { installing: true };
 }

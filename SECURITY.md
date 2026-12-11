@@ -35,9 +35,10 @@ The current baseline is:
 - IPC calls accepted only from the main frame of the local renderer;
 - `execFile` instead of a shell for Windows commands;
 - a self-signed certificate only for the internal test build, never for a
-  public feed;
+  public release;
 - no telemetry, no accounts and no cloud sync.
 
-Public builds still require a trusted code-signing certificate and an HTTPS
-update feed. The self-signed internal build is not a public security claim.
+Public builds still require a trusted code-signing certificate. The updater
+checks the SHA-256 digest from the GitHub release before it runs a new file.
+The self-signed internal build is not a public security claim.
 

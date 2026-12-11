@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.38.25 - 2026-12-11
+
+- Update from the latest GitHub release and check the SHA-256 digest before
+  the new file runs. The portable build keeps the old exe until the next start.
+- Add the flat `made by ezur` line to the footer.
+
 ## 1.38.24 - 2026-12-11
 
 - The RAM tile and the memory score stop at 99% while any memory is free.

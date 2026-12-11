@@ -1,9 +1,8 @@
-# Release signing and HTTPS updates
+# Release signing and updates
 
 This project can build signed NSIS and portable artifacts, but a production
 release is **blocked until a trusted code-signing certificate is configured**.
-There is no public update feed in this repository. A build can point the generic
-updater at an HTTPS directory you control; use the loopback feed for local tests.
+The app updates from public GitHub release assets; there is no separate feed.
 No certificate or signing credential is included in the repository.
 
 ## 1. Code signing
@@ -69,48 +68,22 @@ SmartScreen trust. A new signed file can still show a warning until that
 publisher and file build reputation through clean downloads. A self-signed
 certificate does not avoid the warning.
 
-## 2. HTTPS update feed
+## 2. GitHub release updates
 
-The updater uses electron-updater's generic provider. The feed must be a real
-HTTPS URL with a valid certificate; localhost HTTP is accepted only for local
-testing. The URL is the directory that contains `latest.yml`, not the file
-itself; query strings and fragments are rejected. This repository does not
-publish a public feed, so replace the example host in the commands below with a
-directory you control.
+The app reads the latest public release from the GitHub API. An installed build
+downloads `Ezuryseth-Setup-<version>.exe`; a portable build downloads
+`Ezuryseth-Portable-<version>.exe`. There is no separate feed server and no
+`latest.yml`.
 
-That directory must serve the installer, its gzipped `.blockmap` and the
-locally verified `latest.yml`. Keep release assets immutable and use a new
-version for every change. The `dist:release` check below rejects a feed whose
-version, SHA-512, size or blockmap does not match the signed installer.
+The app writes the new file beside the portable exe, or in the system temp
+folder for an installed build. It checks the SHA-256 digest from the GitHub
+asset metadata before it runs the file. A portable build renames the old exe to
+`.old`, puts the new exe in place and starts it with `--updated`; the next start
+removes `.old`. An installed build runs the setup silently and quits.
 
-A release directory contains at least:
-
-```text
-latest.yml
-Ezuryseth-Setup-<version>.exe
-Ezuryseth-Setup-<version>.exe.blockmap
-```
-
-Build with the feed URL:
-
-```powershell
-$env:FPSBOOSTER_UPDATE_URL = "https://updates.example.com/ezuryseth/"
-$env:WIN_CSC_LINK = "C:\secure\ezuryseth.pfx"
-$env:WIN_CSC_KEY_PASSWORD = "<password>"
-npm run dist:release
-```
-
-The release script creates `dist/latest.yml` and embeds the same generic feed in
-`dist/win-unpacked/resources/app-update.yml`. It verifies both files and the
-installer hash before returning success. Upload the installer, blockmap and
-`dist/latest.yml` to the HTTPS directory you control. Do not upload the internal
-self-signed build. Keep release assets immutable and use a new version for every
-change.
-
-The portable build cannot install updates automatically. The unpacked local
-test copy in `Downloads\ezuryseth` is also manual: it is for fast testing, not
-an installed NSIS application. Test automatic updates against an actual
-installed build.
+Keep release assets immutable and use a new version for every change. The
+release workflow must upload both executables in the same release, because the
+app expects an asset with a valid `digest` field.
 
 ## 3. Internal self-signed test build
 
@@ -139,16 +112,14 @@ internal feed is local only and does not publish a public release.
 At the time of this release:
 
 - No production OV/EV code-signing certificate is configured.
-- There is no public HTTPS feed; a build uses `FPSBOOSTER_UPDATE_URL` supplied
-  at build time.
+- The app updates from public GitHub releases; there is no separate feed.
 - An internal self-signed build exists only for local testing and must not be
-  uploaded to a public feed.
+  uploaded as a public release.
 - `release:check` and `dist:release` remain blocked until a trusted certificate
   and PFX password are provided.
-- The internal feed is local only and is not a substitute for a public feed.
 
-Providing the CA-issued PFX/password, choosing an HTTPS feed host and publishing
-the signed release are the remaining steps to activate automatic updates.
+Providing the CA-issued PFX/password remains the step to a signed stable
+release. Unsigned previews still update from their GitHub release assets.
 
 ## Unsigned Windows preview releases
 

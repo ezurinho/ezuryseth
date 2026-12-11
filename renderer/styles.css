@@ -1401,6 +1401,13 @@ button:disabled {
   color: #3b4452;
 }
 
+.footer-made {
+  margin-top: 2px;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: #566274;
+}
+
 .footer span {
   color: #64748b;
   font-family: var(--mono);
