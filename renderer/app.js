@@ -335,8 +335,11 @@ function renderQuickMode() {
   let ready = false;
 
   if (state.auditError) {
-    dataState = 'error';
-    status = 'Windows settings could not be read. Check the app log.';
+    const nonWindows = state.info?.isWindows === false;
+    dataState = nonWindows ? 'idle' : 'error';
+    status = nonWindows
+      ? 'Windows settings are read on Windows. The rest of the app works here.'
+      : 'Windows settings could not be read. Check the app log.';
   } else if (state.info) {
     dataState = 'ready';
     status = 'Ready to optimize Windows, privacy, memory and network.';
@@ -2608,23 +2611,30 @@ async function freeMemory() {
 
 function renderAuditError(message) {
   if (!els.auditGrid) return;
+  const nonWindows = state.info?.isWindows === false;
   els.auditGrid.innerHTML = '';
   const box = document.createElement('div');
-  box.className = 'audit-loading audit-error';
+  box.className = 'audit-loading';
+  if (!nonWindows) box.classList.add('audit-error');
   const title = document.createElement('strong');
-  title.textContent = 'Windows audit unavailable';
+  title.textContent = nonWindows ? 'Windows settings' : 'Windows audit unavailable';
   const detail = document.createElement('span');
-  detail.textContent = message;
+  detail.textContent = nonWindows
+    ? 'These settings are read on Windows. The rest of the app works here.'
+    : message;
   box.append(title, detail);
   els.auditGrid.append(box);
   if (els.auditSummary) {
-    els.auditSummary.textContent = 'Could not read Windows settings.';
-    els.auditSummary.dataset.state = 'error';
+    els.auditSummary.textContent = nonWindows
+      ? 'Available on Windows.'
+      : 'Could not read Windows settings.';
+    els.auditSummary.dataset.state = nonWindows ? 'idle' : 'error';
   }
-  if (els.auditCard) els.auditCard.dataset.state = 'error';
+  if (els.auditCard) els.auditCard.dataset.state = nonWindows ? 'idle' : 'error';
   if (els.auditMeta) {
-    els.auditMeta.textContent =
-      'The rest of the app still works. Run as administrator if the audit keeps failing.';
+    els.auditMeta.textContent = nonWindows
+      ? 'This page reads Windows settings. Nothing is changed on this system.'
+      : 'The rest of the app still works. Run as administrator if the audit keeps failing.';
   }
   renderQuickMode();
 }

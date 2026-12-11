@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.38.28 - 2026-12-11
+
+- The title bar fits a 390 px window. The brand, the state and the three window controls stay inside.
+- On a system that is not Windows, the settings card says the data is read on Windows. It no longer shows a read error.
+
 ## 1.38.27 - 2026-12-11
 
 - Every renderer sheet is flat: no gradient, box shadow or text shadow.

@@ -1433,3 +1433,25 @@ body {
     grid-template-columns: 92px minmax(0, 1fr) 40px;
   }
 }
+
+
+/* Narrow window: the bar keeps the brand, the state and the three controls. */
+@media (max-width: 520px) {
+  .titlebar {
+    flex: 0 0 52px;
+    height: 52px;
+    padding: 0 4px 0 10px;
+    gap: 4px;
+  }
+  .brand { min-width: 0; gap: 7px; }
+  .brand-mark { width: 28px; height: 28px; border-radius: 8px; }
+  .brand-mark svg { width: 17px; height: 17px; }
+  .brand-title { font-size: 11px; letter-spacing: 0.07em; }
+  .brand-sub { display: none; }
+  .titlebar-right { gap: 3px; }
+  .admin-pill { padding: 3px 6px; font-size: 10px; }
+  .elevate-btn { display: none; }
+  .window-controls { gap: 0; }
+  .win-btn { width: 29px; height: 29px; }
+  .main { padding: 18px 12px 24px; }
+}
