@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.38.24 - 2026-12-11
+
+- The RAM tile and the memory score stop at 99% while any memory is free.
+  A read with no free memory still shows 100%.
+
 ## 1.38.23 - 2026-12-09
 
 - The update progress stays below 100% until the file is ready, so a download
