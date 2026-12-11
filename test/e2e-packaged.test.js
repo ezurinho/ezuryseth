@@ -349,7 +349,7 @@ test('the packaged app shows the general optimizer without game profiles',
     // The artifact and the source must agree before the window is read: a build
     // made before a version bump would open and show the old number.
     assert.equal(
-      readPackagedVersion(packagedAsarPath('linux')),
+      readPackagedVersion(packagedAsarPath('win32')),
       packageInfo.version,
       'the packaged build carries another version than package.json'
     );
