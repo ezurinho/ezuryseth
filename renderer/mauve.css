@@ -84,6 +84,8 @@ body {
   background: rgba(105, 75, 37, 0.14);
 }
 
+.elevate-icon { display: none; }
+
 .elevate-btn,
 .btn-secondary {
   border-color: rgba(201, 167, 189, 0.28);
@@ -1450,7 +1452,16 @@ body {
   .brand-sub { display: none; }
   .titlebar-right { gap: 3px; }
   .admin-pill { padding: 3px 6px; font-size: 10px; }
-  .elevate-btn { display: none; }
+  /* Keep the admin action at 390: the shield replaces the long label. */
+  .elevate-btn {
+    display: grid;
+    place-items: center;
+    width: 29px;
+    min-height: 29px;
+    padding: 0;
+  }
+  .elevate-btn .elevate-label { display: none; }
+  .elevate-icon { display: block; width: 15px; height: 15px; }
   .window-controls { gap: 0; }
   .win-btn { width: 29px; height: 29px; }
   .main { padding: 18px 12px 24px; }

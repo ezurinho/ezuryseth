@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.38.29 - 2026-12-11
+
+- The admin action stays at 390 px as a shield button. It no longer disappears when the title bar is narrow.
+
 ## 1.38.28 - 2026-12-11
 
 - The title bar fits a 390 px window. The brand, the state and the three window controls stay inside.

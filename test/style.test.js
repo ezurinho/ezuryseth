@@ -118,7 +118,9 @@ test('the narrow titlebar keeps every control inside 390 px', () => {
   const start = css.indexOf('@media (max-width: 520px)');
   assert.notEqual(start, -1, 'the narrow titlebar query is missing');
   const narrow = css.slice(start);
-  assert.match(narrow, /\.elevate-btn \{ display: none; \}/);
+  assert.doesNotMatch(narrow, /\.elevate-btn \{ display: none; \}/);
+  assert.match(narrow, /\.elevate-btn[\s\S]*width: 29px;/);
+  assert.match(narrow, /\.elevate-btn \.elevate-label \{ display: none; \}/);
   assert.match(narrow, /\.win-btn \{ width: 29px; height: 29px; \}/);
   assert.match(narrow, /\.brand-sub \{ display: none; \}/);
 });
