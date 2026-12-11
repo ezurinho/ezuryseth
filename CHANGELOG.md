@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.38.30 - 2026-12-11
+
+- A status refresh cannot re-enable the shield while a UAC prompt is pending. A second click no longer opens a second prompt.
+
 ## 1.38.29 - 2026-12-11
 
 - The admin action stays at 390 px as a shield button. It no longer disappears when the title bar is narrow.

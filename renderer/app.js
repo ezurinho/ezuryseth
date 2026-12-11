@@ -381,6 +381,8 @@ function renderQuickMode() {
   }
 }
 
+let adminRelaunchPending = false;
+
 function renderAdmin(info) {
   els.adminPill.dataset.state = info.isAdmin ? 'admin' : 'standard';
   els.adminLabel.textContent = info.isAdmin ? 'Administrator' : 'Standard mode';
@@ -388,7 +390,7 @@ function renderAdmin(info) {
     ? 'Administrator rights are active'
     : 'Run as administrator to clean C:\\Windows\\Temp';
   els.elevateBtn.hidden = Boolean(info.isAdmin);
-  els.elevateBtn.disabled = false;
+  els.elevateBtn.disabled = adminRelaunchPending;
 }
 
 function formatDisplay(display) {
@@ -3828,6 +3830,8 @@ async function clearHistory() {
 }
 
 async function relaunchAdmin() {
+  if (adminRelaunchPending) return;
+  adminRelaunchPending = true;
   els.elevateBtn.disabled = true;
   try {
     const result = await invoke(api.relaunchAsAdmin);
@@ -3838,8 +3842,10 @@ async function relaunchAdmin() {
     }
     showToast('Accept the UAC prompt to restart with administrator rights.', 'warn');
   } catch (error) {
-    els.elevateBtn.disabled = false;
     showToast(error.message, 'error');
+  } finally {
+    adminRelaunchPending = false;
+    if (!els.elevateBtn.hidden) els.elevateBtn.disabled = false;
   }
 }
 
