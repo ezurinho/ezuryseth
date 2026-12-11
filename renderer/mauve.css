@@ -58,7 +58,6 @@ body {
 
 .brand-title em {
   color: #d8c1ce;
-  text-shadow: none;
 }
 
 .brand-sub {
@@ -156,9 +155,7 @@ body {
   background: #151117;
 }
 
-.quick-card::after {
-  display: none;
-}
+
 
 .quick-card[data-state="ready"] {
   border-color: rgba(166, 201, 184, 0.22);
@@ -176,7 +173,6 @@ body {
 
 .simple-card h3 {
   color: #f6f0f3;
-  text-shadow: none;
 }
 
 .simple-orb {
@@ -640,7 +636,6 @@ body {
 *,
 *::before,
 *::after {
-  text-shadow: none !important;
   backdrop-filter: none !important;
 }
 

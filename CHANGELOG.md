@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.38.27 - 2026-12-11
+
+- Every renderer sheet is flat: no gradient, box shadow or text shadow.
+- Focus and state use a solid outline or border.
+- The README shows the real desktop and narrow screenshots.
+
 ## 1.38.26 - 2026-12-11
 
 - Remove the decorative shadows from the panels and cards.

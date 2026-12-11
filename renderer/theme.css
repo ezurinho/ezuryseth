@@ -84,7 +84,6 @@ body {
 .brand-title em {
   font-style: normal;
   color: var(--cyan);
-  text-shadow: 0 0 22px rgba(34, 211, 238, 0.45);
 }
 
 .brand-sub {
@@ -253,7 +252,7 @@ body {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: rgba(10, 16, 28, 0.78);
-  transition: transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+  transition: transform 220ms ease, border-color 220ms ease;
 }
 
 .stat-card::before {
@@ -669,23 +668,10 @@ body {
   color: var(--text);
   text-align: left;
   cursor: pointer;
-  transition: transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+  transition: transform 220ms ease, border-color 220ms ease;
 }
 
-.profile-card::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  background: var(--accent);
-  opacity: 0;
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  transition: opacity 220ms ease;
-  pointer-events: none;
-}
+
 
 .profile-card:hover {
   transform: translateY(-3px);
@@ -811,18 +797,7 @@ body {
   background: #0b111c;
 }
 
-.quick-card::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  background: #101827;
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-}
+
 
 .quick-copy {
   min-width: 0;
@@ -917,7 +892,7 @@ body {
   color: #f0fdff;
   text-align: left;
   cursor: pointer;
-  transition: transform 200ms ease, box-shadow 200ms ease, filter 200ms ease;
+  transition: transform 200ms ease, filter 200ms ease;
 }
 
 .quick-action:hover:not(:disabled) {
@@ -1706,7 +1681,7 @@ body {
   color: #fff;
   text-align: left;
   cursor: pointer;
-  transition: transform 200ms ease, box-shadow 200ms ease, filter 200ms ease;
+  transition: transform 200ms ease, filter 200ms ease;
 }
 
 .cta::before {
