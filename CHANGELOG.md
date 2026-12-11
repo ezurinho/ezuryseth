@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.38.31 - 2026-12-11
+
+- The admin test runs in its own process, so the coverage gate measures the code the unit suite really loads.
+
 ## 1.38.30 - 2026-12-11
 
 - A status refresh cannot re-enable the shield while a UAC prompt is pending. A second click no longer opens a second prompt.
