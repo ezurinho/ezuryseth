@@ -39,6 +39,7 @@ function loadRenderer() {
         used: els.ramUsed.textContent,
         total: els.ramTotal.textContent,
         free: els.ramFree.textContent,
+        percent: els.ramPercent.textContent,
       };
     };`,
     sandbox
@@ -59,4 +60,18 @@ test('the RAM tile keeps a whole number for a whole number of gigabytes', () => 
   assert.equal(text.used, '8 GB');
   assert.equal(text.total, '/ 32 GB');
   assert.equal(text.free, '24 GB free');
+});
+
+test('the RAM tile does not say 100% in use while memory is free', () => {
+  // 10 MB free on a 16 GB PC rounds the share to 100%. The tile showed
+  // "100% in use" and "10 MB free" in the same row.
+  const text = loadRenderer()(15.99 * GB, 16 * GB);
+  assert.equal(text.percent, '99% in use');
+  assert.equal(text.free, '10 MB free');
+});
+
+test('the RAM tile says 100% in use only when nothing is free', () => {
+  const text = loadRenderer()(16 * GB, 16 * GB);
+  assert.equal(text.percent, '100% in use');
+  assert.equal(text.free, '0 MB free');
 });

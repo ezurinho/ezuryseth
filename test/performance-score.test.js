@@ -207,6 +207,19 @@ test('shows free memory below one gigabyte in megabytes, not zero', () => {
   );
 });
 
+test('does not round the memory share to 100% while memory is free', () => {
+  // 10 MB free of 16 GB rounded the share to 100 and the detail read
+  // "100% used · 10 MB free".
+  const score = buildPerformanceScore({
+    live: { cpuLoad: 10, memUsed: 15.99 * GB, memTotal: 16 * GB },
+    disk: { total: 1000 * GB, free: 400 * GB },
+    audit: { items: auditItems(), warnings: 1 },
+  });
+  const memory = score.categories.find((category) => category.id === 'memory');
+  assert.equal(memory.detail, '99% used · 10 MB free');
+  assert.equal(score.metrics.memoryUsedPercent, 99);
+});
+
 test('shows small free space as less than one megabyte, not zero', () => {
   // A read with 300 KB free printed "0 MB", which reads as a full disk.
   const score = buildPerformanceScore({

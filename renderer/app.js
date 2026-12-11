@@ -318,6 +318,14 @@ function formatMemory(bytes) {
   return `${Number.isInteger(gb) ? gb : gb.toFixed(1)} GB`;
 }
 
+// Round the memory share for the tile. A rounded 100 next to free memory
+// reads as a full PC, so the text stays at 99 while any memory is free.
+function memoryUsedPercent(used, total) {
+  if (!(Number(total) > 0)) return 0;
+  const percent = Math.max(0, Math.min(100, (Number(used) / Number(total)) * 100));
+  return Number(total) - Number(used) > 0 ? Math.min(99, Math.round(percent)) : Math.round(percent);
+}
+
 /* ---------------- Rendering ---------------- */
 
 function renderQuickMode() {
@@ -460,7 +468,7 @@ function renderLive(live) {
   els.ramTotal.textContent = `/ ${formatMemory(total)}`;
   els.ramBar.style.width = `${Math.max(0, Math.min(100, percent))}%`;
   els.ramBar.classList.toggle('is-hot', percent >= 88);
-  els.ramPercent.textContent = `${Math.round(percent)}% in use`;
+  els.ramPercent.textContent = `${memoryUsedPercent(used, total)}% in use`;
   els.ramFree.textContent = `${formatMemory(Math.max(0, total - used))} free`;
   els.liveStamp.title = `Updated at ${new Date().toLocaleTimeString('en-US', { hour12: false })}`;
   renderBottleneck();

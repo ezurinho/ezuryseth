@@ -42,6 +42,16 @@ function formatGb(bytes) {
   return `${Math.round(gb)} GB`;
 }
 
+// A rounded 100 next to free memory reads as a full PC. Keep 100 for a read
+// where nothing is free, and cap the display at 99 while a slice is left.
+function memoryUsedPercent(total, used) {
+  const all = Number(total);
+  const taken = Number(used);
+  if (!Number.isFinite(all) || all <= 0 || !Number.isFinite(taken)) return 0;
+  const percent = clamp((taken / all) * 100);
+  return all - taken > 0 ? Math.min(99, round(percent)) : round(percent);
+}
+
 function gradeFor(score) {
   if (score >= 90) return 'Excellent';
   if (score >= 75) return 'Good';
@@ -66,6 +76,7 @@ function memoryMetric(live = {}) {
   if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(used) || used < 0) return null;
 
   const percent = clamp((used / total) * 100);
+  const free = Math.max(0, total - used);
   let score;
   if (percent <= 40) score = 100;
   else if (percent <= 70) score = 100 - ((percent - 40) / 30) * 20;
@@ -74,7 +85,7 @@ function memoryMetric(live = {}) {
 
   return {
     score: round(score),
-    detail: `${round(percent)}% used · ${formatGb(Math.max(0, total - used))} free`,
+    detail: `${memoryUsedPercent(total, used)}% used · ${formatGb(free)} free`,
   };
 }
 
@@ -273,7 +284,7 @@ function buildPerformanceScore({
       // A read where used is above total (compressed or cached memory) used to
       // report 116% used next to a category that said 100%.
       memoryUsedPercent: memoryMetric(live)
-        ? round(clamp((Number(live.memUsed) / Number(live.memTotal)) * 100))
+        ? memoryUsedPercent(Number(live.memTotal), Number(live.memUsed))
         : null,
       memoryFree: Number.isFinite(Number(live.memTotal)) && Number.isFinite(Number(live.memUsed))
         ? Math.max(0, Number(live.memTotal) - Number(live.memUsed))
