@@ -92,12 +92,12 @@ test('the body, stat cards and action bar use flat backgrounds', () => {
   assert.match(rule(styles, '.cta-wrap'), /background: #0b111c;/);
 });
 
-test('the quick card keeps its flat panel and neutral shadow', () => {
+test('the quick card keeps its flat panel with no shadow', () => {
   const theme = readSheet('theme.css');
   const card = rule(theme, '.quick-card');
   assert.doesNotMatch(card, /gradient\(/);
   assert.match(card, /background: #0b111c;/);
-  assert.match(card, /box-shadow: var\(--shadow-card\);/);
+  assert.doesNotMatch(card, /box-shadow:/);
 });
 
 test('the action detail wraps instead of cutting its words', () => {

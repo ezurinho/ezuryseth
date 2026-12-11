@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.38.26 - 2026-12-11
+
+- Remove the decorative shadows from the panels and cards.
+
 ## 1.38.25 - 2026-12-11
 
 - Update from the latest GitHub release and check the SHA-256 digest before

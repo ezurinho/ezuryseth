@@ -49,13 +49,11 @@ body {
 .titlebar {
   border-bottom-color: rgba(214, 193, 205, 0.12);
   background: rgba(12, 9, 12, 0.94);
-  box-shadow: none;
 }
 
 .brand-mark {
   color: #171017;
   background: #c9a7bd;
-  box-shadow: none;
 }
 
 .brand-title em {
@@ -118,7 +116,6 @@ body {
 
 .quick-pulse {
   background: #c9a7bd;
-  box-shadow: 0 0 0 3px rgba(201, 167, 189, 0.10);
 }
 
 /* Solid accent, not gradient text. */
@@ -157,7 +154,6 @@ body {
   border-color: rgba(214, 193, 205, 0.16);
   border-radius: 16px;
   background: #151117;
-  box-shadow: var(--shadow-card);
 }
 
 .quick-card::after {
@@ -209,7 +205,6 @@ body {
   border-color: rgba(201, 167, 189, 0.26);
   border-radius: 12px;
   background: #241821;
-  box-shadow: 0 16px 36px -28px #000, inset 0 1px 0 rgba(255, 255, 255, 0.05);
   animation: none;
 }
 
@@ -220,7 +215,6 @@ body {
 .simple-action:hover:not(:disabled) {
   background: #2b1d27;
   border-color: rgba(221, 197, 213, 0.42);
-  box-shadow: 0 18px 40px -28px #000, inset 0 1px 0 rgba(255, 255, 255, 0.07);
   filter: none;
   transform: translateY(-1px);
 }
@@ -258,7 +252,6 @@ body {
   border-color: rgba(214, 193, 205, 0.12);
   border-radius: 16px;
   background: #141016;
-  box-shadow: var(--shadow-card);
   --score-accent: #c9a7bd;
   --score-soft: rgba(201, 167, 189, 0.13);
 }
@@ -318,7 +311,6 @@ body {
 }
 
 .score-category-bar span {
-  box-shadow: none;
 }
 
 .score-category small {
@@ -378,7 +370,6 @@ body {
   border-color: rgba(214, 193, 205, 0.11);
   border-radius: 14px;
   background: #131014;
-  box-shadow: var(--shadow-card);
 }
 
 .advanced summary:hover {
@@ -431,12 +422,10 @@ body {
 
 .log-dot {
   background: #c9a7bd;
-  box-shadow: none;
 }
 
 .history-dot {
   background: #b18fa7;
-  box-shadow: none;
 }
 
 .console-empty {
@@ -532,7 +521,6 @@ body {
 .quick-dialog {
   border-color: rgba(214, 193, 205, 0.18);
   background: #151016;
-  box-shadow: 0 40px 100px -40px #000;
 }
 
 .quick-dialog::backdrop {
@@ -577,7 +565,6 @@ body {
   border-color: #d3b6c6;
   background: #d3b6c6;
   color: #171017;
-  box-shadow: none;
 }
 
 .quick-dialog-confirm:hover:not(:disabled) {
@@ -653,7 +640,6 @@ body {
 *,
 *::before,
 *::after {
-  box-shadow: none !important;
   text-shadow: none !important;
   backdrop-filter: none !important;
 }
