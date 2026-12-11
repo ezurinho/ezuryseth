@@ -104,6 +104,7 @@ const state = {
 function cacheElements() {
   els.adminPill = $('#adminPill');
   els.adminLabel = $('#adminLabel');
+  els.adminState = $('#adminState');
   els.elevateBtn = $('#elevateBtn');
   els.liveStamp = $('#liveStamp');
   els.cpuModel = $('#cpuModel');
@@ -382,15 +383,27 @@ function renderQuickMode() {
 }
 
 let adminRelaunchPending = false;
+let lastAdminInfo = { isAdmin: false };
 
 function renderAdmin(info) {
-  els.adminPill.dataset.state = info.isAdmin ? 'admin' : 'standard';
-  els.adminLabel.textContent = info.isAdmin ? 'Administrator' : 'Standard mode';
-  els.adminPill.title = info.isAdmin
-    ? 'Administrator rights are active'
-    : 'Run as administrator to clean C:\\Windows\\Temp';
+  lastAdminInfo = info;
+  const pending = adminRelaunchPending;
+  els.adminPill.dataset.state = pending ? 'pending' : info.isAdmin ? 'admin' : 'standard';
+  els.adminLabel.textContent = pending
+    ? 'UAC pending'
+    : info.isAdmin ? 'Administrator' : 'Standard mode';
+  if (els.adminState) {
+    els.adminState.textContent = pending
+      ? 'Accept the Windows prompt'
+      : info.isAdmin ? 'Full access' : 'Limited: some cleanups need approval';
+  }
+  els.adminPill.title = pending
+    ? 'Waiting for the Windows elevation prompt'
+    : info.isAdmin
+      ? 'Administrator rights are active'
+      : 'Run as administrator to clean C:\\Windows\\Temp';
   els.elevateBtn.hidden = Boolean(info.isAdmin);
-  els.elevateBtn.disabled = adminRelaunchPending;
+  els.elevateBtn.disabled = pending;
 }
 
 function formatDisplay(display) {
@@ -3832,11 +3845,12 @@ async function clearHistory() {
 async function relaunchAdmin() {
   if (adminRelaunchPending) return;
   adminRelaunchPending = true;
-  els.elevateBtn.disabled = true;
+  renderAdmin(lastAdminInfo);
   try {
     const result = await invoke(api.relaunchAsAdmin);
     if (result.alreadyAdmin) {
-      els.elevateBtn.hidden = true;
+      lastAdminInfo = { isAdmin: true };
+      renderAdmin(lastAdminInfo);
       showToast('The app is already running as administrator.');
       return;
     }
@@ -3845,7 +3859,7 @@ async function relaunchAdmin() {
     showToast(error.message, 'error');
   } finally {
     adminRelaunchPending = false;
-    if (!els.elevateBtn.hidden) els.elevateBtn.disabled = false;
+    renderAdmin(lastAdminInfo);
   }
 }
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.38.33 - 2026-12-11
+
+- Show the elevation state in words: full access, limited mode or the open UAC prompt.
+- The pending state stays visible until Windows returns, so a second prompt is not hidden.
+
 ## 1.38.32 - 2026-12-11
 
 - The updater accepts only the setup or portable file that matches the release tag. A stale asset from another version is rejected with a clear error.

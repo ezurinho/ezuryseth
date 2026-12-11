@@ -1521,6 +1521,14 @@ button:disabled {
   gap: 6px;
 }
 
+.admin-state {
+  max-width: 132px;
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.25;
+  text-align: right;
+}
+
 .elevate-btn {
   padding: 5px 8px;
   border: 1px solid rgba(251, 191, 36, 0.3);

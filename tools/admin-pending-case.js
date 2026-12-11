@@ -51,6 +51,7 @@ function loadApp() {
         };
         els.adminPill = { dataset: {}, title: '' };
         els.adminLabel = { textContent: '' };
+        els.adminState = { textContent: '' };
       },
     };
   `;
@@ -64,9 +65,12 @@ async function main() {
   firstCase.app.silence();
   const first = firstCase.app.relaunchAdmin();
   assert.equal(firstCase.app.els.elevateBtn.disabled, true);
+  assert.equal(firstCase.app.els.adminLabel.textContent, 'UAC pending');
+  assert.equal(firstCase.app.els.adminState.textContent, 'Accept the Windows prompt');
   firstCase.app.renderAdmin({ isAdmin: false });
   assert.equal(firstCase.app.els.elevateBtn.disabled, true,
     'the status poll enabled a second UAC prompt');
+  assert.equal(firstCase.app.els.adminLabel.textContent, 'UAC pending');
   await firstCase.app.relaunchAdmin();
   assert.equal(firstCase.calls(), 1, 'a second click reached the main process');
   firstCase.resolveRelaunch({
@@ -75,6 +79,8 @@ async function main() {
   await first;
   assert.equal(firstCase.app.els.elevateBtn.disabled, false);
   assert.equal(firstCase.app.els.elevateBtn.hidden, false);
+  assert.equal(firstCase.app.els.adminLabel.textContent, 'Standard mode');
+  assert.equal(firstCase.app.els.adminState.textContent, 'Limited: some cleanups need approval');
 
   const secondCase = loadApp();
   secondCase.app.prepare();
