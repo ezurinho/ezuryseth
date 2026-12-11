@@ -17,7 +17,7 @@ On Linux the check builds `dist/linux-unpacked/ezuryseth` and proves that the wi
 
 ## Command line
 
-The app answers `--help` and `--version` without opening the window. The automated checks use `--smoke-test`, `--smoke-tweak`, `--minimized` and `--test-offscreen`.
+The app answers `--help` and `--version` without opening the window. The automated checks use `--smoke-test`, `--smoke-tweak`, `--minimized` and `--test-offscreen`. After a portable update, the new copy starts with `--updated` and removes the old file.
 
 ## Updates
 
