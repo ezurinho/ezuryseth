@@ -2445,6 +2445,22 @@ button:disabled {
   font-weight: 650;
 }
 
+.release-flag {
+  margin-left: 6px;
+  padding: 1px 4px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.release-flag-new {
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+
 .release-list small {
   color: var(--muted);
   font-variant-numeric: tabular-nums;

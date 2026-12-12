@@ -32,7 +32,7 @@ function stubBridge() {
     const releaseHistory = data && data.releaseHistory;
     const empty = () => Promise.resolve({});
     window.fps = new Proxy({
-      getInfo: () => Promise.resolve({ ok: true, data: { isAdmin: false, version: 'test' } }),
+      getInfo: () => Promise.resolve({ ok: true, data: { isAdmin: false, version: (data && data.version) || 'test' } }),
       getSmokeTweak: () => Promise.resolve(null),
       getBattery: () => Promise.resolve({ ok: true, data: payload }),
       getBuildSignature: () => Promise.resolve({ ok: true, data: signature }),
@@ -130,6 +130,7 @@ test('build history shows the last builds, date and setup hash at 390 px', { tim
         percent: null, health: null, cycles: null, minutes: null,
       },
       signature: { available: true, signed: false, trusted: false, state: 'Unsigned', detail: 'No signature.' },
+      version: '1.38.38',
       releaseHistory: [
         {
           version: '1.38.38', publishedAt: '2026-12-12T07:00:00Z',
@@ -145,14 +146,53 @@ test('build history shows the last builds, date and setup hash at 390 px', { tim
     await page.goto(`${base}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#releaseCard[data-state="ready"]');
 
-    assert.match(await page.locator('#releaseState').textContent(), /2 recent builds/);
+    assert.equal(await page.locator('#releaseState').textContent(), 'This build is current');
     assert.equal(await page.locator('#releaseList li').count(), 2);
     assert.match(await page.locator('#releaseList li').first().textContent(), /v1\.38\.38/);
+    assert.match(await page.locator('#releaseList li').first().textContent(), /installed/);
     assert.match(await page.locator('#releaseList li').first().textContent(), /2026-12-12/);
     assert.match(await page.locator('#releaseList li').first().textContent(), /aaaaaaaaaaaa/);
     assert.match(await page.locator('#releaseList li').nth(1).textContent(), /no setup hash/);
     const card = await page.locator('#releaseCard').boundingBox();
     assert.ok(card && card.width <= 390, `card is wider than the window: ${card && card.width}`);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
+test('build history counts the builds newer than this one', { timeout: 60000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch({
+    timeout: 30000,
+    ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+  });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    await page.addInitScript(stubBridge(), {
+      version: '1.38.38',
+      payload: {
+        available: false, error: false, state: 'AC power', detail: 'No battery detected.',
+        percent: null, health: null, cycles: null, minutes: null,
+      },
+      signature: { available: false, signed: false, trusted: false, state: 'Signature unavailable', detail: 'Windows only.' },
+      releaseHistory: [
+        { version: '1.38.40', publishedAt: '2026-12-12T09:00:00Z', setup: null },
+        { version: '1.38.39', publishedAt: '2026-12-12T08:00:00Z', setup: null },
+        { version: '1.38.38', publishedAt: '2026-12-12T07:00:00Z', setup: null },
+      ],
+    });
+    const base = `http://127.0.0.1:${server.address().port}`;
+    await page.goto(`${base}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#releaseCard[data-state="ready"]');
+
+    assert.equal(await page.locator('#releaseState').textContent(), '2 newer builds');
+    const rows = page.locator('#releaseList li');
+    assert.match(await rows.nth(0).textContent(), /newer/);
+    assert.match(await rows.nth(1).textContent(), /newer/);
+    assert.match(await rows.nth(2).textContent(), /installed/);
+    assert.equal(await rows.nth(2).getAttribute('data-current'), 'true');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
   } finally {
     await browser.close();

@@ -670,12 +670,37 @@ function buildDate(value) {
   return date.toISOString().slice(0, 10);
 }
 
+function versionParts(value) {
+  const match = String(value || '').trim().match(/^v?(\d+)\.(\d+)\.(\d+)$/);
+  return match ? match.slice(1).map(Number) : null;
+}
+
+function compareVersions(left, right) {
+  const a = versionParts(left);
+  const b = versionParts(right);
+  if (!a || !b) return null;
+  for (let index = 0; index < 3; index += 1) {
+    if (a[index] !== b[index]) return a[index] > b[index] ? 1 : -1;
+  }
+  return 0;
+}
+
 function renderReleaseHistory(payload) {
   if (!els.releaseCard) return;
   const releases = Array.isArray(payload && payload.releases) ? payload.releases : [];
   const shown = releases.slice(0, 4);
+  const current = state.info && state.info.version;
+  const newer = shown.filter((release) => compareVersions(release.version, current) === 1);
   els.releaseCard.dataset.state = shown.length ? 'ready' : 'unavailable';
-  els.releaseState.textContent = shown.length ? `${shown.length} recent builds` : 'Build history unavailable';
+  if (!shown.length) {
+    els.releaseState.textContent = 'Build history unavailable';
+  } else if (newer.length) {
+    els.releaseState.textContent = `${newer.length} newer ${newer.length === 1 ? 'build' : 'builds'}`;
+  } else if (shown.some((release) => compareVersions(release.version, current) === 0)) {
+    els.releaseState.textContent = 'This build is current';
+  } else {
+    els.releaseState.textContent = `${shown.length} recent builds`;
+  }
   els.releaseDetail.textContent = shown.length
     ? 'From GitHub releases. The hash is the setup asset.'
     : 'The GitHub release feed did not return a build.';
@@ -683,8 +708,21 @@ function renderReleaseHistory(payload) {
   els.releaseList.replaceChildren();
   for (const release of shown) {
     const row = document.createElement('li');
+    const same = compareVersions(release.version, current) === 0;
+    if (same) row.dataset.current = 'true';
     const label = document.createElement('strong');
     label.textContent = `v${String(release.version || '?')}`;
+    if (same) {
+      const flag = document.createElement('em');
+      flag.className = 'release-flag';
+      flag.textContent = 'installed';
+      label.append(flag);
+    } else if (compareVersions(release.version, current) === 1) {
+      const flag = document.createElement('em');
+      flag.className = 'release-flag release-flag-new';
+      flag.textContent = 'newer';
+      label.append(flag);
+    }
     const detail = document.createElement('small');
     const digest = release.setup && release.setup.digest
       ? `${release.setup.digest.slice(0, 12)}…`
