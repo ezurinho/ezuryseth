@@ -30,13 +30,19 @@ function stubBridge() {
     const payload = data && data.payload;
     const signature = data && data.signature;
     const releaseHistory = data && data.releaseHistory;
+    const failures = Number(data && data.releaseFailures) || 0;
+    let releaseCalls = 0;
     const empty = () => Promise.resolve({});
     window.fps = new Proxy({
       getInfo: () => Promise.resolve({ ok: true, data: { isAdmin: false, version: (data && data.version) || 'test' } }),
       getSmokeTweak: () => Promise.resolve(null),
       getBattery: () => Promise.resolve({ ok: true, data: payload }),
       getBuildSignature: () => Promise.resolve({ ok: true, data: signature }),
-      getReleaseHistory: () => Promise.resolve({ ok: true, data: { releases: releaseHistory || [] } }),
+      getReleaseHistory: () => {
+        releaseCalls += 1;
+        if (releaseCalls <= failures) return Promise.resolve({ ok: false, error: 'feed down' });
+        return Promise.resolve({ ok: true, data: { releases: releaseHistory || [] } });
+      },
       copyText: (text) => { window.__copied = text; return Promise.resolve({ ok: true }); },
       getHistory: () => Promise.resolve([]),
       onAutoStatus: () => () => {},
@@ -193,6 +199,44 @@ test('build history counts the builds newer than this one', { timeout: 60000 }, 
     assert.match(await rows.nth(1).textContent(), /newer/);
     assert.match(await rows.nth(2).textContent(), /installed/);
     assert.equal(await rows.nth(2).getAttribute('data-current'), 'true');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
+test('build history offers a retry after a failed feed and then shows the builds', { timeout: 60000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch({
+    timeout: 30000,
+    ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+  });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    await page.addInitScript(stubBridge(), {
+      version: '1.38.42',
+      releaseFailures: 1,
+      payload: {
+        available: false, error: false, state: 'AC power', detail: 'No battery detected.',
+        percent: null, health: null, cycles: null, minutes: null,
+      },
+      signature: { available: false, signed: false, trusted: false, state: 'Signature unavailable', detail: 'Windows only.' },
+      releaseHistory: [
+        { version: '1.38.42', publishedAt: '2026-12-12T10:00:00Z', setup: null },
+      ],
+    });
+    const base = `http://127.0.0.1:${server.address().port}`;
+    await page.goto(`${base}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#releaseCard[data-state="unavailable"]');
+    assert.equal(await page.locator('#releaseState').textContent(), 'Build history unavailable');
+    assert.equal(await page.locator('#releaseRetry').isVisible(), true);
+
+    await page.locator('#releaseRetry').click();
+    await page.waitForSelector('#releaseCard[data-state="ready"]');
+    assert.equal(await page.locator('#releaseState').textContent(), 'This build is current');
+    assert.equal(await page.locator('#releaseList li').count(), 1);
+    assert.equal(await page.locator('#releaseRetry').isVisible(), false);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
   } finally {
     await browser.close();

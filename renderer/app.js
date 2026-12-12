@@ -130,6 +130,7 @@ function cacheElements() {
   els.releaseState = $('#releaseState');
   els.releaseDetail = $('#releaseDetail');
   els.releaseList = $('#releaseList');
+  els.releaseRetry = $('#releaseRetry');
   els.liveStamp = $('#liveStamp');
   els.cpuModel = $('#cpuModel');
   els.cpuCoresTag = $('#cpuCoresTag');
@@ -705,6 +706,7 @@ function renderReleaseHistory(payload) {
     ? 'From GitHub releases. The hash is the setup asset.'
     : 'The GitHub release feed did not return a build.';
   if (!els.releaseList) return;
+  if (els.releaseRetry) els.releaseRetry.hidden = shown.length > 0;
   els.releaseList.replaceChildren();
   for (const release of shown) {
     const row = document.createElement('li');
@@ -735,14 +737,18 @@ function renderReleaseHistory(payload) {
 
 async function loadReleaseHistory() {
   if (!els.releaseCard) return;
+  if (els.releaseRetry) els.releaseRetry.disabled = true;
   if (!api || typeof api.getReleaseHistory !== 'function') {
     renderReleaseHistory(null);
+    if (els.releaseRetry) els.releaseRetry.disabled = false;
     return;
   }
   try {
     renderReleaseHistory(await invoke(api.getReleaseHistory));
   } catch {
     renderReleaseHistory(null);
+  } finally {
+    if (els.releaseRetry) els.releaseRetry.disabled = false;
   }
 }
 
@@ -4392,6 +4398,7 @@ function wireStaticEvents() {
   });
   els.elevateBtn.addEventListener('click', relaunchAdmin);
   els.exportElevationHistory?.addEventListener('click', downloadElevationHistory);
+  els.releaseRetry?.addEventListener('click', loadReleaseHistory);
   els.updateAction.addEventListener('click', runUpdateAction);
   els.copyReport.addEventListener('click', copyReport);
   els.clearHistory.addEventListener('click', clearHistory);

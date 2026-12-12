@@ -2416,6 +2416,29 @@ button:disabled {
   margin-top: 10px;
 }
 
+.release-retry {
+  margin-top: 5px;
+  padding: 2px 6px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.release-retry:hover:not(:disabled) {
+  border-color: var(--cyan);
+}
+
+.release-retry:disabled {
+  color: var(--faint);
+}
+
+.release-retry:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
 .release-list {
   grid-column: 1 / -1;
   display: grid;
