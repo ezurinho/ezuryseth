@@ -2380,6 +2380,10 @@ button:disabled {
   color: var(--muted);
 }
 
+.signature-card {
+  margin-top: 10px;
+}
+
 .battery-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.38.38 - 2026-12-12
+
+- feat: show the Authenticode status of the running Windows build in the PC health card
+- An unsigned preview says Unsigned and explains the SmartScreen warning
+- test: cover valid, missing, broken and untrusted signatures plus the browser card
+
 ## 1.38.37 - 2026-12-12
 
 - feat: show battery charge, capacity health, cycles and time left in the PC health card

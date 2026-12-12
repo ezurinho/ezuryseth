@@ -2,7 +2,7 @@
 
 Ezuryseth is a local Windows maintenance utility for people who want a small, reversible cleanup pass and a read-only view of the machine, without an account or a cloud service.
 
-Release [1.38.37](https://github.com/ezurinho/ezuryseth/releases/tag/v1.38.37) (2026-12-12) carries `Ezuryseth-Setup-1.38.37.exe`, `Ezuryseth-Portable-1.38.37.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `docs/RELEASE.md`. The portable file is a self-extracting executable, not a raw application binary. Run the setup and launch Ezuryseth from the Start menu, or double-click the portable file. Both builds are unsigned, so SmartScreen may warn. The main window lists the last elevation attempts with their time, result and reason.
+Release [1.38.38](https://github.com/ezurinho/ezuryseth/releases/tag/v1.38.38) (2026-12-12) carries `Ezuryseth-Setup-1.38.38.exe`, `Ezuryseth-Portable-1.38.38.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `docs/RELEASE.md`. The portable file is a self-extracting executable, not a raw application binary. Run the setup and launch Ezuryseth from the Start menu, or double-click the portable file. Both builds are unsigned, so SmartScreen may warn. The PC health card shows the Authenticode status of the running build. It also lists the last elevation attempts with their time, result and reason.
 
 ## Screenshots
 
@@ -37,6 +37,7 @@ runs the new installer. The update needs no account and no separate feed.
 - Runs one confirmed optimization pass: documented Windows privacy and responsiveness values, temporary and browser cache cleanup, a memory-pressure check and network maintenance. It saves the registry values and active power plan before the first change and offers a restore path in Advanced.
 - Shows read-only CPU, GPU, RAM, disk, Windows readiness and network information. The score is a readiness signal, not an FPS benchmark.
 - Shows battery charge, capacity health, cycle count and time left on laptops. It reads the design capacity and the full charge capacity; a desktop shows AC power.
+- Shows whether the running Windows build has a valid Authenticode signature. An unsigned preview says so, and SmartScreen may warn.
 - Lists per-user and per-machine startup entries and can disable folder entries by moving the file into an app-owned backup.
 
 ## What it does not do

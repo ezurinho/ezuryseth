@@ -117,6 +117,11 @@ function cacheElements() {
   els.batteryHealth = $('#batteryHealth');
   els.batteryCycles = $('#batteryCycles');
   els.batteryTime = $('#batteryTime');
+  els.signatureCard = $('#signatureCard');
+  els.signatureState = $('#signatureState');
+  els.signatureDetail = $('#signatureDetail');
+  els.signatureStatus = $('#signatureStatus');
+  els.signatureTrust = $('#signatureTrust');
   els.liveStamp = $('#liveStamp');
   els.cpuModel = $('#cpuModel');
   els.cpuCoresTag = $('#cpuCoresTag');
@@ -589,6 +594,40 @@ async function loadBatteryHealth() {
       error: true,
       state: 'Battery unavailable',
       detail: 'Could not read the battery state.',
+    });
+  }
+}
+
+function renderBuildSignature(signature) {
+  if (!els.signatureCard) return;
+  const data = signature && typeof signature === 'object' ? signature : {};
+  const status = data.signed === true ? 'SIGNED' : data.available === true ? 'UNSIGNED' : 'UNKNOWN';
+  els.signatureCard.dataset.state = data.available === true ? 'ready' : 'unavailable';
+  els.signatureState.textContent = data.state || 'Signature unavailable';
+  els.signatureDetail.textContent =
+    data.detail || 'Windows did not return the build signature.';
+  els.signatureStatus.textContent = status;
+  els.signatureStatus.dataset.tone = data.signed === true ? '' : 'warn';
+  els.signatureTrust.textContent = data.trusted === true ? 'Trusted' : data.signed === true ? 'Check' : 'No';
+  els.signatureCard.setAttribute(
+    'aria-label',
+    `${els.signatureState.textContent}. ${els.signatureDetail.textContent}`
+  );
+}
+
+async function loadBuildSignature() {
+  if (!els.signatureCard) return;
+  if (!api?.getBuildSignature) {
+    renderBuildSignature(null);
+    return;
+  }
+  try {
+    renderBuildSignature(await invoke(api.getBuildSignature));
+  } catch {
+    renderBuildSignature({
+      available: false,
+      state: 'Signature unavailable',
+      detail: 'Could not read the build signature.',
     });
   }
 }
@@ -4398,6 +4437,7 @@ function start() {
 
     const staticLoad = loadStaticInfo();
     void loadBatteryHealth();
+    void loadBuildSignature();
     void loadGpuInfo();
 
     startLivePolling();

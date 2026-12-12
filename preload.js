@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('fps', {
   getStaticInfo: () => invoke('system:static'),
   getDeviceInfo: () => invoke('system:device'),
   getBattery: () => invoke('system:battery'),
+  getBuildSignature: () => invoke('app:signature'),
   getGpuInfo: () => invoke('system:gpu'),
   getLiveInfo: () => invoke('system:live'),
   getBottleneck: (payload) => invoke('system:bottleneck', payload),

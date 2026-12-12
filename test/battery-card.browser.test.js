@@ -26,12 +26,15 @@ function serve() {
 }
 
 function stubBridge() {
-  return (payload) => {
+  return (data) => {
+    const payload = data && data.payload;
+    const signature = data && data.signature;
     const empty = () => Promise.resolve({});
     window.fps = new Proxy({
       getInfo: () => Promise.resolve({ ok: true, data: { isAdmin: false, version: 'test' } }),
       getSmokeTweak: () => Promise.resolve(null),
       getBattery: () => Promise.resolve({ ok: true, data: payload }),
+      getBuildSignature: () => Promise.resolve({ ok: true, data: signature }),
       getHistory: () => Promise.resolve([]),
       onAutoStatus: () => () => {},
       onUpdateStatus: () => () => {},
@@ -56,14 +59,23 @@ test('battery card shows charge, health, cycles and time left at 390 px', { time
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   try {
     await page.addInitScript(stubBridge(), {
-      available: true,
-      error: false,
-      state: 'On battery',
-      detail: 'Full charge is 90% of the design capacity.',
-      percent: 82,
-      health: 90,
-      cycles: 120,
-      minutes: 130,
+      payload: {
+        available: true,
+        error: false,
+        state: 'On battery',
+        detail: 'Full charge is 90% of the design capacity.',
+        percent: 82,
+        health: 90,
+        cycles: 120,
+        minutes: 130,
+      },
+      signature: {
+        available: true,
+        signed: false,
+        trusted: false,
+        state: 'Unsigned',
+        detail: 'Windows reports no Authenticode signature. SmartScreen may warn.',
+      },
     });
     const base = `http://127.0.0.1:${server.address().port}`;
     await page.goto(`${base}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
@@ -75,6 +87,10 @@ test('battery card shows charge, health, cycles and time left at 390 px', { time
     assert.equal(await page.locator('#batteryHealth').textContent(), '90%');
     assert.equal(await page.locator('#batteryCycles').textContent(), '120');
     assert.equal(await page.locator('#batteryTime').textContent(), '2 h 10 min');
+    await page.waitForSelector('#signatureCard[data-state="ready"]');
+    assert.equal(await page.locator('#signatureState').textContent(), 'Unsigned');
+    assert.equal(await page.locator('#signatureStatus').textContent(), 'UNSIGNED');
+    assert.equal(await page.locator('#signatureTrust').textContent(), 'No');
 
     const card = await page.locator('#batteryCard').boundingBox();
     assert.ok(card && card.width <= 390, `card is wider than the window: ${card && card.width}`);
@@ -95,14 +111,23 @@ test('a desktop shows AC power and no invented battery numbers', { timeout: 6000
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   try {
     await page.addInitScript(stubBridge(), {
-      available: false,
-      error: false,
-      state: 'AC power',
-      detail: 'No battery detected. This PC runs on AC power.',
-      percent: null,
-      health: null,
-      cycles: null,
-      minutes: null,
+      payload: {
+        available: false,
+        error: false,
+        state: 'AC power',
+        detail: 'No battery detected. This PC runs on AC power.',
+        percent: null,
+        health: null,
+        cycles: null,
+        minutes: null,
+      },
+      signature: {
+        available: false,
+        signed: false,
+        trusted: false,
+        state: 'Signature unavailable',
+        detail: 'Build signatures are read on Windows.',
+      },
     });
     const base = `http://127.0.0.1:${server.address().port}`;
     await page.goto(`${base}/renderer/index.html`, { waitUntil: 'domcontentloaded' });

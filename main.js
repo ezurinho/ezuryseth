@@ -16,6 +16,7 @@ const {
   parseWindowsBuild,
 } = require('./src/device-profile');
 const { readBatteryHealth } = require('./src/battery-health');
+const { readBuildSignature } = require('./src/build-signature');
 
 const { runOptimization, clearShaderCaches } = require('./src/optimizer');
 const {
@@ -167,6 +168,7 @@ function invalidateGpuCache() {
   void gpuCache.clear().catch((error) => console.warn('GPU cache:', error.message));
 }
 let staticInfoPromise = null;
+let buildSignaturePromise = null;
 let gpuInfoPromise = null;
 let adminPromise = null;
 let deviceProfilePromise = null;
@@ -1125,6 +1127,12 @@ function registerIpc() {
     };
   });
   handle('system:battery', () => readBatteryHealth());
+  handle('app:signature', () => {
+    if (!buildSignaturePromise) {
+      buildSignaturePromise = readBuildSignature({ executablePath: process.execPath });
+    }
+    return buildSignaturePromise;
+  });
   handle('system:gpu', () => getGpuInfo());
   handle('system:live', () => getLiveInfo());
   handle('system:bottleneck', async () => {
