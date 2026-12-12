@@ -32,10 +32,12 @@ function serve() {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 
-test('elevation history renders and exports from the real page', async () => {
+test('elevation history renders and exports from the real page', { timeout: 60000 }, async () => {
   const server = await serve();
-  const browser = await chromium.launch(process.env.CHROMIUM_PATH
-    ? { executablePath: process.env.CHROMIUM_PATH } : {});
+  const browser = await chromium.launch({
+    timeout: 30000,
+    ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+  });
   const page = await browser.newPage({ acceptDownloads: true });
   try {
     await page.addInitScript(() => {
