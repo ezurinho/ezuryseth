@@ -157,6 +157,7 @@ test('build history shows the last builds, date and setup hash at 390 px', { tim
     assert.match(await page.locator('#releaseList li').first().textContent(), /v1\.38\.38/);
     assert.match(await page.locator('#releaseList li').first().textContent(), /installed/);
     assert.match(await page.locator('#releaseList li').first().textContent(), /2026-12-12/);
+    assert.match(await page.locator('#releaseList li').first().textContent(), /\d+ days? old/);
     assert.match(await page.locator('#releaseList li').first().textContent(), /aaaaaaaaaaaa/);
     assert.match(await page.locator('#releaseList li').first().textContent(), /116 MB/);
     assert.match(await page.locator('#releaseList li').first().textContent(), /23 downloads/);

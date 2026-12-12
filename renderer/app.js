@@ -665,6 +665,12 @@ async function loadBuildSignature() {
   }
 }
 
+function buildAgeDays(value, now = Date.now()) {
+  const at = Date.parse(value);
+  if (!Number.isFinite(at)) return null;
+  return Math.max(0, Math.floor((now - at) / 86400000));
+}
+
 function buildDate(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return 'date unknown';
@@ -744,7 +750,9 @@ function renderReleaseHistory(payload) {
     const size = release.setup && Number(release.setup.bytes) > 0
       ? ` · ${sizeText(release.setup.bytes)}`
       : '';
-    detail.textContent = `${buildDate(release.publishedAt)} · ${digest}${size}${downloads}`;
+    const age = buildAgeDays(release.publishedAt);
+    const ageText = age === null ? '' : ` · ${age} ${age === 1 ? 'day' : 'days'} old`;
+    detail.textContent = `${buildDate(release.publishedAt)}${ageText} · ${digest}${size}${downloads}`;
     row.append(label, detail);
     els.releaseList.append(row);
   }

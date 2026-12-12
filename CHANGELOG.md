@@ -1,3 +1,7 @@
+## 1.38.45 - 2026-12-12
+
+- Show the age of each build in Build history. It uses the release time from GitHub.
+
 # Changelog
 
 ## 1.38.44 - 2026-12-12
