@@ -79,9 +79,7 @@ test('battery card shows charge, health, cycles and time left at 390 px', { time
     const card = await page.locator('#batteryCard').boundingBox();
     assert.ok(card && card.width <= 390, `card is wider than the window: ${card && card.width}`);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
-    await page.locator('#batteryCard').scrollIntoViewIfNeeded();
-    await page.waitForTimeout(100);
-    await page.locator('#batteryCard').screenshot({ path: path.join('/tmp', 'ezuryseth-battery-card-390.png') });
+
   } finally {
     await browser.close();
     server.close();
