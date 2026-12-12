@@ -2336,6 +2336,22 @@ button:disabled {
   color: var(--text);
 }
 
+.elevation-export {
+  margin-left: auto;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.elevation-export:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .elevation-history-head span {
   font-size: 11px;
   color: var(--muted);

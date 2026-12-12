@@ -38,6 +38,12 @@ jobs:
       - name: Unit tests with coverage
         run: npm run test:coverage
 
+      - name: Install the browser for the renderer test
+        run: npx playwright install chromium
+
+      - name: Renderer UI test
+        run: npm run test:ui
+
   packaged:
     # The unit suite loads the source and mocks Electron; it cannot see a
     # missing asset, a bad Builder config or a packaged-only layout bug.

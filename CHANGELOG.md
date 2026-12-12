@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.38.34 - 2026-12-11
+## 1.38.35 - 2026-12-11
 
 - feat: show the elevation history with time, result and reason
 - test: cover an empty history and a failed elevation

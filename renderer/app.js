@@ -109,6 +109,7 @@ function cacheElements() {
   els.elevationHistoryRows = $('#elevationHistoryRows');
   els.elevationHistoryEmpty = $('#elevationHistoryEmpty');
   els.elevationHistoryCount = $('#elevationHistoryCount');
+  els.exportElevationHistory = $('#exportElevationHistory');
   els.liveStamp = $('#liveStamp');
   els.cpuModel = $('#cpuModel');
   els.cpuCoresTag = $('#cpuCoresTag');
@@ -419,6 +420,26 @@ function storeElevationEntry(result, reason) {
   }
 }
 
+function elevationHistoryCsv(history) {
+  const cell = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+  const rows = [['when', 'result', 'reason']];
+  for (const entry of history) {
+    rows.push([new Date(entry.at).toISOString(), entry.result, entry.reason]);
+  }
+  return rows.map((row) => row.map(cell).join(',')).join('\r\n');
+}
+
+function downloadElevationHistory() {
+  const text = elevationHistoryCsv(readElevationHistory());
+  const blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'ezuryseth-elevation-history.csv';
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 function renderElevationHistory() {
   if (!els.elevationHistoryRows) return;
   const history = readElevationHistory();
@@ -428,6 +449,7 @@ function renderElevationHistory() {
     els.elevationHistoryCount.textContent = history.length
       ? `${history.length} recorded` : 'No attempts';
   }
+  if (els.exportElevationHistory) els.exportElevationHistory.disabled = history.length === 0;
   if (typeof document.createElement !== 'function') return;
   for (const entry of history) {
     const row = document.createElement('li');
@@ -4150,6 +4172,7 @@ function wireStaticEvents() {
     renderQuickMode();
   });
   els.elevateBtn.addEventListener('click', relaunchAdmin);
+  els.exportElevationHistory?.addEventListener('click', downloadElevationHistory);
   els.updateAction.addEventListener('click', runUpdateAction);
   els.copyReport.addEventListener('click', copyReport);
   els.clearHistory.addEventListener('click', clearHistory);

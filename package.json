@@ -1,7 +1,7 @@
 {
   "name": "ezuryseth",
   "productName": "Ezuryseth",
-  "version": "1.38.34",
+  "version": "1.38.35",
   "description": "General Windows 10/11 desktop and laptop optimizer: reversible privacy and responsiveness tweaks, Windows rollback, safe cleanup, memory care and network tools.",
   "main": "main.js",
   "author": {
@@ -43,6 +43,7 @@
     "predist:portable": "npm test",
     "postdist:portable": "node scripts/publish-local.js",
     "test:e2e": "node --test test/e2e-packaged.test.js",
+    "test:ui": "node --test test/elevation-history.browser.test.js",
     "check:e2e": "node scripts/run-e2e.mjs",
     "test:coverage": "node scripts/run-tests.mjs --coverage"
   },
@@ -54,7 +55,8 @@
     "electron": "^45.2.3",
     "electron-builder": "^26.18.0",
     "eslint": "^9.39.5",
-    "globals": "^15.15.0"
+    "globals": "^15.15.0",
+    "playwright": "^1.66.0"
   },
   "build": {
     "appId": "com.ezuryseth.app",
