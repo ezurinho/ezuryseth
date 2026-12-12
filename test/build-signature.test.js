@@ -15,6 +15,15 @@ test('a valid Authenticode signature is signed and trusted', () => {
   assert.equal(result.trusted, true);
   assert.equal(result.state, 'Signed');
   assert.match(result.detail, /CN=Ezuryseth/);
+  assert.equal(result.hash, '');
+});
+
+test('keeps the SHA-256 build hash when Windows returns one', () => {
+  const digest = 'A'.repeat(64);
+  const result = summarizeSignature({ status: 'Valid', hash: digest }, 'C:\\Apps\\Ezuryseth.exe');
+  assert.equal(result.hash, digest.toLowerCase());
+  const bad = summarizeSignature({ status: 'Valid', hash: 'not-a-hash' });
+  assert.equal(bad.hash, '');
 });
 
 test('a missing signature is visible and not trusted', () => {
@@ -45,12 +54,15 @@ test('reads the PowerShell result on Windows', async () => {
     executablePath: 'C:\\Apps\\Ezuryseth.exe',
     execFileImpl: (name, args, _options, callback) => {
       command = name + ' ' + args.join(' ');
-      callback(null, '{"status":"Valid","signer":"CN=Ezuryseth","message":"ok"}');
+      callback(null, JSON.stringify({
+        status: 'Valid', signer: 'CN=Ezuryseth', message: 'ok', hash: 'b'.repeat(64),
+      }));
     },
   });
   assert.equal(result.signed, true);
   assert.equal(result.trusted, true);
   assert.match(command, /Get-AuthenticodeSignature/);
+  assert.match(command, /Get-FileHash/);
   assert.match(command, /Ezuryseth\.exe/);
 });
 

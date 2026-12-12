@@ -37,6 +37,7 @@ function stubBridge() {
       getBattery: () => Promise.resolve({ ok: true, data: payload }),
       getBuildSignature: () => Promise.resolve({ ok: true, data: signature }),
       getReleaseHistory: () => Promise.resolve({ ok: true, data: { releases: releaseHistory || [] } }),
+      copyText: (text) => { window.__copied = text; return Promise.resolve({ ok: true }); },
       getHistory: () => Promise.resolve([]),
       onAutoStatus: () => () => {},
       onUpdateStatus: () => () => {},
@@ -75,6 +76,7 @@ test('battery card shows charge, health, cycles and time left at 390 px', { time
         available: true,
         signed: false,
         trusted: false,
+        hash: 'c'.repeat(64),
         state: 'Unsigned',
         detail: 'Windows reports no Authenticode signature. SmartScreen may warn.',
       },
@@ -93,6 +95,16 @@ test('battery card shows charge, health, cycles and time left at 390 px', { time
     assert.equal(await page.locator('#signatureState').textContent(), 'Unsigned');
     assert.equal(await page.locator('#signatureStatus').textContent(), 'UNSIGNED');
     assert.equal(await page.locator('#signatureTrust').textContent(), 'No');
+    assert.match(await page.locator('#signatureHash').textContent(), /^cccccccccccc/);
+    assert.equal(await page.locator('#signatureHash').getAttribute('title'), 'c'.repeat(64));
+    await page.locator('#copySignatureHash').click();
+    assert.equal(await page.locator('#copySignatureHash').textContent(), 'copied');
+    assert.equal(await page.evaluate(() => window.__copied), 'c'.repeat(64));
+
+    await page.evaluate(() => { window.fps.copyText = () => Promise.reject(new Error('denied')); });
+    await page.locator('#copySignatureHash').click();
+    assert.equal(await page.locator('#copySignatureHash').textContent(), 'copy failed');
+    assert.match(await page.locator('#toast').textContent(), /Could not copy the build hash/);
 
     const card = await page.locator('#batteryCard').boundingBox();
     assert.ok(card && card.width <= 390, `card is wider than the window: ${card && card.width}`);

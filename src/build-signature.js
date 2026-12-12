@@ -9,6 +9,7 @@ function unavailable(state, detail) {
     trusted: false,
     status: '',
     signer: '',
+    hash: '',
     state,
     detail,
   });
@@ -18,6 +19,9 @@ function summarizeSignature(raw, executable = '') {
   const data = raw && typeof raw === 'object' ? raw : {};
   const status = String(data.status || '').trim();
   const signer = String(data.signer || '').trim();
+  const hash = /^[a-f0-9]{64}$/i.test(String(data.hash || '').trim())
+    ? String(data.hash).trim().toLowerCase()
+    : '';
   const message = String(data.message || '').trim();
   const signed = Boolean(status) && status !== 'NotSigned' && status !== 'HashMismatch';
   const trusted = status === 'Valid';
@@ -44,6 +48,7 @@ function summarizeSignature(raw, executable = '') {
     trusted,
     status,
     signer,
+    hash,
     state,
     detail,
     executable: String(executable || ''),
@@ -68,7 +73,8 @@ function readBuildSignature({
     `$s = Get-AuthenticodeSignature -LiteralPath '${quoted}'`,
     "$signer = ''",
     'if ($s.SignerCertificate) { $signer = $s.SignerCertificate.Subject }',
-    '[pscustomobject]@{ status = $s.Status.ToString(); signer = $signer; message = $s.StatusMessage } | ConvertTo-Json -Compress',
+    "$hash = (Get-FileHash -LiteralPath '${quoted}' -Algorithm SHA256).Hash",
+    '[pscustomobject]@{ status = $s.Status.ToString(); signer = $signer; message = $s.StatusMessage; hash = $hash } | ConvertTo-Json -Compress',
   ].join('; ');
 
   return new Promise((resolve) => {

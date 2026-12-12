@@ -2,7 +2,7 @@
 
 Ezuryseth is a local Windows maintenance utility for people who want a small, reversible cleanup pass and a read-only view of the machine, without an account or a cloud service.
 
-Release [1.38.39](https://github.com/ezurinho/ezuryseth/releases/tag/v1.38.39) (2026-12-12) carries `Ezuryseth-Setup-1.38.39.exe`, `Ezuryseth-Portable-1.38.39.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `docs/RELEASE.md`. The portable file is a self-extracting executable, not a raw application binary. Run the setup and launch Ezuryseth from the Start menu, or double-click the portable file. Both builds are unsigned, so SmartScreen may warn. The PC health card shows the Authenticode status of the running build. It also lists the last elevation attempts with their time, result and reason.
+Release [1.38.40](https://github.com/ezurinho/ezuryseth/releases/tag/v1.38.40) (2026-12-12) carries `Ezuryseth-Setup-1.38.40.exe`, `Ezuryseth-Portable-1.38.40.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `docs/RELEASE.md`. The portable file is a self-extracting executable, not a raw application binary. Run the setup and launch Ezuryseth from the Start menu, or double-click the portable file. Both builds are unsigned, so SmartScreen may warn. The PC health card shows the Authenticode status and SHA-256 hash of the running build. The copy button puts the full hash on the clipboard. The card also lists the last elevation attempts with their time, result and reason.
 
 ## Screenshots
 

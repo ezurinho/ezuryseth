@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.38.40 - 2026-12-12
+
+- feat: copy the SHA-256 hash of the running build from the PC health card
+- The card shows the first 12 characters and keeps the full hash in the tooltip
+- fix: retry the GitHub release feed after a failed load instead of caching the error
+- test: cover copy success, a denied clipboard, the hash format and the retry
+
 ## 1.38.39 - 2026-12-12
 
 - feat: list the last four GitHub builds with version, date and setup sha256 in the PC health card

@@ -97,6 +97,8 @@ const state = {
   tweakAuditError: null,
   tweakAuditPurpose: 'all',
   tweakAuditVerdict: 'all',
+  buildHash: '',
+  buildHashCopyTimer: null,
   unsubscribeUpdates: null,
   unsubscribeAuto: null,
 };
@@ -122,6 +124,8 @@ function cacheElements() {
   els.signatureDetail = $('#signatureDetail');
   els.signatureStatus = $('#signatureStatus');
   els.signatureTrust = $('#signatureTrust');
+  els.signatureHash = $('#signatureHash');
+  els.copySignatureHash = $('#copySignatureHash');
   els.releaseCard = $('#releaseCard');
   els.releaseState = $('#releaseState');
   els.releaseDetail = $('#releaseDetail');
@@ -613,10 +617,34 @@ function renderBuildSignature(signature) {
   els.signatureStatus.textContent = status;
   els.signatureStatus.dataset.tone = data.signed === true ? '' : 'warn';
   els.signatureTrust.textContent = data.trusted === true ? 'Trusted' : data.signed === true ? 'Check' : 'No';
+  state.buildHash = typeof data.hash === 'string' ? data.hash : '';
+  if (els.signatureHash) {
+    els.signatureHash.textContent = state.buildHash ? `${state.buildHash.slice(0, 12)}…` : '—';
+    els.signatureHash.title = state.buildHash;
+  }
+  if (els.copySignatureHash) {
+    els.copySignatureHash.disabled = !state.buildHash;
+    els.copySignatureHash.textContent = 'copy hash';
+  }
   els.signatureCard.setAttribute(
     'aria-label',
     `${els.signatureState.textContent}. ${els.signatureDetail.textContent}`
   );
+}
+
+async function copyBuildHash() {
+  if (!state.buildHash) return;
+  if (state.buildHashCopyTimer) clearTimeout(state.buildHashCopyTimer);
+  try {
+    await invoke(api.copyText, state.buildHash);
+    els.copySignatureHash.textContent = 'copied';
+  } catch {
+    els.copySignatureHash.textContent = 'copy failed';
+    showToast('Could not copy the build hash.', 'error');
+  }
+  state.buildHashCopyTimer = setTimeout(() => {
+    els.copySignatureHash.textContent = 'copy hash';
+  }, 1500);
 }
 
 async function loadBuildSignature() {
@@ -4259,6 +4287,7 @@ function wireWindowControls() {
 
 function wireStaticEvents() {
   els.optimizeBtn.addEventListener('click', () => runOptimization());
+  els.copySignatureHash?.addEventListener('click', copyBuildHash);
   els.ramOptimizeBtn.addEventListener('click', freeMemory);
   els.autoOptimizeBtn.addEventListener('click', toggleAutoOptimize);
   els.networkOptimizeBtn.addEventListener('click', optimizeNetwork);
