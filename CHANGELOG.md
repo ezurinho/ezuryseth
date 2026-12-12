@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.38.41 - 2026-12-12
+
+- feat: mark the installed build in the history card and count the newer builds
+- The rows carry a flat installed or newer tag; the update card keeps its own check
+- test: load main.js with a fake IPC bus and check the full release-history handler retries a 503
+- test: paint the current and newer states in Chromium at 390 px
+
 ## 1.38.40 - 2026-12-12
 
 - feat: copy the SHA-256 hash of the running build from the PC health card
