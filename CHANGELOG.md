@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.38.42 - 2026-12-12
+
+- feat: retry the build history after a failed GitHub feed
+- The build history card shows a flat retry button only after a failed load
+- test: include main.js in the coverage gate and exercise the startup wiring
+- test: fail the feed once, click retry and check the real Chromium card
+
 ## 1.38.41 - 2026-12-12
 
 - feat: mark the installed build in the history card and count the newer builds
