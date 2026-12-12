@@ -77,6 +77,7 @@ const {
 } = require('./src/windows-rollback');
 const { downloadPercent } = require('./src/update-feed');
 const githubUpdate = require('./src/github-update');
+const { cacheSuccess } = require('./src/release-history');
 const Store = require('./src/store');
 
 const APP_NAME = 'Ezuryseth';
@@ -169,7 +170,7 @@ function invalidateGpuCache() {
 }
 let staticInfoPromise = null;
 let buildSignaturePromise = null;
-let releaseHistoryPromise = null;
+
 let gpuInfoPromise = null;
 let adminPromise = null;
 let deviceProfilePromise = null;
@@ -1102,6 +1103,8 @@ function sanitizePreferences(input) {
 
 const readGpuLoadCached = createGpuLoadCache();
 
+const releaseHistory = cacheSuccess(() => githubUpdate.listReleases().then((releases) => ({ releases })));
+
 function registerIpc() {
   handle('smoke:tweak-state', () => smokeTweakState);
   handle('app:info', async () => ({
@@ -1134,12 +1137,7 @@ function registerIpc() {
     }
     return buildSignaturePromise;
   });
-  handle('app:release-history', () => {
-    if (!releaseHistoryPromise) {
-      releaseHistoryPromise = githubUpdate.listReleases().then((releases) => ({ releases }));
-    }
-    return releaseHistoryPromise;
-  });
+  handle('app:release-history', releaseHistory);
   handle('system:gpu', () => getGpuInfo());
   handle('system:live', () => getLiveInfo());
   handle('system:bottleneck', async () => {
