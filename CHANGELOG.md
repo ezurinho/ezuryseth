@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.38.39 - 2026-12-12
+
+- feat: list the last four GitHub builds with version, date and setup sha256 in the PC health card
+- A build without a setup hash says so; a failed feed does not invent rows
+- test: cover release mapping, HTTP errors, browser rows and the 390 px layout
+
 ## 1.38.38 - 2026-12-12
 
 - feat: show the Authenticode status of the running Windows build in the PC health card

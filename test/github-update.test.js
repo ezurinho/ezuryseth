@@ -116,6 +116,54 @@ test('the portable swap keeps the old file until the next start', () => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
+test('lists recent builds with their setup digest', async () => {
+  const seen = [];
+  const releases = await updater.listReleases(async (url, options) => {
+    seen.push([url, options]);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ([
+        {
+          tag_name: 'v1.38.38',
+          name: '1.38.38',
+          published_at: '2026-12-12T07:00:00Z',
+          assets: [
+            asset('Ezuryseth-Setup-1.38.38.exe', `sha256:${'a'.repeat(64)}`),
+            asset('Ezuryseth-Portable-1.38.38.exe', `sha256:${'b'.repeat(64)}`),
+          ],
+        },
+        {
+          tag_name: 'v1.38.37',
+          published_at: '2026-12-11T07:00:00Z',
+          assets: [asset('Ezuryseth-Portable-1.38.37.exe', `sha256:${'c'.repeat(64)}`)],
+        },
+        { tag_name: 'not-a-version', assets: [] },
+      ]),
+    };
+  }, 2);
+
+  assert.equal(releases.length, 2);
+  assert.equal(releases[0].version, '1.38.38');
+  assert.equal(releases[0].setup.digest, 'a'.repeat(64));
+  assert.equal(releases[0].portable.digest, 'b'.repeat(64));
+  assert.equal(releases[1].setup, null);
+  assert.equal(releases[1].portable.name, 'Ezuryseth-Portable-1.38.37.exe');
+  assert.match(seen[0][0], /releases\?per_page=2$/);
+  assert.match(seen[0][1].headers['User-Agent'], /Ezuryseth/);
+});
+
+test('a broken release history is an error, not an empty list', async () => {
+  await assert.rejects(
+    updater.listReleases(async () => ({ ok: false, status: 503, json: async () => ([]) })),
+    /HTTP 503/
+  );
+  await assert.rejects(
+    updater.listReleases(async () => ({ ok: true, status: 200, json: async () => ({}) })),
+    /no list/
+  );
+});
+
 test('reads the latest release from the GitHub API', async () => {
   const seen = [];
   const result = await updater.readRelease(async (url, options) => {

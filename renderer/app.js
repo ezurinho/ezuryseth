@@ -122,6 +122,10 @@ function cacheElements() {
   els.signatureDetail = $('#signatureDetail');
   els.signatureStatus = $('#signatureStatus');
   els.signatureTrust = $('#signatureTrust');
+  els.releaseCard = $('#releaseCard');
+  els.releaseState = $('#releaseState');
+  els.releaseDetail = $('#releaseDetail');
+  els.releaseList = $('#releaseList');
   els.liveStamp = $('#liveStamp');
   els.cpuModel = $('#cpuModel');
   els.cpuCoresTag = $('#cpuCoresTag');
@@ -629,6 +633,50 @@ async function loadBuildSignature() {
       state: 'Signature unavailable',
       detail: 'Could not read the build signature.',
     });
+  }
+}
+
+function buildDate(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'date unknown';
+  return date.toISOString().slice(0, 10);
+}
+
+function renderReleaseHistory(payload) {
+  if (!els.releaseCard) return;
+  const releases = Array.isArray(payload && payload.releases) ? payload.releases : [];
+  const shown = releases.slice(0, 4);
+  els.releaseCard.dataset.state = shown.length ? 'ready' : 'unavailable';
+  els.releaseState.textContent = shown.length ? `${shown.length} recent builds` : 'Build history unavailable';
+  els.releaseDetail.textContent = shown.length
+    ? 'From GitHub releases. The hash is the setup asset.'
+    : 'The GitHub release feed did not return a build.';
+  if (!els.releaseList) return;
+  els.releaseList.replaceChildren();
+  for (const release of shown) {
+    const row = document.createElement('li');
+    const label = document.createElement('strong');
+    label.textContent = `v${String(release.version || '?')}`;
+    const detail = document.createElement('small');
+    const digest = release.setup && release.setup.digest
+      ? `${release.setup.digest.slice(0, 12)}…`
+      : 'no setup hash';
+    detail.textContent = `${buildDate(release.publishedAt)} · ${digest}`;
+    row.append(label, detail);
+    els.releaseList.append(row);
+  }
+}
+
+async function loadReleaseHistory() {
+  if (!els.releaseCard) return;
+  if (!api || typeof api.getReleaseHistory !== 'function') {
+    renderReleaseHistory(null);
+    return;
+  }
+  try {
+    renderReleaseHistory(await invoke(api.getReleaseHistory));
+  } catch {
+    renderReleaseHistory(null);
   }
 }
 
@@ -4438,6 +4486,7 @@ function start() {
     const staticLoad = loadStaticInfo();
     void loadBatteryHealth();
     void loadBuildSignature();
+    void loadReleaseHistory();
     void loadGpuInfo();
 
     startLivePolling();

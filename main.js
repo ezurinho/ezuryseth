@@ -169,6 +169,7 @@ function invalidateGpuCache() {
 }
 let staticInfoPromise = null;
 let buildSignaturePromise = null;
+let releaseHistoryPromise = null;
 let gpuInfoPromise = null;
 let adminPromise = null;
 let deviceProfilePromise = null;
@@ -1132,6 +1133,12 @@ function registerIpc() {
       buildSignaturePromise = readBuildSignature({ executablePath: process.execPath });
     }
     return buildSignaturePromise;
+  });
+  handle('app:release-history', () => {
+    if (!releaseHistoryPromise) {
+      releaseHistoryPromise = githubUpdate.listReleases().then((releases) => ({ releases }));
+    }
+    return releaseHistoryPromise;
   });
   handle('system:gpu', () => getGpuInfo());
   handle('system:live', () => getLiveInfo());

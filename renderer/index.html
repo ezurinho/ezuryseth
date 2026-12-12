@@ -263,6 +263,14 @@
               <span><small>Trust</small><strong id="signatureTrust">—</strong></span>
             </div>
           </article>
+          <article class="battery-card release-history-card" id="releaseCard" data-state="loading" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">Build history</span>
+              <strong id="releaseState">Checking builds…</strong>
+              <small id="releaseDetail">Last builds from the GitHub release feed.</small>
+            </div>
+            <ol class="release-list" id="releaseList"></ol>
+          </article>
           <ul class="score-recommendations" id="scoreRecommendations" hidden></ul>
           <div class="score-trend" id="scoreTrend" hidden>
             <span class="score-trend-copy">

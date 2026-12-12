@@ -2384,6 +2384,57 @@ button:disabled {
   margin-top: 10px;
 }
 
+.release-history-card {
+  margin-top: 10px;
+}
+
+.release-list {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.release-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+
+.release-list li:last-child {
+  border-bottom: 0;
+}
+
+.release-list strong {
+  color: var(--text);
+  font-weight: 650;
+}
+
+.release-list small {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+@media (max-width: 520px) {
+  .release-list li {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .release-list small {
+    text-align: left;
+  }
+}
+
 .battery-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

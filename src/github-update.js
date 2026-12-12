@@ -7,6 +7,7 @@ const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 
 const RELEASE_API = 'https://api.github.com/repos/ezurinho/ezuryseth/releases/latest';
+const RELEASES_API = 'https://api.github.com/repos/ezurinho/ezuryseth/releases';
 const USER_AGENT = 'Ezuryseth-updater';
 
 function parseVersion(value) {
@@ -59,6 +60,62 @@ function releaseAsset(release, portable) {
     bytes: Number(asset.size) || 0,
     digest: match[1],
   };
+}
+
+function digestOf(asset) {
+  const match = String(asset && asset.digest || '').toLowerCase().match(/^sha256:([0-9a-f]{64})$/);
+  return match ? match[1] : null;
+}
+
+function buildFromRelease(release) {
+  if (!release || typeof release !== 'object') return null;
+  const version = String(release.tag_name || '').trim().replace(/^v/, '');
+  if (!parseVersion(version)) return null;
+  const assets = Array.isArray(release.assets) ? release.assets : [];
+  const pick = (prefix) => {
+    const exact = `${prefix}${version}.exe`;
+    return assets.find((asset) => asset && asset.name === exact)
+      || assets.find((asset) => asset && typeof asset.name === 'string'
+        && asset.name.startsWith(prefix) && asset.name.endsWith('.exe'))
+      || null;
+  };
+  const summarize = (asset) => (asset ? {
+    name: String(asset.name || ''),
+    bytes: Number(asset.size) || 0,
+    digest: digestOf(asset),
+  } : null);
+  const setup = summarize(pick('Ezuryseth-Setup-'));
+  const portable = summarize(pick('Ezuryseth-Portable-'));
+  if (!setup && !portable) return null;
+  return {
+    version,
+    name: String(release.name || `v${version}`).trim() || `v${version}`,
+    publishedAt: String(release.published_at || ''),
+    prerelease: release.prerelease === true,
+    setup,
+    portable,
+  };
+}
+
+async function listReleases(fetchImpl = fetch, limit = 5) {
+  const count = Math.min(10, Math.max(1, Number(limit) || 5));
+  const response = await fetchImpl(`${RELEASES_API}?per_page=${count}`, {
+    headers: {
+      Accept: 'application/vnd.github+json',
+      'User-Agent': USER_AGENT,
+    },
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) {
+    throw new Error(`The release history failed with HTTP ${response.status}.`);
+  }
+  const data = await response.json();
+  if (!Array.isArray(data)) throw new Error('The release history returned no list.');
+  return data
+    .filter((release) => release && release.draft !== true)
+    .map(buildFromRelease)
+    .filter(Boolean)
+    .slice(0, count);
 }
 
 async function readRelease(fetchImpl = fetch) {
@@ -158,8 +215,12 @@ function stagePortable(exePath, stagedPath) {
 
 module.exports = {
   RELEASE_API,
+  RELEASES_API,
+  buildFromRelease,
+  digestOf,
   downloadFile,
   isNewer,
+  listReleases,
   parseVersion,
   readRelease,
   releaseAsset,
