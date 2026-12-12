@@ -25,6 +25,10 @@ function loadApp() {
   const document = {
     querySelector: () => element(),
     querySelectorAll: () => [],
+    createElement: () => ({
+      className: '', dataset: {}, textContent: '',
+      appendChild() {},
+    }),
     addEventListener() {},
   };
   const stored = new Map();
@@ -48,7 +52,9 @@ function loadApp() {
   let source = fs.readFileSync(APP, 'utf8');
   source += `
     ;globalThis.__adminTest = {
-      els, renderAdmin, relaunchAdmin, readElevationHistory, addElevationEntry,
+      els, renderAdmin, relaunchAdmin, readElevationHistory,
+      addElevationEntry, renderElevationHistory,
+      historyRows() { return els.elevationHistoryRows.children; },
       silence() { showToast = () => {}; },
       prepare() {
         els.elevateBtn = {
@@ -57,6 +63,17 @@ function loadApp() {
         els.adminPill = { dataset: {}, title: '' };
         els.adminLabel = { textContent: '' };
         els.adminState = { textContent: '' };
+        const rows = {
+          children: [],
+          appendChild(node) { this.children.push(node); },
+        };
+        Object.defineProperty(rows, 'textContent', {
+          get() { return ''; },
+          set() { this.children = []; },
+        });
+        els.elevationHistoryRows = rows;
+        els.elevationHistoryEmpty = { hidden: false };
+        els.elevationHistoryCount = { textContent: '' };
       },
     };
   `;
@@ -89,6 +106,10 @@ async function main() {
   });
   await first;
   assert.equal(firstCase.app.readElevationHistory()[0].result, 'requested');
+  firstCase.app.renderElevationHistory();
+  assert.equal(firstCase.app.historyRows().length, 1);
+  assert.match(firstCase.app.historyRows()[0].textContent, /requested/);
+  assert.equal(firstCase.app.els.elevationHistoryEmpty.hidden, true);
   assert.equal(firstCase.app.els.elevateBtn.disabled, false);
   assert.equal(firstCase.app.els.elevateBtn.hidden, false);
   assert.equal(firstCase.app.els.adminLabel.textContent, 'Standard mode');
@@ -102,6 +123,10 @@ async function main() {
   await run;
   assert.equal(secondCase.app.readElevationHistory()[0].result, 'failed');
   assert.equal(secondCase.app.readElevationHistory()[0].reason, 'Access is denied.');
+  secondCase.app.renderElevationHistory();
+  assert.equal(secondCase.app.historyRows().length, 1);
+  assert.match(secondCase.app.historyRows()[0].textContent, /failed/);
+  assert.match(secondCase.app.historyRows()[0].textContent, /Access is denied/);
   assert.equal(secondCase.app.els.elevateBtn.disabled, false);
   assert.equal(secondCase.app.els.elevateBtn.hidden, false);
 }
