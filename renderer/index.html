@@ -239,6 +239,19 @@
             </div>
             <p class="bottleneck-advice" id="bottleneckAdvice"></p>
           </div>
+          <article class="battery-card" id="batteryCard" data-state="loading" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">Power source</span>
+              <strong id="batteryState">Checking battery…</strong>
+              <small id="batteryDetail">Reading charge and capacity.</small>
+            </div>
+            <div class="battery-metrics">
+              <span><small>Charge</small><strong id="batteryCharge">—</strong></span>
+              <span><small>Health</small><strong id="batteryHealth">—</strong></span>
+              <span><small>Cycles</small><strong id="batteryCycles">—</strong></span>
+              <span><small>Time left</small><strong id="batteryTime">—</strong></span>
+            </div>
+          </article>
           <ul class="score-recommendations" id="scoreRecommendations" hidden></ul>
           <div class="score-trend" id="scoreTrend" hidden>
             <span class="score-trend-copy">

@@ -15,6 +15,7 @@ const {
   deviceLabel,
   parseWindowsBuild,
 } = require('./src/device-profile');
+const { readBatteryHealth } = require('./src/battery-health');
 
 const { runOptimization, clearShaderCaches } = require('./src/optimizer');
 const {
@@ -1123,6 +1124,7 @@ function registerIpc() {
       lowMemory: profile.lowMemory,
     };
   });
+  handle('system:battery', () => readBatteryHealth());
   handle('system:gpu', () => getGpuInfo());
   handle('system:live', () => getLiveInfo());
   handle('system:bottleneck', async () => {

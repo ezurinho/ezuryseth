@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.38.37 - 2026-12-12
+
+- feat: show battery charge, capacity health, cycles and time left in the PC health card
+- A desktop without a battery shows AC power and leaves the battery numbers empty
+- test: cover capacity health, charging, no battery and the browser card at 390 px
+
 ## 1.38.36 - 2026-12-11
 
 - feat: show the elevation history with time, result and reason

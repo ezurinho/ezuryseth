@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('fps', {
   getSmokeTweak: () => invoke('smoke:tweak-state'),
   getStaticInfo: () => invoke('system:static'),
   getDeviceInfo: () => invoke('system:device'),
+  getBattery: () => invoke('system:battery'),
   getGpuInfo: () => invoke('system:gpu'),
   getLiveInfo: () => invoke('system:live'),
   getBottleneck: (payload) => invoke('system:bottleneck', payload),

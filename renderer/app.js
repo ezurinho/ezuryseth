@@ -110,6 +110,13 @@ function cacheElements() {
   els.elevationHistoryEmpty = $('#elevationHistoryEmpty');
   els.elevationHistoryCount = $('#elevationHistoryCount');
   els.exportElevationHistory = $('#exportElevationHistory');
+  els.batteryCard = $('#batteryCard');
+  els.batteryState = $('#batteryState');
+  els.batteryDetail = $('#batteryDetail');
+  els.batteryCharge = $('#batteryCharge');
+  els.batteryHealth = $('#batteryHealth');
+  els.batteryCycles = $('#batteryCycles');
+  els.batteryTime = $('#batteryTime');
   els.liveStamp = $('#liveStamp');
   els.cpuModel = $('#cpuModel');
   els.cpuCoresTag = $('#cpuCoresTag');
@@ -525,6 +532,64 @@ async function loadDeviceInfo() {
     }
   } catch {
     if (els.quickDialogDevice) els.quickDialogDevice.textContent = 'Unknown device';
+  }
+}
+
+function formatBatteryMinutes(minutes) {
+  const value = Number(minutes);
+  if (!Number.isFinite(value) || value <= 0) return '—';
+  const whole = Math.round(value);
+  const hours = Math.floor(whole / 60);
+  const rest = whole % 60;
+  return hours > 0 ? `${hours} h ${rest} min` : `${rest} min`;
+}
+
+function renderBatteryHealth(battery) {
+  if (!els.batteryCard) return;
+  const data = battery && typeof battery === 'object' ? battery : {};
+  const available = data.available === true;
+  const readNumber = (value) => (value === null || value === undefined ? NaN : Number(value));
+  const percent = readNumber(data.percent);
+  const health = readNumber(data.health);
+  const cycles = readNumber(data.cycles);
+
+  els.batteryCard.dataset.state = available ? 'ready' : 'unavailable';
+  els.batteryState.textContent = data.state || (available ? 'Battery present' : 'AC power');
+  els.batteryDetail.textContent =
+    data.detail || (available ? 'Battery data is ready.' : 'No battery data is available.');
+  els.batteryCharge.textContent = Number.isFinite(percent) ? `${percent}%` : '—';
+  els.batteryHealth.textContent = Number.isFinite(health) ? `${health}%` : '—';
+  els.batteryCycles.textContent = Number.isFinite(cycles) ? String(cycles) : '—';
+  els.batteryTime.textContent = formatBatteryMinutes(data.minutes);
+
+  if (els.batteryHealth) {
+    const worn = Number.isFinite(health) && health < 80;
+    els.batteryHealth.dataset.tone = worn ? 'warn' : 'ok';
+    els.batteryHealth.title = Number.isFinite(health)
+      ? 'Full charge capacity divided by design capacity.'
+      : '';
+  }
+  els.batteryCard.setAttribute(
+    'aria-label',
+    `${els.batteryState.textContent}. ${els.batteryDetail.textContent}`
+  );
+}
+
+async function loadBatteryHealth() {
+  if (!els.batteryCard) return;
+  if (!api?.getBattery) {
+    renderBatteryHealth(null);
+    return;
+  }
+  try {
+    renderBatteryHealth(await invoke(api.getBattery));
+  } catch {
+    renderBatteryHealth({
+      available: false,
+      error: true,
+      state: 'Battery unavailable',
+      detail: 'Could not read the battery state.',
+    });
   }
 }
 
@@ -4332,6 +4397,7 @@ function start() {
     loadAutoState();
 
     const staticLoad = loadStaticInfo();
+    void loadBatteryHealth();
     void loadGpuInfo();
 
     startLivePolling();
