@@ -20,7 +20,7 @@ function release(assets) {
 }
 
 function asset(name, digest, url = `https://github.com/ezurinho/ezuryseth/releases/download/v1.38.25/${name}`) {
-  return { name, digest, size: 3, browser_download_url: url };
+  return { name, digest, size: 3, download_count: 17, browser_download_url: url };
 }
 
 test('compares release versions without a leading v', () => {
@@ -146,6 +146,7 @@ test('lists recent builds with their setup digest', async () => {
   assert.equal(releases.length, 2);
   assert.equal(releases[0].version, '1.38.38');
   assert.equal(releases[0].setup.digest, 'a'.repeat(64));
+  assert.equal(releases[0].setup.downloads, 17);
   assert.equal(releases[0].portable.digest, 'b'.repeat(64));
   assert.equal(releases[1].setup, null);
   assert.equal(releases[1].portable.name, 'Ezuryseth-Portable-1.38.37.exe');

@@ -729,7 +729,10 @@ function renderReleaseHistory(payload) {
     const digest = release.setup && release.setup.digest
       ? `${release.setup.digest.slice(0, 12)}…`
       : 'no setup hash';
-    detail.textContent = `${buildDate(release.publishedAt)} · ${digest}`;
+    const downloads = release.setup && Number(release.setup.downloads) > 0
+      ? ` · ${Number(release.setup.downloads)} ${Number(release.setup.downloads) === 1 ? 'download' : 'downloads'}`
+      : '';
+    detail.textContent = `${buildDate(release.publishedAt)} · ${digest}${downloads}`;
     row.append(label, detail);
     els.releaseList.append(row);
   }

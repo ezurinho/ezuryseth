@@ -82,6 +82,7 @@ function buildFromRelease(release) {
   const summarize = (asset) => (asset ? {
     name: String(asset.name || ''),
     bytes: Number(asset.size) || 0,
+    downloads: Math.max(0, Number(asset.download_count) || 0),
     digest: digestOf(asset),
   } : null);
   const setup = summarize(pick('Ezuryseth-Setup-'));
