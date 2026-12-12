@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.38.44 - 2026-12-12
+
+- Show the setup file size in Build history.
+- The release workflow uploads a workflow artifact. It cannot create a release.
+
 ## 1.38.43 - 2026-12-12
 
 - Show the setup download count in Build history.

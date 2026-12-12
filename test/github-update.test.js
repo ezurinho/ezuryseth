@@ -147,6 +147,7 @@ test('lists recent builds with their setup digest', async () => {
   assert.equal(releases[0].version, '1.38.38');
   assert.equal(releases[0].setup.digest, 'a'.repeat(64));
   assert.equal(releases[0].setup.downloads, 17);
+  assert.equal(releases[0].setup.bytes, 3);
   assert.equal(releases[0].portable.digest, 'b'.repeat(64));
   assert.equal(releases[1].setup, null);
   assert.equal(releases[1].portable.name, 'Ezuryseth-Portable-1.38.37.exe');

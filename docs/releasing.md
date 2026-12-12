@@ -1,39 +1,77 @@
 # Publish a release as ezurinho
 
-The Windows workflow uses `${{ github.token }}`. GitHub treats that token as
-`github-actions[bot]`. The bot can upload the installers, but it cannot own the
-release as `ezurinho`.
+The Windows workflow has `contents: read`. It builds and tests the installers,
+then uploads `ezuryseth-release-vX.Y.Z` as a workflow artifact. The workflow
+cannot create a release. Edward creates the release locally, so the author is
+`ezurinho`.
 
-Do this to publish as `ezurinho`:
+## 1. Push the tag
 
 ```bash
-gh auth login --hostname github.com --git-protocol https
+git push origin main
+git tag vX.Y.Z
+git push origin vX.Y.Z
+```
+
+## 2. Wait for the artifact
+
+```bash
+gh run list --repo ezurinho/ezuryseth \
+  --workflow windows-release.yml --limit 1
+gh run watch <run-id> --repo ezurinho/ezuryseth
+```
+
+The run must finish green. It uploads `ezuryseth-release-vX.Y.Z`.
+
+## 3. Download the artifact
+
+```bash
+mkdir -p /tmp/ezuryseth-release
+gh run download <run-id> --repo ezurinho/ezuryseth \
+  --name ezuryseth-release-vX.Y.Z --dir /tmp/ezuryseth-release
+cd /tmp/ezuryseth-release
+sha256sum -c dist/SHA256SUMS.txt
+```
+
+## 4. Create the release
+
+Log in as Edward. Do not set `GH_TOKEN` to the workflow token.
+
+```bash
 gh auth status
 gh api user --jq .login        # must print ezurinho
-```
-
-The classic token needs the `repo` scope. A fine-grained token needs
-`Contents: Read and write` and `Metadata: Read`.
-
-Create the release from `main`. This command creates the tag too:
-
-```bash
-gh release create v1.38.43 \
+gh release create vX.Y.Z \
   --repo ezurinho/ezuryseth \
-  --target main \
-  --title "Ezuryseth 1.38.43" \
-  --notes-file RELEASE.md \
-  "dist/Ezuryseth-Setup-1.38.43.exe" \
-  "dist/Ezuryseth-Portable-1.38.43.exe" \
-  SHA256SUMS.txt
+  --target "$(git rev-parse vX.Y.Z^{})" \
+  --title "Ezuryseth X.Y.Z" \
+  --notes-file dist/RELEASE_NOTES.txt \
+  dist/Ezuryseth-Setup-X.Y.Z.exe \
+  dist/Ezuryseth-Portable-X.Y.Z.exe \
+  dist/RELEASE_NOTES.txt dist/SHA256SUMS.txt \
+  LICENSE SECURITY.md PRIVACY.md docs/RELEASE.md
 ```
 
-Check the author and every hash:
+## 5. Check the author and the files
 
 ```bash
-gh release view v1.38.43 --repo ezurinho/ezuryseth --json author,assets
-gh release download v1.38.43 --repo ezurinho/ezuryseth --dir /tmp/ezuryseth-check
+gh release view vX.Y.Z --repo ezurinho/ezuryseth --json author,assets
+gh release download vX.Y.Z --repo ezurinho/ezuryseth --dir /tmp/ezuryseth-check
 cd /tmp/ezuryseth-check && sha256sum -c SHA256SUMS.txt
 ```
 
-Do not change the workflow token.
+The author must be `ezurinho`. The hashes must match.
+
+## Release ownership
+
+Only `ezurinho` creates a release. Run this step from a local shell with the
+owner token. A workflow may build files and attach them to a release that
+already exists. A workflow must not create a release with `GITHUB_TOKEN`,
+because that author is `github-actions[bot]`.
+
+```bash
+gh release create vX.Y.Z --verify-tag --title "PRODUCT X.Y.Z" \
+  --notes-file RELEASE_NOTES.txt
+```
+
+Then upload the checked assets with `gh release upload`. Verify the author and
+every file before you announce the release.

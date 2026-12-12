@@ -671,6 +671,15 @@ function buildDate(value) {
   return date.toISOString().slice(0, 10);
 }
 
+function sizeText(bytes) {
+  const value = Number(bytes);
+  if (!Number.isFinite(value) || value <= 0) return '';
+  if (value >= 1024 * 1024 * 1024) return `${Math.round(value / (1024 * 1024 * 1024))} GB`;
+  if (value >= 1024 * 1024) return `${Math.round(value / (1024 * 1024))} MB`;
+  if (value >= 1024) return `${Math.round(value / 1024)} KB`;
+  return `${Math.round(value)} B`;
+}
+
 function versionParts(value) {
   const match = String(value || '').trim().match(/^v?(\d+)\.(\d+)\.(\d+)$/);
   return match ? match.slice(1).map(Number) : null;
@@ -732,7 +741,10 @@ function renderReleaseHistory(payload) {
     const downloads = release.setup && Number(release.setup.downloads) > 0
       ? ` · ${Number(release.setup.downloads)} ${Number(release.setup.downloads) === 1 ? 'download' : 'downloads'}`
       : '';
-    detail.textContent = `${buildDate(release.publishedAt)} · ${digest}${downloads}`;
+    const size = release.setup && Number(release.setup.bytes) > 0
+      ? ` · ${sizeText(release.setup.bytes)}`
+      : '';
+    detail.textContent = `${buildDate(release.publishedAt)} · ${digest}${size}${downloads}`;
     row.append(label, detail);
     els.releaseList.append(row);
   }

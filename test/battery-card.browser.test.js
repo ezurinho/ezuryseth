@@ -140,7 +140,7 @@ test('build history shows the last builds, date and setup hash at 390 px', { tim
       releaseHistory: [
         {
           version: '1.38.38', publishedAt: '2026-12-12T07:00:00Z',
-          setup: { name: 'Ezuryseth-Setup-1.38.38.exe', digest: 'a'.repeat(64), downloads: 23 },
+          setup: { name: 'Ezuryseth-Setup-1.38.38.exe', bytes: 121498589, digest: 'a'.repeat(64), downloads: 23 },
         },
         {
           version: '1.38.37', publishedAt: '2026-12-11T07:00:00Z',
@@ -158,6 +158,7 @@ test('build history shows the last builds, date and setup hash at 390 px', { tim
     assert.match(await page.locator('#releaseList li').first().textContent(), /installed/);
     assert.match(await page.locator('#releaseList li').first().textContent(), /2026-12-12/);
     assert.match(await page.locator('#releaseList li').first().textContent(), /aaaaaaaaaaaa/);
+    assert.match(await page.locator('#releaseList li').first().textContent(), /116 MB/);
     assert.match(await page.locator('#releaseList li').first().textContent(), /23 downloads/);
     assert.match(await page.locator('#releaseList li').nth(1).textContent(), /no setup hash/);
     const card = await page.locator('#releaseCard').boundingBox();
