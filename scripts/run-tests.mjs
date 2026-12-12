@@ -14,6 +14,10 @@ const args = ['--test'];
 if (process.argv.includes('--coverage')) {
   args.push(
     '--experimental-test-coverage',
+    // main.js is the Electron entry point: it opens the window and wires every
+    // handler. The handler test starts it in a child process. Keep the unit
+    // thresholds on the modules the unit suite can own.
+    '--test-coverage-exclude=main.js',
     '--test-coverage-lines=84',
     '--test-coverage-branches=74',
     '--test-coverage-functions=88'
