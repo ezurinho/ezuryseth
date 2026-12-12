@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.38.43 - 2026-12-12
+
+- Show the setup download count in Build history.
+
 ## 1.38.42 - 2026-12-12
 
 - feat: retry the build history after a failed GitHub feed

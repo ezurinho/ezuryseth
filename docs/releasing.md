@@ -18,21 +18,21 @@ The classic token needs the `repo` scope. A fine-grained token needs
 Create the release from `main`. This command creates the tag too:
 
 ```bash
-gh release create v1.38.42 \
+gh release create v1.38.43 \
   --repo ezurinho/ezuryseth \
   --target main \
-  --title "Ezuryseth 1.38.42" \
+  --title "Ezuryseth 1.38.43" \
   --notes-file RELEASE.md \
-  "dist/Ezuryseth-Setup-1.38.42.exe" \
-  "dist/Ezuryseth-Portable-1.38.42.exe" \
+  "dist/Ezuryseth-Setup-1.38.43.exe" \
+  "dist/Ezuryseth-Portable-1.38.43.exe" \
   SHA256SUMS.txt
 ```
 
 Check the author and every hash:
 
 ```bash
-gh release view v1.38.42 --repo ezurinho/ezuryseth --json author,assets
-gh release download v1.38.42 --repo ezurinho/ezuryseth --dir /tmp/ezuryseth-check
+gh release view v1.38.43 --repo ezurinho/ezuryseth --json author,assets
+gh release download v1.38.43 --repo ezurinho/ezuryseth --dir /tmp/ezuryseth-check
 cd /tmp/ezuryseth-check && sha256sum -c SHA256SUMS.txt
 ```
 
