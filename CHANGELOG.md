@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.38.34 - 2026-12-11
+
+- feat: show the elevation history with time, result and reason
+- test: cover an empty history and a failed elevation
+
 ## 1.38.33 - 2026-12-11
 
 - Show the elevation state in words: full access, limited mode or the open UAC prompt.

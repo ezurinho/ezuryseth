@@ -106,6 +106,9 @@ function cacheElements() {
   els.adminLabel = $('#adminLabel');
   els.adminState = $('#adminState');
   els.elevateBtn = $('#elevateBtn');
+  els.elevationHistoryRows = $('#elevationHistoryRows');
+  els.elevationHistoryEmpty = $('#elevationHistoryEmpty');
+  els.elevationHistoryCount = $('#elevationHistoryCount');
   els.liveStamp = $('#liveStamp');
   els.cpuModel = $('#cpuModel');
   els.cpuCoresTag = $('#cpuCoresTag');
@@ -384,8 +387,60 @@ function renderQuickMode() {
 
 let adminRelaunchPending = false;
 let lastAdminInfo = { isAdmin: false };
+const ELEVATION_HISTORY_KEY = 'ezuryseth.elevationHistory.v1';
+const ELEVATION_HISTORY_LIMIT = 5;
+
+function readElevationHistory() {
+  try {
+    const raw = window.localStorage.getItem(ELEVATION_HISTORY_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.slice(0, ELEVATION_HISTORY_LIMIT) : [];
+  } catch {
+    return [];
+  }
+}
+
+function addElevationEntry(history, result, reason, at = Date.now()) {
+  const entry = {
+    at: Number(at) || Date.now(),
+    result: String(result || 'unknown'),
+    reason: String(reason || 'No reason recorded').slice(0, 120),
+  };
+  return [entry, ...(Array.isArray(history) ? history : [])].slice(0, ELEVATION_HISTORY_LIMIT);
+}
+
+function storeElevationEntry(result, reason) {
+  try {
+    const history = addElevationEntry(readElevationHistory(), result, reason);
+    window.localStorage.setItem(ELEVATION_HISTORY_KEY, JSON.stringify(history));
+    renderElevationHistory();
+  } catch {
+    // Storage can be full or disabled. The live status still shows the result.
+  }
+}
+
+function renderElevationHistory() {
+  if (!els.elevationHistoryRows) return;
+  const history = readElevationHistory();
+  els.elevationHistoryRows.textContent = '';
+  if (els.elevationHistoryEmpty) els.elevationHistoryEmpty.hidden = history.length > 0;
+  if (els.elevationHistoryCount) {
+    els.elevationHistoryCount.textContent = history.length
+      ? `${history.length} recorded` : 'No attempts';
+  }
+  if (typeof document.createElement !== 'function') return;
+  for (const entry of history) {
+    const row = document.createElement('li');
+    row.className = 'elevation-history-row';
+    row.dataset.result = entry.result;
+    const when = new Date(entry.at).toLocaleString();
+    row.textContent = `${when} · ${entry.result} · ${entry.reason}`;
+    els.elevationHistoryRows.appendChild(row);
+  }
+}
 
 function renderAdmin(info) {
+  renderElevationHistory();
   lastAdminInfo = info;
   const pending = adminRelaunchPending;
   els.adminPill.dataset.state = pending ? 'pending' : info.isAdmin ? 'admin' : 'standard';
@@ -3851,11 +3906,14 @@ async function relaunchAdmin() {
     if (result.alreadyAdmin) {
       lastAdminInfo = { isAdmin: true };
       renderAdmin(lastAdminInfo);
+      storeElevationEntry('already', 'Already running as administrator');
       showToast('The app is already running as administrator.');
       return;
     }
+    storeElevationEntry('requested', 'Restart requested');
     showToast('Accept the UAC prompt to restart with administrator rights.', 'warn');
   } catch (error) {
+    storeElevationEntry('failed', error.message);
     showToast(error.message, 'error');
   } finally {
     adminRelaunchPending = false;

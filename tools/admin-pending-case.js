@@ -27,10 +27,15 @@ function loadApp() {
     querySelectorAll: () => [],
     addEventListener() {},
   };
+  const stored = new Map();
   const window = {
     fps: api,
     addEventListener() {},
     matchMedia: () => ({ addEventListener() {}, matches: false }),
+    localStorage: {
+      getItem: (key) => (stored.has(key) ? stored.get(key) : null),
+      setItem: (key, value) => stored.set(key, String(value)),
+    },
   };
   const context = {
     window, document, console, setTimeout, clearTimeout,
@@ -43,7 +48,7 @@ function loadApp() {
   let source = fs.readFileSync(APP, 'utf8');
   source += `
     ;globalThis.__adminTest = {
-      els, renderAdmin, relaunchAdmin,
+      els, renderAdmin, relaunchAdmin, readElevationHistory, addElevationEntry,
       silence() { showToast = () => {}; },
       prepare() {
         els.elevateBtn = {
@@ -63,6 +68,12 @@ async function main() {
   const firstCase = loadApp();
   firstCase.app.prepare();
   firstCase.app.silence();
+  assert.equal(firstCase.app.readElevationHistory().length, 0,
+    'a fresh install has an empty elevation history');
+  const added = firstCase.app.addElevationEntry([], 'failed', 'Access is denied.', 1000);
+  assert.equal(added.length, 1);
+  assert.equal(added[0].result, 'failed');
+  assert.equal(added[0].reason, 'Access is denied.');
   const first = firstCase.app.relaunchAdmin();
   assert.equal(firstCase.app.els.elevateBtn.disabled, true);
   assert.equal(firstCase.app.els.adminLabel.textContent, 'UAC pending');
@@ -73,10 +84,11 @@ async function main() {
   assert.equal(firstCase.app.els.adminLabel.textContent, 'UAC pending');
   await firstCase.app.relaunchAdmin();
   assert.equal(firstCase.calls(), 1, 'a second click reached the main process');
-  firstCase.resolveRelaunch({
+      firstCase.resolveRelaunch({
     ok: true, data: { alreadyAdmin: false, relaunching: true },
   });
   await first;
+  assert.equal(firstCase.app.readElevationHistory()[0].result, 'requested');
   assert.equal(firstCase.app.els.elevateBtn.disabled, false);
   assert.equal(firstCase.app.els.elevateBtn.hidden, false);
   assert.equal(firstCase.app.els.adminLabel.textContent, 'Standard mode');
@@ -88,6 +100,8 @@ async function main() {
   const run = secondCase.app.relaunchAdmin();
   secondCase.resolveRelaunch({ ok: false, error: 'Access is denied.' });
   await run;
+  assert.equal(secondCase.app.readElevationHistory()[0].result, 'failed');
+  assert.equal(secondCase.app.readElevationHistory()[0].reason, 'Access is denied.');
   assert.equal(secondCase.app.els.elevateBtn.disabled, false);
   assert.equal(secondCase.app.els.elevateBtn.hidden, false);
 }
