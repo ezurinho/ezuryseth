@@ -53,3 +53,5 @@ Administrator rights are optional. Some entries require elevation and are skippe
 ## Uninstall
 
 Use Settings > Apps > Ezuryseth > Uninstall. The uninstaller removes the app. `%APPDATA%\Ezuryseth` holds settings and the restore snapshots, so it is kept by default; delete that folder only after you no longer need the restore data.
+
+Releases before round 47 were published by GitHub Actions. From round 47, ezurinho publishes each release.
