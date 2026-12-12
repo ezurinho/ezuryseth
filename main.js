@@ -433,9 +433,9 @@ const EXCLUSIVE_IPC_OPERATIONS = new Map([
 ]);
 const operationLock = createOperationLock();
 
-function handle(channel, fn) {
-  ipcMain.handle(channel, async (event, ...args) => {
-    if (!isTrustedIpcSender(event, mainWindow)) {
+function createIpcHandler(channel, fn, getWindow = () => mainWindow) {
+  return async (event, ...args) => {
+    if (!isTrustedIpcSender(event, getWindow())) {
       return { ok: false, error: 'Untrusted IPC sender.' };
     }
     const operation = EXCLUSIVE_IPC_OPERATIONS.get(channel);
@@ -449,7 +449,22 @@ function handle(channel, fn) {
       if (operation) invalidateAuditCache();
       return { ok: false, error: error instanceof Error ? error.message : String(error) };
     }
-  });
+  };
+}
+
+function handle(channel, fn) {
+  ipcMain.handle(channel, createIpcHandler(channel, fn));
+}
+
+// Exposed for the handler test. Production calls it without arguments and
+// gets the real IPC bus, window and GitHub client.
+function registerReleaseHistoryIpc(options = {}) {
+  const bus = options.ipcMain || ipcMain;
+  const getWindow = options.getWindow || (() => mainWindow);
+  const listReleases = options.listReleases || (() => githubUpdate.listReleases());
+  const read = cacheSuccess(() => listReleases().then((releases) => ({ releases })));
+  bus.handle('app:release-history', createIpcHandler('app:release-history', read, getWindow));
+  return read;
 }
 
 function detectAdmin() {
@@ -1103,8 +1118,6 @@ function sanitizePreferences(input) {
 
 const readGpuLoadCached = createGpuLoadCache();
 
-const releaseHistory = cacheSuccess(() => githubUpdate.listReleases().then((releases) => ({ releases })));
-
 function registerIpc() {
   handle('smoke:tweak-state', () => smokeTweakState);
   handle('app:info', async () => ({
@@ -1137,7 +1150,7 @@ function registerIpc() {
     }
     return buildSignaturePromise;
   });
-  handle('app:release-history', releaseHistory);
+  registerReleaseHistoryIpc();
   handle('system:gpu', () => getGpuInfo());
   handle('system:live', () => getLiveInfo());
   handle('system:bottleneck', async () => {
@@ -1593,3 +1606,5 @@ if (!hasSingleInstanceLock) {
     app.quit();
   });
 }
+
+module.exports = { registerReleaseHistoryIpc };
