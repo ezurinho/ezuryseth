@@ -5,6 +5,7 @@
 // skipped because the fake single-instance lock is false.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const Module = require('node:module');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -77,6 +78,30 @@ test('main wires the IPC handlers without opening a window', async () => {
   assert.ok(main.testHelpers.getDiagLog(), 'the main log is created at startup');
   assert.ok(handlers.has('app:info'));
   assert.ok(handlers.has('app:release-history'));
+
+  // A download made before the last close is offered again without a network
+  // round trip, but only while the file still matches its recorded digest.
+  const installer = 'Ezuryseth-Setup-1.38.43.exe';
+  const stagedPath = path.join(userData, installer);
+  const recordPath = path.join(userData, 'update-state.json');
+  const installerBody = 'installer bytes';
+  fs.writeFileSync(stagedPath, installerBody);
+  fs.writeFileSync(recordPath, JSON.stringify({
+    version: '1.38.43',
+    digest: crypto.createHash('sha256').update(installerBody).digest('hex'),
+    portable: false,
+    name: installer,
+  }));
+  assert.equal(await main.testHelpers.restoreStagedUpdate(), true);
+  assert.equal(main.testHelpers.publicUpdateStatus().state, 'downloaded');
+  assert.equal(main.testHelpers.publicUpdateStatus().canInstall, true);
+
+  main.testHelpers.setUpdateStatus({ state: 'idle' });
+  fs.writeFileSync(stagedPath, 'tampered');
+  assert.equal(await main.testHelpers.restoreStagedUpdate(), false);
+  assert.equal(main.testHelpers.publicUpdateStatus().state, 'idle');
+  assert.equal(fs.existsSync(recordPath), false);
+  assert.equal(fs.existsSync(stagedPath), false);
   const event = { sender: webContents, senderFrame: frame };
   const calls = [...handlers.entries()]
     .map(([, fn]) => Promise.race([

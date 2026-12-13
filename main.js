@@ -79,6 +79,7 @@ const {
 } = require('./src/windows-rollback');
 const { downloadPercent } = require('./src/update-feed');
 const githubUpdate = require('./src/github-update');
+const stagedUpdate = require('./src/update-state');
 const { cacheSuccess } = require('./src/release-history');
 const Store = require('./src/store');
 
@@ -925,6 +926,92 @@ function updateReadiness() {
 
 let pendingUpdate = null;
 
+function updateStateFile() {
+  return cacheFilePath('update-state.json');
+}
+
+function rememberStagedUpdate() {
+  if (!pendingUpdate || !pendingUpdate.staged || !pendingUpdate.asset) return false;
+  try {
+    return stagedUpdate.writeStagedUpdate(updateStateFile(), {
+      version: pendingUpdate.version,
+      digest: pendingUpdate.asset.digest,
+      portable: pendingUpdate.portable,
+      name: pendingUpdate.asset.name,
+    });
+  } catch (error) {
+    console.warn('Updates:', error.message);
+    return false;
+  }
+}
+
+function forgetStagedUpdate() {
+  const saved = stagedUpdate.readStagedUpdate(updateStateFile());
+  stagedUpdate.clearStagedUpdate(updateStateFile());
+  if (!saved) return;
+  const file = stagedUpdate.stagedUpdatePath(saved, {
+    tempDirectory: app.getPath('temp'),
+    portableExe: process.env.PORTABLE_EXECUTABLE_FILE,
+  });
+  if (!file) return;
+  try {
+    fs.rmSync(file, { force: true });
+  } catch (error) {
+    console.warn('Updates:', error.message);
+  }
+}
+
+// A download used to die with the window: the next start asked GitHub again and
+// downloaded the same file. The record is checked before it is offered, so a
+// cleaned temp folder or a damaged file falls back to a fresh download.
+async function restoreStagedUpdate() {
+  const saved = stagedUpdate.readStagedUpdate(updateStateFile());
+  if (!saved) return false;
+  const portableExe = process.env.PORTABLE_EXECUTABLE_FILE;
+  if (
+    saved.portable !== Boolean(portableExe) ||
+    !githubUpdate.isNewer(saved.version, app.getVersion())
+  ) {
+    forgetStagedUpdate();
+    return false;
+  }
+  const file = stagedUpdate.stagedUpdatePath(saved, {
+    tempDirectory: app.getPath('temp'),
+    portableExe,
+  });
+  let usable = false;
+  if (file) {
+    try {
+      const stat = fs.statSync(file);
+      usable = stat.isFile() && stat.size > 0;
+      if (usable) await githubUpdate.verifySha256(file, saved.digest);
+    } catch {
+      usable = false;
+    }
+  }
+  if (!usable) {
+    forgetStagedUpdate();
+    return false;
+  }
+
+  pendingUpdate = {
+    version: saved.version,
+    asset: null,
+    portable: saved.portable,
+    staged: file,
+  };
+  setUpdateStatus({
+    state: 'downloaded',
+    version: saved.version,
+    percent: 100,
+    message: `Version ${saved.version} is ready. Restart to install it.`,
+    canCheck: false,
+    canDownload: false,
+    canInstall: true,
+  });
+  return true;
+}
+
 function setupAutoUpdater() {
   if (updaterInitialized) return;
   updaterInitialized = true;
@@ -958,13 +1045,20 @@ function setupAutoUpdater() {
   });
 
   if (!isSmokeTest) {
-    updateCheckTimer = setTimeout(() => {
-      checkForUpdates(false).catch(() => {});
-    }, UPDATE_CHECK_DELAY_MS);
+    restoreStagedUpdate()
+      .catch((error) => console.warn('Updates:', error.message))
+      .finally(() => {
+        if (isSmokeTest || updateStatus.state === 'downloaded') return;
+        updateCheckTimer = setTimeout(() => {
+          checkForUpdates(false).catch(() => {});
+        }, UPDATE_CHECK_DELAY_MS);
+      });
   }
 }
 
 async function checkForUpdates(manual) {
+  if (updateStatus.state === 'downloaded') return publicUpdateStatus();
+
   const readiness = updateReadiness();
   if (!readiness.ok) {
     setUpdateStatus({
@@ -998,6 +1092,7 @@ async function checkForUpdates(manual) {
     const version = String(release.tag_name).replace(/^v/, '');
     if (!githubUpdate.isNewer(version, app.getVersion())) {
       pendingUpdate = null;
+      forgetStagedUpdate();
       setUpdateStatus({
         state: 'up-to-date',
         version: app.getVersion(),
@@ -1067,6 +1162,7 @@ async function downloadUpdate() {
     });
     await githubUpdate.verifySha256(target, pendingUpdate.asset.digest);
     pendingUpdate.staged = target;
+    rememberStagedUpdate();
     setUpdateStatus({
       state: 'downloaded',
       percent: 100,
@@ -1657,6 +1753,7 @@ const testHelpers = {
   readSmokeTweak,
   restoreSmokeTweak,
   restoreSmokeTweakSync,
+  restoreStagedUpdate,
   rollbackFilePath,
   sampleCpuTimes,
   serviceBackupPath,
