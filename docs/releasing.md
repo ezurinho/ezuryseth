@@ -75,3 +75,18 @@ gh release create vX.Y.Z --verify-tag --title "PRODUCT X.Y.Z" \
 
 Then upload the checked assets with `gh release upload`. Verify the author and
 every file before you announce the release.
+
+## Attach the Windows files
+
+The Windows workflow builds an artifact. It does not create a release and it
+does not attach files. Download the artifact, check `SHA256SUMS.txt`, then
+upload the eight files to the release that `ezurinho` created.
+
+```bash
+gh run download <run-id> --name ezuryseth-release-main --dir /tmp/ezuryseth
+cd /tmp/ezuryseth/dist
+sha256sum -c SHA256SUMS.txt
+gh release upload vX.Y.Z * --clobber
+```
+
+The release author stays `ezurinho`. The workflow token only builds files.
