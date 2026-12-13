@@ -155,6 +155,24 @@ test('lists recent builds with their setup digest', async () => {
   assert.match(seen[0][1].headers['User-Agent'], /Ezuryseth/);
 });
 
+test('release history does not label an older asset as the new version', () => {
+  const digest = `sha256:${'a'.repeat(64)}`;
+  assert.equal(
+    updater.buildFromRelease({
+      tag_name: 'v1.38.32',
+      assets: [asset('Ezuryseth-Setup-1.38.31.exe', digest)],
+    }),
+    null
+  );
+  assert.equal(
+    updater.buildFromRelease({
+      tag_name: 'v1.38.32',
+      assets: [asset('Ezuryseth-Setup-1.38.32.exe', digest)],
+    }).setup.name,
+    'Ezuryseth-Setup-1.38.32.exe'
+  );
+});
+
 test('a broken release history is an error, not an empty list', async () => {
   await assert.rejects(
     updater.listReleases(async () => ({ ok: false, status: 503, json: async () => ([]) })),

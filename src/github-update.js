@@ -72,12 +72,11 @@ function buildFromRelease(release) {
   const version = String(release.tag_name || '').trim().replace(/^v/, '');
   if (!parseVersion(version)) return null;
   const assets = Array.isArray(release.assets) ? release.assets : [];
+  // The history row shows the hash and size of this file. A fallback to an
+  // older build with the same prefix would label that file as this version.
   const pick = (prefix) => {
     const exact = `${prefix}${version}.exe`;
-    return assets.find((asset) => asset && asset.name === exact)
-      || assets.find((asset) => asset && typeof asset.name === 'string'
-        && asset.name.startsWith(prefix) && asset.name.endsWith('.exe'))
-      || null;
+    return assets.find((asset) => asset && asset.name === exact) || null;
   };
   const summarize = (asset) => (asset ? {
     name: String(asset.name || ''),
