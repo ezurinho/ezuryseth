@@ -26,13 +26,13 @@ function functionSource(name) {
   throw new Error(`could not read ${name}`);
 }
 
-const names = ['formatBytes', 'formatDuration', 'formatBatteryMinutes', 'sizeText', 'relativeAge', 'elevationHistorySummary', 'storageFill', 'checkedNote'];
+const names = ['formatBytes', 'formatDuration', 'formatBatteryMinutes', 'sizeText', 'relativeAge', 'liveStampText', 'elevationHistorySummary', 'storageFill', 'checkedNote'];
 const sandbox = {};
 vm.runInNewContext(
   `${names.map(functionSource).join('\n')}\nthis.api = { ${names.join(', ')} };`,
   sandbox
 );
-const { formatBytes, formatDuration, formatBatteryMinutes, sizeText, relativeAge, elevationHistorySummary, storageFill, checkedNote } = sandbox.api;
+const { formatBytes, formatDuration, formatBatteryMinutes, sizeText, relativeAge, liveStampText, elevationHistorySummary, storageFill, checkedNote } = sandbox.api;
 
 // A size that rounds to 1024 at one unit has to step up: 1,048,575 bytes is
 // 1 MB. The old formatter printed "1,024 KB", and the build card printed
@@ -102,6 +102,16 @@ assert.equal(
   '1 recorded',
   'a record with no date adds no age'
 );
+
+// A dead live poll must not keep saying "Live": after one failed read the
+// stamp warns, and after more it names the last good sample.
+assert.equal(liveStampText(0, null, now), 'Live');
+assert.equal(liveStampText(1, now - 5000, now), 'Reconnecting…');
+assert.equal(liveStampText(3, now - 5 * 60000, now), 'Stale · 5 min ago');
+assert.equal(liveStampText(3, null, now), 'Stale');
+assert.equal(liveStampText('2', now - 60000, now), 'Stale · 1 min ago');
+const tickSource = functionSource('liveTick');
+assert.ok(tickSource.includes('updateLiveStamp'), 'a failed poll marks the stamp');
 
 // The drive tile adds the used share. Free and size are separate counters,
 // so a bad read must not print more free space than the volume has or a

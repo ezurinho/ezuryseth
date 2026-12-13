@@ -33,7 +33,7 @@ function loadRenderer() {
       els.ramBar = els.ramBar || { style: {}, classList: { toggle() {} } };
       els.ramPercent = els.ramPercent || { textContent: '' };
       els.ramFree = els.ramFree || { textContent: '' };
-      els.liveStamp = els.liveStamp || { title: '' };
+      els.liveStamp = els.liveStamp || { textContent: '', dataset: {}, title: '' };
       renderLive({ cpuLoad: 10, memUsed: used, memTotal: total });
       return {
         used: els.ramUsed.textContent,

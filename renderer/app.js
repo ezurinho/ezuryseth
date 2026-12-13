@@ -29,6 +29,8 @@ const MAX_LOG_LINES = 200;
 let liveTimer = null;
 let livePollingActive = false;
 let livePollingBusy = false;
+let liveFailures = 0;
+let lastLiveAt = 0;
 let advancedDataPromise = null;
 let toastTimer = null;
 const LIVE_POLL_MS = 5000;
@@ -549,6 +551,29 @@ function relativeAge(at, now = Date.now()) {
   return `${days} ${days === 1 ? 'day' : 'days'} ago`;
 }
 
+// The live header said "Live" forever: when the poll failed, the last CPU and
+// RAM numbers stayed on screen with no hint that they were old. After one
+// failed read the stamp says so, and later names the last good sample.
+function liveStampText(failures, lastGoodAt, now = Date.now()) {
+  const count = Number(failures) || 0;
+  if (count <= 0) return 'Live';
+  if (count === 1) return 'Reconnecting…';
+  const age = lastGoodAt ? relativeAge(Number(lastGoodAt), now) : '';
+  return age ? `Stale · ${age}` : 'Stale';
+}
+
+function updateLiveStamp() {
+  if (!els.liveStamp) return;
+  const stale = liveFailures > 0;
+  els.liveStamp.textContent = liveStampText(liveFailures, lastLiveAt);
+  if (els.liveStamp.dataset) els.liveStamp.dataset.state = stale ? 'stale' : 'live';
+  if (stale) {
+    els.liveStamp.title = lastLiveAt
+      ? `No live sample since ${new Date(lastLiveAt).toLocaleTimeString('en-US', { hour12: false })} after ${liveFailures} failed ${liveFailures === 1 ? 'read' : 'reads'}`
+      : 'No live sample has arrived yet.';
+  }
+}
+
 function elevationHistorySummary(history, now = Date.now()) {
   const entries = Array.isArray(history) ? history.filter(Boolean) : [];
   if (!entries.length) return 'No attempts';
@@ -930,6 +955,9 @@ function renderLive(live) {
   els.ramBar.classList.toggle('is-hot', percent >= 88);
   els.ramPercent.textContent = `${memoryUsedShare(used, total)}% in use`;
   els.ramFree.textContent = `${formatMemory(Math.max(0, total - used))} free`;
+  liveFailures = 0;
+  lastLiveAt = Date.now();
+  updateLiveStamp();
   els.liveStamp.title = `Updated at ${new Date().toLocaleTimeString('en-US', { hour12: false })}`;
   renderBottleneck();
 }
@@ -4688,7 +4716,9 @@ async function liveTick() {
     }
     markBoot('liveReady');
   } catch {
-    // Keep the last known values; the next tick may recover.
+    // Keep the last known values, but say that they are old.
+    liveFailures += 1;
+    updateLiveStamp();
   } finally {
     livePollingBusy = false;
     if (livePollingActive && document.visibilityState !== 'hidden') {
