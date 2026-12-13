@@ -298,6 +298,7 @@ function cacheElements() {
   els.advStatus = $('#advStatus');
   els.historyList = $('#historyList');
   els.historyEmpty = $('#historyEmpty');
+  els.historyTotal = $('#historyTotal');
   els.clearHistory = $('#clearHistory');
   els.exportHistory = $('#exportHistory');
   els.copyReport = $('#copyReport');
@@ -4315,21 +4316,42 @@ function formatBackupDate(iso) {
   }).format(date);
 }
 
-function formatHistoryDate(iso) {
+// The list keeps every saved run. Without the year, a run from last December
+// reads as this month, so the year appears only when it is not the current one.
+function formatHistoryDate(iso, now = Date.now()) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '—';
+  const sameYear = date.getFullYear() === new Date(now).getFullYear();
   return new Intl.DateTimeFormat('en-US', {
     day: '2-digit',
     month: 'short',
+    ...(sameYear ? {} : { year: 'numeric' }),
     hour: '2-digit',
     minute: '2-digit',
   }).format(date);
+}
+
+// A run count without the bytes saved says nothing about the effect. Sum only
+// rows that hold a real positive number: a hand-edited "lots" or -5 must not
+// pull the total down or turn it into NaN.
+function historyTotalText(history) {
+  const runs = Array.isArray(history) ? history.length : 0;
+  if (!runs) return '';
+  const freed = history.reduce((sum, entry) => {
+    const value = Number(entry && entry.freedBytes);
+    return Number.isFinite(value) && value > 0 ? sum + value : sum;
+  }, 0);
+  return `${runs} ${runs === 1 ? 'run' : 'runs'} · ${formatBytes(freed)} freed`;
 }
 
 function renderHistory() {
   if (!els.historyList) return;
   $$('.history-item', els.historyList).forEach((item) => item.remove());
   els.historyEmpty.hidden = state.history.length > 0;
+  if (els.historyTotal) {
+    els.historyTotal.textContent = historyTotalText(state.history);
+    els.historyTotal.hidden = !state.history.length;
+  }
   els.clearHistory.disabled = !state.history.length;
   if (els.exportHistory) els.exportHistory.disabled = !state.history.length;
 

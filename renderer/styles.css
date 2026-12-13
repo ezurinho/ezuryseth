@@ -1680,6 +1680,13 @@ button:disabled {
   color: #cbd5e1;
 }
 
+.history-total {
+  margin-left: 2px;
+  font-size: 10.5px;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
 .history-list {
   flex: 1;
   max-height: 300px;

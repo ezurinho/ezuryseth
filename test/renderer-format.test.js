@@ -26,13 +26,13 @@ function functionSource(name) {
   throw new Error(`could not read ${name}`);
 }
 
-const names = ['formatBytes', 'formatDuration', 'formatBatteryMinutes', 'sizeText', 'relativeAge', 'liveStampText', 'elevationHistorySummary', 'storageFill', 'checkedNote'];
+const names = ['formatBytes', 'formatDuration', 'formatBatteryMinutes', 'sizeText', 'relativeAge', 'liveStampText', 'elevationHistorySummary', 'storageFill', 'checkedNote', 'formatHistoryDate', 'historyTotalText'];
 const sandbox = {};
 vm.runInNewContext(
   `${names.map(functionSource).join('\n')}\nthis.api = { ${names.join(', ')} };`,
   sandbox
 );
-const { formatBytes, formatDuration, formatBatteryMinutes, sizeText, relativeAge, liveStampText, elevationHistorySummary, storageFill, checkedNote } = sandbox.api;
+const { formatBytes, formatDuration, formatBatteryMinutes, sizeText, relativeAge, liveStampText, elevationHistorySummary, storageFill, checkedNote, formatHistoryDate, historyTotalText } = sandbox.api;
 
 // A size that rounds to 1024 at one unit has to step up: 1,048,575 bytes is
 // 1 MB. The old formatter printed "1,024 KB", and the build card printed
@@ -136,5 +136,33 @@ assert.ok(!todayNote.includes(oldDate), 'today needs no date');
 assert.ok(oldNote.includes(oldDate), 'an older check names its date');
 assert.equal(checkedNote('not a date', noon), '');
 assert.match(checkedNote(null, noon), /^ · Checked /, 'a missing date means now, not text');
+
+// The history keeps every run forever. A date with no year made last year's
+// run read as this month, so the year appears only when it differs from now.
+const historyNow = Date.parse('2026-06-15T18:30:00Z');
+assert.ok(
+  formatHistoryDate('2024-06-15T18:30:00Z', historyNow).includes('2024'),
+  'a run from another year names it'
+);
+assert.ok(
+  !formatHistoryDate('2026-06-15T18:30:00Z', historyNow).includes('2026'),
+  'the current year stays short'
+);
+assert.equal(formatHistoryDate('not a date', historyNow), '—');
+
+// The header total says the effect of the saved runs, not only their count.
+// A corrupt size is skipped, not added as NaN or subtracted.
+assert.equal(historyTotalText([]), '');
+assert.equal(historyTotalText(null), '');
+assert.equal(historyTotalText([{ freedBytes: 1024 }]), '1 run · 1 KB freed');
+assert.equal(
+  historyTotalText([{ freedBytes: 1024 }, { freedBytes: 2048 }]),
+  '2 runs · 3 KB freed'
+);
+assert.equal(
+  historyTotalText([{ freedBytes: 'oops' }, { freedBytes: -5 }, { freedBytes: 1024 }]),
+  '3 runs · 1 KB freed',
+  'only real positive sizes enter the total'
+);
 
 console.log('renderer-format ok');
