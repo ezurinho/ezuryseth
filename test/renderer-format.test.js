@@ -26,13 +26,13 @@ function functionSource(name) {
   throw new Error(`could not read ${name}`);
 }
 
-const names = ['formatBytes', 'formatDuration', 'formatBatteryMinutes', 'sizeText', 'relativeAge', 'liveStampText', 'historyTime', 'elevationHistorySummary', 'storageFill', 'storageFreeText', 'checkedNote', 'formatHistoryDate', 'historyTotalText'];
+const names = ['formatBytes', 'formatDuration', 'formatBatteryMinutes', 'sizeText', 'relativeAge', 'liveStampText', 'historyTime', 'elevationHistorySummary', 'storageFill', 'storageFreeText', 'checkedNote', 'formatHistoryDate', 'savedFreedBytes', 'historyTotalText', 'historyMetricsText'];
 const sandbox = {};
 vm.runInNewContext(
   `${names.map(functionSource).join('\n')}\nthis.api = { ${names.join(', ')} };`,
   sandbox
 );
-const { formatBytes, formatDuration, formatBatteryMinutes, sizeText, relativeAge, liveStampText, elevationHistorySummary, storageFill, storageFreeText, checkedNote, formatHistoryDate, historyTotalText } = sandbox.api;
+const { formatBytes, formatDuration, formatBatteryMinutes, sizeText, relativeAge, liveStampText, elevationHistorySummary, storageFill, storageFreeText, checkedNote, formatHistoryDate, historyTotalText, historyMetricsText } = sandbox.api;
 
 // A size that rounds to 1024 at one unit has to step up: 1,048,575 bytes is
 // 1 MB. The old formatter printed "1,024 KB", and the build card printed
@@ -189,8 +189,24 @@ assert.equal(
 );
 assert.equal(
   historyTotalText([{ freedBytes: 'oops' }, { freedBytes: -5 }, { freedBytes: 1024 }]),
-  '3 runs · 1 KB freed',
-  'only real positive sizes enter the total'
+  '3 runs · 1 KB freed · 2 unknown',
+  'only real sizes enter the total, and damaged rows are named'
+);
+assert.equal(
+  historyTotalText([{ freedBytes: 1024 }, { deletedFiles: 2 }]),
+  '2 runs · 1 KB freed · 1 unknown',
+  'a row with no saved size is not a zero'
+);
+// A missing size is unknown in the row too; a measured zero is still zero.
+assert.equal(
+  historyMetricsText({ deletedFiles: 2 }),
+  'freed unknown · 2 files',
+  'no saved size is not "0 B freed"'
+);
+assert.equal(historyMetricsText({ freedBytes: null }), 'freed unknown · files unknown');
+assert.equal(
+  historyMetricsText({ freedBytes: 0, deletedFiles: 0, durationMs: 1200 }),
+  '0 B freed · 0 files · 1 s'
 );
 
 console.log('renderer-format ok');

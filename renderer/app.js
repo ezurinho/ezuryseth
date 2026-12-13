@@ -4412,17 +4412,41 @@ function formatHistoryDate(iso, now = Date.now()) {
   }).format(date);
 }
 
+// A size the store does not hold is unknown, not zero: Number(null) and
+// Number('') are 0, and a row that freed nothing is not a row whose size was
+// never saved. A negative size is damage, not a measurement.
+function savedFreedBytes(entry) {
+  const raw = entry && entry.freedBytes;
+  if (raw === null || raw === undefined || raw === '') return NaN;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 0 ? value : NaN;
+}
+
 // A run count without the bytes saved says nothing about the effect. Sum only
-// rows that hold a real positive number: a hand-edited "lots" or -5 must not
-// pull the total down or turn it into NaN.
+// rows that hold a real size, and name the rows that do not.
 function historyTotalText(history) {
   const runs = Array.isArray(history) ? history.length : 0;
   if (!runs) return '';
+  let unknown = 0;
   const freed = history.reduce((sum, entry) => {
-    const value = Number(entry && entry.freedBytes);
-    return Number.isFinite(value) && value > 0 ? sum + value : sum;
+    const value = savedFreedBytes(entry);
+    if (!Number.isFinite(value)) {
+      unknown += 1;
+      return sum;
+    }
+    return value > 0 ? sum + value : sum;
   }, 0);
-  return `${runs} ${runs === 1 ? 'run' : 'runs'} · ${formatBytes(freed)} freed`;
+  const missing = unknown ? ` · ${unknown} unknown` : '';
+  return `${runs} ${runs === 1 ? 'run' : 'runs'} · ${formatBytes(freed)} freed${missing}`;
+}
+
+function historyMetricsText(entry) {
+  const freed = savedFreedBytes(entry);
+  const size = Number.isFinite(freed) ? `${formatBytes(freed)} freed` : 'freed unknown';
+  const files = Number(entry && entry.deletedFiles);
+  const count = Number.isFinite(files) ? `${files.toLocaleString('en-US')} files` : 'files unknown';
+  const duration = formatDuration(entry && entry.durationMs);
+  return `${size} · ${count}${duration ? ` · ${duration}` : ''}`;
 }
 
 function renderHistory() {
@@ -4468,10 +4492,7 @@ function renderHistory() {
 
     const metrics = document.createElement('div');
     metrics.className = 'history-metrics';
-    const duration = formatDuration(entry.durationMs);
-    metrics.textContent = `${formatBytes(entry.freedBytes)} freed · ${(
-      Number(entry.deletedFiles) || 0
-    ).toLocaleString('en-US')} files${duration ? ` · ${duration}` : ''}`;
+    metrics.textContent = historyMetricsText(entry);
 
     const tags = document.createElement('div');
     tags.className = 'history-tags';
