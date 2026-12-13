@@ -5,6 +5,45 @@ const path = require('node:path');
 
 const MAX_HISTORY = 12;
 
+function count(value) {
+  const number = Number(value);
+  return Number.isFinite(number) && number >= 0 ? number : 0;
+}
+
+/**
+ * One row per run, with the fields the window reads. A hand-edited or half
+ * merged settings file used to carry nulls into the History list, and reading
+ * a date off one of them stopped the render of the whole card.
+ */
+function sanitizeHistory(entries) {
+  const list = Array.isArray(entries) ? entries : [];
+  const clean = [];
+  for (const entry of list) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    // An old row may have no date at all; a number where the date belongs is
+    // corruption, not a row the window can render.
+    const date = entry.date === undefined || entry.date === null ? '' : entry.date;
+    if (typeof date !== 'string') continue;
+    clean.push({
+      id: typeof entry.id === 'string' ? entry.id : '',
+      date,
+      profileId: typeof entry.profileId === 'string' ? entry.profileId : '',
+      profileName:
+        typeof entry.profileName === 'string' && entry.profileName
+          ? entry.profileName
+          : 'Optimization',
+      accent: typeof entry.accent === 'string' ? entry.accent : '',
+      freedBytes: count(entry.freedBytes),
+      deletedFiles: count(entry.deletedFiles),
+      failedFiles: count(entry.failedFiles),
+      durationMs: count(entry.durationMs),
+      status: entry.status === 'warn' || entry.status === 'error' ? entry.status : 'ok',
+    });
+    if (clean.length >= MAX_HISTORY) break;
+  }
+  return clean;
+}
+
 class Store {
   constructor(filePath) {
     this.filePath = filePath;
@@ -43,7 +82,7 @@ class Store {
         delete merged.customArgs;
         delete merged.pauseBackgroundApps;
         if (typeof merged.autoOptimize !== 'boolean') merged.autoOptimize = false;
-        if (!Array.isArray(merged.history)) merged.history = [];
+        merged.history = sanitizeHistory(merged.history);
         return merged;
       }
     } catch {
@@ -66,13 +105,18 @@ class Store {
       // next start read that as corrupt and restored the defaults.
       fs.writeFileSync(temporary, JSON.stringify(this.data, null, 2), 'utf8');
       fs.renameSync(temporary, this.filePath);
+      this.warning = null;
+      return true;
     } catch {
       try {
         fs.rmSync(temporary, { force: true });
       } catch {
         // The old file is still the one on disk; there is nothing else to do.
       }
-      // Preferences are nice to have; never block the optimizer because of them.
+      // Preferences are nice to have; never block the optimizer because of
+      // them, but do not report a save that did not reach the disk.
+      this.warning = 'Settings could not be saved; the change is lost when the app stops.';
+      return false;
     }
   }
 
@@ -84,12 +128,12 @@ class Store {
   }
 
   history() {
-    return Array.isArray(this.data.history) ? this.data.history.slice(0, MAX_HISTORY) : [];
+    return sanitizeHistory(this.data.history).slice(0, MAX_HISTORY);
   }
 
   appendHistory(entry) {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return this.history();
-    this.data.history = [entry, ...this.history()].slice(0, MAX_HISTORY);
+    this.data.history = sanitizeHistory([entry, ...this.history()]);
     this.persist();
     return this.history();
   }

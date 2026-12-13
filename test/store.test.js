@@ -33,6 +33,51 @@ test('a normal save is read back by the next start', () => {
   });
 });
 
+test('a corrupt history entry is dropped before it reaches the window', () => {
+  withFolder((folder) => {
+    const file = path.join(folder, 'settings.json');
+    fs.writeFileSync(file, JSON.stringify({
+      autoOptimize: true,
+      history: [
+        null,
+        7,
+        'text',
+        { date: 5 },
+        { date: '2026-12-12T10:00:00.000Z', freedBytes: '12', deletedFiles: -4, status: 'nope' },
+      ],
+    }));
+
+    const store = new Store(file);
+    const history = store.get().history;
+
+    assert.equal(history.length, 1);
+    assert.equal(history[0].freedBytes, 12);
+    assert.equal(history[0].deletedFiles, 0);
+    assert.equal(history[0].status, 'ok');
+    assert.equal(history[0].profileName, 'Optimization');
+  });
+});
+
+test('a save that fails says so instead of pretending', () => {
+  withFolder((folder) => {
+    const file = path.join(folder, 'settings.json');
+    // A directory with the file's name makes the rename fail on Windows and
+    // on POSIX, the way a locked or full destination would.
+    fs.mkdirSync(file);
+    const store = new Store(file);
+
+    assert.equal(store.persist(), false);
+    assert.match(store.warning, /could not be saved/i);
+
+    const saved = store.set({ autoOptimize: true });
+    assert.equal(saved.autoOptimize, true);
+    assert.equal(
+      store.warning,
+      'Settings could not be saved; the change is lost when the app stops.'
+    );
+  });
+});
+
 test('a torn write keeps the previous settings on disk', () => {
   withFolder((folder) => {
     const file = path.join(folder, 'settings.json');
