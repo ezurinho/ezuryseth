@@ -32,7 +32,10 @@ test('the smoke run fails when the renderer cannot load', { timeout: 60000 }, ()
   cpSync(ROOT, folder, {
     recursive: true,
     filter: (source) => !source.includes(`${path.sep}node_modules`) &&
-      !source.includes(`${path.sep}.git`) && !source.includes(`${path.sep}dist`),
+      !source.includes(`${path.sep}.git`) && !source.includes(`${path.sep}dist`) &&
+      // Other test files create and remove .tmp-* folders under test/ while
+      // this copy walks the tree, which crashed the copy with ENOENT.
+      !source.split(path.sep).some((part) => part.startsWith('.tmp-')),
   });
   symlinkSync(path.join(ROOT, 'node_modules'), path.join(folder, 'node_modules'),
     process.platform === 'win32' ? 'junction' : 'dir');
