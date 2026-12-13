@@ -11,9 +11,23 @@ const test = require('node:test');
 
 const ROOT = path.join(__dirname, '..');
 
+// Windows keeps a handle on the tree of a just-exited Electron process for a
+// moment, so the first remove can fail with EPERM after the assertion passed.
+function removeWithRetry(folder, attempts = 10) {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      rmSync(folder, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      if (attempt === attempts - 1) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);
+    }
+  }
+}
+
 test('the smoke run fails when the renderer cannot load', { timeout: 60000 }, () => {
   const folder = path.join(os.tmpdir(), `ezuryseth-smoke-${process.pid}`);
-  rmSync(folder, { recursive: true, force: true });
+  removeWithRetry(folder);
   mkdirSync(folder, { recursive: true });
   cpSync(ROOT, folder, {
     recursive: true,
@@ -33,7 +47,7 @@ test('the smoke run fails when the renderer cannot load', { timeout: 60000 }, ()
     encoding: 'utf8',
     env: { ...process.env, ELECTRON_ENABLE_LOGGING: '0' },
   });
-  rmSync(folder, { recursive: true, force: true });
+  removeWithRetry(folder);
   assert.equal(result.status, 1,
     `smoke exit was ${result.status}\n${result.stdout || ''}\n${result.stderr || ''}`);
 });
