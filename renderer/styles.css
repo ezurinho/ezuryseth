@@ -2573,7 +2573,77 @@ button:disabled {
   color: var(--danger, #f87171);
 }
 
+.wear-card {
+  grid-template-columns: minmax(0, 1fr) minmax(210px, 280px);
+}
+
+.wear-meter {
+  min-width: 0;
+}
+
+.wear-meter-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  font: 10px/1.2 ui-monospace, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.wear-meter-head strong {
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.wear-track {
+  position: relative;
+  height: 9px;
+  margin-top: 6px;
+  background: var(--line);
+}
+
+.wear-track i {
+  display: block;
+  height: 100%;
+  background: var(--cyan);
+}
+
+.wear-track i[data-tone="warn"] {
+  background: var(--danger, #f87171);
+}
+
+.wear-track b {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text);
+}
+
+.wear-scale {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 4px;
+  color: var(--faint);
+  font: 9px/1.2 ui-monospace, monospace;
+}
+
+.wear-card[data-state="unavailable"] .wear-track i {
+  background: var(--faint);
+}
+
 @media (max-width: 720px) {
+  .wear-card {
+    grid-template-columns: 1fr;
+  }
+
   .battery-card {
     grid-template-columns: 1fr;
     gap: 12px;

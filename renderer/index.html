@@ -259,6 +259,24 @@
               <span><small>Time left</small><strong id="batteryTime">—</strong></span>
             </div>
           </article>
+          <article class="battery-card wear-card" id="wearCard" data-state="loading" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">Battery runway</span>
+              <strong id="wearState">Reading wear…</strong>
+              <small id="wearDetail">Estimates the cycles left before the 80% line.</small>
+            </div>
+            <div class="wear-meter" id="wearMeter" role="img" aria-label="Battery health and the 80 percent replacement line">
+              <div class="wear-meter-head">
+                <span>health</span>
+                <strong id="wearEstimate">—</strong>
+              </div>
+              <div class="wear-track">
+                <i id="wearFill"></i>
+                <b id="wearMark" title="80% replacement line"></b>
+              </div>
+              <div class="wear-scale"><span>0%</span><span>80% line</span><span>100%</span></div>
+            </div>
+          </article>
           <article class="battery-card signature-card" id="signatureCard" data-state="loading" aria-live="polite">
             <div class="battery-copy">
               <span class="battery-kicker">Build signature</span>

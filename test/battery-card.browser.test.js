@@ -97,6 +97,12 @@ test('battery card shows charge, health, cycles and time left at 390 px', { time
     assert.equal(await page.locator('#batteryHealth').textContent(), '90%');
     assert.equal(await page.locator('#batteryCycles').textContent(), '120');
     assert.equal(await page.locator('#batteryTime').textContent(), '2 h 10 min');
+    await page.waitForSelector('#wearCard[data-state="ready"]');
+    assert.equal(await page.locator('#wearState').textContent(), 'About 120 cycles to 80%');
+    assert.match(await page.locator('#wearDetail').textContent(), /90% health and 120 cycles/);
+    assert.equal(await page.locator('#wearEstimate').textContent(), '120 left');
+    assert.match(await page.locator('#wearFill').getAttribute('style'), /width: 90%/);
+    assert.match(await page.locator('#wearMark').getAttribute('style'), /left: 80%/);
     await page.waitForSelector('#signatureCard[data-state="ready"]');
     assert.equal(await page.locator('#signatureState').textContent(), 'Unsigned');
     assert.equal(await page.locator('#signatureStatus').textContent(), 'UNSIGNED');
@@ -322,6 +328,8 @@ test('a desktop shows AC power and no invented battery numbers', { timeout: 6000
     for (const id of ['#batteryCharge', '#batteryHealth', '#batteryCycles', '#batteryTime']) {
       assert.equal(await page.locator(id).textContent(), '—');
     }
+    assert.equal(await page.locator('#wearState').textContent(), 'No battery to project');
+    assert.match(await page.locator('#wearDetail').textContent(), /AC power/);
   } finally {
     await browser.close();
     server.close();

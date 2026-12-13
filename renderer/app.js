@@ -122,6 +122,13 @@ function cacheElements() {
   els.batteryHealth = $('#batteryHealth');
   els.batteryCycles = $('#batteryCycles');
   els.batteryTime = $('#batteryTime');
+  els.wearCard = $('#wearCard');
+  els.wearState = $('#wearState');
+  els.wearDetail = $('#wearDetail');
+  els.wearEstimate = $('#wearEstimate');
+  els.wearFill = $('#wearFill');
+  els.wearMark = $('#wearMark');
+  els.wearMeter = $('#wearMeter');
   els.signatureCard = $('#signatureCard');
   els.signatureState = $('#signatureState');
   els.signatureDetail = $('#signatureDetail');
@@ -596,6 +603,66 @@ function renderBatteryHealth(battery) {
     'aria-label',
     `${els.batteryState.textContent}. ${els.batteryDetail.textContent}`
   );
+  renderBatteryWear(data);
+}
+
+function batteryRunway(health, cycles) {
+  const h = Number(health);
+  const c = Number(cycles);
+  if (!Number.isFinite(h) || h <= 0) return { state: 'none' };
+  const current = Math.min(100, Math.max(0, h));
+  if (!Number.isFinite(c) || c <= 0) return { state: 'unknown', health: current };
+  const wear = 100 - current;
+  if (wear <= 0.5) return { state: 'fresh', health: current, cycles: c, wear: 0 };
+  const perCycle = wear / c;
+  if (!(perCycle > 0)) return { state: 'unknown', health: current, cycles: c };
+  if (current <= 80) return { state: 'replace', health: current, cycles: c, wear: Math.round(wear * 10) / 10 };
+  return {
+    state: 'ready',
+    health: current,
+    cycles: c,
+    wear: Math.round(wear * 10) / 10,
+    left: Math.ceil((current - 80) / perCycle),
+  };
+}
+
+function renderBatteryWear(data) {
+  if (!els.wearCard) return;
+  const available = data.available === true;
+  const runway = available ? batteryRunway(data.health, data.cycles) : { state: 'none' };
+  const health = Number.isFinite(runway.health) ? runway.health : 0;
+  const fill = Math.min(100, Math.max(0, health));
+  els.wearFill.style.width = `${fill}%`;
+  els.wearMark.style.left = '80%';
+  els.wearCard.dataset.state = runway.state === 'ready' || runway.state === 'fresh' ? 'ready' : 'unavailable';
+  els.wearFill.dataset.tone = runway.state === 'replace' ? 'warn' : 'ok';
+  els.wearMeter.setAttribute(
+    'aria-label',
+    Number.isFinite(runway.health)
+      ? `${runway.health}% battery health. The replacement line is at 80%.`
+      : 'Battery health is not available. The replacement line is at 80%.'
+  );
+  if (runway.state === 'ready') {
+    els.wearState.textContent = `About ${runway.left} cycles to 80%`;
+    els.wearDetail.textContent = `Linear estimate from ${runway.health}% health and ${runway.cycles} cycles. ${runway.wear}% wear so far. Not a guarantee.`;
+    els.wearEstimate.textContent = `${runway.left} left`;
+  } else if (runway.state === 'fresh') {
+    els.wearState.textContent = 'No wear measured yet';
+    els.wearDetail.textContent = 'Windows reports 100% health. Run another check after more cycles for an estimate.';
+    els.wearEstimate.textContent = 'fresh';
+  } else if (runway.state === 'replace') {
+    els.wearState.textContent = 'At the 80% line';
+    els.wearDetail.textContent = `Health is ${runway.health}%. Plan a replacement battery if runtime is too short.`;
+    els.wearEstimate.textContent = 'plan';
+  } else if (runway.state === 'unknown') {
+    els.wearState.textContent = 'Cycle count not reported';
+    els.wearDetail.textContent = `Health is ${runway.health}%. Windows did not return a cycle count, so the runway is unknown.`;
+    els.wearEstimate.textContent = '—';
+  } else {
+    els.wearState.textContent = 'No battery to project';
+    els.wearDetail.textContent = 'This desktop runs on AC power. The wear runway needs a laptop battery.';
+    els.wearEstimate.textContent = '—';
+  }
 }
 
 async function loadBatteryHealth() {

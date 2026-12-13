@@ -1,3 +1,9 @@
+## 1.38.48 - 2026-12-13
+
+- Add Battery runway: a flat estimate of the cycles left before 80% health, from the battery health and cycle count.
+- The estimate needs no new scan, account or network call, and says when the cycle count is missing.
+- test: cover the estimate, the 80% line and the desktop empty state in the real page.
+
 ## 1.38.47 - 2026-12-13
 
 - Check my setup reports a failed GitHub build feed as the last error, with the cause and the retry step.
