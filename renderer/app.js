@@ -78,6 +78,8 @@ const state = {
   services: null,
   serviceBusy: false,
   processes: [],
+  processesAt: 0,
+  processesError: '',
   processBusy: false,
   networkAudit: null,
   networkAuditBusy: false,
@@ -3525,16 +3527,30 @@ function renderProcesses() {
   if (!els.processList) return;
   els.processList.textContent = '';
   const items = Array.isArray(state.processes) ? state.processes : [];
+  const error = typeof state.processesError === 'string' ? state.processesError : '';
+  const age = state.processesAt ? relativeAge(state.processesAt) : '';
 
   if (els.processBadge) {
-    els.processBadge.textContent = items.length ? `${items.length} shown` : '—';
-    els.processBadge.dataset.state = items.length ? 'ready' : 'empty';
+    els.processBadge.textContent = state.processBusy
+      ? 'Reading…'
+      : items.length ? `${items.length} shown` : '—';
+    els.processBadge.dataset.state = error
+      ? 'warn'
+      : state.processBusy ? 'loading' : items.length ? 'ready' : 'empty';
+  }
+  if (els.processStatus) {
+    // A failed refresh used to leave the old list on screen with no age, so it
+    // read as current. Keep the last snapshot but name it as old.
+    const base = 'Read-only snapshot. Killing a process can lose unsaved work, so Ezuryseth never does it automatically.';
+    els.processStatus.textContent = error
+      ? `Refresh failed: ${error}${age ? ` · showing the read from ${age}` : ''}. ${base}`
+      : age ? `Read ${age}. ${base}` : base;
   }
 
   if (!items.length) {
     const empty = document.createElement('div');
     empty.className = 'startup-empty';
-    empty.textContent = 'No process data yet.';
+    empty.textContent = state.processBusy ? 'Reading processes…' : 'No process data yet.';
     els.processList.append(empty);
     return;
   }
@@ -3563,14 +3579,25 @@ function renderProcesses() {
 async function loadProcesses() {
   if (!api?.getProcesses || state.processBusy) return;
   state.processBusy = true;
+  state.processesError = '';
+  if (els.processRefresh) els.processRefresh.disabled = true;
+  renderProcesses();
   try {
-    state.processes = await invoke(api.getProcesses);
+    const result = await invoke(api.getProcesses);
+    // A malformed reply is not an empty process list: keeping the last good
+    // snapshot and naming the failure is more honest than wiping the card.
+    if (!Array.isArray(result)) throw new Error('Windows returned an incomplete process list.');
+    state.processes = result;
+    state.processesAt = Date.now();
     renderProcesses();
   } catch (error) {
-    if (els.processStatus) els.processStatus.textContent = error.message;
+    state.processesError = error.message;
+    renderProcesses();
     showToast(`Could not read processes: ${error.message}`, 'error');
   } finally {
     state.processBusy = false;
+    if (els.processRefresh) els.processRefresh.disabled = false;
+    renderProcesses();
   }
 }
 
