@@ -288,7 +288,7 @@ async function runWithSnapshotGate({ ensureSnapshot, run } = {}) {
   return run();
 }
 
-async function restoreSystemSnapshot(snapshot, { runner = runProcess, isAdmin = true } = {}) {
+async function restoreSystemSnapshot(snapshot, { runner = runProcess, isAdmin = false } = {}) {
   if (!isValidSnapshot(snapshot)) throw new Error('Invalid Windows rollback snapshot.');
   if (!isAdmin && snapshotNeedsAdmin(snapshot)) {
     throw new Error(
