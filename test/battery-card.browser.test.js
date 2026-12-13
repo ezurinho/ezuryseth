@@ -97,6 +97,11 @@ test('battery card shows charge, health, cycles and time left at 390 px', { time
     assert.equal(await page.locator('#batteryHealth').textContent(), '90%');
     assert.equal(await page.locator('#batteryCycles').textContent(), '120');
     assert.equal(await page.locator('#batteryTime').textContent(), '2 h 10 min');
+    const batteryAria = await page.locator('#batteryCard').getAttribute('aria-label');
+    assert.match(batteryAria, /charge 82%/);
+    assert.match(batteryAria, /health 90%/);
+    assert.match(batteryAria, /120 cycles/);
+    assert.match(batteryAria, /time left 2 h 10 min/);
     await page.waitForSelector('#signatureCard[data-state="ready"]');
     assert.equal(await page.locator('#signatureState').textContent(), 'Unsigned');
     assert.equal(await page.locator('#signatureStatus').textContent(), 'UNSIGNED');

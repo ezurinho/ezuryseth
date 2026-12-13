@@ -630,9 +630,13 @@ async function loadDeviceInfo() {
   }
 }
 
+// Some Windows battery drivers report 0x7fffffff when they have no estimate.
+// Turned into minutes that is over 1,000,000 hours, so anything above three
+// days is treated as "no estimate" instead of a number that cannot be true.
 function formatBatteryMinutes(minutes) {
   const value = Number(minutes);
-  if (!Number.isFinite(value) || value <= 0) return '—';
+  const maxMinutes = 3 * 24 * 60;
+  if (!Number.isFinite(value) || value <= 0 || value > maxMinutes) return '—';
   const whole = Math.round(value);
   const hours = Math.floor(whole / 60);
   const rest = whole % 60;
@@ -664,9 +668,17 @@ function renderBatteryHealth(battery) {
       ? 'Full charge capacity divided by design capacity.'
       : '';
   }
+  // The four numbers are visual-only without this: a screen reader used to
+  // hear the state and the detail, but not the charge, health or time left.
+  const numbers = [];
+  if (els.batteryCharge.textContent !== '—') numbers.push(`charge ${els.batteryCharge.textContent}`);
+  if (els.batteryHealth.textContent !== '—') numbers.push(`health ${els.batteryHealth.textContent}`);
+  if (els.batteryCycles.textContent !== '—') numbers.push(`${els.batteryCycles.textContent} cycles`);
+  if (els.batteryTime.textContent !== '—') numbers.push(`time left ${els.batteryTime.textContent}`);
   els.batteryCard.setAttribute(
     'aria-label',
     `${els.batteryState.textContent}. ${els.batteryDetail.textContent}`
+      + (numbers.length ? ` ${numbers.join(', ')}.` : '')
   );
 }
 

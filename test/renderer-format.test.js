@@ -26,13 +26,13 @@ function functionSource(name) {
   throw new Error(`could not read ${name}`);
 }
 
-const names = ['formatBytes', 'formatDuration', 'sizeText', 'elevationHistorySummary', 'storageFill'];
+const names = ['formatBytes', 'formatDuration', 'formatBatteryMinutes', 'sizeText', 'elevationHistorySummary', 'storageFill'];
 const sandbox = {};
 vm.runInNewContext(
   `${names.map(functionSource).join('\n')}\nthis.api = { ${names.join(', ')} };`,
   sandbox
 );
-const { formatBytes, formatDuration, sizeText, elevationHistorySummary, storageFill } = sandbox.api;
+const { formatBytes, formatDuration, formatBatteryMinutes, sizeText, elevationHistorySummary, storageFill } = sandbox.api;
 
 // A size that rounds to 1024 at one unit has to step up: 1,048,575 bytes is
 // 1 MB. The old formatter printed "1,024 KB", and the build card printed
@@ -53,6 +53,16 @@ assert.equal(formatDuration(null), '');
 assert.equal(formatDuration(1200), '1 s');
 assert.equal(formatDuration(65000), '1 min 5 s');
 assert.equal(formatDuration(120000), '2 min 0 s');
+
+// 0x7fffffff minutes is a Windows "no estimate" sentinel. A laptop cannot
+// last three days on one charge, so the tile shows no time instead.
+assert.equal(formatBatteryMinutes(130), '2 h 10 min');
+assert.equal(formatBatteryMinutes(43), '43 min');
+assert.equal(formatBatteryMinutes(0), '—');
+assert.equal(formatBatteryMinutes(-1), '—');
+assert.equal(formatBatteryMinutes(71582788), '—', 'a driver sentinel is not a time left');
+assert.equal(formatBatteryMinutes(4321), '—', 'above three days is not believable');
+assert.equal(formatBatteryMinutes(2880), '48 h 0 min');
 
 assert.equal(elevationHistorySummary([]), 'No attempts');
 assert.equal(elevationHistorySummary(null), 'No attempts');
