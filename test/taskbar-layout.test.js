@@ -129,6 +129,34 @@ test('restarts explorer only when requested', async () => {
   assert.match(powershell.join(' '), /Start-Process explorer\.exe/);
 });
 
+test('a failed registry import does not restart explorer', async () => {
+  const { root, appData, runner } = fixture('restore-failure');
+  await backupTaskbarLayout({ userDataPath: root, appDataPath: appData, runner });
+  const commands = [];
+  const failingImport = async (command, args) => {
+    if (command === 'reg' && args[0] === 'import') {
+      return { ok: false, stdout: '', stderr: 'access denied' };
+    }
+    commands.push([command, ...args]);
+    return runner(command, args);
+  };
+
+  await assert.rejects(
+    () => restoreTaskbarLayout({
+      userDataPath: root,
+      appDataPath: appData,
+      runner: failingImport,
+      restartExplorer: true,
+    }),
+    /access denied/
+  );
+  assert.equal(
+    commands.some(([command]) => command === 'powershell.exe'),
+    false,
+    'the desktop must not restart when the layout was not restored'
+  );
+});
+
 test('does not restore if the backup is missing and keeps the previous one if a new one fails', async () => {
   const { root, appData, paths, runner } = fixture('failure');
   await assert.rejects(

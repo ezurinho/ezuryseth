@@ -413,11 +413,12 @@ async function restoreTaskbarLayout({
     }
   } catch (error) {
     failure = error;
-  } finally {
-    if (restartShell) explorerRestarted = await restartExplorer(runner);
   }
 
+  // A failed import left the taskbar as it was. Restarting Explorer then tears
+  // the desktop down for nothing and makes the failure look like a success.
   if (failure) throw failure;
+  if (restartShell) explorerRestarted = await restartExplorer(runner);
 
   return {
     ...readTaskbarLayout({ userDataPath, appDataPath, fsModule }),

@@ -19,6 +19,7 @@ const {
 } = require('./src/device-profile');
 const { readBatteryHealth } = require('./src/battery-health');
 const { readBuildSignature } = require('./src/build-signature');
+const { sanitizeWindowState } = require('./src/window-state');
 
 const { runOptimization, clearShaderCaches } = require('./src/optimizer');
 const {
@@ -267,12 +268,17 @@ async function restoreSmokeTweak() {
 }
 
 function createWindow() {
+  const savedWindow = sanitizeWindowState(
+    store ? store.get().windowState : null,
+    typeof screen.getAllDisplays === 'function' ? screen.getAllDisplays() : []
+  );
   mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 920,
+    width: savedWindow.width,
+    height: savedWindow.height,
     minWidth: 1000,
     minHeight: 720,
     show: false,
+    ...(savedWindow.x !== null ? { x: savedWindow.x, y: savedWindow.y } : {}),
     ...(isUnattendedTest ? { x: -32000, y: -32000, skipTaskbar: true } : {}),
     frame: false,
     backgroundColor: '#06080d',
@@ -339,6 +345,33 @@ function createWindow() {
     );
     mainWindow.reload();
   });
+
+  // The window used to open at 1280x920 on every start, whatever the user had
+  // chosen. Save the normal bounds on close and restore them next time.
+  mainWindow.on('close', () => {
+    if (isSmokeTest || isUnattendedTest || !store) return;
+    try {
+      const bounds = typeof mainWindow.getNormalBounds === 'function'
+        ? mainWindow.getNormalBounds()
+        : typeof mainWindow.getBounds === 'function'
+          ? mainWindow.getBounds()
+          : null;
+      if (!bounds || !Number.isFinite(bounds.width) || !Number.isFinite(bounds.height)) return;
+      store.set({
+        windowState: {
+          width: Math.round(bounds.width),
+          height: Math.round(bounds.height),
+          x: Math.round(bounds.x),
+          y: Math.round(bounds.y),
+          maximized: typeof mainWindow.isMaximized === 'function' && mainWindow.isMaximized(),
+        },
+      });
+    } catch (error) {
+      console.warn('Window state:', error.message);
+    }
+  });
+
+  if (savedWindow.maximized && !isUnattendedTest) mainWindow.maximize();
 
   mainWindow.once('ready-to-show', () => {
     if (isSmokeTest) return;
