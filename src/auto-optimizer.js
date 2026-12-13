@@ -61,7 +61,9 @@ class AutoOptimizer {
     this.timer = null;
     this.pressureSamples = 0;
     this.lastTrimAt = 0;
-    this.lastSkipAt = 0;
+    // A skipped or failed trim both start a short backoff. Without it, a helper
+    // that cannot run was retried every tick for as long as the pressure lasted.
+    this.lastBackoffAt = 0;
     this.status = {
       enabled: false,
       phase: 'off',
@@ -70,6 +72,7 @@ class AutoOptimizer {
       lastTrimAt: null,
       lastFreedBytes: 0,
       nextAttemptAt: null,
+      lastError: null,
     };
   }
 
@@ -123,7 +126,7 @@ class AutoOptimizer {
 
     this.enabled = next;
     this.pressureSamples = 0;
-    this.lastSkipAt = 0;
+    this.lastBackoffAt = 0;
 
     if (!next) {
       this.stopTimer();
@@ -134,6 +137,8 @@ class AutoOptimizer {
     return this.emit({
       phase: 'watching',
       message: 'Watching RAM pressure.',
+      lastError: null,
+      nextAttemptAt: null,
     });
   }
 
@@ -141,7 +146,7 @@ class AutoOptimizer {
     this.enabled = false;
     this.stopTimer();
     this.pressureSamples = 0;
-    this.lastSkipAt = 0;
+    this.lastBackoffAt = 0;
     return this.snapshot();
   }
 
@@ -185,7 +190,7 @@ class AutoOptimizer {
 
       const nextTrimAt = Math.max(
         this.lastTrimAt + this.trimCooldownMs,
-        this.lastSkipAt + this.skipCooldownMs
+        this.lastBackoffAt + this.skipCooldownMs
       );
       const waitMs = nextTrimAt - this.now();
       if (waitMs > 0) {
@@ -203,19 +208,20 @@ class AutoOptimizer {
 
       const result = await this.trimMemory();
       if (result?.skipped) {
-        this.lastSkipAt = this.now();
+        this.lastBackoffAt = this.now();
         this.pressureSamples = 0;
         const retryIn = Math.round(this.skipCooldownMs / 1000);
         this.emit({
           phase: 'watching',
           message: `RAM trim skipped${result.reason ? `: ${result.reason}` : '.'} Next attempt in ${retryIn} s.`,
-          nextAttemptAt: new Date(this.lastSkipAt + this.skipCooldownMs).toISOString(),
+          nextAttemptAt: new Date(this.lastBackoffAt + this.skipCooldownMs).toISOString(),
+          lastError: null,
         });
         return this.snapshot();
       }
 
       this.lastTrimAt = this.now();
-      this.lastSkipAt = 0;
+      this.lastBackoffAt = 0;
       this.pressureSamples = 0;
       const freed = Math.max(0, Number(result?.workingSetFreedBytes) || 0);
       const message = result?.simulated
@@ -229,10 +235,20 @@ class AutoOptimizer {
         message,
         lastTrimAt: new Date(this.lastTrimAt).toISOString(),
         lastFreedBytes: freed,
+        lastError: null,
+        nextAttemptAt: null,
       });
     } catch (error) {
       this.pressureSamples = 0;
-      this.emit({ phase: 'warning', message: `Auto optimize paused: ${error.message}` });
+      this.lastBackoffAt = this.now();
+      const reason = error && error.message ? error.message : 'unknown error';
+      const retryIn = Math.round(this.skipCooldownMs / 1000);
+      this.emit({
+        phase: 'warning',
+        message: `Auto optimize paused: ${reason}. Next attempt in ${retryIn} s.`,
+        nextAttemptAt: new Date(this.lastBackoffAt + this.skipCooldownMs).toISOString(),
+        lastError: reason,
+      });
     } finally {
       this.busy = false;
     }

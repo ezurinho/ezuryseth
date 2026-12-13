@@ -779,6 +779,41 @@ test('a skipped trim waits before it tries again', async () => {
   assert.equal(trims, 2);
 });
 
+test('a failed trim waits before it tries again', async () => {
+  let now = 1_000_000;
+  let trims = 0;
+  const statuses = [];
+  const optimizer = new AutoOptimizer({
+    getMemory: () => ({ total: 100, free: 5 }),
+    trimMemory: async () => {
+      trims += 1;
+      throw new Error('helper crashed');
+    },
+    onStatus: (status) => statuses.push(status),
+    now: () => now,
+    setIntervalFn: () => 1,
+    clearIntervalFn: () => {},
+  });
+
+  optimizer.setEnabled(true);
+  await optimizer.tick();
+  await optimizer.tick();
+  assert.equal(trims, 1);
+  assert.match(statuses.at(-1).message, /helper crashed.*Next attempt in 60 s/);
+  assert.equal(statuses.at(-1).lastError, 'helper crashed');
+  assert.equal(statuses.at(-1).nextAttemptAt, new Date(now + 60_000).toISOString());
+
+  // A helper that throws used to be retried on every 10 s tick.
+  now += 10_000;
+  await optimizer.tick();
+  assert.equal(trims, 1);
+
+  now += 50_000;
+  await optimizer.tick();
+  await optimizer.tick();
+  assert.equal(trims, 2);
+});
+
 test('automatic mode does not touch RAM if there is no real pressure', async () => {
   let trims = 0;
   const optimizer = new AutoOptimizer({
