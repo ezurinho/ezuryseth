@@ -7,6 +7,7 @@ const crypto = require('node:crypto');
 const { execFile, spawn } = require('node:child_process');
 const { app, BrowserWindow, Menu, ipcMain, shell, clipboard, dialog, screen } = require('electron');
 const { isTrustedIpcSender } = require('./src/ipc-trust');
+const { createDeviceProfileCache } = require('./src/device-cache');
 const { createOperationLock } = require('./src/operation-lock');
 const { createScanCache } = require('./src/scan-cache');
 const {
@@ -85,6 +86,8 @@ const AUDIT_CACHE_TTL_MS = 10 * 60 * 1000;
 const GPU_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const CPU_SAMPLE_WINDOWS = 3;
 const CPU_SAMPLE_WINDOW_MS = 120;
+// The battery state changes while the app stays open; the chassis does not.
+const DEVICE_PROFILE_TTL_MS = 60 * 1000;
 const LEGACY_USER_DATA_NAMES = ['FPS Booster Pro', 'fps-booster-pro'];
 const LEGACY_USER_DATA_ITEMS = [
   'settings.json',
@@ -173,7 +176,7 @@ let buildSignaturePromise = null;
 
 let gpuInfoPromise = null;
 let adminPromise = null;
-let deviceProfilePromise = null;
+let deviceProfiles = null;
 
 const SMOKE_TWEAK = REGISTRY_TWEAKS.find((tweak) => tweak.id === 'transparency');
 const SMOKE_TWEAK_RESTORE_MS = 20000;
@@ -489,13 +492,16 @@ function getAdminStatus() {
 }
 
 function getDeviceProfile() {
-  if (!deviceProfilePromise) {
-    deviceProfilePromise = detectDeviceProfile().catch((error) => {
-      console.warn('Device profile:', error.message);
-      return classifyDevice();
+  if (!deviceProfiles) {
+    deviceProfiles = createDeviceProfileCache({
+      detect: () => detectDeviceProfile().catch((error) => {
+        console.warn('Device profile:', error.message);
+        return classifyDevice();
+      }),
+      ttlMs: DEVICE_PROFILE_TTL_MS,
     });
   }
-  return deviceProfilePromise;
+  return deviceProfiles.get();
 }
 
 function rollbackFilePath() {
