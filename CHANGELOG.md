@@ -1,3 +1,12 @@
+## 1.38.50 - 2026-12-13
+
+- Split the renderer: the Advanced and restore panel now lives in `renderer/advanced.js` and loads on first open. The launch file drops from 190,896 to 100,323 bytes; the lazy chunk is 96,137 bytes.
+- Add **Startup budget**: five launch bars, the median, the renderer and core marks, the launch bytes and the lazy chunk size. It reads local marks only.
+- Add `--startup-probe`, which prints one JSON line with the process, main module, window and renderer marks, then exits.
+- Start the privilege check while the window loads, so the first core read does not wait for a later call. In the same-session A/B the renderer mark stayed at 9-10 ms and the total stayed in its usual 2.2-2.3 s band. The measured win is the launch path (191 KB to 103 KB) and the archive (753,112 to 732,774 bytes), not wall-clock seconds on this fast machine.
+- New hand-written flat layer in `renderer/flat.css`. The extra palette file is gone, and 47 KB of rules that only styled the permanently hidden legacy panels are removed. The app archive drops from 753,112 to 732,774 bytes.
+- test: a browser test proves the chunk is absent before open, loads once, and the startup card reads real marks.
+
 ## 1.38.49 - 2026-12-13
 
 - Add Capacity history: read the Windows `powercfg /batteryreport /xml` report on demand and draw the real daily full charge capacity against the 80% line.

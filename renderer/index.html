@@ -7,7 +7,7 @@
   <title>Ezuryseth</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="theme.css">
-  <link rel="stylesheet" href="mauve.css">
+  <link rel="stylesheet" href="flat.css">
 </head>
 <body>
   <div class="app">
@@ -334,6 +334,34 @@
             </svg>
           </div>
           <p class="score-note" id="scoreNote">A readiness score, not a benchmark. Network appears only after a sample. Run OPTIMIZE PC to compare before and after.</p>
+        </article>
+      </section>
+
+      <section class="section speed-section" id="startupSection" aria-labelledby="startupSectionTitle">
+        <div class="section-head simple-head">
+          <h2 id="startupSectionTitle"><span class="section-index">03</span> Startup budget</h2>
+          <span class="section-note">Measured here · stays on this PC</span>
+        </div>
+        <article class="startup-budget" id="startupBudget" data-state="loading">
+          <div class="startup-budget-top">
+            <div class="startup-budget-copy">
+              <span class="battery-kicker">This launch</span>
+              <strong id="startupReady">Reading marks…</strong>
+              <small id="startupDetail">Renderer ready and core data, from the marks in this window.</small>
+            </div>
+            <div class="startup-budget-stats">
+              <span><small>Renderer</small><strong id="startupRenderer">—</strong></span>
+              <span><small>Core data</small><strong id="startupCore">—</strong></span>
+              <span><small>Launch JS</small><strong id="startupBytes">—</strong></span>
+              <span><small>Lazy chunk</small><strong id="startupLazy">—</strong></span>
+            </div>
+          </div>
+          <div class="startup-chart-head">
+            <span id="startupChartTitle">Recent launches · renderer ready (ms)</span>
+            <span id="startupChartMeta">—</span>
+          </div>
+          <div class="startup-bars" id="startupBars" role="img" aria-label="Renderer ready time for recent launches"></div>
+          <p class="startup-note">Bars use the five saved launches on this PC. The Advanced panel code loads only when you open it.</p>
         </article>
       </section>
 

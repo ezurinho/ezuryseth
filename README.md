@@ -2,7 +2,9 @@
 
 Ezuryseth is a local Windows maintenance utility for people who want a small, reversible cleanup pass and a read-only view of the machine, without an account or a cloud service.
 
-Release [1.38.49](https://github.com/ezurinho/ezuryseth/releases/tag/v1.38.49) (2026-12-13) carries `Ezuryseth-Setup-1.38.49.exe`, `Ezuryseth-Portable-1.38.49.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `docs/RELEASE.md`. The portable file is a self-extracting executable, not a raw application binary. Run the setup and launch Ezuryseth from the Start menu, or double-click the portable file. Both builds are unsigned, so SmartScreen may warn. The PC health card shows the Authenticode status and SHA-256 hash of the running build. The copy button puts the full hash on the clipboard. The card also lists the last elevation attempts with their time, result and reason. The build history marks the installed release, counts the newer builds and shows the setup file size, how many times it was downloaded and how old each build is, the setup size of the last four builds, their average size and the change against the previous build. The Capacity history card reads the Windows battery report when you press **Read report**, draws the real daily full charge capacity against the 80% line and names the change. The scan stays off the boot path. Check my setup copies a plain report and includes the battery chart state.
+Release [1.38.50](https://github.com/ezurinho/ezuryseth/releases/tag/v1.38.50) (2026-12-13) carries `Ezuryseth-Setup-1.38.50.exe`, `Ezuryseth-Portable-1.38.50.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `docs/RELEASE.md`. The portable file is a self-extracting executable, not a raw application binary. Run the setup and launch Ezuryseth from the Start menu, or double-click the portable file. Both builds are unsigned, so SmartScreen may warn. The PC health card shows the Authenticode status and SHA-256 hash of the running build. The copy button puts the full hash on the clipboard. The card also lists the last elevation attempts with their time, result and reason. The build history marks the installed release, counts the newer builds and shows the setup file size, how many times it was downloaded and how old each build is, the setup size of the last four builds, their average size and the change against the previous build. The Capacity history card reads the Windows battery report when you press **Read report**, draws the real daily full charge capacity against the 80% line and names the change. The scan stays off the boot path. Check my setup copies a plain report and includes the battery chart state.
+
+The **Startup budget** card shows this launch and the last four. It reads the renderer and core marks, the launch bytes and the lazy chunk size, and draws the five launches as bars with the median. The Advanced and restore code is now a separate script that loads on first open, so the launch path parses about 100 KB instead of 191 KB. The app archive is 732,774 bytes, down from 753,112 bytes. The flat visual layer is hand written in `renderer/flat.css`; the extra palette file is gone. The footer keeps the `made by ezur` credit.
 
 ## Screenshots
 
@@ -23,7 +25,7 @@ On Linux the check builds `dist/linux-unpacked/ezuryseth` and proves that the wi
 
 ## Command line
 
-The app answers `--help` and `--version` without opening the window. The automated checks use `--smoke-test`, `--smoke-tweak`, `--minimized` and `--test-offscreen`. After a portable update, the new copy starts with `--updated` and removes the old file.
+The app answers `--help` and `--version` without opening the window. The automated checks use `--smoke-test`, `--smoke-tweak`, `--minimized` and `--test-offscreen`. `--startup-probe` prints one JSON line with the launch marks and exits; it uses an off-screen window. After a portable update, the new copy starts with `--updated` and removes the old file.
 
 ## Updates
 
@@ -54,6 +56,6 @@ Administrator rights are optional. Some entries require elevation and are skippe
 
 Use Settings > Apps > Ezuryseth > Uninstall. The uninstaller removes the app. `%APPDATA%\Ezuryseth` holds settings and the restore snapshots, so it is kept by default; delete that folder only after you no longer need the restore data.
 
-To check a setup or read the setup sizes, read [docs/VERIFY.md](docs/VERIFY.md). The three ideas and their sources for the battery runway are in [docs/RESEARCH.md](docs/RESEARCH.md); the round 51 ideas and sources are in [docs/RESEARCH-R51.md](docs/RESEARCH-R51.md).
+To check a setup or read the setup sizes, read [docs/VERIFY.md](docs/VERIFY.md). The three ideas and their sources for the battery runway are in [docs/RESEARCH.md](docs/RESEARCH.md); the round 51 ideas and sources are in [docs/RESEARCH-R51.md](docs/RESEARCH-R51.md); the round 52 split and measurement sources are in [docs/RESEARCH-R52.md](docs/RESEARCH-R52.md).
 
 Releases before round 47 were published by GitHub Actions. From round 47, ezurinho publishes each release.

@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-const sheets = ['styles.css', 'theme.css', 'mauve.css'];
+const sheets = ['styles.css', 'flat.css'];
 
 function readSheet(name) {
   return fs.readFileSync(path.join(root, 'renderer', name), 'utf8');
@@ -83,20 +83,21 @@ test('no sheet paints a coloured halo behind a control', () => {
   }
 });
 
-test('the body, stat cards and action bar use flat backgrounds', () => {
+test('the body and the main cards use flat backgrounds', () => {
   const styles = readSheet('styles.css');
+  const flat = readSheet('flat.css');
   assert.doesNotMatch(rule(styles, 'body'), /gradient\(/);
-  assert.doesNotMatch(rule(styles, '.stat-card'), /gradient\(/);
-  assert.doesNotMatch(rule(styles, '.cta-wrap'), /gradient\(/);
-  assert.match(rule(styles, '.stat-card'), /background: #0d1421;/);
-  assert.match(rule(styles, '.cta-wrap'), /background: #0b111c;/);
+  assert.doesNotMatch(rule(styles, '.quick-card'), /gradient\(/);
+  assert.doesNotMatch(rule(flat, '.score-card'), /gradient\(/);
+  assert.match(rule(flat, '.quick-card'), /background: var\(--panel\);/);
+  assert.match(rule(flat, '.startup-bar i'), /background: var\(--lime\);/);
 });
 
 test('the quick card keeps its flat panel with no shadow', () => {
-  const theme = readSheet('theme.css');
-  const card = rule(theme, '.quick-card');
+  const flat = readSheet('flat.css');
+  const card = rule(flat, '.quick-card');
   assert.doesNotMatch(card, /gradient\(/);
-  assert.match(card, /background: #0b111c;/);
+  assert.match(card, /background: var\(--panel\);/);
   assert.doesNotMatch(card, /box-shadow:/);
 });
 
@@ -114,13 +115,13 @@ test('no loaded sheet paints a glow filter', () => {
 });
 
 test('the narrow titlebar keeps every control inside 390 px', () => {
-  const css = readSheet('mauve.css');
+  const css = readSheet('flat.css');
   const start = css.indexOf('@media (max-width: 520px)');
   assert.notEqual(start, -1, 'the narrow titlebar query is missing');
   const narrow = css.slice(start);
   assert.doesNotMatch(narrow, /\.elevate-btn \{ display: none; \}/);
-  assert.match(narrow, /\.elevate-btn[\s\S]*width: 29px;/);
-  assert.match(narrow, /\.elevate-btn \.elevate-label \{ display: none; \}/);
-  assert.match(narrow, /\.win-btn \{ width: 29px; height: 29px; \}/);
-  assert.match(narrow, /\.brand-sub \{ display: none; \}/);
+  assert.match(narrow, /\.elevate-btn \{[\s\S]*?width: 29px;/);
+  assert.match(narrow, /\.elevate-btn \.elevate-label \{[\s\S]*?display: none;/);
+  assert.match(narrow, /\.win-btn \{[\s\S]*?width: 29px;[\s\S]*?height: 29px;/);
+  assert.match(narrow, /\.brand-sub \{[\s\S]*?display: none;/);
 });

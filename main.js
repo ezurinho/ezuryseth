@@ -1,5 +1,6 @@
 'use strict';
 
+const mainStartedAt = Date.now();
 const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
@@ -107,6 +108,7 @@ if (process.argv.includes('--help') || process.argv.includes('-h')) {
   console.log('  --smoke-tweak       apply and restore the transparency check');
   console.log('  --minimized         start hidden for an automated check');
   console.log('  --test-offscreen    show an off-screen window for an automated check');
+  console.log('  --startup-probe     print cold start timings and exit');
   console.log('  --updated           finish a portable update and remove the old file');
   process.exit(0);
 }
@@ -120,8 +122,11 @@ const isSmokeTest = process.argv.includes('--smoke-test');
 const isSmokeTweak = process.argv.includes('--smoke-tweak');
 const isMinimizedTest = process.argv.includes('--minimized');
 const isOffscreenTest = process.argv.includes('--test-offscreen');
-const isUnattendedTest = isMinimizedTest || isOffscreenTest;
-const hasSingleInstanceLock = isSmokeTest ? true : app.requestSingleInstanceLock();
+const isStartupProbe = process.argv.includes('--startup-probe');
+const isUnattendedTest = isMinimizedTest || isOffscreenTest || isStartupProbe;
+const hasSingleInstanceLock = isSmokeTest || isStartupProbe ? true : app.requestSingleInstanceLock();
+const probeCreatedAt = typeof process.getCreationTime === 'function' ? process.getCreationTime() : null;
+const probeMarks = { readyToShowAt: null, didFinishLoadAt: null, mainLoadedAt: Date.now(), requiresMs: Date.now() - mainStartedAt };
 
 let mainWindow = null;
 let store = null;
@@ -316,6 +321,12 @@ function createWindow() {
   });
 
   mainWindow.once('ready-to-show', () => {
+    if (isStartupProbe) {
+      probeMarks.readyToShowAt = Date.now();
+      mainWindow.setSkipTaskbar(true);
+      mainWindow.showInactive();
+      return;
+    }
     if (isSmokeTest) return;
     if (isMinimizedTest) {
       // Keep test runs out of the user's way: off-screen, hidden and without a
@@ -337,6 +348,36 @@ function createWindow() {
   if (isSmokeTest) {
     mainWindow.webContents.once('did-finish-load', () => {
       setTimeout(() => app.exit(0), 1500);
+    });
+  }
+
+  if (isStartupProbe) {
+    mainWindow.webContents.once('did-finish-load', async () => {
+      probeMarks.didFinishLoadAt = Date.now();
+      let marks = {};
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        try {
+          marks = await mainWindow.webContents.executeJavaScript('window.__ezurysethBoot || {}');
+        } catch {
+          marks = {};
+        }
+        if (marks && marks.coreReady) break;
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+      const now = Date.now();
+      const since = (stamp) => (probeCreatedAt && stamp ? stamp - probeCreatedAt : null);
+      console.log(`STARTUP_PROBE ${JSON.stringify({
+        totalMs: probeCreatedAt ? now - probeCreatedAt : null,
+        mainLoadedMs: since(probeMarks.mainLoadedAt),
+        requiresMs: probeMarks.requiresMs,
+        readyToShowMs: since(probeMarks.readyToShowAt),
+        didFinishLoadMs: since(probeMarks.didFinishLoadAt),
+        coreReadyMs: since(probeMarks.didFinishLoadAt) !== null && marks.coreReady
+          ? since(probeMarks.didFinishLoadAt) + marks.coreReady
+          : null,
+        marks,
+      })}`);
+      app.exit(0);
     });
   }
 
@@ -1551,6 +1592,9 @@ async function bootstrap() {
   registerIpc();
 
   if (isSmokeTweak) await applySmokeTweak();
+  // Start the privilege check while the window loads. The renderer asks for it
+  // on its first paint, so this overlaps two slow steps instead of chaining them.
+  void getAdminStatus();
   createWindow();
   screen.on('display-added', invalidateGpuCache);
   screen.on('display-removed', invalidateGpuCache);
