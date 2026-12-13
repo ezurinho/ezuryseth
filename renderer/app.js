@@ -427,7 +427,12 @@ function readElevationHistory() {
   try {
     const raw = window.localStorage.getItem(ELEVATION_HISTORY_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.slice(0, ELEVATION_HISTORY_LIMIT) : [];
+    if (!Array.isArray(parsed)) return [];
+    // A hand-edited or half-written store can hold nulls. Drop them here so
+    // the list and the export never read a property of nothing.
+    return parsed
+      .filter((entry) => entry && typeof entry === 'object')
+      .slice(0, ELEVATION_HISTORY_LIMIT);
   } catch {
     return [];
   }
@@ -458,9 +463,10 @@ function storeElevationEntry(result, reason) {
 function csvText(value) {
   const text = String(value ?? '');
   // A plain number stays a number: a spreadsheet should sum -12, not read
-  // text. The formula store covers the rest of the leading characters.
+  // text. The formula store covers the rest of the leading characters,
+  // including the full-width forms OWASP lists for Excel.
   if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(text)) return text;
-  return /^[=+\-@\t\r\n]/.test(text) ? `'${text}` : text;
+  return /^[=+\-@\t\r\n＝＋－＠]/.test(text) ? `'${text}` : text;
 }
 
 function csvCell(value) {
@@ -484,7 +490,11 @@ function saveCsv(filename, text) {
 function elevationHistoryCsv(history) {
   const rows = [['when', 'result', 'reason']];
   for (const entry of history) {
-    rows.push([new Date(entry.at).toISOString(), entry.result, entry.reason]);
+    // An old or hand-edited record may carry no usable timestamp. Unknown is
+    // not 1970 and it must not throw: the card and the csv both read it.
+    const at = entry ? new Date(entry.at) : null;
+    const when = at && !Number.isNaN(at.getTime()) ? at : null;
+    rows.push([when ? when.toISOString() : '', entry.result, entry.reason]);
   }
   return toCsv(rows);
 }
@@ -536,8 +546,9 @@ function renderElevationHistory() {
     const row = document.createElement('li');
     row.className = 'elevation-history-row';
     row.dataset.result = entry.result;
-    const when = new Date(entry.at).toLocaleString();
-    row.textContent = `${when} · ${entry.result} · ${entry.reason}`;
+    const at = new Date(entry.at);
+    const when = Number.isNaN(at.getTime()) ? null : at;
+    row.textContent = `${when ? when.toLocaleString() : 'unknown date'} · ${entry.result || 'unknown'} · ${entry.reason || ''}`;
     els.elevationHistoryRows.appendChild(row);
   }
 }
