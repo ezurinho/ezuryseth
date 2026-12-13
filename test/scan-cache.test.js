@@ -37,6 +37,55 @@ test('clearing the cache waits for a write that is already in flight', async () 
   assert.equal(await cache.read(), null);
 });
 
+test('a read already in flight cannot bring an old value back after set', async () => {
+  const filePath = path.join(sandbox('scan-cache-read-after-set'), 'scan.json');
+  const seed = createScanCache({ filePath, ttlMs: 1000 });
+  await seed.set({ value: 'old' });
+
+  const cache = createScanCache({ filePath, ttlMs: 1000 });
+  const realReadFile = fs.promises.readFile;
+  let release = null;
+  fs.promises.readFile = async (...args) => {
+    const text = await realReadFile(...args);
+    await new Promise((resolve) => { release = resolve; });
+    return text;
+  };
+  try {
+    const pending = cache.read();
+    while (!release) await new Promise((resolve) => setTimeout(resolve, 1));
+    await cache.set({ value: 'new' });
+    release();
+    const row = await pending;
+    assert.equal(row.value.value, 'new', 'the newest value wins over the disk read');
+  } finally {
+    fs.promises.readFile = realReadFile;
+  }
+});
+
+test('a read already in flight cannot refill the cache after clear', async () => {
+  const filePath = path.join(sandbox('scan-cache-read-after-clear'), 'scan.json');
+  const seed = createScanCache({ filePath, ttlMs: 1000 });
+  await seed.set({ value: 'old' });
+
+  const cache = createScanCache({ filePath, ttlMs: 1000 });
+  const realReadFile = fs.promises.readFile;
+  let release = null;
+  fs.promises.readFile = async (...args) => {
+    const text = await realReadFile(...args);
+    await new Promise((resolve) => { release = resolve; });
+    return text;
+  };
+  try {
+    const pending = cache.read();
+    while (!release) await new Promise((resolve) => setTimeout(resolve, 1));
+    await cache.clear();
+    release();
+    assert.equal(await pending, null, 'a cleared cache stays empty');
+  } finally {
+    fs.promises.readFile = realReadFile;
+  }
+});
+
 test('scan cache reads fresh data, marks stale data and persists across instances', async () => {
   let now = 1_000;
   const filePath = path.join(sandbox('scan-cache'), 'scan.json');

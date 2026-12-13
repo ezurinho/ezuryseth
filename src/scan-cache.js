@@ -21,6 +21,9 @@ function createScanCache({
   let memory;
   let loading = null;
   let writeChain = Promise.resolve();
+  // A disk read can finish after a newer set() or clear(). This number lets
+  // the late read notice that its answer is no longer wanted.
+  let generation = 0;
 
   async function readFromDisk() {
     try {
@@ -42,10 +45,11 @@ function createScanCache({
   async function load() {
     if (memory !== undefined) return memory;
     if (!loading) {
+      const startedAt = generation;
       loading = readFromDisk()
         .then((entry) => {
-          memory = entry;
-          return entry;
+          if (startedAt === generation) memory = entry;
+          return memory;
         })
         .finally(() => {
           loading = null;
@@ -64,6 +68,7 @@ function createScanCache({
   }
 
   async function set(value, { savedAt = now() } = {}) {
+    generation += 1;
     memory = { version, savedAt, value };
     const entry = memory;
     const temporary = `${filePath}.${process.pid}.${Date.now()}.tmp`;
@@ -92,6 +97,7 @@ function createScanCache({
   }
 
   async function clear() {
+    generation += 1;
     memory = null;
     // A `set` already in the chain writes after the clear and leaves the file
     // resurrected with data the memory no longer has. Wait for the chain so the
