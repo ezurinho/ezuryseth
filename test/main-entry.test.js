@@ -17,12 +17,16 @@ test('main wires the IPC handlers without opening a window', async () => {
   const copied = [];
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'ezuryseth-main-'));
   const frame = { url: pathToFileURL(path.join(__dirname, '..', 'renderer', 'index.html')).href };
+  const webEvents = new Map();
+  const dialogs = [];
+  let reloads = 0;
   const webContents = {
     mainFrame: frame,
-    on() {},
+    on(name, fn) { webEvents.set(name, fn); },
     once() {},
     send() {},
     setWindowOpenHandler() {},
+    reload() { reloads += 1; },
   };
   const fakeElectron = {
     app: {
@@ -42,6 +46,7 @@ test('main wires the IPC handlers without opening a window', async () => {
       on() {}
       once() {}
       show() {}
+      reload() { reloads += 1; }
       hide() {}
       showInactive() {}
       focus() {}
@@ -59,7 +64,7 @@ test('main wires the IPC handlers without opening a window', async () => {
     ipcMain: { handle: (channel, fn) => handlers.set(channel, fn), on() {} },
     shell: {},
     clipboard: { writeText: (text) => copied.push(text) },
-    dialog: {},
+    dialog: { showErrorBox: (title, body) => dialogs.push({ title, body }) },
     screen: { on() {} },
   };
   const originalLoad = Module._load;
@@ -108,6 +113,20 @@ test('main wires the IPC handlers without opening a window', async () => {
   const logText = fs.readFileSync(path.join(userData, 'main-log.jsonl'), 'utf8');
   assert.match(logText, /app started/);
   assert.match(logText, /1\.38\.42/);
+
+  // A renderer that dies on load used to be reloaded and reported on every
+  // crash. One reload, then a restart message and no further loop.
+  main.createWindow();
+  const crash = webEvents.get('render-process-gone');
+  assert.equal(typeof crash, 'function');
+  crash({}, { reason: 'crashed', exitCode: 1 });
+  crash({}, { reason: 'crashed', exitCode: 1 });
+  assert.equal(reloads, 1, 'a repeated crash does not reload again');
+  assert.equal(dialogs.filter((entry) => entry.title === 'Ezuryseth needs a restart').length, 1);
+  assert.match(
+    fs.readFileSync(path.join(userData, 'main-log.jsonl'), 'utf8'),
+    /renderer crashed/
+  );
 
   // The clipboard used to cut every text at 2000 characters, so "Copied" for a
   // full optimization report left only its first lines on the clipboard.

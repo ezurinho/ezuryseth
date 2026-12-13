@@ -306,21 +306,35 @@ function createWindow() {
     );
   });
 
+  // A renderer that died on load used to be reloaded, and reported again, on
+  // every crash: an endless loop of modal boxes. Reload once; a second crash
+  // in the same window asks for a restart instead of trying again.
+  let crashReloads = 0;
   mainWindow.webContents.on('render-process-gone', (_event, details) => {
-    console.error('Renderer process exited:', details);
+    const reason = details && details.reason ? String(details.reason) : 'unknown';
+    const exitCode = details && Number.isFinite(details.exitCode) ? details.exitCode : -1;
+    if (diagLog) diagLog.write('error', 'renderer crashed', `${reason} · exit ${exitCode}`);
+    console.error('Renderer process exited:', reason, exitCode);
     if (isSmokeTest) {
       app.exit(1);
       return;
     }
     if (isUnattendedTest) return;
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.show();
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.show();
+    if (crashReloads >= 1) {
       dialog.showErrorBox(
-        'Ezuryseth needs to reload',
-        'The interface process stopped unexpectedly. The window will reload once.'
+        'Ezuryseth needs a restart',
+        'The interface process stopped again. Close the app and start it again.'
       );
-      mainWindow.reload();
+      return;
     }
+    crashReloads += 1;
+    dialog.showErrorBox(
+      'Ezuryseth needs to reload',
+      'The interface process stopped unexpectedly. The window will reload once.'
+    );
+    mainWindow.reload();
   });
 
   mainWindow.once('ready-to-show', () => {
