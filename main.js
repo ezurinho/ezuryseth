@@ -91,6 +91,9 @@ const CPU_SAMPLE_WINDOW_MS = 120;
 // The battery state changes while the app stays open; the chassis does not.
 const DEVICE_PROFILE_TTL_MS = 60 * 1000;
 const LEGACY_USER_DATA_NAMES = ['FPS Booster Pro', 'fps-booster-pro'];
+// A full optimization report is a few thousand characters. The old 2000 cap
+// cut the copied text in silence while the window still said "Copied".
+const CLIPBOARD_MAX_CHARS = 512 * 1024;
 const LEGACY_USER_DATA_ITEMS = [
   'settings.json',
   'windows-rollback.json',
@@ -1216,6 +1219,15 @@ function installUpdate() {
   return { installing: true };
 }
 
+function copyText(text) {
+  const value = String(text == null ? '' : text);
+  if (value.length > CLIPBOARD_MAX_CHARS) {
+    throw new Error('The text is too long to copy in one piece.');
+  }
+  clipboard.writeText(value);
+  return value.length;
+}
+
 function sanitizePreferences(input) {
   const safe = {};
   if (!input || typeof input !== 'object') return safe;
@@ -1534,10 +1546,7 @@ function registerIpc() {
     if (next) autoOptimizer.tick().catch(() => {});
     return autoOptimizer.snapshot();
   });
-  handle('clipboard:write', (text) => {
-    clipboard.writeText(String(text || '').slice(0, 2000));
-    return true;
-  });
+  handle('clipboard:write', copyText);
 
   handle('optimize:run', async () => {
     const [isAdmin, deviceProfile] = await Promise.all([getAdminStatus(), getDeviceProfile()]);
@@ -1652,6 +1661,10 @@ function registerIpc() {
 async function bootstrap() {
   app.setAppUserModelId('com.ezuryseth.app');
   diagLog = createDiagLog({ filePath: cacheFilePath('main-log.jsonl') });
+  // The packaged app has no console. The first log line says which build ran,
+  // so a report from a user is not mixed up with an older version.
+  diagLog.write('info', 'app started',
+    `${app.getVersion()} · Electron ${process.versions.electron} · ${app.isPackaged ? 'packaged' : 'dev'}`);
   migrateLegacyUserData();
   store = new Store(path.join(app.getPath('userData'), 'settings.json'));
   autoOptimizer = createAutoOptimizer();
@@ -1724,6 +1737,7 @@ const testHelpers = {
   cacheFilePath,
   computeGpuInfo,
   computeGpuInfoSlow,
+  copyText,
   cpuLoadBetween,
   createAutoOptimizer,
   currentDisplayInfo,

@@ -14,6 +14,7 @@ const { pathToFileURL } = require('node:url');
 
 test('main wires the IPC handlers without opening a window', async () => {
   const handlers = new Map();
+  const copied = [];
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'ezuryseth-main-'));
   const frame = { url: pathToFileURL(path.join(__dirname, '..', 'renderer', 'index.html')).href };
   const webContents = {
@@ -57,7 +58,7 @@ test('main wires the IPC handlers without opening a window', async () => {
     Menu: { setApplicationMenu() {} },
     ipcMain: { handle: (channel, fn) => handlers.set(channel, fn), on() {} },
     shell: {},
-    clipboard: {},
+    clipboard: { writeText: (text) => copied.push(text) },
     dialog: {},
     screen: { on() {} },
   };
@@ -102,7 +103,23 @@ test('main wires the IPC handlers without opening a window', async () => {
   assert.equal(main.testHelpers.publicUpdateStatus().state, 'idle');
   assert.equal(fs.existsSync(recordPath), false);
   assert.equal(fs.existsSync(stagedPath), false);
+  // The first log line names the build. A user report without it was matched
+  // against the wrong release whenever the app had updated.
+  const logText = fs.readFileSync(path.join(userData, 'main-log.jsonl'), 'utf8');
+  assert.match(logText, /app started/);
+  assert.match(logText, /1\.38\.42/);
+
+  // The clipboard used to cut every text at 2000 characters, so "Copied" for a
+  // full optimization report left only its first lines on the clipboard.
   const event = { sender: webContents, senderFrame: frame };
+  const report = 'step ok\n'.repeat(600);
+  const copiedReply = await handlers.get('clipboard:write')(event, report);
+  assert.deepEqual(copiedReply, { ok: true, data: report.length });
+  assert.equal(copied.at(-1), report);
+  const tooLong = await handlers.get('clipboard:write')(event, 'x'.repeat(512 * 1024 + 1));
+  assert.equal(tooLong.ok, false);
+  assert.match(tooLong.error, /too long/);
+  assert.equal(copied.at(-1), report);
   const calls = [...handlers.entries()]
     .map(([, fn]) => Promise.race([
       fn(event, {}).catch(() => null),
