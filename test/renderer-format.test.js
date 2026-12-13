@@ -26,7 +26,7 @@ function functionSource(name) {
   throw new Error(`could not read ${name}`);
 }
 
-const names = ['formatBytes', 'formatDuration', 'formatBatteryMinutes', 'sizeText', 'relativeAge', 'liveStampText', 'elevationHistorySummary', 'storageFill', 'storageFreeText', 'checkedNote', 'formatHistoryDate', 'historyTotalText'];
+const names = ['formatBytes', 'formatDuration', 'formatBatteryMinutes', 'sizeText', 'relativeAge', 'liveStampText', 'historyTime', 'elevationHistorySummary', 'storageFill', 'storageFreeText', 'checkedNote', 'formatHistoryDate', 'historyTotalText'];
 const sandbox = {};
 vm.runInNewContext(
   `${names.map(functionSource).join('\n')}\nthis.api = { ${names.join(', ')} };`,
@@ -101,6 +101,16 @@ assert.equal(
   elevationHistorySummary([{ result: 'requested' }], now),
   '1 recorded',
   'a record with no date adds no age'
+);
+assert.equal(
+  elevationHistorySummary([{ result: 'failed', at: null }], now),
+  '1 recorded · 1 failed',
+  'a null date is missing, not 1970'
+);
+assert.equal(
+  elevationHistorySummary([{ result: 'requested', at: ' ' }], now),
+  '1 recorded',
+  'a whitespace date is missing'
 );
 
 // A dead live poll must not keep saying "Live": after one failed read the

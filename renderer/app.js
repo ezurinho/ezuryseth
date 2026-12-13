@@ -502,14 +502,25 @@ function saveCsv(filename, text) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// A saved timestamp is a real date or unknown. Number(null), Number('') and
+// Number(' ') are 0, and new Date(null) is 1970, so a missing date used to
+// show as an attempt half a century ago.
+function historyTime(entry) {
+  const raw = entry ? entry.at : null;
+  if (raw === null || raw === undefined) return NaN;
+  if (typeof raw === 'string' && !raw.trim()) return NaN;
+  const time = Number(raw);
+  return Number.isFinite(time) && time > 0 ? time : NaN;
+}
+
 function elevationHistoryCsv(history) {
   const rows = [['when', 'result', 'reason']];
   for (const entry of history) {
     // An old or hand-edited record may carry no usable timestamp. Unknown is
     // not 1970 and it must not throw: the card and the csv both read it.
-    const at = entry ? new Date(entry.at) : null;
-    const when = at && !Number.isNaN(at.getTime()) ? at : null;
-    rows.push([when ? when.toISOString() : '', entry.result, entry.reason]);
+    const at = historyTime(entry);
+    const when = Number.isFinite(at) ? new Date(at) : null;
+    rows.push([when && !Number.isNaN(when.getTime()) ? when.toISOString() : '', entry.result, entry.reason]);
   }
   return toCsv(rows);
 }
@@ -587,7 +598,7 @@ function elevationHistorySummary(history, now = Date.now()) {
     : `${entries.length} recorded`;
   // The list is newest first, but an edited store may be out of order: use
   // the newest timestamp, not the first row.
-  const times = entries.map((entry) => Number(entry.at)).filter(Number.isFinite);
+  const times = entries.map(historyTime).filter(Number.isFinite);
   const age = times.length ? relativeAge(Math.max(...times), now) : '';
   return age ? `${base} · last ${age}` : base;
 }
@@ -606,9 +617,13 @@ function renderElevationHistory() {
     const row = document.createElement('li');
     row.className = 'elevation-history-row';
     row.dataset.result = entry.result;
-    const at = new Date(entry.at);
-    const when = Number.isNaN(at.getTime()) ? null : at;
-    row.textContent = `${when ? when.toLocaleString() : 'unknown date'} · ${entry.result || 'unknown'} · ${entry.reason || ''}`;
+    const time = historyTime(entry);
+    const at = Number.isFinite(time) ? new Date(time) : null;
+    const when = at && !Number.isNaN(at.getTime()) ? at : null;
+    // The absolute date alone does not tell whether an attempt is recent. The
+    // row carries its age too, computed from the same validated timestamp.
+    const age = when ? relativeAge(time) : '';
+    row.textContent = `${when ? when.toLocaleString() : 'unknown date'}${age ? ` (${age})` : ''} · ${entry.result || 'unknown'} · ${entry.reason || ''}`;
     els.elevationHistoryRows.appendChild(row);
   }
 }

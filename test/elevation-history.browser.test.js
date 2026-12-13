@@ -13,6 +13,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '..');
 const KEY = 'ezuryseth.elevationHistory.v1';
 const rows = [
+  { at: null, result: 'requested', reason: 'no date saved' },
   { at: 1765500000000, result: 'failed', reason: 'Access is denied, "quoted"' },
   { at: 1765400000000, result: 'requested', reason: 'User pressed Elevate' },
 ];
@@ -63,8 +64,11 @@ test('elevation history renders and exports from the real page', { timeout: 6000
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#elevationHistoryRows li');
 
-    assert.equal(await page.locator('#elevationHistoryRows li').count(), 2);
-    assert.match(await page.locator('#elevationHistoryRows li').first().textContent(), /failed.*Access is denied/);
+    assert.equal(await page.locator('#elevationHistoryRows li').count(), 3);
+    assert.match(await page.locator('#elevationHistoryRows li').first().textContent(), /unknown date/);
+    assert.match(await page.locator('#elevationHistoryRows li').nth(1).textContent(), /failed.*Access is denied/);
+    assert.match(await page.locator('#elevationHistoryRows li').nth(1).textContent(), /\((just now|\d+ (min|h|days?) ago)\)/);
+    assert.equal(await page.locator('#elevationHistoryRows').textContent().then((text) => text.includes('1970')), false);
     assert.equal(await page.locator('#exportElevationHistory').isEnabled(), true);
 
     const [download] = await Promise.all([

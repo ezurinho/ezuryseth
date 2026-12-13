@@ -26,7 +26,7 @@ function functionSource(name) {
   throw new Error(`could not read ${name}`);
 }
 
-const names = ['csvText', 'csvCell', 'toCsv', 'elevationHistoryCsv', 'runHistoryCsv'];
+const names = ['csvText', 'csvCell', 'toCsv', 'historyTime', 'elevationHistoryCsv', 'runHistoryCsv'];
 const sandbox = {};
 vm.runInNewContext(
   `${names.map(functionSource).join('\n')}\nthis.api = { ${names.join(', ')} };`,
@@ -75,4 +75,11 @@ test('a run without a date or a name still has a row', () => {
 test('the elevation export applies the same rule', () => {
   const text = elevationHistoryCsv([{ at: 1765500000000, result: 'failed', reason: '=cmd|test' }]);
   assert.match(text, /"'=cmd\|test"/);
+});
+
+test('a missing elevation date exports empty, not 1970', () => {
+  // new Date(null) is the epoch and Number(null) is 0: both made a missing
+  // date look like a real attempt on 1 January 1970.
+  const text = elevationHistoryCsv([{ at: null, result: 'requested', reason: 'no date' }]);
+  assert.match(text, /^"when","result","reason"\r\n"","requested","no date"$/);
 });
