@@ -297,6 +297,7 @@ function cacheElements() {
   els.historyList = $('#historyList');
   els.historyEmpty = $('#historyEmpty');
   els.clearHistory = $('#clearHistory');
+  els.exportHistory = $('#exportHistory');
   els.copyReport = $('#copyReport');
   els.updateCard = $('#updateCard');
   els.updateVersion = $('#updateVersion');
@@ -451,24 +452,62 @@ function storeElevationEntry(result, reason) {
   }
 }
 
-function elevationHistoryCsv(history) {
-  const cell = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
-  const rows = [['when', 'result', 'reason']];
-  for (const entry of history) {
-    rows.push([new Date(entry.at).toISOString(), entry.result, entry.reason]);
-  }
-  return rows.map((row) => row.map(cell).join(',')).join('\r\n');
+// A spreadsheet reads a cell that starts with =, +, -, @, a tab or a line
+// break as a formula. The OWASP CSV injection guidance is a leading
+// apostrophe, so an exported name or reason stays text.
+function csvText(value) {
+  const text = String(value ?? '');
+  return /^[=+\-@\t\r\n]/.test(text) ? `'${text}` : text;
 }
 
-function downloadElevationHistory() {
-  const text = elevationHistoryCsv(readElevationHistory());
+function csvCell(value) {
+  return `"${csvText(value).replace(/"/g, '""')}"`;
+}
+
+function toCsv(rows) {
+  return rows.map((row) => row.map(csvCell).join(',')).join('\r\n');
+}
+
+function saveCsv(filename, text) {
   const blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'ezuryseth-elevation-history.csv';
+  link.download = filename;
   link.click();
   URL.revokeObjectURL(url);
+}
+
+function elevationHistoryCsv(history) {
+  const rows = [['when', 'result', 'reason']];
+  for (const entry of history) {
+    rows.push([new Date(entry.at).toISOString(), entry.result, entry.reason]);
+  }
+  return toCsv(rows);
+}
+
+function downloadElevationHistory() {
+  saveCsv('ezuryseth-elevation-history.csv', elevationHistoryCsv(readElevationHistory()));
+}
+
+function runHistoryCsv(history) {
+  const rows = [['when', 'summary', 'freed_bytes', 'deleted_files', 'duration_ms', 'status']];
+  for (const entry of history || []) {
+    const at = Date.parse(entry.date);
+    rows.push([
+      Number.isNaN(at) ? '' : new Date(at).toISOString(),
+      entry.profileName || 'Optimization',
+      entry.freedBytes ?? '',
+      entry.deletedFiles ?? '',
+      entry.durationMs ?? '',
+      entry.status || 'ok',
+    ]);
+  }
+  return toCsv(rows);
+}
+
+function downloadHistory() {
+  saveCsv('ezuryseth-history.csv', runHistoryCsv(state.history));
 }
 
 function elevationHistorySummary(history) {
@@ -4108,6 +4147,7 @@ function renderHistory() {
   $$('.history-item', els.historyList).forEach((item) => item.remove());
   els.historyEmpty.hidden = state.history.length > 0;
   els.clearHistory.disabled = !state.history.length;
+  if (els.exportHistory) els.exportHistory.disabled = !state.history.length;
 
   for (const entry of state.history) {
     const item = document.createElement('article');
@@ -4443,6 +4483,7 @@ function wireStaticEvents() {
   els.updateAction.addEventListener('click', runUpdateAction);
   els.copyReport.addEventListener('click', copyReport);
   els.clearHistory.addEventListener('click', clearHistory);
+  els.exportHistory?.addEventListener('click', downloadHistory);
   els.clearLog.addEventListener('click', () => {
     $$('.log-line', els.console).forEach((line) => line.remove());
     if (els.consoleEmpty) els.consoleEmpty.hidden = false;

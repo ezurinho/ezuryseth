@@ -1657,6 +1657,12 @@ button:disabled {
   gap: 9px;
 }
 
+.history-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .history-dot {
   width: 6px;
   height: 6px;

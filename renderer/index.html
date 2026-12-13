@@ -630,7 +630,10 @@
           <aside class="history-card">
             <div class="history-head">
               <div class="history-title"><span class="history-dot"></span><h2>History</h2></div>
-              <button class="mini-btn" id="clearHistory" type="button" disabled>Clear</button>
+              <div class="history-actions">
+                <button class="mini-btn" id="exportHistory" type="button" disabled>Export CSV</button>
+                <button class="mini-btn" id="clearHistory" type="button" disabled>Clear</button>
+              </div>
             </div>
             <div class="history-list" id="historyList" aria-live="polite">
               <p class="history-empty" id="historyEmpty">No saved runs yet. Every optimization will show up here.</p>
