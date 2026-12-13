@@ -15,7 +15,7 @@ The one real-account step: none. This check uses local data.
 
 1. Open **Build history**.
 2. The **Setup size · last builds** bars show the setup file size of the last four builds.
-3. The longest bar is the largest setup. Each bar shows its size in MB.
+3. The longest bar is the largest setup. Each bar shows its size in MB. The line above the bars shows the average size and the change against the previous build.
 4. If the bars are missing, the release list did not load. Press **retry**.
 
 ## One real build check

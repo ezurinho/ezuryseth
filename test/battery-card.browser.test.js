@@ -162,6 +162,11 @@ test('build history shows the last builds, date and setup hash at 390 px', { tim
     assert.match(await page.locator('#releaseList li').first().textContent(), /116 MB/);
     assert.match(await page.locator('#releaseList li').first().textContent(), /23 downloads/);
     assert.match(await page.locator('#releaseList li').nth(1).textContent(), /no setup hash/);
+    assert.match(await page.locator('#releaseSizeSummary').textContent(), /Average 116 MB/);
+    assert.match(await page.locator('#releaseSizeSummary').textContent(), /no previous size/);
+    const sizeBar = page.locator('.release-size-row').first();
+    assert.equal(await sizeBar.getAttribute('role'), 'img');
+    assert.match(await sizeBar.getAttribute('aria-label'), /v1\.38\.38 setup size 116 MB/);
     const card = await page.locator('#releaseCard').boundingBox();
     assert.ok(card && card.width <= 390, `card is wider than the window: ${card && card.width}`);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
@@ -240,6 +245,41 @@ test('build history offers a retry after a failed feed and then shows the builds
     assert.equal(await page.locator('#releaseState').textContent(), 'This build is current');
     assert.equal(await page.locator('#releaseList li').count(), 1);
     assert.equal(await page.locator('#releaseRetry').isVisible(), false);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
+test('check my setup shows six rows and the feed error with a cause', { timeout: 60000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch({
+    timeout: 30000,
+    ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+  });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    await page.addInitScript(stubBridge(), {
+      version: '1.38.47',
+      releaseFailures: 99,
+      payload: {
+        available: false, error: false, state: 'AC power', detail: 'No battery detected.',
+        percent: null, health: null, cycles: null, minutes: null,
+      },
+      signature: { available: false, signed: false, trusted: false, state: 'Signature unavailable', detail: 'Windows only.' },
+    });
+    const base = `http://127.0.0.1:${server.address().port}`;
+    await page.goto(`${base}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+    await page.locator('#doctorOpen').click();
+    await page.waitForSelector('#doctorPanel:not([hidden])');
+
+    assert.equal(await page.locator('#doctorRows dt').count(), 6);
+    assert.equal(await page.locator('#doctorRows dd').count(), 6);
+    const text = await page.locator('#doctorRows').textContent();
+    assert.match(text, /1\.38\.47/);
+    assert.match(text, /Build feed: feed down/);
+    assert.match(text, /press retry in Build history/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
   } finally {
     await browser.close();

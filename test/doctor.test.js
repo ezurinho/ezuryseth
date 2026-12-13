@@ -25,8 +25,8 @@ function extract(name) {
 
 const sandbox = {};
 vm.runInNewContext(
-  `${extract('versionParts')}\n${extract('compareVersions')}\n${extract('doctorReport')}\n${extract('releaseSizeRows')}\n`
-    + 'this.doctorReport = doctorReport; this.releaseSizeRows = releaseSizeRows;',
+  `${extract('versionParts')}\n${extract('compareVersions')}\n${extract('doctorReport')}\n${extract('releaseSizeRows')}\n${extract('releaseSizeSummary')}\n`
+    + 'this.doctorReport = doctorReport; this.releaseSizeRows = releaseSizeRows; this.releaseSizeSummary = releaseSizeSummary;',
   sandbox,
 );
 
@@ -65,5 +65,21 @@ const rows = sandbox.releaseSizeRows({
 assert.equal(rows.length, 2);
 assert.equal(rows[0].pct, 100);
 assert.equal(rows[1].pct, 50);
+
+const summary = sandbox.releaseSizeSummary(rows);
+assert.equal(summary.average, 67.5 * 1024 * 1024);
+assert.equal(summary.delta, 45 * 1024 * 1024);
+assert.equal(sandbox.releaseSizeSummary([]), null);
+assert.equal(sandbox.releaseSizeSummary([{ bytes: 10 }, { bytes: 20 }]).delta, -10);
+assert.equal(sandbox.releaseSizeSummary([{ bytes: 10 }]).delta, null);
+
+const feedError = sandbox.doctorReport({
+  version: '1.38.47',
+  releases: [],
+  error: 'Build feed: HTTP 503',
+  errorCause: 'The GitHub build feed did not answer. Check the network and press retry in Build history.',
+});
+assert.equal(feedError.error, 'Build feed: HTTP 503');
+assert.match(feedError.cause, /press retry in Build history/);
 
 console.log('doctor and setup size ok');

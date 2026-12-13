@@ -1,3 +1,9 @@
+## 1.38.47 - 2026-12-13
+
+- Check my setup reports a failed GitHub build feed as the last error, with the cause and the retry step.
+- Build history shows the average setup size and the change against the previous build.
+- test: cover the build-feed error in the doctor and the size summary in the real page.
+
 ## 1.38.46 - 2026-12-13
 
 - Add Check my setup, a local doctor for version, release, window, account data and the last error.

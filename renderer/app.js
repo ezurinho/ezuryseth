@@ -48,6 +48,7 @@ const state = {
   lastReportText: '',
   update: null,
   releaseHistory: null,
+  releaseError: null,
   doctorError: null,
   quick: null,
   ramBusy: false,
@@ -135,6 +136,7 @@ function cacheElements() {
   els.releaseRetry = $('#releaseRetry');
   els.releaseSizes = $('#releaseSizes');
   els.releaseSizeBars = $('#releaseSizeBars');
+  els.releaseSizeSummary = $('#releaseSizeSummary');
   els.doctorPanel = $('#doctorPanel');
   els.doctorRows = $('#doctorRows');
   els.doctorSub = $('#doctorSub');
@@ -718,6 +720,14 @@ function releaseSizeRows(payload) {
   return rows.map((row) => ({ ...row, pct: max ? Math.round((row.bytes / max) * 100) : 0 }));
 }
 
+function releaseSizeSummary(rows) {
+  const list = Array.isArray(rows) ? rows.filter((row) => Number.isFinite(row.bytes) && row.bytes > 0) : [];
+  if (!list.length) return null;
+  const average = Math.round(list.reduce((sum, row) => sum + row.bytes, 0) / list.length);
+  const delta = list.length > 1 ? list[0].bytes - list[1].bytes : null;
+  return { average, delta };
+}
+
 function doctorReport(input) {
   const data = input || {};
   const version = data.version || 'Unknown';
@@ -735,7 +745,7 @@ function doctorReport(input) {
     account: 'Not needed. This check reads local data.',
     missing: missing.length ? missing.join(' ') : 'No required data is missing.',
     error: data.error || 'No error recorded.',
-    cause: data.error ? 'Read the error above, then retry the card it names.' : 'None.',
+    cause: data.errorCause || (data.error ? 'Read the error above, then retry the card it names.' : 'None.'),
   };
 }
 
@@ -764,11 +774,26 @@ function renderReleaseSizes(payload) {
   const rows = releaseSizeRows(payload);
   els.releaseSizes.hidden = rows.length === 0;
   els.releaseSizeBars.replaceChildren();
+  const summary = releaseSizeSummary(rows);
+  if (els.releaseSizeSummary) {
+    if (!summary) {
+      els.releaseSizeSummary.textContent = '';
+    } else {
+      const delta = summary.delta === null
+        ? 'no previous size'
+        : summary.delta === 0
+          ? 'same as previous'
+          : `${summary.delta > 0 ? '+' : '-'}${formatBytes(Math.abs(summary.delta))} vs previous`;
+      els.releaseSizeSummary.textContent = `Average ${formatBytes(summary.average)} · ${delta}`;
+    }
+  }
   for (const row of rows) {
     const bar = document.createElement('div');
     bar.className = 'release-size-row';
     bar.dataset.version = row.version;
     bar.dataset.pct = String(row.pct);
+    bar.setAttribute('role', 'img');
+    bar.setAttribute('aria-label', `v${row.version} setup size ${formatBytes(row.bytes)}`);
     const label = document.createElement('span');
     label.textContent = `v${row.version}`;
     const track = document.createElement('i');
@@ -850,8 +875,10 @@ async function loadReleaseHistory() {
     return;
   }
   try {
+    state.releaseError = null;
     renderReleaseHistory(await invoke(api.getReleaseHistory));
-  } catch {
+  } catch (error) {
+    state.releaseError = error.message || 'The GitHub release feed did not answer.';
     renderReleaseHistory(null);
   } finally {
     if (els.releaseRetry) els.releaseRetry.disabled = false;
@@ -4692,10 +4719,14 @@ async function openDoctor() {
   els.doctorPanel.hidden = false;
   els.doctorSub.textContent = 'Reading local data. No account needed.';
   if (!state.releaseHistory) await loadReleaseHistory();
+  const buildError = state.releaseError ? `Build feed: ${state.releaseError}` : '';
   renderDoctor(doctorReport({
     version: state.info && state.info.version,
     releases: state.releaseHistory && state.releaseHistory.releases,
-    error: state.performanceError || state.auditError || state.doctorError,
+    error: buildError || state.performanceError || state.auditError || state.doctorError,
+    errorCause: buildError
+      ? 'The GitHub build feed did not answer. Check the network and press retry in Build history.'
+      : '',
   }));
 }
 

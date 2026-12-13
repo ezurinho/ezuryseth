@@ -2,7 +2,7 @@
 
 Ezuryseth is a local Windows maintenance utility for people who want a small, reversible cleanup pass and a read-only view of the machine, without an account or a cloud service.
 
-Release [1.38.46](https://github.com/ezurinho/ezuryseth/releases/tag/v1.38.46) (2026-12-13) carries `Ezuryseth-Setup-1.38.46.exe`, `Ezuryseth-Portable-1.38.46.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `docs/RELEASE.md`. The portable file is a self-extracting executable, not a raw application binary. Run the setup and launch Ezuryseth from the Start menu, or double-click the portable file. Both builds are unsigned, so SmartScreen may warn. The PC health card shows the Authenticode status and SHA-256 hash of the running build. The copy button puts the full hash on the clipboard. The card also lists the last elevation attempts with their time, result and reason. The build history marks the installed release, counts the newer builds and shows the setup file size, how many times it was downloaded and how old each build is and the setup size of the last four builds.
+Release [1.38.47](https://github.com/ezurinho/ezuryseth/releases/tag/v1.38.47) (2026-12-13) carries `Ezuryseth-Setup-1.38.47.exe`, `Ezuryseth-Portable-1.38.47.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `docs/RELEASE.md`. The portable file is a self-extracting executable, not a raw application binary. Run the setup and launch Ezuryseth from the Start menu, or double-click the portable file. Both builds are unsigned, so SmartScreen may warn. The PC health card shows the Authenticode status and SHA-256 hash of the running build. The copy button puts the full hash on the clipboard. The card also lists the last elevation attempts with their time, result and reason. The build history marks the installed release, counts the newer builds and shows the setup file size, how many times it was downloaded and how old each build is, the setup size of the last four builds, their average size and the change against the previous build.
 
 ## Screenshots
 
@@ -38,7 +38,7 @@ runs the new installer. The update needs no account and no separate feed.
 - Shows read-only CPU, GPU, RAM, disk, Windows readiness and network information. The score is a readiness signal, not an FPS benchmark.
 - Shows battery charge, capacity health, cycle count and time left on laptops. It reads the design capacity and the full charge capacity; a desktop shows AC power.
 - Shows whether the running Windows build has a valid Authenticode signature. An unsigned preview says so, and SmartScreen may warn.
-- Lists the last four GitHub builds with their date, setup sha256 and setup size, so a reader can compare the running build with the feed.
+- Lists the last four GitHub builds with their date, setup sha256 and setup size. The size bars also show the average and the change against the previous build, so a reader can compare the running build with the feed.
 - Lists per-user and per-machine startup entries and can disable folder entries by moving the file into an app-owned backup.
 
 ## What it does not do
