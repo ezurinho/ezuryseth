@@ -1,6 +1,7 @@
 'use strict';
 
 const fs = require('node:fs');
+const net = require('node:net');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
 const { auditNetwork } = require('./network-audit');
@@ -94,11 +95,12 @@ function integer(value) {
 }
 
 function isIp(value) {
+  // The old pattern accepted "::::", "1:2:3" and "010.0.0.1", so a damaged
+  // backup passed the guard and failed later inside Set-DnsClientServerAddress.
+  // net.isIP is the parser Node documents for exactly this check.
   const address = text(value);
-  if (/^(?:\d{1,3}\.){3}\d{1,3}$/.test(address)) {
-    return address.split('.').every((part) => Number(part) <= 255);
-  }
-  return /^[0-9a-f:]+$/i.test(address) && address.includes(':');
+  const family = net.isIP(address);
+  return family === 4 || family === 6;
 }
 
 function extractJson(stdout) {
@@ -293,8 +295,18 @@ async function applyDnsProvider({
 
   const provider = findProvider(providerId);
   if (!provider) throw new Error('Choose a supported DNS resolver.');
-  if (readDnsBackupFile(statePath)) {
-    throw new Error('A saved DNS backup already exists. Restore it before changing DNS again.');
+  const saved = readDnsBackupFile(statePath);
+  if (saved) {
+    // Name the backup: a user who changed networks cannot tell which adapter
+    // the blocked backup belongs to, and the old text only said one exists.
+    const when = new Date(saved.createdAt);
+    const stamp = Number.isFinite(when.getTime())
+      ? ` from ${when.toISOString().slice(0, 16).replace('T', ' ')} UTC`
+      : '';
+    throw new Error(
+      `A saved DNS backup for ${saved.adapter || 'the active adapter'}${stamp} already exists. ` +
+        'Restore it before changing DNS again.'
+    );
   }
 
   const current = audit || (await auditNetwork({ runner, backupPath: null }));

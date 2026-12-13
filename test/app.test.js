@@ -1395,6 +1395,49 @@ test('applies and restores DNS with backup and allowed servers', async () => {
   assert.match(scripts[1], /192\.168\.1\.1/);
 });
 
+test('a saved DNS backup must hold real addresses', async () => {
+  const root = sandbox('dns-backup-ip');
+  const statePath = path.join(root, 'dns-backup.json');
+  const backup = (servers) => ({
+    version: 1,
+    createdAt: '2026-12-01T10:00:00.000Z',
+    interfaceIndex: 7,
+    adapter: 'Ethernet',
+    servers,
+  });
+  fs.writeFileSync(statePath, JSON.stringify(backup(['::::'])));
+  assert.equal(readDnsBackup(statePath).available, false);
+  fs.writeFileSync(statePath, JSON.stringify(backup(['010.0.0.1'])));
+  assert.equal(readDnsBackup(statePath).available, false);
+  fs.writeFileSync(statePath, JSON.stringify(backup(['2001:db8::1', '1.1.1.1'])));
+  assert.deepEqual(readDnsBackup(statePath).servers, ['2001:db8::1', '1.1.1.1']);
+});
+
+test('a blocked DNS apply names the saved backup', async () => {
+  const root = sandbox('dns-blocked');
+  const statePath = path.join(root, 'dns-backup.json');
+  fs.writeFileSync(
+    statePath,
+    JSON.stringify({
+      version: 1,
+      createdAt: '2026-12-01T10:20:00.000Z',
+      interfaceIndex: 7,
+      adapter: 'Wi-Fi',
+      servers: ['192.168.1.1'],
+    })
+  );
+
+  await assert.rejects(
+    applyDnsProvider({
+      providerId: 'cloudflare',
+      isAdmin: true,
+      statePath,
+      runner: async () => ({ ok: true, stdout: '', stderr: '' }),
+    }),
+    /Wi-Fi from 2026-12-01 10:20 UTC/
+  );
+});
+
 test('DNS and TRIM require administrator', async () => {
   const root = sandbox('premium-admin');
   const statePath = path.join(root, 'dns-backup.json');
