@@ -130,8 +130,11 @@ test('restarts explorer only when requested', async () => {
 });
 
 test('a failed registry import does not restart explorer', async () => {
-  const { root, appData, runner } = fixture('restore-failure');
+  const { root, appData, paths, runner } = fixture('restore-failure');
   await backupTaskbarLayout({ userDataPath: root, appDataPath: appData, runner });
+  // The restore used to copy the pinned files before the import, so a refused
+  // import changed the pins even though it reported failure.
+  fs.rmSync(path.join(paths.pinnedDir, 'Brave.lnk'));
   const commands = [];
   const failingImport = async (command, args) => {
     if (command === 'reg' && args[0] === 'import') {
@@ -154,6 +157,11 @@ test('a failed registry import does not restart explorer', async () => {
     commands.some(([command]) => command === 'powershell.exe'),
     false,
     'the desktop must not restart when the layout was not restored'
+  );
+  assert.equal(
+    fs.existsSync(path.join(paths.pinnedDir, 'Brave.lnk')),
+    false,
+    'a failed import must not touch the pinned files'
   );
 });
 

@@ -327,6 +327,18 @@ async function backupTaskbarLayout({
   return readTaskbarLayout({ userDataPath, appDataPath, fsModule });
 }
 
+// A restore that fails after the registry import must not leave the pin list
+// changed: copy the undo files back and drop only the names this attempt added.
+function putPinnedShortcutsBack(undoShortcutsDir, pinnedDir, attempted, fsModule = fs) {
+  const previous = new Set(listShortcutFiles(undoShortcutsDir, fsModule));
+  for (const name of attempted) {
+    if (!previous.has(name)) fsModule.rmSync(path.join(pinnedDir, name), { force: true });
+  }
+  for (const name of previous) {
+    fsModule.copyFileSync(path.join(undoShortcutsDir, name), path.join(pinnedDir, name));
+  }
+}
+
 function explorerRestartScript() {
   return [
     "$ErrorActionPreference = 'SilentlyContinue'",
@@ -394,9 +406,20 @@ async function restoreTaskbarLayout({
 
   const shortcuts = listShortcutFiles(inspection.shortcutsDir, fsModule);
   let failure = null;
+  let registryApplied = false;
   let explorerRestarted = false;
 
   try {
+    // The registry import comes first: it is the step Windows refuses most,
+    // and the old order copied the pinned files before it, so a refused import
+    // left the pins changed while the function reported failure.
+    const imported = await runner('reg', ['import', inspection.registryPath]);
+    if (!imported.ok) {
+      throw new Error(
+        `Windows could not restore the taskbar layout. ${firstLine(imported.stderr) || 'Registry import failed.'}`
+      );
+    }
+    registryApplied = true;
     fsModule.mkdirSync(paths.pinnedDir, { recursive: true });
     for (const name of shortcuts) {
       fsModule.copyFileSync(
@@ -404,15 +427,20 @@ async function restoreTaskbarLayout({
         path.join(paths.pinnedDir, name)
       );
     }
-
-    const imported = await runner('reg', ['import', inspection.registryPath]);
-    if (!imported.ok) {
-      throw new Error(
-        `Windows could not restore the taskbar layout. ${firstLine(imported.stderr) || 'Registry import failed.'}`
-      );
-    }
   } catch (error) {
     failure = error;
+    if (registryApplied) {
+      try {
+        const undone = await runner('reg', ['import', paths.undoRegistryPath]);
+        if (!undone.ok) throw new Error('the registry did not take the old file back');
+        putPinnedShortcutsBack(paths.undoShortcutsDir, paths.pinnedDir, shortcuts, fsModule);
+      } catch (undoError) {
+        failure = new Error(
+          `${error.message} The previous layout could not be put back: ${undoError.message}`,
+          { cause: error }
+        );
+      }
+    }
   }
 
   // A failed import left the taskbar as it was. Restarting Explorer then tears

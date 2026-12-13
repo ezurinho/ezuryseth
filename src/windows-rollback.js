@@ -47,9 +47,9 @@ function isValidSnapshot(value) {
  * a process that is not elevated. The check runs before the first change so a
  * restore does not apply half the snapshot and then stop.
  */
-function snapshotNeedsAdmin(snapshot) {
-  if (!isValidSnapshot(snapshot)) return false;
-  const known = new Map(REGISTRY_TWEAKS.map((tweak) => [tweak.id, tweak]));
+function snapshotNeedsAdmin(snapshot, tweaks = REGISTRY_TWEAKS) {
+  if (!isValidSnapshot(snapshot) || !Array.isArray(tweaks)) return false;
+  const known = new Map(tweaks.map((tweak) => [tweak.id, tweak]));
   return snapshot.registry.some((entry) => {
     const tweak = known.get(entry.id);
     return Boolean(tweak && /^HKLM\\/i.test(tweak.key));
@@ -288,15 +288,21 @@ async function runWithSnapshotGate({ ensureSnapshot, run } = {}) {
   return run();
 }
 
-async function restoreSystemSnapshot(snapshot, { runner = runProcess, isAdmin = false } = {}) {
+async function restoreSystemSnapshot(
+  snapshot,
+  { runner = runProcess, isAdmin = false, tweaks = REGISTRY_TWEAKS } = {}
+) {
   if (!isValidSnapshot(snapshot)) throw new Error('Invalid Windows rollback snapshot.');
-  if (!isAdmin && snapshotNeedsAdmin(snapshot)) {
+  // The list is injectable so a live check can restore a temporary HKCU value
+  // without touching the real tweaks. Production always uses the full list.
+  if (!Array.isArray(tweaks)) throw new Error('A tweak list is required.');
+  if (!isAdmin && snapshotNeedsAdmin(snapshot, tweaks)) {
     throw new Error(
       'Administrator rights are required to restore this snapshot: it contains system-wide values. Click Elevate and try again.'
     );
   }
 
-  const known = new Map(REGISTRY_TWEAKS.map((tweak) => [tweak.id, tweak]));
+  const known = new Map(tweaks.map((tweak) => [tweak.id, tweak]));
   const seen = new Set();
   const errors = [];
   let registryRestored = 0;
