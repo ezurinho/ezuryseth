@@ -59,6 +59,16 @@ class Store {
     };
   }
 
+  // A settings file that cannot be parsed is renamed evidence: the next save
+  // replaces it, so a copy under .bad is the only way back to the old rows.
+  keepBrokenFile() {
+    try {
+      fs.copyFileSync(this.filePath, `${this.filePath}.bad`);
+    } catch {
+      // The warning already says the file could not be read.
+    }
+  }
+
   load() {
     let raw;
     try {
@@ -88,6 +98,7 @@ class Store {
     } catch {
       // A corrupt file is reported once, then the app starts clean.
     }
+    this.keepBrokenFile();
     this.warning = 'Settings could not be read; defaults restored.';
     return this.defaults();
   }

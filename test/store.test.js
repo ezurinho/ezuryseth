@@ -58,6 +58,31 @@ test('a corrupt history entry is dropped before it reaches the window', () => {
   });
 });
 
+test('a corrupt settings file is kept as a bad copy', () => {
+  withFolder((folder) => {
+    const file = path.join(folder, 'settings.json');
+    fs.writeFileSync(file, '{"autoOpt', 'utf8');
+
+    const store = new Store(file);
+
+    assert.equal(store.get().autoOptimize, false);
+    assert.match(store.warning, /could not be read/i);
+    assert.equal(fs.readFileSync(`${file}.bad`, 'utf8'), '{"autoOpt');
+  });
+});
+
+test('a settings file with the wrong shape is kept too', () => {
+  withFolder((folder) => {
+    const file = path.join(folder, 'settings.json');
+    fs.writeFileSync(file, '[]', 'utf8');
+
+    const store = new Store(file);
+
+    assert.equal(store.get().autoOptimize, false);
+    assert.equal(fs.readFileSync(`${file}.bad`, 'utf8'), '[]');
+  });
+});
+
 test('a save that fails says so instead of pretending', () => {
   withFolder((folder) => {
     const file = path.join(folder, 'settings.json');
