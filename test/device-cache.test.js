@@ -58,6 +58,35 @@ test('clear() forces the next read to detect again', async () => {
   assert.equal((await cache.get()).calls, 2);
 });
 
+test('clear() during a detection does not cache or reuse the old answer', async () => {
+  let calls = 0;
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const cache = createDeviceProfileCache({
+    detect: async () => {
+      calls += 1;
+      const mine = calls;
+      if (mine === 1) await gate;
+      return { onBattery: mine > 1 };
+    },
+    ttlMs: 60_000,
+  });
+
+  const before = cache.get();
+  cache.clear();
+  const after = cache.get();
+  release();
+  assert.equal((await after).onBattery, true, 'the read after clear detects again');
+  assert.equal(calls, 2);
+  // The old detection still answers its own caller, but its value was not kept.
+  assert.equal((await before).onBattery, false);
+  cache.clear();
+  assert.equal((await cache.get()).onBattery, true);
+  assert.equal(calls, 3);
+});
+
 test('a zero window never reuses the profile', async () => {
   let calls = 0;
   const cache = createDeviceProfileCache({

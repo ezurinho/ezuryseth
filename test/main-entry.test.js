@@ -18,6 +18,7 @@ test('main wires the IPC handlers without opening a window', async () => {
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'ezuryseth-main-'));
   const frame = { url: pathToFileURL(path.join(__dirname, '..', 'renderer', 'index.html')).href };
   const webEvents = new Map();
+  const powerEvents = new Map();
   const dialogs = [];
   let reloads = 0;
   const webContents = {
@@ -66,6 +67,7 @@ test('main wires the IPC handlers without opening a window', async () => {
     clipboard: { writeText: (text) => copied.push(text) },
     dialog: { showErrorBox: (title, body) => dialogs.push({ title, body }) },
     screen: { on() {} },
+    powerMonitor: { on(name, fn) { powerEvents.set(name, fn); } },
   };
   const originalLoad = Module._load;
   Module._load = function load(request, parent, isMain) {
@@ -113,6 +115,14 @@ test('main wires the IPC handlers without opening a window', async () => {
   const logText = fs.readFileSync(path.join(userData, 'main-log.jsonl'), 'utf8');
   assert.match(logText, /app started/);
   assert.match(logText, /1\.38\.42/);
+  // A plug change is known at once, not after the profile cache window.
+  const onBattery = powerEvents.get('on-battery');
+  assert.equal(typeof onBattery, 'function');
+  onBattery();
+  assert.match(
+    fs.readFileSync(path.join(userData, 'main-log.jsonl'), 'utf8'),
+    /power source.*on battery/
+  );
 
   // A renderer that dies on load used to be reloaded and reported on every
   // crash. One reload, then a restart message and no further loop.

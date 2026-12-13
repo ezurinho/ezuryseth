@@ -5,7 +5,7 @@ const os = require('node:os');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
 const { execFile, spawn } = require('node:child_process');
-const { app, BrowserWindow, Menu, ipcMain, shell, clipboard, dialog, screen } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, shell, clipboard, dialog, screen, powerMonitor } = require('electron');
 const { isTrustedIpcSender } = require('./src/ipc-trust');
 const { createDeviceProfileCache } = require('./src/device-cache');
 const { createDiagLog } = require('./src/diag-log');
@@ -530,10 +530,22 @@ function getDeviceProfile() {
   return deviceProfiles.get();
 }
 
+// The profile cache lives for a minute. Windows knows the instant the laptop
+// changes power source, so refresh at once instead of waiting for the window.
+function watchPowerSource() {
+  if (!powerMonitor || typeof powerMonitor.on !== 'function') return false;
+  const refresh = (label) => {
+    if (deviceProfiles) deviceProfiles.clear();
+    if (diagLog) diagLog.write('info', 'power source', label);
+  };
+  powerMonitor.on('on-ac', () => refresh('on AC'));
+  powerMonitor.on('on-battery', () => refresh('on battery'));
+  return true;
+}
+
 function rollbackFilePath() {
   return path.join(app.getPath('userData'), SNAPSHOT_FILE_NAME);
 }
-
 function startupAppsPath() {
   return path.join(app.getPath('userData'), 'startup-apps.json');
 }
@@ -1691,6 +1703,7 @@ async function bootstrap() {
   createWindow();
   screen.on('display-added', invalidateGpuCache);
   screen.on('display-removed', invalidateGpuCache);
+  watchPowerSource();
 
   setTimeout(() => {
     try {
