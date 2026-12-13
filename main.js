@@ -8,6 +8,7 @@ const { execFile, spawn } = require('node:child_process');
 const { app, BrowserWindow, Menu, ipcMain, shell, clipboard, dialog, screen } = require('electron');
 const { isTrustedIpcSender } = require('./src/ipc-trust');
 const { createDeviceProfileCache } = require('./src/device-cache');
+const { createDiagLog } = require('./src/diag-log');
 const { createOperationLock } = require('./src/operation-lock');
 const { createScanCache } = require('./src/scan-cache');
 const {
@@ -177,6 +178,7 @@ let buildSignaturePromise = null;
 let gpuInfoPromise = null;
 let adminPromise = null;
 let deviceProfiles = null;
+let diagLog = null;
 
 const SMOKE_TWEAK = REGISTRY_TWEAKS.find((tweak) => tweak.id === 'transparency');
 const SMOKE_TWEAK_RESTORE_MS = 20000;
@@ -439,6 +441,7 @@ const operationLock = createOperationLock();
 function createIpcHandler(channel, fn, getWindow = () => mainWindow) {
   return async (event, ...args) => {
     if (!isTrustedIpcSender(event, getWindow())) {
+      if (diagLog) diagLog.write('warn', 'ipc rejected', channel);
       return { ok: false, error: 'Untrusted IPC sender.' };
     }
     const operation = EXCLUSIVE_IPC_OPERATIONS.get(channel);
@@ -450,7 +453,9 @@ function createIpcHandler(channel, fn, getWindow = () => mainWindow) {
       return { ok: true, data };
     } catch (error) {
       if (operation) invalidateAuditCache();
-      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+      const message = error instanceof Error ? error.message : String(error);
+      if (diagLog) diagLog.write('error', `ipc ${channel}`, message);
+      return { ok: false, error: message };
     }
   };
 }
@@ -1135,6 +1140,7 @@ function registerIpc() {
     isAdmin: await getAdminStatus(),
     isWindows: process.platform === 'win32',
     settingsWarning: store?.warning || null,
+    logPath: diagLog ? diagLog.filePath : null,
   }));
 
   handle('system:static', async () => JSON.parse(JSON.stringify(await getStaticInfo())));
@@ -1549,6 +1555,7 @@ function registerIpc() {
 
 async function bootstrap() {
   app.setAppUserModelId('com.ezuryseth.app');
+  diagLog = createDiagLog({ filePath: cacheFilePath('main-log.jsonl') });
   migrateLegacyUserData();
   store = new Store(path.join(app.getPath('userData'), 'settings.json'));
   autoOptimizer = createAutoOptimizer();
@@ -1582,6 +1589,7 @@ if (!hasSingleInstanceLock) {
 
   app.whenReady().then(bootstrap).catch((error) => {
     console.error('Startup failed:', error);
+    if (diagLog) diagLog.write('error', 'startup failed', error instanceof Error ? error.message : String(error));
     dialog.showErrorBox(
       'Ezuryseth could not start',
       error instanceof Error ? error.message : String(error)
@@ -1628,6 +1636,7 @@ const testHelpers = {
   getAdminStatus,
   getAuditCache,
   getDeviceProfile,
+  getDiagLog: () => diagLog,
   getGpuCache,
   getGpuInfo,
   getLiveInfo,

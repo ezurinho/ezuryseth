@@ -74,6 +74,7 @@ test('main wires the IPC handlers without opening a window', async () => {
 
   await main.bootstrap();
   assert.equal(typeof main.registerReleaseHistoryIpc, 'function');
+  assert.ok(main.testHelpers.getDiagLog(), 'the main log is created at startup');
   assert.ok(handlers.has('app:info'));
   assert.ok(handlers.has('app:release-history'));
   const event = { sender: webContents, senderFrame: frame };
@@ -99,6 +100,7 @@ test('main wires the IPC handlers without opening a window', async () => {
     ['getAdminStatus', []],
     ['getAuditCache', []],
     ['getDeviceProfile', []],
+    ['getDiagLog', []],
     ['getGpuCache', []],
     ['getGpuInfo', []],
     ['getLiveInfo', []],
