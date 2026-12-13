@@ -26,13 +26,13 @@ function functionSource(name) {
   throw new Error(`could not read ${name}`);
 }
 
-const names = ['formatBytes', 'formatDuration', 'sizeText', 'elevationHistorySummary'];
+const names = ['formatBytes', 'formatDuration', 'sizeText', 'elevationHistorySummary', 'storageFill'];
 const sandbox = {};
 vm.runInNewContext(
   `${names.map(functionSource).join('\n')}\nthis.api = { ${names.join(', ')} };`,
   sandbox
 );
-const { formatBytes, formatDuration, sizeText, elevationHistorySummary } = sandbox.api;
+const { formatBytes, formatDuration, sizeText, elevationHistorySummary, storageFill } = sandbox.api;
 
 // A size that rounds to 1024 at one unit has to step up: 1,048,575 bytes is
 // 1 MB. The old formatter printed "1,024 KB", and the build card printed
@@ -65,5 +65,17 @@ assert.equal(
   elevationHistorySummary([{ result: 'already' }, { result: 'requested' }]),
   '2 recorded'
 );
+
+// The drive tile adds the used share. Free and size are separate counters,
+// so a bad read must not print more free space than the volume has or a
+// negative used share.
+const fill = storageFill(1000, 250);
+assert.equal(fill.free, 250);
+assert.equal(fill.used, 750);
+assert.equal(fill.percent, 75);
+assert.equal(storageFill(1000, 5000).percent, 0, 'free above the size clamps to empty');
+assert.equal(storageFill(1000, -5).percent, 100, 'a negative free value clamps to full');
+assert.equal(storageFill(0, 0), null, 'a volume with no size has no fill');
+assert.equal(storageFill('unknown', 10), null, 'a text size has no fill');
 
 console.log('renderer-format ok');

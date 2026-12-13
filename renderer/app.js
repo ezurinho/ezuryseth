@@ -358,9 +358,14 @@ function formatMemory(bytes) {
 // Round the memory share for the tile. A rounded 100 next to free memory
 // reads as a full PC, so the text stays at 99 while any memory is free.
 function memoryUsedPercent(used, total) {
-  if (!(Number(total) > 0)) return 0;
-  const percent = Math.max(0, Math.min(100, (Number(used) / Number(total)) * 100));
-  return Number(total) - Number(used) > 0 ? Math.min(99, Math.round(percent)) : Math.round(percent);
+  const capacity = Number(total);
+  if (!(capacity > 0)) return 0;
+  // A corrupt or half-read sample can say more memory is used than the PC
+  // has. Clamp it here too: the old rule only capped the free-memory case and
+  // printed "200% in use" for used > total.
+  const usedBytes = Math.max(0, Math.min(capacity, Number(used) || 0));
+  if (usedBytes >= capacity) return 100;
+  return Math.min(99, Math.round((usedBytes / capacity) * 100));
 }
 
 /* ---------------- Rendering ---------------- */
@@ -878,8 +883,13 @@ function renderLive(live) {
   els.cpuBar.style.width = `${cpu}%`;
   els.cpuBar.classList.toggle('is-hot', cpu >= 85);
 
-  const total = Number(live.memTotal) || 0;
-  const used = Math.max(0, Number(live.memUsed) || 0);
+  const total = Math.max(0, Number(live.memTotal) || 0);
+  const rawUsed = Number(live.memUsed);
+  // A bad sample can claim more used memory than the PC owns. The tile used
+  // to print "32 GB / 16 GB" and "200% in use" from exactly that.
+  const used = total
+    ? Math.max(0, Math.min(total, Number.isFinite(rawUsed) ? rawUsed : 0))
+    : 0;
   const percent = total ? (used / total) * 100 : 0;
   els.ramUsed.textContent = formatMemory(used);
   els.ramTotal.textContent = `/ ${formatMemory(total)}`;
@@ -1973,6 +1983,17 @@ async function restoreDnsSettings() {
   }
 }
 
+// Free and size arrive from separate Windows counters and can disagree after
+// a corrupt read. Keep the used share inside 0–100 and never show more free
+// space than the volume has.
+function storageFill(size, free) {
+  const capacity = Number(size);
+  if (!Number.isFinite(capacity) || capacity <= 0) return null;
+  const freeBytes = Math.max(0, Math.min(capacity, Number(free) || 0));
+  const used = capacity - freeBytes;
+  return { free: freeBytes, used, percent: Math.round((used / capacity) * 100) };
+}
+
 function renderStorage() {
   if (!els.storageResults) return;
   const volumes = Array.isArray(state.storageVolumes) ? state.storageVolumes : [];
@@ -2002,6 +2023,7 @@ function renderStorage() {
     els.storageResults.append(empty);
   } else {
     for (const volume of volumes) {
+      const fill = storageFill(volume.size, volume.free);
       const tile = document.createElement('div');
       tile.className = 'network-tile';
       const unhealthy = /warning|unhealthy|degraded|failed/i.test(
@@ -2011,7 +2033,9 @@ function renderStorage() {
       const label = document.createElement('span');
       label.textContent = `${volume.letter}: ${volume.label}`;
       const value = document.createElement('strong');
-      value.textContent = `${volume.media || 'Unknown'} · ${formatBytes(volume.free)} free`;
+      value.textContent = `${volume.media || 'Unknown'} · ${formatBytes(
+        fill ? fill.free : volume.free
+      )} free`;
       const detail = document.createElement('small');
       const ioErrors = (Number(volume.readErrors) || 0) + (Number(volume.writeErrors) || 0);
       const health = [
@@ -2031,7 +2055,7 @@ function renderStorage() {
         .join(' · ');
       detail.textContent = `${volume.fileSystem || 'Unknown FS'} · ${formatBytes(
         volume.size
-      )} total${volume.bus ? ` · ${volume.bus}` : ''}${volume.ssd ? ' · ReTrim supported' : ''} · ${health}`;
+      )} total${fill ? ` · ${fill.percent}% used` : ''}${volume.bus ? ` · ${volume.bus}` : ''}${volume.ssd ? ' · ReTrim supported' : ''} · ${health}`;
       detail.title = `${health}${
         volume.powerOnHours !== null && volume.powerOnHours !== undefined
           ? ` · ${volume.powerOnHours} power-on hours`

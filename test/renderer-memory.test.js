@@ -75,3 +75,12 @@ test('the RAM tile says 100% in use only when nothing is free', () => {
   assert.equal(text.percent, '100% in use');
   assert.equal(text.free, '0 MB free');
 });
+
+test('a corrupt sample cannot claim more memory than the PC has', () => {
+  // A half-read sample used to print "32 GB / 16 GB" and "200% in use".
+  const text = loadRenderer()(32 * GB, 16 * GB);
+  assert.equal(text.used, '16 GB', 'used memory is clamped to the installed size');
+  assert.equal(text.total, '/ 16 GB');
+  assert.equal(text.free, '0 MB free');
+  assert.equal(text.percent, '100% in use');
+});
