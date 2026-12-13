@@ -43,7 +43,7 @@ function stubBridge() {
   const empty = () => Promise.resolve({});
   window.fps = new Proxy(
     {
-      getInfo: () => Promise.resolve({ ok: true, data: { isAdmin: false, version: '1.38.50' } }),
+      getInfo: () => Promise.resolve({ ok: true, data: { isAdmin: false, version: '1.38.51' } }),
       getSmokeTweak: () => Promise.resolve(null),
       getBattery: () => Promise.resolve({ ok: true, data: { available: false, state: 'AC power' } }),
       getBatteryReport: () => Promise.resolve({ ok: false, error: 'No battery.' }),

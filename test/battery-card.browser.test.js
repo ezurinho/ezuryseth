@@ -10,6 +10,7 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
+const GB = 1024 * 1024 * 1024;
 
 function serve() {
   const server = http.createServer((req, res) => {
@@ -31,6 +32,7 @@ function stubBridge() {
     const signature = data && data.signature;
     const batteryReport = data && data.batteryReport;
     const releaseHistory = data && data.releaseHistory;
+    const disk = data && data.disk;
     const failures = Number(data && data.releaseFailures) || 0;
     let releaseCalls = 0;
     const empty = () => Promise.resolve({});
@@ -38,6 +40,10 @@ function stubBridge() {
       getInfo: () => Promise.resolve({ ok: true, data: { isAdmin: false, version: (data && data.version) || 'test' } }),
       getSmokeTweak: () => Promise.resolve(null),
       getBattery: () => Promise.resolve({ ok: true, data: payload }),
+      getDiskInfo: () => Promise.resolve({
+        ok: true,
+        data: disk || { root: 'C:\\', total: 500 * GB, free: 200 * GB, freePercent: 40 },
+      }),
       getBatteryReport: () => (batteryReport
         ? Promise.resolve({ ok: true, data: batteryReport })
         : Promise.resolve({ ok: false, error: 'Windows did not return a battery report.' })),
@@ -420,6 +426,80 @@ test('capacity history draws real daily readings and feeds the doctor', { timeou
 
     const chart = await page.locator('#batteryHistoryChart').boundingBox();
     assert.ok(chart && chart.width <= 390, `chart is wider than the window: ${chart && chart.width}`);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
+test('storage keeps one real reading per day and the doctor shows states', { timeout: 60000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch({
+    timeout: 30000,
+    ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+  });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    await page.addInitScript(stubBridge(), {
+      version: '1.38.51',
+      disk: { root: 'C:\\', total: 500 * GB, free: 120 * GB, freePercent: 24 },
+      payload: {
+        available: false, error: false, state: 'AC power', detail: 'No battery detected.',
+        percent: null, health: null, cycles: null, minutes: null,
+      },
+      signature: { available: false, signed: false, trusted: false, state: 'Signature unavailable', detail: 'Windows only.' },
+      releaseHistory: [{ version: '1.38.51', publishedAt: '2026-12-13T10:00:00Z', setup: null }],
+    });
+    const base = `http://127.0.0.1:${server.address().port}`;
+    await page.goto(`${base}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#storageCard[data-state="ok"]');
+
+    assert.equal(await page.locator('#storageFree').textContent(), '120 GB');
+    assert.equal(await page.locator('#storageTotal').textContent(), '500 GB');
+    assert.equal(await page.locator('#storagePercent').textContent(), '24%');
+    assert.equal(await page.locator('#storageBars .storage-bar').count(), 1);
+    assert.match(await page.locator('#storageBars').getAttribute('aria-label'), /24%/);
+    await page.waitForSelector('#bootStatus', { state: 'hidden' });
+    assert.equal(await page.locator('#bootStatus').isVisible(), false);
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#storageCard[data-state="ok"]');
+    assert.equal(await page.locator('#storageBars .storage-bar').count(), 1,
+      'a second reading on the same day must replace the first');
+
+    await page.locator('#doctorOpen').click();
+    await page.waitForSelector('#doctorPanel:not([hidden])');
+    assert.equal(await page.locator('#doctorRows dt').count(), 7);
+    assert.equal(await page.locator('.doctor-badge').count(), 7);
+    assert.ok(await page.locator('.doctor-badge[data-state="pass"]').count() >= 5);
+    assert.ok(['attention', 'problem'].includes(await page.locator('#doctorState').getAttribute('data-state')));
+    assert.match(await page.locator('#doctorState').textContent(), /checks? (failed|needs? attention)/);
+    assert.equal(await page.locator('#doctorOpen').getAttribute('aria-expanded'), 'true');
+    await page.locator('#doctorRun').click();
+    await page.waitForSelector('#doctorRows dt');
+    assert.equal(await page.locator('#doctorRows dt').count(), 7);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#doctorOpen').getAttribute('aria-expanded'), 'false');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
+test('the boot strip shows a clear error when the secure bridge is missing', { timeout: 60000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch({
+    timeout: 30000,
+    ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+  });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    await page.goto(`${base}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#bootStatus[data-state="error"]');
+    assert.equal(await page.locator('#bootStatus').isVisible(), true);
+    assert.match(await page.locator('#bootStatusText').textContent(), /secure bridge did not load/);
   } finally {
     await browser.close();
     server.close();

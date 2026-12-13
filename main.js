@@ -83,6 +83,7 @@ const { cacheSuccess } = require('./src/release-history');
 const Store = require('./src/store');
 
 const APP_NAME = 'Ezuryseth';
+const WINDOW_SHOW_FALLBACK_MS = 6000;
 const AUDIT_CACHE_TTL_MS = 10 * 60 * 1000;
 const GPU_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const CPU_SAMPLE_WINDOWS = 3;
@@ -272,7 +273,7 @@ function createWindow() {
     show: false,
     ...(isUnattendedTest ? { x: -32000, y: -32000, skipTaskbar: true } : {}),
     frame: false,
-    backgroundColor: '#06080d',
+    backgroundColor: '#0b0d11',
     title: APP_NAME,
     icon: path.join(__dirname, 'assets', 'icon.png'),
     webPreferences: {
@@ -320,9 +321,17 @@ function createWindow() {
     }
   });
 
-  mainWindow.once('ready-to-show', () => {
+  // ready-to-show is the normal path. If the renderer never paints, the timer
+  // still reveals the window so the app cannot sit hidden with no way in.
+  let showFallback = null;
+  const revealWindow = () => {
+    if (showFallback) {
+      clearTimeout(showFallback);
+      showFallback = null;
+    }
+    if (!mainWindow || mainWindow.isDestroyed()) return;
     if (isStartupProbe) {
-      probeMarks.readyToShowAt = Date.now();
+      probeMarks.readyToShowAt = probeMarks.readyToShowAt || Date.now();
       mainWindow.setSkipTaskbar(true);
       mainWindow.showInactive();
       return;
@@ -343,7 +352,17 @@ function createWindow() {
       return;
     }
     mainWindow.show();
-  });
+  };
+
+  mainWindow.once('ready-to-show', revealWindow);
+  if (!isSmokeTest && !isMinimizedTest) {
+    showFallback = setTimeout(() => {
+      console.warn(`The window did not report ready-to-show in ${WINDOW_SHOW_FALLBACK_MS} ms; showing it now.`);
+      revealWindow();
+    }, WINDOW_SHOW_FALLBACK_MS);
+    // The app keeps the process alive. A test with a fake window should not.
+    if (typeof showFallback.unref === 'function') showFallback.unref();
+  }
 
   if (isSmokeTest) {
     mainWindow.webContents.once('did-finish-load', () => {
@@ -389,6 +408,10 @@ function createWindow() {
   mainWindow.on('maximize', notifyState);
   mainWindow.on('unmaximize', notifyState);
   mainWindow.on('closed', () => {
+    if (showFallback) {
+      clearTimeout(showFallback);
+      showFallback = null;
+    }
     mainWindow = null;
   });
 
@@ -1196,6 +1219,7 @@ function registerIpc() {
   registerReleaseHistoryIpc();
   handle('system:gpu', () => getGpuInfo());
   handle('system:live', () => getLiveInfo());
+  handle('system:disk', () => getSystemDiskInfo());
   handle('system:bottleneck', async () => {
     const live = getLiveInfo();
     const gpu = await readGpuLoadCached();

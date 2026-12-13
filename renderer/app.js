@@ -15,7 +15,9 @@ let livePollingActive = false;
 let livePollingBusy = false;
 let advancedModule = null;
 let advancedLoad = null;
+let storageLoad = null;
 let toastTimer = null;
+let bootHideTimer = null;
 const LIVE_POLL_MS = 5000;
 const BOOT_STARTED_AT = performance.now();
 const bootMarks = {};
@@ -143,11 +145,25 @@ function cacheElements() {
   els.releaseSizes = $('#releaseSizes');
   els.releaseSizeBars = $('#releaseSizeBars');
   els.releaseSizeSummary = $('#releaseSizeSummary');
+  els.bootStatus = $('#bootStatus');
+  els.bootStatusText = $('#bootStatusText');
   els.doctorPanel = $('#doctorPanel');
   els.doctorRows = $('#doctorRows');
   els.doctorSub = $('#doctorSub');
+  els.doctorState = $('#doctorState');
+  els.doctorRun = $('#doctorRun');
   els.doctorClose = $('#doctorClose');
   els.doctorCopy = $('#doctorCopy');
+  els.storageCard = $('#storageCard');
+  els.storageRoot = $('#storageRoot');
+  els.storageState = $('#storageState');
+  els.storageDetail = $('#storageDetail');
+  els.storageFree = $('#storageFree');
+  els.storageTotal = $('#storageTotal');
+  els.storagePercent = $('#storagePercent');
+  els.storageChartMeta = $('#storageChartMeta');
+  els.storageBars = $('#storageBars');
+  els.storageNote = $('#storageNote');
   els.liveStamp = $('#liveStamp');
   els.cpuModel = $('#cpuModel');
   els.cpuCoresTag = $('#cpuCoresTag');
@@ -1119,38 +1135,68 @@ function doctorReport(input) {
   };
 }
 
-function doctorText(report) {
+function doctorRows(report) {
   const data = report || {};
+  const update = String(data.update || 'Could not check for a newer build.');
+  const battery = String(data.battery || 'Unknown');
+  const missing = String(data.missing || 'Unknown');
+  const rawError = String(data.error || 'Unknown');
+  const error = /^No error recorded\.?$/i.test(rawError)
+    ? 'No error recorded.'
+    : `${rawError} ${data.cause || ''}`.trim();
+  return [
+    { term: 'Installed build', value: data.version || 'Unknown', state: data.version && data.version !== 'Unknown' ? 'pass' : 'fail' },
+    { term: 'Latest build', value: update, state: /is current/i.test(update) ? 'pass' : /is newer/i.test(update) ? 'warn' : 'fail' },
+    { term: 'This window', value: data.browser || 'Unknown', state: /connected/i.test(String(data.browser || '')) ? 'pass' : 'fail' },
+    { term: 'Account', value: data.account || 'Unknown', state: /not needed/i.test(String(data.account || '')) ? 'pass' : 'warn' },
+    { term: 'Battery chart', value: battery, state: /daily readings/i.test(battery) ? 'pass' : /not read yet|one capacity reading/i.test(battery) ? 'warn' : 'fail' },
+    { term: 'Missing data', value: missing, state: /no required data/i.test(missing) ? 'pass' : 'fail' },
+    { term: 'Last error', value: error, state: /no error recorded/i.test(error) ? 'pass' : 'fail' },
+  ];
+}
+
+function doctorOverall(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  const failed = list.filter((row) => row.state === 'fail').length;
+  const warned = list.filter((row) => row.state === 'warn').length;
+  if (failed) {
+    return { state: 'problem', text: `${failed} check${failed === 1 ? '' : 's'} failed. Read the rows below.` };
+  }
+  if (warned) {
+    return { state: 'attention', text: `${warned} check${warned === 1 ? '' : 's'} ${warned === 1 ? 'needs' : 'need'} attention. The app still runs.` };
+  }
+  return { state: 'ready', text: `Setup is ready. All ${list.length} checks passed.` };
+}
+
+function doctorText(report) {
+  const rows = doctorRows(report);
   return [
     'Ezuryseth setup check',
-    `Installed build: ${data.version || 'Unknown'}`,
-    `Latest build: ${data.update || 'Unknown'}`,
-    `This window: ${data.browser || 'Unknown'}`,
-    `Account: ${data.account || 'Unknown'}`,
-    `Battery chart: ${data.battery || 'Unknown'}`,
-    `Missing data: ${data.missing || 'Unknown'}`,
-    `Last error: ${`${data.error || 'Unknown'} ${data.cause || ''}`.trim()}`,
+    ...rows.map((row) => `[${row.state.toUpperCase()}] ${row.term}: ${row.value}`),
   ].join('\n');
 }
 
 function renderDoctor(report) {
   if (!els.doctorRows) return;
   els.doctorRows.replaceChildren();
-  const rows = [
-    ['Installed build', report.version],
-    ['Latest build', report.update],
-    ['This window', report.browser],
-    ['Account', report.account],
-    ['Battery chart', report.battery],
-    ['Missing data', report.missing],
-    ['Last error', `${report.error} ${report.cause}`.trim()],
-  ];
+  const rows = doctorRows(report);
+  const overall = doctorOverall(rows);
+  if (els.doctorState) {
+    els.doctorState.dataset.state = overall.state;
+    els.doctorState.textContent = overall.text;
+  }
   if (els.doctorCopy) els.doctorCopy.disabled = false;
-  for (const [term, value] of rows) {
+  for (const row of rows) {
     const dt = document.createElement('dt');
     const dd = document.createElement('dd');
-    dt.textContent = term;
-    dd.textContent = value;
+    const badge = document.createElement('span');
+    const value = document.createElement('span');
+    dt.textContent = row.term;
+    badge.className = 'doctor-badge';
+    badge.dataset.state = row.state;
+    badge.textContent = row.state.toUpperCase();
+    value.textContent = row.value;
+    dd.append(badge, value);
     els.doctorRows.append(dt, dd);
   }
 }
@@ -2548,8 +2594,9 @@ function wireStaticEvents() {
   els.elevateBtn.addEventListener('click', relaunchAdmin);
   els.exportElevationHistory?.addEventListener('click', downloadElevationHistory);
   els.releaseRetry?.addEventListener('click', loadReleaseHistory);
-  $('#doctorOpen')?.addEventListener('click', openDoctor);
-  $('#doctorClose')?.addEventListener('click', () => { if (els.doctorPanel) els.doctorPanel.hidden = true; });
+  $('#doctorOpen')?.addEventListener('click', () => openDoctor());
+  $('#doctorClose')?.addEventListener('click', closeDoctor);
+  els.doctorRun?.addEventListener('click', () => openDoctor({ refresh: true }));
   els.doctorCopy?.addEventListener('click', copyDoctorReport);
   els.batteryHistoryLoad?.addEventListener('click', loadBatteryReport);
   els.updateAction.addEventListener('click', runUpdateAction);
@@ -2668,6 +2715,42 @@ function refreshAdvanced(kind = 'all') {
   return kind === 'rollback' ? advancedModule.refreshRollback() : advancedModule.refresh();
 }
 
+function showStorageError(message) {
+  if (!els.storageCard) return;
+  els.storageCard.dataset.state = 'error';
+  if (els.storageState) els.storageState.textContent = 'Free space is unknown';
+  if (els.storageDetail) els.storageDetail.textContent = message;
+  if (els.storageBars) {
+    els.storageBars.replaceChildren();
+    els.storageBars.setAttribute('aria-label', 'Free space is not available.');
+  }
+  if (els.storageChartMeta) els.storageChartMeta.textContent = 'No reading';
+}
+
+// The storage card is a separate chunk. Load it after the first values, like
+// the advanced panel, so the launch path stays small.
+function loadStorage() {
+  if (storageLoad) return storageLoad;
+  storageLoad = new Promise((resolve, reject) => {
+    if (window.EzurysethStorage) {
+      resolve(window.EzurysethStorage);
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'storage.js';
+    script.onload = () => resolve(window.EzurysethStorage);
+    script.onerror = () => reject(new Error('The storage card did not load. Reload the app and try again.'));
+    document.head.append(script);
+  })
+    .then((factory) => factory({ api, els, invoke, formatBytes, showToast }).load())
+    .catch((error) => {
+      storageLoad = null;
+      showStorageError(error.message);
+      addLog({ status: 'warn', title: 'Storage card did not load', detail: error.message });
+    });
+  return storageLoad;
+}
+
 function syncLivePolling() {
   if (document.visibilityState === 'hidden') stopLivePolling();
   else startLivePolling();
@@ -2675,12 +2758,29 @@ function syncLivePolling() {
 
 document.addEventListener('visibilitychange', syncLivePolling);
 
+function setBootStatus(stateName, text) {
+  if (!els.bootStatus) return;
+  if (bootHideTimer) {
+    clearTimeout(bootHideTimer);
+    bootHideTimer = null;
+  }
+  els.bootStatus.hidden = false;
+  els.bootStatus.dataset.state = stateName;
+  if (els.bootStatusText) els.bootStatusText.textContent = text;
+  if (stateName === 'ready') {
+    bootHideTimer = window.setTimeout(() => {
+      if (els.bootStatus) els.bootStatus.hidden = true;
+    }, 700);
+  }
+}
+
 function start() {
   cacheElements();
   wireWindowControls();
   wireStaticEvents();
 
   if (!api) {
+    setBootStatus('error', 'The secure bridge did not load. Close the app and start it again.');
     addLog({ status: 'error', title: 'Critical error', detail: 'The secure Electron bridge is not available.' });
     setLogState('Error', 'error');
     return;
@@ -2708,7 +2808,12 @@ function start() {
   }
 
   markBoot('rendererReady');
+  setBootStatus('ready', 'Interface ready');
   loadCore().then(async () => {
+    if (!state.info) {
+      setBootStatus('error', 'The app engine did not answer. Close the app and start it again.');
+      return;
+    }
     recordStartupRun();
     renderStartupBudget();
     // Start the read-only audit after the core read, so its scan cannot delay
@@ -2721,6 +2826,7 @@ function start() {
     void loadBatteryHealth();
     void loadBuildSignature();
     void loadReleaseHistory();
+    void loadStorage();
     void loadGpuInfo();
 
     startLivePolling();
@@ -2729,13 +2835,14 @@ function start() {
     void Promise.allSettled([staticLoad]);
     await auditLoad;
     await loadPerformanceScore({ audit: state.audit });
+  }).catch((error) => {
+    setBootStatus('error', `The interface could not read the system: ${error.message}`);
   });
 }
 
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape' || !els.doctorPanel || els.doctorPanel.hidden) return;
-  els.doctorPanel.hidden = true;
-  $('#doctorOpen')?.focus();
+  closeDoctor();
 });
 
 window.addEventListener('beforeunload', () => {
@@ -2745,9 +2852,15 @@ window.addEventListener('beforeunload', () => {
   if (state.unsubscribeAuto) state.unsubscribeAuto();
 });
 
-async function openDoctor() {
+async function openDoctor({ refresh = false } = {}) {
   if (!els.doctorPanel) return;
   els.doctorPanel.hidden = false;
+  $('#doctorOpen')?.setAttribute('aria-expanded', 'true');
+  if (refresh) {
+    state.releaseHistory = null;
+    state.releaseError = null;
+    state.doctor = null;
+  }
   els.doctorSub.textContent = 'Reading local data. No account needed.';
   if (!state.releaseHistory) await loadReleaseHistory();
   const buildError = state.releaseError ? `Build feed: ${state.releaseError}` : '';
@@ -2762,6 +2875,13 @@ async function openDoctor() {
   });
   renderDoctor(state.doctor);
   els.doctorClose?.focus();
+}
+
+function closeDoctor() {
+  if (!els.doctorPanel) return;
+  els.doctorPanel.hidden = true;
+  $('#doctorOpen')?.setAttribute('aria-expanded', 'false');
+  $('#doctorOpen')?.focus();
 }
 
 async function copyDoctorReport() {

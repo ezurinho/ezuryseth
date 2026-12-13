@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('fps', {
   getReleaseHistory: () => invoke('app:release-history'),
   getGpuInfo: () => invoke('system:gpu'),
   getLiveInfo: () => invoke('system:live'),
+  getDiskInfo: () => invoke('system:disk'),
   getBottleneck: (payload) => invoke('system:bottleneck', payload),
   getSystemAudit: (payload) => invoke('system:audit', payload),
   getTweakAudit: () => invoke('system:tweak-audit'),

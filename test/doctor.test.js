@@ -25,8 +25,8 @@ function extract(name) {
 
 const sandbox = {};
 vm.runInNewContext(
-  `${extract('versionParts')}\n${extract('compareVersions')}\n${extract('doctorReport')}\n${extract('doctorText')}\n${extract('batteryHistoryModel')}\n${extract('batteryReportSummary')}\n${extract('releaseSizeRows')}\n${extract('releaseSizeSummary')}\n`
-    + 'this.doctorReport = doctorReport; this.doctorText = doctorText; this.batteryHistoryModel = batteryHistoryModel; this.batteryReportSummary = batteryReportSummary; this.releaseSizeRows = releaseSizeRows; this.releaseSizeSummary = releaseSizeSummary;',
+  `${extract('versionParts')}\n${extract('compareVersions')}\n${extract('doctorReport')}\n${extract('doctorRows')}\n${extract('doctorOverall')}\n${extract('doctorText')}\n${extract('batteryHistoryModel')}\n${extract('batteryReportSummary')}\n${extract('releaseSizeRows')}\n${extract('releaseSizeSummary')}\n`
+    + 'this.doctorReport = doctorReport; this.doctorRows = doctorRows; this.doctorOverall = doctorOverall; this.doctorText = doctorText; this.batteryHistoryModel = batteryHistoryModel; this.batteryReportSummary = batteryReportSummary; this.releaseSizeRows = releaseSizeRows; this.releaseSizeSummary = releaseSizeSummary;',
   sandbox,
 );
 
@@ -40,6 +40,14 @@ assert.equal(report.update, 'This build is current.');
 assert.equal(report.missing, 'No required data is missing.');
 assert.equal(report.error, 'No error recorded.');
 
+const reportRows = sandbox.doctorRows(report);
+assert.equal(reportRows.length, 7);
+assert.equal(reportRows.map((row) => row.state).join(','), 'pass,pass,pass,pass,warn,pass,pass');
+assert.equal(sandbox.doctorOverall(reportRows).state, 'attention');
+assert.match(sandbox.doctorOverall(reportRows).text, /1 check needs attention/);
+assert.match(sandbox.doctorText(report), /^\[PASS\] Installed build: 1\.38\.46$/m);
+assert.match(sandbox.doctorText(report), /^\[WARN\] Battery chart:/m);
+
 const newer = sandbox.doctorReport({
   version: '1.38.45',
   releases: [{ version: '1.38.46' }],
@@ -48,12 +56,15 @@ const newer = sandbox.doctorReport({
 assert.equal(newer.update, 'Build 1.38.46 is newer.');
 assert.equal(newer.error, 'Release feed failed.');
 assert.equal(newer.cause, 'Read the error above, then retry the card it names.');
+assert.equal(sandbox.doctorOverall(sandbox.doctorRows(newer)).state, 'problem');
+assert.match(sandbox.doctorOverall(sandbox.doctorRows(newer)).text, /1 check failed/);
 
 const missing = sandbox.doctorReport({});
 assert.equal(missing.version, 'Unknown');
 assert.equal(missing.latest, 'Unknown');
 assert.match(missing.missing, /version is missing/);
 assert.match(missing.missing, /release list did not load/);
+assert.equal(sandbox.doctorOverall(sandbox.doctorRows(missing)).state, 'problem');
 
 const rows = sandbox.releaseSizeRows({
   releases: [
@@ -108,5 +119,7 @@ const withBattery = sandbox.doctorReport({
 });
 assert.match(withBattery.battery, /3 daily readings/);
 assert.match(sandbox.doctorText(withBattery), /Battery chart: 3 daily readings/);
+assert.equal(sandbox.doctorRows(withBattery).find((row) => row.term === 'Battery chart').state, 'pass');
+assert.equal(sandbox.doctorOverall(sandbox.doctorRows(withBattery)).state, 'ready');
 
 console.log('doctor and setup size ok');

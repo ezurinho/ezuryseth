@@ -1,3 +1,10 @@
+## 1.38.51 - 2026-12-13
+
+- Add **Storage headroom**: read the real system drive, save one sample per local day and draw the last 14 days as flat bars. The bar turns amber below 20% or 25 GB and red below 10% or 15 GB.
+- Check my setup now shows a PASS, WARN or FAIL badge on each row, an overall state and a **Run again** button. The copied report carries the same states.
+- If the window does not paint, a six-second fallback shows it. A static boot strip stays visible when the secure bridge fails, with a clear error instead of a blank window.
+- test: cover the free-space limits, the daily history, the chart model, the doctor states, the boot error and the 390 px card.
+
 ## 1.38.50 - 2026-12-13
 
 - Split the renderer: the Advanced and restore panel now lives in `renderer/advanced.js` and loads on first open. The launch file drops from 190,896 to 100,323 bytes; the lazy chunk is 96,137 bytes.
