@@ -334,6 +334,57 @@ test('a removal Windows refuses is an error, not a silent skip', async () => {
   assert.match(result.errors[0], /Access is denied/);
 });
 
+test('a refused power-plan restore is named, not swallowed', async () => {
+  // powercfg /setactive returns 1 when the plan is gone; the snapshot must not
+  // read as restored just because every registry value went back.
+  const snapshot = {
+    version: 1,
+    createdAt: '2026-11-08T00:00:00.000Z',
+    powerPlan: '381b4222-f694-41f0-9685-ff5bb260df2e',
+    registry: [],
+  };
+  const result = await restoreSystemSnapshot(snapshot, {
+    runner: async () => ({ ok: false, stdout: '', stderr: 'plan missing' }),
+  });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.powerPlanRestored, false);
+  assert.match(result.errors[0], /power plan/i);
+});
+
+test('restores an HKLM value when elevated and passes the exact command', async () => {
+  // The live test can only touch HKCU. This pins the HKLM command shape the
+  // elevated run uses, with a fake runner and no registry change.
+  const policy = REGISTRY_TWEAKS.find((tweak) => tweak.id === 'game-dvr-policy');
+  const snapshot = {
+    version: 1,
+    createdAt: '2026-11-08T00:00:00.000Z',
+    powerPlan: null,
+    registry: [{
+      id: policy.id,
+      key: policy.key,
+      name: policy.name,
+      exists: true,
+      type: 'REG_DWORD',
+      data: '0x0',
+    }],
+  };
+  const commands = [];
+  const result = await restoreSystemSnapshot(snapshot, {
+    isAdmin: true,
+    runner: async (command, args) => {
+      commands.push([command, ...args].join(' '));
+      return { ok: true, stdout: '', stderr: '' };
+    },
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.registryRestored, 1);
+  assert.ok(commands[0].startsWith(
+    `reg add ${policy.key} /v ${policy.name} /t REG_DWORD /d 0x0 /f`
+  ));
+});
+
 test('a system-wide snapshot is refused without elevation before any change', async () => {
   const policy = REGISTRY_TWEAKS.find((tweak) => tweak.id === 'game-dvr-policy');
   const snapshot = {

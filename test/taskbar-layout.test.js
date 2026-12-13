@@ -129,6 +129,26 @@ test('restarts explorer only when requested', async () => {
   assert.match(powershell.join(' '), /Start-Process explorer\.exe/);
 });
 
+test('names why explorer did not restart without failing the restore', async () => {
+  const { root, appData, runner } = fixture('explorer-error');
+  await backupTaskbarLayout({ userDataPath: root, appDataPath: appData, runner });
+  const failingShell = async (command, args) => (command === 'powershell.exe'
+    ? { ok: false, stdout: '', stderr: 'Access is denied.' }
+    : runner(command, args));
+
+  const restored = await restoreTaskbarLayout({
+    userDataPath: root,
+    appDataPath: appData,
+    runner: failingShell,
+    restartExplorer: true,
+  });
+
+  // The shortcuts and the registry were restored; only the shell restart failed.
+  assert.equal(restored.restoredShortcuts, 2);
+  assert.equal(restored.explorerRestarted, false);
+  assert.match(restored.explorerRestartError, /Access is denied/);
+});
+
 test('a failed registry import does not restart explorer', async () => {
   const { root, appData, paths, runner } = fixture('restore-failure');
   await backupTaskbarLayout({ userDataPath: root, appDataPath: appData, runner });

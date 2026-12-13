@@ -1440,12 +1440,20 @@ function registerIpc() {
       appVersion: app.getVersion(),
     })
   );
-  handle('taskbar:restore', () =>
-    restoreTaskbarLayout({
+  handle('taskbar:restore', async () => {
+    const result = await restoreTaskbarLayout({
       userDataPath: app.getPath('userData'),
       restartExplorer: true,
-    })
-  );
+    });
+    // The layout is back but the shell may not be. Keep the reason: the
+    // renderer asks the user to restart Explorer, and this is the why for a
+    // report when the restart keeps failing.
+    if (result.explorerRestartError && diagLog) {
+      diagLog.write('warn', 'taskbar restore',
+        `explorer did not restart: ${result.explorerRestartError}`);
+    }
+    return result;
+  });
   handle('cache:clear-shaders', () => clearShaderCaches());
   handle('memory:optimize', async () => {
     const result = await optimizeMemory({

@@ -358,9 +358,16 @@ async function restartExplorer(runner) {
       '-Command',
       explorerRestartScript(),
     ]);
-    return Boolean(result.ok);
-  } catch {
-    return false;
+    const reason = String(result.stderr || '').split(/\r?\n/)[0].trim();
+    return {
+      ok: Boolean(result.ok),
+      reason: result.ok ? '' : reason || 'powershell did not restart explorer',
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      reason: error instanceof Error ? error.message : String(error),
+    };
   }
 }
 
@@ -408,6 +415,7 @@ async function restoreTaskbarLayout({
   let failure = null;
   let registryApplied = false;
   let explorerRestarted = false;
+  let explorerRestartError = '';
 
   try {
     // The registry import comes first: it is the step Windows refuses most,
@@ -446,12 +454,17 @@ async function restoreTaskbarLayout({
   // A failed import left the taskbar as it was. Restarting Explorer then tears
   // the desktop down for nothing and makes the failure look like a success.
   if (failure) throw failure;
-  if (restartShell) explorerRestarted = await restartExplorer(runner);
+  if (restartShell) {
+    const restarted = await restartExplorer(runner);
+    explorerRestarted = restarted.ok;
+    explorerRestartError = restarted.reason;
+  }
 
   return {
     ...readTaskbarLayout({ userDataPath, appDataPath, fsModule }),
     restoredShortcuts: shortcuts.length,
     explorerRestarted,
+    explorerRestartError,
     undoAvailable: true,
   };
 }
