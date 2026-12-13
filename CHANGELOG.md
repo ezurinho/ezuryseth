@@ -1,3 +1,8 @@
+## 1.38.46 - 2026-12-13
+
+- Add Check my setup, a local doctor for version, release, window, account data and the last error.
+- Show a setup-size bar for the last four builds in Build history.
+
 ## 1.38.45 - 2026-12-12
 
 - Show the age of each build in Build history. It uses the release time from GitHub.

@@ -22,6 +22,7 @@
         </div>
       </div>
       <div class="titlebar-right">
+        <button class="doctor-open" id="doctorOpen" type="button">Check my setup</button>
         <div class="admin-group">
           <span class="admin-pill" id="adminPill" data-state="pending" title="Checking privileges">
             <span class="status-dot"></span>
@@ -46,6 +47,12 @@
         </div>
       </div>
     </header>
+
+    <section class="doctor" id="doctorPanel" hidden aria-label="Setup check">
+      <div class="doctor-head"><strong>Check my setup</strong><button type="button" id="doctorClose">Close</button></div>
+      <p class="doctor-sub" id="doctorSub">Reading local data. No account needed.</p>
+      <dl class="doctor-rows" id="doctorRows"></dl>
+    </section>
 
     <section class="smoke-tweak" id="smokeTweak" hidden>
       <strong>Smoke test</strong>
@@ -275,6 +282,10 @@
               <button class="release-retry" id="releaseRetry" type="button" hidden>retry</button>
             </div>
             <ol class="release-list" id="releaseList"></ol>
+            <div class="release-sizes" id="releaseSizes" hidden>
+              <span class="release-sizes-label">Setup size · last builds</span>
+              <div class="release-size-bars" id="releaseSizeBars"></div>
+            </div>
           </article>
           <ul class="score-recommendations" id="scoreRecommendations" hidden></ul>
           <div class="score-trend" id="scoreTrend" hidden>

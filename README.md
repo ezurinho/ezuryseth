@@ -2,7 +2,7 @@
 
 Ezuryseth is a local Windows maintenance utility for people who want a small, reversible cleanup pass and a read-only view of the machine, without an account or a cloud service.
 
-Release [1.38.45](https://github.com/ezurinho/ezuryseth/releases/tag/v1.38.45) (2026-12-12) carries `Ezuryseth-Setup-1.38.45.exe`, `Ezuryseth-Portable-1.38.45.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `docs/RELEASE.md`. The portable file is a self-extracting executable, not a raw application binary. Run the setup and launch Ezuryseth from the Start menu, or double-click the portable file. Both builds are unsigned, so SmartScreen may warn. The PC health card shows the Authenticode status and SHA-256 hash of the running build. The copy button puts the full hash on the clipboard. The card also lists the last elevation attempts with their time, result and reason. The build history marks the installed release, counts the newer builds and shows the setup file size, how many times it was downloaded and how old each build is.
+Release [1.38.46](https://github.com/ezurinho/ezuryseth/releases/tag/v1.38.46) (2026-12-13) carries `Ezuryseth-Setup-1.38.46.exe`, `Ezuryseth-Portable-1.38.46.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `docs/RELEASE.md`. The portable file is a self-extracting executable, not a raw application binary. Run the setup and launch Ezuryseth from the Start menu, or double-click the portable file. Both builds are unsigned, so SmartScreen may warn. The PC health card shows the Authenticode status and SHA-256 hash of the running build. The copy button puts the full hash on the clipboard. The card also lists the last elevation attempts with their time, result and reason. The build history marks the installed release, counts the newer builds and shows the setup file size, how many times it was downloaded and how old each build is and the setup size of the last four builds.
 
 ## Screenshots
 
@@ -53,5 +53,7 @@ Administrator rights are optional. Some entries require elevation and are skippe
 ## Uninstall
 
 Use Settings > Apps > Ezuryseth > Uninstall. The uninstaller removes the app. `%APPDATA%\Ezuryseth` holds settings and the restore snapshots, so it is kept by default; delete that folder only after you no longer need the restore data.
+
+To check a setup or read the setup sizes, read [docs/VERIFY.md](docs/VERIFY.md).
 
 Releases before round 47 were published by GitHub Actions. From round 47, ezurinho publishes each release.

@@ -47,6 +47,8 @@ const state = {
   history: [],
   lastReportText: '',
   update: null,
+  releaseHistory: null,
+  doctorError: null,
   quick: null,
   ramBusy: false,
   auto: null,
@@ -131,6 +133,11 @@ function cacheElements() {
   els.releaseDetail = $('#releaseDetail');
   els.releaseList = $('#releaseList');
   els.releaseRetry = $('#releaseRetry');
+  els.releaseSizes = $('#releaseSizes');
+  els.releaseSizeBars = $('#releaseSizeBars');
+  els.doctorPanel = $('#doctorPanel');
+  els.doctorRows = $('#doctorRows');
+  els.doctorSub = $('#doctorSub');
   els.liveStamp = $('#liveStamp');
   els.cpuModel = $('#cpuModel');
   els.cpuCoresTag = $('#cpuCoresTag');
@@ -701,7 +708,82 @@ function compareVersions(left, right) {
   return 0;
 }
 
+function releaseSizeRows(payload) {
+  const releases = Array.isArray(payload && payload.releases) ? payload.releases : [];
+  const rows = releases.slice(0, 4).map((release) => {
+    const bytes = Number(release.setup && release.setup.bytes);
+    return { version: String(release.version || '?'), bytes: Number.isFinite(bytes) && bytes > 0 ? bytes : null };
+  }).filter((row) => row.bytes !== null);
+  const max = Math.max(0, ...rows.map((row) => row.bytes));
+  return rows.map((row) => ({ ...row, pct: max ? Math.round((row.bytes / max) * 100) : 0 }));
+}
+
+function doctorReport(input) {
+  const data = input || {};
+  const version = data.version || 'Unknown';
+  const releases = Array.isArray(data.releases) ? data.releases : [];
+  const latest = releases.length ? String(releases[0].version || 'Unknown') : null;
+  const newer = latest && compareVersions(latest, version) === 1;
+  const missing = [];
+  if (!data.version) missing.push('The app version is missing.');
+  if (!latest) missing.push('The release list did not load. Click retry in Build history.');
+  return {
+    version,
+    latest: latest || 'Unknown',
+    update: newer ? `Build ${latest} is newer.` : latest ? 'This build is current.' : 'Could not check for a newer build.',
+    browser: 'Connected. This window is open.',
+    account: 'Not needed. This check reads local data.',
+    missing: missing.length ? missing.join(' ') : 'No required data is missing.',
+    error: data.error || 'No error recorded.',
+    cause: data.error ? 'Read the error above, then retry the card it names.' : 'None.',
+  };
+}
+
+function renderDoctor(report) {
+  if (!els.doctorRows) return;
+  els.doctorRows.replaceChildren();
+  const rows = [
+    ['Installed build', report.version],
+    ['Latest build', report.update],
+    ['This window', report.browser],
+    ['Account', report.account],
+    ['Missing data', report.missing],
+    ['Last error', `${report.error} ${report.cause}`.trim()],
+  ];
+  for (const [term, value] of rows) {
+    const dt = document.createElement('dt');
+    const dd = document.createElement('dd');
+    dt.textContent = term;
+    dd.textContent = value;
+    els.doctorRows.append(dt, dd);
+  }
+}
+
+function renderReleaseSizes(payload) {
+  if (!els.releaseSizes || !els.releaseSizeBars) return;
+  const rows = releaseSizeRows(payload);
+  els.releaseSizes.hidden = rows.length === 0;
+  els.releaseSizeBars.replaceChildren();
+  for (const row of rows) {
+    const bar = document.createElement('div');
+    bar.className = 'release-size-row';
+    bar.dataset.version = row.version;
+    bar.dataset.pct = String(row.pct);
+    const label = document.createElement('span');
+    label.textContent = `v${row.version}`;
+    const track = document.createElement('i');
+    const fill = document.createElement('em');
+    fill.style.width = `${row.pct}%`;
+    track.append(fill);
+    const size = document.createElement('b');
+    size.textContent = formatBytes(row.bytes);
+    bar.append(label, track, size);
+    els.releaseSizeBars.append(bar);
+  }
+}
+
 function renderReleaseHistory(payload) {
+  state.releaseHistory = payload;
   if (!els.releaseCard) return;
   const releases = Array.isArray(payload && payload.releases) ? payload.releases : [];
   const shown = releases.slice(0, 4);
@@ -756,6 +838,7 @@ function renderReleaseHistory(payload) {
     row.append(label, detail);
     els.releaseList.append(row);
   }
+  renderReleaseSizes(payload);
 }
 
 async function loadReleaseHistory() {
@@ -4422,6 +4505,8 @@ function wireStaticEvents() {
   els.elevateBtn.addEventListener('click', relaunchAdmin);
   els.exportElevationHistory?.addEventListener('click', downloadElevationHistory);
   els.releaseRetry?.addEventListener('click', loadReleaseHistory);
+  $('#doctorOpen')?.addEventListener('click', openDoctor);
+  $('#doctorClose')?.addEventListener('click', () => { if (els.doctorPanel) els.doctorPanel.hidden = true; });
   els.updateAction.addEventListener('click', runUpdateAction);
   els.copyReport.addEventListener('click', copyReport);
   els.clearHistory.addEventListener('click', clearHistory);
@@ -4601,5 +4686,17 @@ window.addEventListener('beforeunload', () => {
   if (state.unsubscribeUpdates) state.unsubscribeUpdates();
   if (state.unsubscribeAuto) state.unsubscribeAuto();
 });
+
+async function openDoctor() {
+  if (!els.doctorPanel) return;
+  els.doctorPanel.hidden = false;
+  els.doctorSub.textContent = 'Reading local data. No account needed.';
+  if (!state.releaseHistory) await loadReleaseHistory();
+  renderDoctor(doctorReport({
+    version: state.info && state.info.version,
+    releases: state.releaseHistory && state.releaseHistory.releases,
+    error: state.performanceError || state.auditError || state.doctorError,
+  }));
+}
 
 document.addEventListener('DOMContentLoaded', start);
