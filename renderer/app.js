@@ -951,6 +951,27 @@ function scoreTone(score) {
   return 'weak';
 }
 
+// A score is a number from 0 to 100, or a string that holds one. null, "",
+// true and {} all pass Number() as 0, and none of them is a score. The same
+// rule reads the card, the delta and the stored trend, so they cannot disagree.
+function scoreNumber(value) {
+  const numeric =
+    typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')
+      ? Number(value)
+      : NaN;
+  return Number.isFinite(numeric) && numeric >= 0 && numeric <= 100 ? numeric : null;
+}
+
+// A check from yesterday must not read as "Checked 14:03" and look fresh.
+function checkedNote(checkedAt, now = Date.now()) {
+  const at = new Date(checkedAt || now);
+  if (Number.isNaN(at.getTime())) return '';
+  const time = at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (at.toDateString() === new Date(now).toDateString()) return ` · Checked ${time}`;
+  const date = at.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  return ` · Checked ${date}, ${time}`;
+}
+
 const SCORE_HISTORY_KEY = 'ezuryseth.performanceHistory.v1';
 const SCORE_HISTORY_LIMIT = 24;
 
@@ -1003,8 +1024,9 @@ function recordScoreHistory(score) {
     state.scoreHistory = readScoreHistory();
     state.scoreHistoryLoaded = true;
   }
-  const value = Math.round(Number(score?.score));
-  if (!Number.isFinite(value)) return;
+  const numeric = scoreNumber(score?.score);
+  if (numeric === null) return;
+  const value = Math.round(numeric);
 
   const at = new Date(score?.checkedAt || Date.now());
   const timestamp = Number.isNaN(at.getTime()) ? new Date() : at;
@@ -1081,7 +1103,34 @@ function renderScoreTrend() {
 
 function renderPerformanceScore(score, { before = null, record = true } = {}) {
   if (!els.performanceCard || !score) return;
-  const value = Math.max(0, Math.min(100, Math.round(Number(score.score) || 0)));
+  const numeric = scoreNumber(score.score);
+  if (numeric === null) {
+    // A partial payload used to show a perfect "ready" card with a 0.
+    els.performanceCard.dataset.state = 'error';
+    els.performanceCard.dataset.tone = 'weak';
+    els.scoreGauge.style.setProperty('--score-angle', '0deg');
+    if (els.scoreArc) els.scoreArc.style.strokeDashoffset = '100';
+    els.scoreGauge.setAttribute('aria-label', 'PC health score unavailable');
+    els.scoreValue.textContent = '—';
+    els.scoreGrade.textContent = 'Unavailable';
+    els.scoreSummary.textContent = 'The check did not return a score.';
+    if (els.scoreDelta) {
+      els.scoreDelta.hidden = true;
+      els.scoreDelta.textContent = '';
+    }
+    if (els.scoreCategories) els.scoreCategories.textContent = '';
+    if (els.scoreRecommendations) {
+      els.scoreRecommendations.textContent = '';
+      els.scoreRecommendations.hidden = true;
+    }
+    if (els.scoreNote) els.scoreNote.textContent = 'The check did not return a score.';
+    if (els.scoreRefresh) {
+      els.scoreRefresh.disabled = false;
+      els.scoreRefresh.textContent = 'Recheck';
+    }
+    return;
+  }
+  const value = Math.round(numeric);
   const tone = scoreTone(value);
 
   els.performanceCard.dataset.state = 'ready';
@@ -1100,9 +1149,9 @@ function renderPerformanceScore(score, { before = null, record = true } = {}) {
     els.scoreRefresh.textContent = 'Recheck';
   }
 
-  const previous = Number(before?.score);
-  if (before && Number.isFinite(previous)) {
-    const previousValue = Math.max(0, Math.min(100, Math.round(previous)));
+  const previous = scoreNumber(before?.score);
+  if (before && previous !== null) {
+    const previousValue = Math.round(previous);
     const delta = value - previousValue;
     const noise = Math.abs(delta) <= 2;
     els.scoreDelta.hidden = false;
@@ -1123,8 +1172,9 @@ function renderPerformanceScore(score, { before = null, record = true } = {}) {
     els.scoreCategories.textContent = '';
     const categories = Array.isArray(score.categories) ? score.categories : [];
     for (const category of categories) {
-      const available = category.available === true && Number.isFinite(Number(category.score));
-      const categoryScore = available ? Math.max(0, Math.min(100, Math.round(Number(category.score)))) : null;
+      const categoryNumeric = scoreNumber(category.score);
+      const available = category.available === true && categoryNumeric !== null;
+      const categoryScore = available ? Math.round(categoryNumeric) : null;
       const item = document.createElement('div');
       item.className = 'score-category';
       item.dataset.tone = available ? scoreTone(categoryScore) : 'unknown';
@@ -1141,7 +1191,7 @@ function renderPerformanceScore(score, { before = null, record = true } = {}) {
 
       const previousCategory = previousById.get(category.id);
       const previousScore =
-        previousCategory?.available === true ? Number(previousCategory.score) : null;
+        previousCategory?.available === true ? scoreNumber(previousCategory.score) : null;
       const deltaElement = document.createElement('em');
       deltaElement.className = 'score-category-delta';
       if (available && Number.isFinite(previousScore)) {
@@ -1191,11 +1241,8 @@ function renderPerformanceScore(score, { before = null, record = true } = {}) {
         : score.confidence === 'medium'
           ? 'Partial check'
           : 'Limited check';
-    const checkedAt = new Date(score.checkedAt || Date.now());
-    const checked = Number.isNaN(checkedAt.getTime())
-      ? ''
-      : ` · Checked ${checkedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
-    els.scoreNote.textContent = `${confidence}${checked} · A readiness check, not a benchmark.`;
+    els.scoreNote.textContent =
+      `${confidence}${checkedNote(score.checkedAt)} · A readiness check, not a benchmark.`;
   }
 
   if (record) recordScoreHistory(score);

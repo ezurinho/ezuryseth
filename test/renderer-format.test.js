@@ -26,13 +26,13 @@ function functionSource(name) {
   throw new Error(`could not read ${name}`);
 }
 
-const names = ['formatBytes', 'formatDuration', 'formatBatteryMinutes', 'sizeText', 'elevationHistorySummary', 'storageFill'];
+const names = ['formatBytes', 'formatDuration', 'formatBatteryMinutes', 'sizeText', 'elevationHistorySummary', 'storageFill', 'checkedNote'];
 const sandbox = {};
 vm.runInNewContext(
   `${names.map(functionSource).join('\n')}\nthis.api = { ${names.join(', ')} };`,
   sandbox
 );
-const { formatBytes, formatDuration, formatBatteryMinutes, sizeText, elevationHistorySummary, storageFill } = sandbox.api;
+const { formatBytes, formatDuration, formatBatteryMinutes, sizeText, elevationHistorySummary, storageFill, checkedNote } = sandbox.api;
 
 // A size that rounds to 1024 at one unit has to step up: 1,048,575 bytes is
 // 1 MB. The old formatter printed "1,024 KB", and the build card printed
@@ -87,5 +87,17 @@ assert.equal(storageFill(1000, 5000).percent, 0, 'free above the size clamps to 
 assert.equal(storageFill(1000, -5).percent, 100, 'a negative free value clamps to full');
 assert.equal(storageFill(0, 0), null, 'a volume with no size has no fill');
 assert.equal(storageFill('unknown', 10), null, 'a text size has no fill');
+
+// The score note names the date when the check is not from today: "Checked
+// 14:03" on a card checked yesterday reads as fresh.
+const noon = new Date(2026, 0, 3, 12, 0, 0);
+const todayNote = checkedNote(new Date(2026, 0, 3, 9, 5).toISOString(), noon);
+const oldNote = checkedNote(new Date(2026, 0, 2, 9, 5).toISOString(), noon);
+const oldDate = new Date(2026, 0, 2, 9, 5).toLocaleDateString([], { month: 'short', day: 'numeric' });
+assert.match(todayNote, /^ · Checked /);
+assert.ok(!todayNote.includes(oldDate), 'today needs no date');
+assert.ok(oldNote.includes(oldDate), 'an older check names its date');
+assert.equal(checkedNote('not a date', noon), '');
+assert.match(checkedNote(null, noon), /^ · Checked /, 'a missing date means now, not text');
 
 console.log('renderer-format ok');
