@@ -58,10 +58,20 @@ class Store {
   }
 
   persist() {
+    const temporary = `${this.filePath}.tmp`;
     try {
       fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
-      fs.writeFileSync(this.filePath, JSON.stringify(this.data, null, 2), 'utf8');
+      // Write beside the real file and swap it in. A crash or a full disk in
+      // the middle of the write used to leave a half-written JSON, and the
+      // next start read that as corrupt and restored the defaults.
+      fs.writeFileSync(temporary, JSON.stringify(this.data, null, 2), 'utf8');
+      fs.renameSync(temporary, this.filePath);
     } catch {
+      try {
+        fs.rmSync(temporary, { force: true });
+      } catch {
+        // The old file is still the one on disk; there is nothing else to do.
+      }
       // Preferences are nice to have; never block the optimizer because of them.
     }
   }
