@@ -606,6 +606,18 @@
               </div>
               <button class="btn btn-ghost" id="clearShaderCaches" type="button">Clear caches</button>
             </div>
+            <aside class="history-card">
+              <div class="history-head">
+                <div class="history-title"><span class="history-dot"></span><h2>History</h2></div>
+                <div class="history-actions">
+                  <button class="mini-btn" id="exportHistory" type="button" disabled>export csv</button>
+                  <button class="mini-btn" id="clearHistory" type="button" disabled>clear</button>
+                </div>
+              </div>
+              <div class="history-list" id="historyList" aria-live="polite">
+                <p class="history-empty" id="historyEmpty">No saved runs yet. Every optimization will show up here.</p>
+              </div>
+            </aside>
             <p class="adv-status" id="advStatus" role="status"></p>
           </div>
         </details>
@@ -626,19 +638,6 @@
               <p class="console-empty" id="consoleEmpty">No activity yet. Hit “Optimize System” to start.</p>
             </div>
           </div>
-
-          <aside class="history-card">
-            <div class="history-head">
-              <div class="history-title"><span class="history-dot"></span><h2>History</h2></div>
-              <div class="history-actions">
-                <button class="mini-btn" id="exportHistory" type="button" disabled>Export CSV</button>
-                <button class="mini-btn" id="clearHistory" type="button" disabled>Clear</button>
-              </div>
-            </div>
-            <div class="history-list" id="historyList" aria-live="polite">
-              <p class="history-empty" id="historyEmpty">No saved runs yet. Every optimization will show up here.</p>
-            </div>
-          </aside>
         </div>
       </section>
 

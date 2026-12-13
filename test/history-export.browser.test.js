@@ -85,12 +85,13 @@ test('the run history exports from the real page', { timeout: 60000 }, async () 
 
     assert.equal(await page.locator('#historyList .history-item').count(), 2);
     assert.equal(await page.locator('#exportHistory').isEnabled(), true);
+    // The card lives inside the advanced panel: a user who opens it can see
+    // and press the button, so the test presses it the same way.
+    assert.equal(await page.locator('#exportHistory').isVisible(), true);
 
-    // The card sits in the collapsed detailed view, so the click is a DOM
-    // event on the real button; the handler, the blob and the download are real.
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.locator('#exportHistory').dispatchEvent('click'),
+      page.locator('#exportHistory').click(),
     ]);
     const text = fs.readFileSync(await download.path(), 'utf8');
     assert.equal(download.suggestedFilename(), 'ezuryseth-history.csv');
