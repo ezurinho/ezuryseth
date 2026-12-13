@@ -26,13 +26,13 @@ function functionSource(name) {
   throw new Error(`could not read ${name}`);
 }
 
-const names = ['formatBytes', 'formatDuration', 'formatBatteryMinutes', 'sizeText', 'relativeAge', 'liveStampText', 'elevationHistorySummary', 'storageFill', 'checkedNote', 'formatHistoryDate', 'historyTotalText'];
+const names = ['formatBytes', 'formatDuration', 'formatBatteryMinutes', 'sizeText', 'relativeAge', 'liveStampText', 'elevationHistorySummary', 'storageFill', 'storageFreeText', 'checkedNote', 'formatHistoryDate', 'historyTotalText'];
 const sandbox = {};
 vm.runInNewContext(
   `${names.map(functionSource).join('\n')}\nthis.api = { ${names.join(', ')} };`,
   sandbox
 );
-const { formatBytes, formatDuration, formatBatteryMinutes, sizeText, relativeAge, liveStampText, elevationHistorySummary, storageFill, checkedNote, formatHistoryDate, historyTotalText } = sandbox.api;
+const { formatBytes, formatDuration, formatBatteryMinutes, sizeText, relativeAge, liveStampText, elevationHistorySummary, storageFill, storageFreeText, checkedNote, formatHistoryDate, historyTotalText } = sandbox.api;
 
 // A size that rounds to 1024 at one unit has to step up: 1,048,575 bytes is
 // 1 MB. The old formatter printed "1,024 KB", and the build card printed
@@ -124,6 +124,24 @@ assert.equal(storageFill(1000, 5000).percent, 0, 'free above the size clamps to 
 assert.equal(storageFill(1000, -5).percent, 100, 'a negative free value clamps to full');
 assert.equal(storageFill(0, 0), null, 'a volume with no size has no fill');
 assert.equal(storageFill('unknown', 10), null, 'a text size has no fill');
+// A failed free-space read used to become Number(null) === 0 and the tile said
+// "0 B free · 100% used", a full disk that was never measured.
+assert.equal(storageFill(1000, null).free, null, 'a missing free counter is unknown');
+assert.equal(storageFill(1000, null).percent, null);
+assert.equal(storageFill(1000, undefined).percent, null);
+assert.equal(storageFill(1000, '').percent, null);
+assert.equal(storageFill(1000, 'lots').percent, null);
+assert.equal(storageFreeText([
+  { size: 2048, free: 1024 },
+  { size: 2048, free: 1024 },
+  { size: 2048, free: null },
+]), '2 KB free across 2 drives');
+assert.equal(storageFreeText([{ size: 2048, free: 1024 }]), '1 KB free across 1 drive');
+assert.equal(storageFreeText([{ size: 2048, free: null }]), '', 'no total without a counter');
+assert.ok(source.includes('const freeText = storageFreeText(volumes);'),
+  'the storage status uses the total');
+assert.ok(source.includes('free space unknown'),
+  'a drive without a free counter says so');
 
 // The score note names the date when the check is not from today: "Checked
 // 14:03" on a card checked yesterday reads as fresh.

@@ -2107,9 +2107,26 @@ async function restoreDnsSettings() {
 function storageFill(size, free) {
   const capacity = Number(size);
   if (!Number.isFinite(capacity) || capacity <= 0) return null;
-  const freeBytes = Math.max(0, Math.min(capacity, Number(free) || 0));
+  // A missing counter is not a full disk. Number(null) and Number('') are 0,
+  // so a failed read used to paint the volume as 100% used with 0 B free.
+  if (free === null || free === undefined || free === '') {
+    return { free: null, used: null, percent: null };
+  }
+  const numericFree = Number(free);
+  if (!Number.isFinite(numericFree)) return { free: null, used: null, percent: null };
+  const freeBytes = Math.max(0, Math.min(capacity, numericFree));
   const used = capacity - freeBytes;
   return { free: freeBytes, used, percent: Math.round((used / capacity) * 100) };
+}
+
+// One line for the whole storage card: the free space that is actually known.
+function storageFreeText(volumes) {
+  const fills = (Array.isArray(volumes) ? volumes : [])
+    .map((volume) => storageFill(volume && volume.size, volume && volume.free))
+    .filter((fill) => fill && fill.free !== null);
+  if (!fills.length) return '';
+  const total = fills.reduce((sum, fill) => sum + fill.free, 0);
+  return `${formatBytes(total)} free across ${fills.length} ${fills.length === 1 ? 'drive' : 'drives'}`;
 }
 
 function renderStorage() {
@@ -2151,9 +2168,9 @@ function renderStorage() {
       const label = document.createElement('span');
       label.textContent = `${volume.letter}: ${volume.label}`;
       const value = document.createElement('strong');
-      value.textContent = `${volume.media || 'Unknown'} · ${formatBytes(
-        fill ? fill.free : volume.free
-      )} free`;
+      value.textContent = `${volume.media || 'Unknown'} · ${
+        fill && fill.free !== null ? `${formatBytes(fill.free)} free` : 'free space unknown'
+      }`;
       const detail = document.createElement('small');
       const ioErrors = (Number(volume.readErrors) || 0) + (Number(volume.writeErrors) || 0);
       const health = [
@@ -2173,7 +2190,7 @@ function renderStorage() {
         .join(' · ');
       detail.textContent = `${volume.fileSystem || 'Unknown FS'} · ${formatBytes(
         volume.size
-      )} total${fill ? ` · ${fill.percent}% used` : ''}${volume.bus ? ` · ${volume.bus}` : ''}${volume.ssd ? ' · ReTrim supported' : ''} · ${health}`;
+      )} total${fill && fill.percent !== null ? ` · ${fill.percent}% used` : ''}${volume.bus ? ` · ${volume.bus}` : ''}${volume.ssd ? ' · ReTrim supported' : ''} · ${health}`;
       detail.title = `${health}${
         volume.powerOnHours !== null && volume.powerOnHours !== undefined
           ? ` · ${volume.powerOnHours} power-on hours`
@@ -2239,6 +2256,8 @@ function renderStorage() {
       status =
         'Windows ReTrim is storage maintenance, not a speed boost. Close heavy apps before running it.';
     }
+    const freeText = storageFreeText(volumes);
+    if (freeText && !state.storageBusy && !error) status += ` · ${freeText}`;
     els.storageStatus.textContent = checkedLabel && !state.storageBusy && !error
       ? `${status} ${checkedLabel}`
       : status;
