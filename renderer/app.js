@@ -357,7 +357,7 @@ function formatMemory(bytes) {
 
 // Round the memory share for the tile. A rounded 100 next to free memory
 // reads as a full PC, so the text stays at 99 while any memory is free.
-function memoryUsedPercent(used, total) {
+function memoryUsedShare(used, total) {
   const capacity = Number(total);
   if (!(capacity > 0)) return 0;
   // A corrupt or half-read sample can say more memory is used than the PC
@@ -895,7 +895,7 @@ function renderLive(live) {
   els.ramTotal.textContent = `/ ${formatMemory(total)}`;
   els.ramBar.style.width = `${Math.max(0, Math.min(100, percent))}%`;
   els.ramBar.classList.toggle('is-hot', percent >= 88);
-  els.ramPercent.textContent = `${memoryUsedPercent(used, total)}% in use`;
+  els.ramPercent.textContent = `${memoryUsedShare(used, total)}% in use`;
   els.ramFree.textContent = `${formatMemory(Math.max(0, total - used))} free`;
   els.liveStamp.title = `Updated at ${new Date().toLocaleTimeString('en-US', { hour12: false })}`;
   renderBottleneck();
