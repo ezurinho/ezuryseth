@@ -457,6 +457,9 @@ function storeElevationEntry(result, reason) {
 // apostrophe, so an exported name or reason stays text.
 function csvText(value) {
   const text = String(value ?? '');
+  // A plain number stays a number: a spreadsheet should sum -12, not read
+  // text. The formula store covers the rest of the leading characters.
+  if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(text)) return text;
   return /^[=+\-@\t\r\n]/.test(text) ? `'${text}` : text;
 }
 

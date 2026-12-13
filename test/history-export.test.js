@@ -35,10 +35,16 @@ vm.runInNewContext(
 const { csvText, csvCell, toCsv, elevationHistoryCsv, runHistoryCsv } = sandbox.api;
 
 test('a cell that starts a formula is exported as text', () => {
-  for (const trigger of ['=1+1', '+1', '-1', '@cmd', '\t=1', '\r=1', '\n=1']) {
+  for (const trigger of ['=1+1', '-1+2', '@cmd', '\t=1', '\r=1', '\n=1']) {
     assert.equal(csvText(trigger), `'${trigger}`);
   }
   assert.equal(csvText('plain'), 'plain');
+});
+
+test('a negative number stays a number', () => {
+  assert.equal(csvText(-12), '-12');
+  assert.equal(csvText('-12'), '-12');
+  assert.equal(csvText('+1.5'), '+1.5');
 });
 
 test('quotes and commas stay inside one cell', () => {
