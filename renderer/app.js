@@ -329,11 +329,21 @@ function formatBytes(bytes) {
   const units = ['KB', 'MB', 'GB', 'TB'];
   let scaled = value / 1024;
   let index = 0;
-  while (scaled >= 1024 && index < units.length - 1) {
+  // Rounding can reach 1024 at one unit: 1,048,575 bytes must read 1 MB,
+  // not "1,024 KB". The backend `formatBytes` steps up at the same point.
+  while (scaled >= 1023.5 && index < units.length - 1) {
     scaled /= 1024;
     index += 1;
   }
   return `${scaled.toLocaleString('en-US', { maximumFractionDigits: 0 })} ${units[index]}`;
+}
+
+function formatDuration(milliseconds) {
+  const seconds = Math.round((Number(milliseconds) || 0) / 1000);
+  if (!Number.isFinite(seconds) || seconds <= 0) return '';
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  return minutes > 0 ? `${minutes} min ${rest} s` : `${rest} s`;
 }
 
 function formatMemory(bytes) {
@@ -461,14 +471,22 @@ function downloadElevationHistory() {
   URL.revokeObjectURL(url);
 }
 
+function elevationHistorySummary(history) {
+  const entries = Array.isArray(history) ? history : [];
+  if (!entries.length) return 'No attempts';
+  const failed = entries.filter((entry) => entry && entry.result === 'failed').length;
+  return failed
+    ? `${entries.length} recorded · ${failed} failed`
+    : `${entries.length} recorded`;
+}
+
 function renderElevationHistory() {
   if (!els.elevationHistoryRows) return;
   const history = readElevationHistory();
   els.elevationHistoryRows.textContent = '';
   if (els.elevationHistoryEmpty) els.elevationHistoryEmpty.hidden = history.length > 0;
   if (els.elevationHistoryCount) {
-    els.elevationHistoryCount.textContent = history.length
-      ? `${history.length} recorded` : 'No attempts';
+    els.elevationHistoryCount.textContent = elevationHistorySummary(history);
   }
   if (els.exportElevationHistory) els.exportElevationHistory.disabled = history.length === 0;
   if (typeof document.createElement !== 'function') return;
@@ -680,10 +698,9 @@ function buildDate(value) {
 function sizeText(bytes) {
   const value = Number(bytes);
   if (!Number.isFinite(value) || value <= 0) return '';
-  if (value >= 1024 * 1024 * 1024) return `${Math.round(value / (1024 * 1024 * 1024))} GB`;
-  if (value >= 1024 * 1024) return `${Math.round(value / (1024 * 1024))} MB`;
-  if (value >= 1024) return `${Math.round(value / 1024)} KB`;
-  return `${Math.round(value)} B`;
+  // One formatter for every size the window shows, so a build card and the
+  // cleanup history cannot disagree about the same number or print 1,024 KB.
+  return formatBytes(value);
 }
 
 function versionParts(value) {
@@ -4124,9 +4141,10 @@ function renderHistory() {
 
     const metrics = document.createElement('div');
     metrics.className = 'history-metrics';
+    const duration = formatDuration(entry.durationMs);
     metrics.textContent = `${formatBytes(entry.freedBytes)} freed · ${(
       Number(entry.deletedFiles) || 0
-    ).toLocaleString('en-US')} files`;
+    ).toLocaleString('en-US')} files${duration ? ` · ${duration}` : ''}`;
 
     const tags = document.createElement('div');
     tags.className = 'history-tags';

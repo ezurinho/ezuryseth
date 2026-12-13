@@ -1,0 +1,69 @@
+'use strict';
+
+// The renderer is a browser script with no exports. Run the real function
+// bodies in a small VM, the same way build-age.test.js checks buildAgeDays,
+// so the test never keeps a second copy of the formatting rules.
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const source = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'app.js'), 'utf8');
+
+function functionSource(name) {
+  const start = source.indexOf(`function ${name}(`);
+  assert.ok(start >= 0, `${name} exists`);
+  const bodyStart = source.indexOf('{', start);
+  let depth = 0;
+  for (let end = bodyStart; end < source.length; end += 1) {
+    if (source[end] === '{') depth += 1;
+    if (source[end] === '}') {
+      depth -= 1;
+      if (depth === 0) return source.slice(start, end + 1);
+    }
+  }
+  throw new Error(`could not read ${name}`);
+}
+
+const names = ['formatBytes', 'formatDuration', 'sizeText', 'elevationHistorySummary'];
+const sandbox = {};
+vm.runInNewContext(
+  `${names.map(functionSource).join('\n')}\nthis.api = { ${names.join(', ')} };`,
+  sandbox
+);
+const { formatBytes, formatDuration, sizeText, elevationHistorySummary } = sandbox.api;
+
+// A size that rounds to 1024 at one unit has to step up: 1,048,575 bytes is
+// 1 MB. The old formatter printed "1,024 KB", and the build card printed
+// "1024 KB" for the same number.
+assert.equal(formatBytes(1048575), '1 MB', 'just under 1 MB reads 1 MB');
+assert.equal(formatBytes(1024 * 1024 * 1024 - 1), '1 GB', 'just under 1 GB reads 1 GB');
+assert.equal(formatBytes(1024), '1 KB');
+assert.equal(formatBytes(1023), '1023 B');
+assert.equal(formatBytes(1024 * 1024), '1 MB');
+
+assert.equal(sizeText(0), '', 'no size for zero bytes');
+assert.equal(sizeText(null), '', 'no size for a missing value');
+assert.equal(sizeText(1048575), '1 MB', 'the build card follows the same rule');
+assert.equal(sizeText(2 * 1024 * 1024), '2 MB');
+
+assert.equal(formatDuration(0), '');
+assert.equal(formatDuration(null), '');
+assert.equal(formatDuration(1200), '1 s');
+assert.equal(formatDuration(65000), '1 min 5 s');
+assert.equal(formatDuration(120000), '2 min 0 s');
+
+assert.equal(elevationHistorySummary([]), 'No attempts');
+assert.equal(elevationHistorySummary(null), 'No attempts');
+assert.equal(
+  elevationHistorySummary([{ result: 'requested' }, { result: 'failed' }]),
+  '2 recorded · 1 failed',
+  'a failed elevation attempt is named in the count'
+);
+assert.equal(
+  elevationHistorySummary([{ result: 'already' }, { result: 'requested' }]),
+  '2 recorded'
+);
+
+console.log('renderer-format ok');

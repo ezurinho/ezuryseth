@@ -24,7 +24,6 @@ for (; end < source.length; end += 1) {
 const sandbox = {};
 vm.runInNewContext(source.slice(start, end + 1) + '\nthis.buildAgeDays = buildAgeDays;', sandbox);
 const { buildAgeDays } = sandbox;
-const day = 86400000;
 const now = Date.parse('2026-12-13T12:00:00Z');
 
 assert.equal(buildAgeDays('2026-12-13T12:00:00Z', now), 0, 'same day is 0 days');
