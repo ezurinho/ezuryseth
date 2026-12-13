@@ -308,8 +308,11 @@ function createWindow() {
 
   // A renderer that died on load used to be reloaded, and reported again, on
   // every crash: an endless loop of modal boxes. Reload once; a second crash
-  // in the same window asks for a restart instead of trying again.
+  // before the page has loaded asks for a restart instead of trying again.
   let crashReloads = 0;
+  // A successful load ends the episode: a later, unrelated crash gets its own
+  // reload instead of a restart prompt for the rest of the session.
+  mainWindow.webContents.on('did-finish-load', () => { crashReloads = 0; });
   mainWindow.webContents.on('render-process-gone', (_event, details) => {
     const reason = details && details.reason ? String(details.reason) : 'unknown';
     const exitCode = details && Number.isFinite(details.exitCode) ? details.exitCode : -1;

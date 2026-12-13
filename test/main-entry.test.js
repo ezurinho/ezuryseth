@@ -127,6 +127,13 @@ test('main wires the IPC handlers without opening a window', async () => {
     fs.readFileSync(path.join(userData, 'main-log.jsonl'), 'utf8'),
     /renderer crashed/
   );
+  // A successful load ends the episode: the next crash is not the second one
+  // of the session and gets its own reload.
+  const loaded = webEvents.get('did-finish-load');
+  assert.equal(typeof loaded, 'function');
+  loaded();
+  crash({}, { reason: 'crashed', exitCode: 2 });
+  assert.equal(reloads, 2, 'a crash after a healthy load reloads again');
 
   // The clipboard used to cut every text at 2000 characters, so "Copied" for a
   // full optimization report left only its first lines on the clipboard.
