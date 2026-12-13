@@ -116,6 +116,7 @@ test('purges a folder recursively and counts bytes', async () => {
 
   assert.equal(stats.deleted, 3);
   assert.equal(stats.bytes, 3584);
+  assert.equal(stats.folders, 2);
   assert.deepEqual(fs.readdirSync(root), []);
   assert.equal(formatBytes(1536), '2 KB');
   assert.equal(formatBytes(10.5), '11 B');
@@ -123,6 +124,25 @@ test('purges a folder recursively and counts bytes', async () => {
   assert.equal(formatBytes(1023.6 * 1024 ** 2), '1 GB');
   assert.equal(formatBytes(1023.6 * 1024 ** 3), '1 TB');
   assert.equal(formatBytes(1024 ** 4 - 1), '1 TB');
+});
+
+test('a tree past the walk cap still counts every file it removes', async () => {
+  const root = sandbox('deep');
+  let current = root;
+  for (let level = 0; level < 22; level += 1) {
+    current = path.join(current, `level-${level}`);
+    fs.mkdirSync(current);
+  }
+  fs.writeFileSync(path.join(current, 'deep.log'), Buffer.alloc(4096));
+
+  const stats = { deleted: 0, bytes: 0, failed: 0, folders: 0, timedOut: false };
+  await purgeDirectory(root, stats, Date.now() + 10000);
+
+  // The cap used to remove the whole subtree and report it as one file.
+  assert.equal(stats.deleted, 1);
+  assert.equal(stats.bytes, 4096);
+  assert.equal(stats.folders, 22);
+  assert.deepEqual(fs.readdirSync(root), []);
 });
 
 test('audit is honest about HAGS, HVCI and power plan', () => {

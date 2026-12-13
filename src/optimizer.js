@@ -123,7 +123,7 @@ async function clearShaderCaches({ timeoutMs = 45000, groups = null } = {}) {
   );
   if (!group) throw new Error('Graphics cache targets are not available.');
 
-  const totals = { deleted: 0, bytes: 0, failed: 0, timedOut: false };
+  const totals = { deleted: 0, bytes: 0, failed: 0, folders: 0, timedOut: false };
   let scanned = 0;
 
   for (const target of group.targets) {
@@ -136,7 +136,7 @@ async function clearShaderCaches({ timeoutMs = 45000, groups = null } = {}) {
     if (!isDirectory) continue;
     scanned += 1;
 
-    const stats = { deleted: 0, bytes: 0, failed: 0, timedOut: false };
+    const stats = { deleted: 0, bytes: 0, failed: 0, folders: 0, timedOut: false };
     try {
       await purgeDirectory(target.dir, stats, deadline);
     } catch {
@@ -146,6 +146,7 @@ async function clearShaderCaches({ timeoutMs = 45000, groups = null } = {}) {
     totals.deleted += stats.deleted;
     totals.bytes += stats.bytes;
     totals.failed += stats.failed;
+    totals.folders += stats.folders;
     totals.timedOut = totals.timedOut || stats.timedOut;
   }
 
@@ -153,10 +154,42 @@ async function clearShaderCaches({ timeoutMs = 45000, groups = null } = {}) {
     deletedFiles: totals.deleted,
     freedBytes: totals.bytes,
     failedFiles: totals.failed,
+    foldersRemoved: totals.folders,
     timedOut: totals.timedOut,
     scannedTargets: scanned,
     durationMs: Date.now() - startedAt,
   };
+}
+
+async function measureTree(dirPath) {
+  const total = { files: 0, bytes: 0, folders: 0 };
+  const stack = [dirPath];
+  while (stack.length) {
+    const current = stack.pop();
+    total.folders += 1;
+    let entries;
+    try {
+      entries = await fs.promises.readdir(current, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      const full = path.join(current, entry.name);
+      if (entry.isSymbolicLink()) {
+        total.files += 1;
+      } else if (entry.isDirectory()) {
+        stack.push(full);
+      } else if (entry.isFile()) {
+        total.files += 1;
+        try {
+          total.bytes += (await fs.promises.stat(full)).size;
+        } catch {
+          // The file vanished while the tree was measured.
+        }
+      }
+    }
+  }
+  return total;
 }
 
 async function purgeDirectory(dirPath, stats, deadline, depth = 0) {
@@ -190,13 +223,20 @@ async function purgeDirectory(dirPath, stats, deadline, depth = 0) {
 
       if (entry.isDirectory()) {
         if (depth >= 18) {
+          // The cap stops the walk, not the count: the removed subtree is
+          // measured first, or the summary says "1 file" and "0 B" for a tree
+          // that may hold thousands of files.
+          const nested = await measureTree(fullPath);
           await fs.promises.rm(fullPath, { recursive: true, force: true });
-          stats.deleted += 1;
+          stats.deleted += nested.files;
+          stats.bytes += nested.bytes;
+          stats.folders = (stats.folders || 0) + nested.folders;
           continue;
         }
         await purgeDirectory(fullPath, stats, deadline, depth + 1);
         try {
           await fs.promises.rmdir(fullPath);
+          stats.folders = (stats.folders || 0) + 1;
         } catch {
           // Not empty because of a locked file; the file counter already reports it.
         }
@@ -277,13 +317,14 @@ async function runOptimization({
   }
 
   const deadline = Date.now() + CLEAN_TIME_BUDGET_MS;
-  const totals = { deleted: 0, bytes: 0, failed: 0, timedOut: false };
+  const totals = { deleted: 0, bytes: 0, failed: 0, folders: 0, timedOut: false };
   const groups = Array.isArray(cleanGroups) ? cleanGroups : getCleanTargetGroups();
 
   for (const group of groups) {
     let groupDeleted = 0;
     let groupBytes = 0;
     let groupFailed = 0;
+    let groupFolders = 0;
     let groupTimedOut = false;
     let adminNeeded = false;
     let scanned = 0;
@@ -298,7 +339,7 @@ async function runOptimization({
       if (!isDirectory) continue;
       scanned += 1;
 
-      const stats = { deleted: 0, bytes: 0, failed: 0, timedOut: false };
+      const stats = { deleted: 0, bytes: 0, failed: 0, folders: 0, timedOut: false };
       try {
         await purgeDirectory(target.dir, stats, deadline);
       } catch {
@@ -308,6 +349,7 @@ async function runOptimization({
       groupDeleted += stats.deleted;
       groupBytes += stats.bytes;
       groupFailed += stats.failed;
+      groupFolders += stats.folders;
       groupTimedOut = groupTimedOut || stats.timedOut;
       if (target.requiresAdmin && !isAdmin && stats.failed > 0) adminNeeded = true;
     }
@@ -315,6 +357,7 @@ async function runOptimization({
     totals.deleted += groupDeleted;
     totals.bytes += groupBytes;
     totals.failed += groupFailed;
+    totals.folders += groupFolders;
     totals.timedOut = totals.timedOut || groupTimedOut;
 
     if (!scanned) {
@@ -331,6 +374,7 @@ async function runOptimization({
       `${numberFormat.format(groupDeleted)} file${groupDeleted === 1 ? '' : 's'} deleted`,
       `${formatBytes(groupBytes)} freed`,
     ];
+    if (groupFolders) detailParts.push(`${numberFormat.format(groupFolders)} folder${groupFolders === 1 ? '' : 's'} removed`);
     if (groupFailed) detailParts.push(`${numberFormat.format(groupFailed)} in use`);
     if (adminNeeded) detailParts.push('C:\\Windows\\Temp requires administrator');
     if (groupTimedOut) detailParts.push('time limit reached');
@@ -360,6 +404,7 @@ async function runOptimization({
       freedBytes: totals.bytes,
       deletedFiles: totals.deleted,
       failedFiles: totals.failed,
+      foldersRemoved: totals.folders,
       timedOut: totals.timedOut,
       admin: Boolean(isAdmin),
       systemTweaks: {
