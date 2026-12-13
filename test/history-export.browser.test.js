@@ -98,6 +98,9 @@ test('the run history exports from the real page', { timeout: 60000 }, async () 
     assert.match(text, /^"when","summary","freed_bytes","deleted_files","duration_ms","status"/);
     assert.match(text, /"2026-12-12T10:00:00.000Z","'=SUM\(A1\)","2048","3","1500","warn"/);
     assert.match(text, /"2026-12-11T09:00:00.000Z","Weekly pass","4096","7","2200","ok"/);
+
+    await page.waitForSelector('#toast.is-visible');
+    assert.match(await page.locator('#toast').textContent(), /history saved · 2 runs/);
   } finally {
     if (browser) await browser.close();
     server.close();

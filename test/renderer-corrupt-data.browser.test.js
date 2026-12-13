@@ -82,6 +82,10 @@ test('a corrupt entry does not break the elevation card or its export', { timeou
     assert.match(csv, /^"when","result","reason"/);
     assert.match(csv, /^"","failed","'＝cmd\|calc"$/m);
     assert.doesNotMatch(csv, /Invalid Date/);
+
+    // The click says what it wrote: a download alone is silent.
+    await page.waitForSelector('#toast.is-visible');
+    assert.match(await page.locator('#toast').textContent(), /elevation history saved · 2 attempts/);
   } finally {
     if (browser) await browser.close();
     await new Promise((resolve) => server.close(resolve));

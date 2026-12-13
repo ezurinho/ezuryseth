@@ -500,7 +500,10 @@ function elevationHistoryCsv(history) {
 }
 
 function downloadElevationHistory() {
-  saveCsv('ezuryseth-elevation-history.csv', elevationHistoryCsv(readElevationHistory()));
+  const history = readElevationHistory();
+  saveCsv('ezuryseth-elevation-history.csv', elevationHistoryCsv(history));
+  // A download is silent. Say what was written, or the button looks dead.
+  showToast(`elevation history saved · ${history.length} ${history.length === 1 ? 'attempt' : 'attempts'}`);
 }
 
 function runHistoryCsv(history) {
@@ -520,7 +523,9 @@ function runHistoryCsv(history) {
 }
 
 function downloadHistory() {
-  saveCsv('ezuryseth-history.csv', runHistoryCsv(state.history));
+  const history = Array.isArray(state.history) ? state.history : [];
+  saveCsv('ezuryseth-history.csv', runHistoryCsv(history));
+  showToast(`history saved · ${history.length} ${history.length === 1 ? 'run' : 'runs'}`);
 }
 
 function elevationHistorySummary(history) {
