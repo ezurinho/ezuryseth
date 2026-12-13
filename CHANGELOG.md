@@ -1,3 +1,10 @@
+## 1.38.49 - 2026-12-13
+
+- Add Capacity history: read the Windows `powercfg /batteryreport /xml` report on demand and draw the real daily full charge capacity against the 80% line.
+- The battery runway is now an accessible meter with its value in text. The top bar keeps a compact Check button at 390 px.
+- Check my setup copies a plain seven-row report that includes the battery chart state.
+- test: cover the report parser, a successful run, a timeout, a bad report, the empty state, the chart, the meter and the doctor copy.
+
 ## 1.38.48 - 2026-12-13
 
 - Add Battery runway: a flat estimate of the cycles left before 80% health, from the battery health and cycle count.

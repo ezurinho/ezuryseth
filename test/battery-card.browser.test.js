@@ -29,6 +29,7 @@ function stubBridge() {
   return (data) => {
     const payload = data && data.payload;
     const signature = data && data.signature;
+    const batteryReport = data && data.batteryReport;
     const releaseHistory = data && data.releaseHistory;
     const failures = Number(data && data.releaseFailures) || 0;
     let releaseCalls = 0;
@@ -37,6 +38,9 @@ function stubBridge() {
       getInfo: () => Promise.resolve({ ok: true, data: { isAdmin: false, version: (data && data.version) || 'test' } }),
       getSmokeTweak: () => Promise.resolve(null),
       getBattery: () => Promise.resolve({ ok: true, data: payload }),
+      getBatteryReport: () => (batteryReport
+        ? Promise.resolve({ ok: true, data: batteryReport })
+        : Promise.resolve({ ok: false, error: 'Windows did not return a battery report.' })),
       getBuildSignature: () => Promise.resolve({ ok: true, data: signature }),
       getReleaseHistory: () => {
         releaseCalls += 1;
@@ -103,6 +107,11 @@ test('battery card shows charge, health, cycles and time left at 390 px', { time
     assert.equal(await page.locator('#wearEstimate').textContent(), '120 left');
     assert.match(await page.locator('#wearFill').getAttribute('style'), /width: 90%/);
     assert.match(await page.locator('#wearMark').getAttribute('style'), /left: 80%/);
+    assert.equal(await page.locator('#wearMeter').getAttribute('role'), 'meter');
+    assert.equal(await page.locator('#wearMeter').getAttribute('aria-valuemin'), '0');
+    assert.equal(await page.locator('#wearMeter').getAttribute('aria-valuemax'), '100');
+    assert.equal(await page.locator('#wearMeter').getAttribute('aria-valuenow'), '90');
+    assert.match(await page.locator('#wearMeter').getAttribute('aria-valuetext'), /90 percent/);
     await page.waitForSelector('#signatureCard[data-state="ready"]');
     assert.equal(await page.locator('#signatureState').textContent(), 'Unsigned');
     assert.equal(await page.locator('#signatureStatus').textContent(), 'UNSIGNED');
@@ -258,7 +267,7 @@ test('build history offers a retry after a failed feed and then shows the builds
   }
 });
 
-test('check my setup shows six rows and the feed error with a cause', { timeout: 60000 }, async () => {
+test('check my setup shows seven rows and the feed error with a cause', { timeout: 60000 }, async () => {
   const server = await serve();
   const browser = await chromium.launch({
     timeout: 30000,
@@ -280,8 +289,8 @@ test('check my setup shows six rows and the feed error with a cause', { timeout:
     await page.locator('#doctorOpen').click();
     await page.waitForSelector('#doctorPanel:not([hidden])');
 
-    assert.equal(await page.locator('#doctorRows dt').count(), 6);
-    assert.equal(await page.locator('#doctorRows dd').count(), 6);
+    assert.equal(await page.locator('#doctorRows dt').count(), 7);
+    assert.equal(await page.locator('#doctorRows dd').count(), 7);
     const text = await page.locator('#doctorRows').textContent();
     assert.match(text, /1\.38\.47/);
     assert.match(text, /Build feed: feed down/);
@@ -330,6 +339,118 @@ test('a desktop shows AC power and no invented battery numbers', { timeout: 6000
     }
     assert.equal(await page.locator('#wearState').textContent(), 'No battery to project');
     assert.match(await page.locator('#wearDetail').textContent(), /AC power/);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
+test('capacity history draws real daily readings and feeds the doctor', { timeout: 60000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch({
+    timeout: 30000,
+    ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+  });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    await page.addInitScript(stubBridge(), {
+      payload: {
+        available: true,
+        error: false,
+        state: 'On battery',
+        detail: 'Full charge is 91% of the design capacity.',
+        percent: 64,
+        health: 91,
+        cycles: 210,
+        minutes: 115,
+      },
+      signature: {
+        available: true, signed: false, trusted: false, state: 'Unsigned',
+        detail: 'No Authenticode signature.', hash: 'd'.repeat(64),
+      },
+      batteryReport: {
+        available: true,
+        error: false,
+        state: 'Battery report ready',
+        detail: '3 daily capacity readings.',
+        designCapacity: 50000,
+        fullChargeCapacity: 45500,
+        cycles: 210,
+        health: 91,
+        history: [
+          { date: '2026-12-11', health: 92.2, designCapacity: 50000, fullChargeCapacity: 46100 },
+          { date: '2026-12-12', health: 91.6, designCapacity: 50000, fullChargeCapacity: 45800 },
+          { date: '2026-12-13', health: 91, designCapacity: 50000, fullChargeCapacity: 45500 },
+        ],
+      },
+    });
+    const base = `http://127.0.0.1:${server.address().port}`;
+    await page.goto(`${base}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#batteryCard[data-state="ready"]');
+
+    assert.equal(await page.locator('#batteryHistoryState').textContent(), 'Not read yet');
+    await page.locator('#batteryHistoryLoad').click();
+    await page.waitForSelector('#batteryHistoryCard[data-state="ready"]');
+
+    assert.equal(await page.locator('#batteryHistoryState').textContent(), 'Capacity down 1.2 points');
+    assert.match(await page.locator('#batteryHistoryDetail').textContent(), /3 daily readings/);
+    const points = await page.locator('#batteryHistoryLine').getAttribute('points');
+    assert.equal(points.trim().split(/\s+/).length, 3);
+    assert.equal(await page.locator('#batteryHistoryFirst').isVisible(), true);
+    assert.equal(await page.locator('#batteryHistoryLast').isVisible(), true);
+    assert.equal(await page.locator('#batteryHistoryStart').textContent(), '12-11');
+    assert.equal(await page.locator('#batteryHistoryEnd').textContent(), '12-13');
+    assert.match(await page.locator('#batteryHistoryChart').getAttribute('aria-label'), /3 readings from 2026-12-11 to 2026-12-13/);
+    assert.match(await page.locator('#batteryHistoryChart').getAttribute('aria-label'), /80% line is shown/);
+    assert.equal(await page.locator('#batteryHistoryLoad').textContent(), 'Read again');
+
+    await page.locator('#doctorOpen').click();
+    await page.waitForSelector('#doctorPanel:not([hidden])');
+    assert.equal(await page.locator('#doctorRows dt').count(), 7);
+    const doctor = await page.locator('#doctorRows').textContent();
+    assert.match(doctor, /3 daily readings/);
+    assert.match(doctor, /Full charge capacity down 1\.2 points/);
+    await page.locator('#doctorCopy').click();
+    assert.equal(await page.locator('#doctorCopy').textContent(), 'copied');
+    assert.match(await page.evaluate(() => window.__copied), /Battery chart: 3 daily readings/);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#doctorPanel').getAttribute('hidden'), '');
+    assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'doctorOpen');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+
+    const chart = await page.locator('#batteryHistoryChart').boundingBox();
+    assert.ok(chart && chart.width <= 390, `chart is wider than the window: ${chart && chart.width}`);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
+test('capacity history shows a readable error with a retry', { timeout: 60000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch({
+    timeout: 30000,
+    ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+  });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    await page.addInitScript(stubBridge(), {
+      payload: {
+        available: false, error: false, state: 'AC power', detail: 'No battery detected.',
+        percent: null, health: null, cycles: null, minutes: null,
+      },
+      signature: { available: false, signed: false, trusted: false, state: 'Signature unavailable', detail: 'Windows only.' },
+    });
+    const base = `http://127.0.0.1:${server.address().port}`;
+    await page.goto(`${base}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+    await page.locator('#batteryHistoryLoad').click();
+    await page.waitForSelector('#batteryHistoryCard[data-state="unavailable"]');
+    assert.equal(await page.locator('#batteryHistoryState').textContent(), 'Battery report unavailable');
+    assert.match(await page.locator('#batteryHistoryDetail').textContent(), /did not return a battery report/);
+    assert.equal(await page.locator('#batteryHistoryLoad').textContent(), 'Try again');
+    assert.equal(await page.locator('#batteryHistoryLine').getAttribute('points'), '');
+    assert.equal(await page.locator('#batteryHistoryFirst').isVisible(), false);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
   } finally {
     await browser.close();
     server.close();

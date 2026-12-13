@@ -25,8 +25,8 @@ function extract(name) {
 
 const sandbox = {};
 vm.runInNewContext(
-  `${extract('versionParts')}\n${extract('compareVersions')}\n${extract('doctorReport')}\n${extract('releaseSizeRows')}\n${extract('releaseSizeSummary')}\n`
-    + 'this.doctorReport = doctorReport; this.releaseSizeRows = releaseSizeRows; this.releaseSizeSummary = releaseSizeSummary;',
+  `${extract('versionParts')}\n${extract('compareVersions')}\n${extract('doctorReport')}\n${extract('doctorText')}\n${extract('batteryHistoryModel')}\n${extract('batteryReportSummary')}\n${extract('releaseSizeRows')}\n${extract('releaseSizeSummary')}\n`
+    + 'this.doctorReport = doctorReport; this.doctorText = doctorText; this.batteryHistoryModel = batteryHistoryModel; this.batteryReportSummary = batteryReportSummary; this.releaseSizeRows = releaseSizeRows; this.releaseSizeSummary = releaseSizeSummary;',
   sandbox,
 );
 
@@ -81,5 +81,32 @@ const feedError = sandbox.doctorReport({
 });
 assert.equal(feedError.error, 'Build feed: HTTP 503');
 assert.match(feedError.cause, /press retry in Build history/);
+
+const batteryReport = {
+  available: true,
+  health: 91,
+  history: [
+    { date: '2026-12-11', health: 92.2 },
+    { date: '2026-12-12', health: 91.6 },
+    { date: '2026-12-13', health: 91 },
+  ],
+};
+const batteryModel = sandbox.batteryHistoryModel(batteryReport.history);
+assert.equal(batteryModel.ready, true);
+assert.equal(batteryModel.count, 3);
+assert.equal(batteryModel.delta, -1.2);
+assert.equal(batteryModel.points.split(' ').length, 3);
+assert.match(batteryModel.points, /^8,/);
+assert.match(sandbox.batteryReportSummary(batteryReport), /down 1\.2 points/);
+assert.match(sandbox.batteryReportSummary({ available: true, history: [] }), /One capacity reading|no capacity history/);
+assert.match(sandbox.batteryReportSummary(null), /Not read yet/);
+
+const withBattery = sandbox.doctorReport({
+  version: '1.38.49',
+  releases: [{ version: '1.38.49' }],
+  battery: sandbox.batteryReportSummary(batteryReport),
+});
+assert.match(withBattery.battery, /3 daily readings/);
+assert.match(sandbox.doctorText(withBattery), /Battery chart: 3 daily readings/);
 
 console.log('doctor and setup size ok');

@@ -76,6 +76,7 @@ test('main wires the IPC handlers without opening a window', async () => {
   assert.equal(typeof main.registerReleaseHistoryIpc, 'function');
   assert.ok(handlers.has('app:info'));
   assert.ok(handlers.has('app:release-history'));
+  assert.ok(handlers.has('system:battery-report'));
   const event = { sender: webContents, senderFrame: frame };
   const calls = [...handlers.entries()]
     .map(([, fn]) => Promise.race([

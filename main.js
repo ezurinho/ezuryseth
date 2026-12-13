@@ -16,6 +16,7 @@ const {
   parseWindowsBuild,
 } = require('./src/device-profile');
 const { readBatteryHealth } = require('./src/battery-health');
+const { readBatteryReport } = require('./src/battery-report');
 const { readBuildSignature } = require('./src/build-signature');
 
 const { runOptimization, clearShaderCaches } = require('./src/optimizer');
@@ -1144,6 +1145,7 @@ function registerIpc() {
     };
   });
   handle('system:battery', () => readBatteryHealth());
+  handle('system:battery-report', () => readBatteryReport());
   handle('app:signature', () => {
     if (!buildSignaturePromise) {
       buildSignaturePromise = readBuildSignature({ executablePath: process.execPath });

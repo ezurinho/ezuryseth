@@ -50,6 +50,10 @@ const state = {
   releaseHistory: null,
   releaseError: null,
   doctorError: null,
+  doctor: null,
+  doctorCopyTimer: null,
+  batteryReport: null,
+  batteryReportBusy: false,
   quick: null,
   ramBusy: false,
   auto: null,
@@ -129,6 +133,16 @@ function cacheElements() {
   els.wearFill = $('#wearFill');
   els.wearMark = $('#wearMark');
   els.wearMeter = $('#wearMeter');
+  els.batteryHistoryCard = $('#batteryHistoryCard');
+  els.batteryHistoryState = $('#batteryHistoryState');
+  els.batteryHistoryDetail = $('#batteryHistoryDetail');
+  els.batteryHistoryLoad = $('#batteryHistoryLoad');
+  els.batteryHistoryChart = $('#batteryHistoryChart');
+  els.batteryHistoryLine = $('#batteryHistoryLine');
+  els.batteryHistoryFirst = $('#batteryHistoryFirst');
+  els.batteryHistoryLast = $('#batteryHistoryLast');
+  els.batteryHistoryStart = $('#batteryHistoryStart');
+  els.batteryHistoryEnd = $('#batteryHistoryEnd');
   els.signatureCard = $('#signatureCard');
   els.signatureState = $('#signatureState');
   els.signatureDetail = $('#signatureDetail');
@@ -147,6 +161,8 @@ function cacheElements() {
   els.doctorPanel = $('#doctorPanel');
   els.doctorRows = $('#doctorRows');
   els.doctorSub = $('#doctorSub');
+  els.doctorClose = $('#doctorClose');
+  els.doctorCopy = $('#doctorCopy');
   els.liveStamp = $('#liveStamp');
   els.cpuModel = $('#cpuModel');
   els.cpuCoresTag = $('#cpuCoresTag');
@@ -636,12 +652,20 @@ function renderBatteryWear(data) {
   els.wearMark.style.left = '80%';
   els.wearCard.dataset.state = runway.state === 'ready' || runway.state === 'fresh' ? 'ready' : 'unavailable';
   els.wearFill.dataset.tone = runway.state === 'replace' ? 'warn' : 'ok';
-  els.wearMeter.setAttribute(
-    'aria-label',
-    Number.isFinite(runway.health)
-      ? `${runway.health}% battery health. The replacement line is at 80%.`
-      : 'Battery health is not available. The replacement line is at 80%.'
-  );
+  const meterLabel = Number.isFinite(runway.health)
+    ? `${runway.health}% battery health. The replacement line is at 80%.`
+    : 'Battery health is not available. The replacement line is at 80%.';
+  els.wearMeter.setAttribute('aria-label', meterLabel);
+  if (Number.isFinite(runway.health)) {
+    els.wearMeter.setAttribute('aria-valuenow', String(runway.health));
+    els.wearMeter.setAttribute(
+      'aria-valuetext',
+      `${runway.health} percent battery health; the replacement line is 80 percent`
+    );
+  } else {
+    els.wearMeter.removeAttribute('aria-valuenow');
+    els.wearMeter.removeAttribute('aria-valuetext');
+  }
   if (runway.state === 'ready') {
     els.wearState.textContent = `About ${runway.left} cycles to 80%`;
     els.wearDetail.textContent = `Linear estimate from ${runway.health}% health and ${runway.cycles} cycles. ${runway.wear}% wear so far. Not a guarantee.`;
@@ -680,6 +704,162 @@ async function loadBatteryHealth() {
       state: 'Battery unavailable',
       detail: 'Could not read the battery state.',
     });
+  }
+}
+
+function shortDate(value) {
+  const text = String(value || '');
+  return /^\d{4}-\d{2}-\d{2}/.test(text) ? text.slice(5, 10) : '—';
+}
+
+function batteryHistoryModel(history) {
+  const entries = (Array.isArray(history) ? history : [])
+    .filter((entry) => entry && Number.isFinite(Number(entry.health)) && Number(entry.health) > 0)
+    .slice(-8);
+  if (entries.length < 2) {
+    return { ready: false, count: entries.length, points: '', first: null, last: null };
+  }
+  const min = 70;
+  const max = 100;
+  const xStep = 224 / (entries.length - 1);
+  const yFor = (health) => {
+    const value = Math.max(min, Math.min(max, Number(health)));
+    return Math.round((8 + ((max - value) / (max - min)) * 64) * 10) / 10;
+  };
+  const points = entries.map((entry, index) => {
+    const x = Math.round((8 + index * xStep) * 10) / 10;
+    return `${x},${yFor(entry.health)}`;
+  }).join(' ');
+  const first = entries[0];
+  const last = entries[entries.length - 1];
+  return {
+    ready: true,
+    count: entries.length,
+    points,
+    first,
+    last,
+    delta: Math.round((Number(last.health) - Number(first.health)) * 10) / 10,
+  };
+}
+
+function batteryReportSummary(report) {
+  if (!report || typeof report !== 'object') {
+    return 'Not read yet. Open Capacity history and press Read report.';
+  }
+  if (report.available !== true) {
+    return report.detail || report.state || 'The battery report is not available.';
+  }
+  const model = batteryHistoryModel(report.history);
+  if (model.ready) {
+    const direction = model.delta < 0 ? 'down' : model.delta > 0 ? 'up' : 'steady';
+    const change = model.delta === 0 ? 'steady' : `${direction} ${Math.abs(model.delta)} points`;
+    return `${model.count} daily readings. Full charge capacity ${change}, from ${model.first.health}% to ${model.last.health}% health.`;
+  }
+  if (Number.isFinite(Number(report.health))) {
+    return `One capacity reading at ${report.health}% health. A second daily reading draws the line.`;
+  }
+  return 'The report is ready, but Windows returned no capacity history.';
+}
+
+function renderBatteryReport(report) {
+  if (!els.batteryHistoryCard) return;
+  const data = report && typeof report === 'object' ? report : {};
+  const available = data.available === true;
+  const model = batteryHistoryModel(data.history);
+  state.batteryReport = data;
+  els.batteryHistoryCard.dataset.state = available ? 'ready' : data.error ? 'unavailable' : 'idle';
+  els.batteryHistoryLoad.disabled = false;
+  els.batteryHistoryLoad.textContent = available ? 'Read again' : 'Try again';
+  els.batteryHistoryLine.setAttribute('points', model.ready ? model.points : '');
+  if (model.ready) {
+    els.batteryHistoryFirst.removeAttribute('hidden');
+    els.batteryHistoryLast.removeAttribute('hidden');
+  } else {
+    els.batteryHistoryFirst.setAttribute('hidden', '');
+    els.batteryHistoryLast.setAttribute('hidden', '');
+  }
+  if (model.ready) {
+    const firstPoint = model.points.split(' ')[0].split(',');
+    const lastPoint = model.points.split(' ').pop().split(',');
+    els.batteryHistoryFirst.setAttribute('cx', firstPoint[0]);
+    els.batteryHistoryFirst.setAttribute('cy', firstPoint[1]);
+    els.batteryHistoryLast.setAttribute('cx', lastPoint[0]);
+    els.batteryHistoryLast.setAttribute('cy', lastPoint[1]);
+    els.batteryHistoryStart.textContent = shortDate(model.first.date);
+    els.batteryHistoryEnd.textContent = shortDate(model.last.date);
+  } else {
+    els.batteryHistoryStart.textContent = '—';
+    els.batteryHistoryEnd.textContent = '—';
+  }
+
+  if (!available) {
+    els.batteryHistoryState.textContent = data.state || 'Battery report unavailable';
+    els.batteryHistoryDetail.textContent = data.detail || 'Windows did not return a battery report.';
+    els.batteryHistoryChart.setAttribute(
+      'aria-label',
+      `Battery capacity history is not available. ${els.batteryHistoryDetail.textContent}`
+    );
+    return;
+  }
+
+  if (model.ready) {
+    const change = model.delta === 0
+      ? 'steady'
+      : `${model.delta < 0 ? 'down' : 'up'} ${Math.abs(model.delta)} points`;
+    els.batteryHistoryState.textContent = `Capacity ${change}`;
+    els.batteryHistoryDetail.textContent =
+      `${model.count} daily readings. The line is full charge capacity as a share of design capacity. The 80% line is the replacement guide.`;
+    els.batteryHistoryChart.setAttribute(
+      'aria-label',
+      `Battery capacity history: ${model.count} readings from ${model.first.date} to ${model.last.date}. `
+        + `Health ${model.first.health}% to ${model.last.health}%. The 80% line is shown.`
+    );
+    return;
+  }
+
+  if (Number.isFinite(Number(data.health))) {
+    els.batteryHistoryState.textContent = 'One reading';
+    els.batteryHistoryDetail.textContent =
+      `Full charge is ${data.health}% of design capacity. Another daily reading draws the line.`;
+    els.batteryHistoryChart.setAttribute(
+      'aria-label',
+      `Battery capacity history has one reading at ${data.health}% health. The 80% line is shown.`
+    );
+    return;
+  }
+
+  els.batteryHistoryState.textContent = 'No daily history';
+  els.batteryHistoryDetail.textContent = 'Windows returned the battery, but no capacity history.';
+  els.batteryHistoryChart.setAttribute('aria-label', 'Battery capacity history has no readings.');
+}
+
+async function loadBatteryReport() {
+  if (!els.batteryHistoryCard || state.batteryReportBusy) return;
+  if (!api || typeof api.getBatteryReport !== 'function') {
+    renderBatteryReport({
+      available: false,
+      state: 'Battery report unavailable',
+      detail: 'This build cannot read the Windows battery report.',
+    });
+    return;
+  }
+  state.batteryReportBusy = true;
+  els.batteryHistoryLoad.disabled = true;
+  els.batteryHistoryLoad.textContent = 'Reading…';
+  els.batteryHistoryState.textContent = 'Reading Windows report…';
+  els.batteryHistoryDetail.textContent = 'This can take a few seconds. It does not change any setting.';
+  try {
+    renderBatteryReport(await invoke(api.getBatteryReport));
+  } catch (error) {
+    renderBatteryReport({
+      available: false,
+      error: true,
+      state: 'Battery report unavailable',
+      detail: error.message || 'Windows did not return a battery report.',
+    });
+  } finally {
+    state.batteryReportBusy = false;
+    els.batteryHistoryLoad.disabled = false;
   }
 }
 
@@ -813,7 +993,22 @@ function doctorReport(input) {
     missing: missing.length ? missing.join(' ') : 'No required data is missing.',
     error: data.error || 'No error recorded.',
     cause: data.errorCause || (data.error ? 'Read the error above, then retry the card it names.' : 'None.'),
+    battery: data.battery || 'Not read yet. Open Capacity history and press Read report.',
   };
+}
+
+function doctorText(report) {
+  const data = report || {};
+  return [
+    'Ezuryseth setup check',
+    `Installed build: ${data.version || 'Unknown'}`,
+    `Latest build: ${data.update || 'Unknown'}`,
+    `This window: ${data.browser || 'Unknown'}`,
+    `Account: ${data.account || 'Unknown'}`,
+    `Battery chart: ${data.battery || 'Unknown'}`,
+    `Missing data: ${data.missing || 'Unknown'}`,
+    `Last error: ${`${data.error || 'Unknown'} ${data.cause || ''}`.trim()}`,
+  ].join('\n');
 }
 
 function renderDoctor(report) {
@@ -824,9 +1019,11 @@ function renderDoctor(report) {
     ['Latest build', report.update],
     ['This window', report.browser],
     ['Account', report.account],
+    ['Battery chart', report.battery],
     ['Missing data', report.missing],
     ['Last error', `${report.error} ${report.cause}`.trim()],
   ];
+  if (els.doctorCopy) els.doctorCopy.disabled = false;
   for (const [term, value] of rows) {
     const dt = document.createElement('dt');
     const dd = document.createElement('dd');
@@ -4601,6 +4798,8 @@ function wireStaticEvents() {
   els.releaseRetry?.addEventListener('click', loadReleaseHistory);
   $('#doctorOpen')?.addEventListener('click', openDoctor);
   $('#doctorClose')?.addEventListener('click', () => { if (els.doctorPanel) els.doctorPanel.hidden = true; });
+  els.doctorCopy?.addEventListener('click', copyDoctorReport);
+  els.batteryHistoryLoad?.addEventListener('click', loadBatteryReport);
   els.updateAction.addEventListener('click', runUpdateAction);
   els.copyReport.addEventListener('click', copyReport);
   els.clearHistory.addEventListener('click', clearHistory);
@@ -4774,6 +4973,12 @@ function start() {
   });
 }
 
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || !els.doctorPanel || els.doctorPanel.hidden) return;
+  els.doctorPanel.hidden = true;
+  $('#doctorOpen')?.focus();
+});
+
 window.addEventListener('beforeunload', () => {
   stopLivePolling();
   clearTimeout(toastTimer);
@@ -4787,14 +4992,32 @@ async function openDoctor() {
   els.doctorSub.textContent = 'Reading local data. No account needed.';
   if (!state.releaseHistory) await loadReleaseHistory();
   const buildError = state.releaseError ? `Build feed: ${state.releaseError}` : '';
-  renderDoctor(doctorReport({
+  state.doctor = doctorReport({
     version: state.info && state.info.version,
     releases: state.releaseHistory && state.releaseHistory.releases,
     error: buildError || state.performanceError || state.auditError || state.doctorError,
     errorCause: buildError
       ? 'The GitHub build feed did not answer. Check the network and press retry in Build history.'
       : '',
-  }));
+    battery: batteryReportSummary(state.batteryReport),
+  });
+  renderDoctor(state.doctor);
+  els.doctorClose?.focus();
+}
+
+async function copyDoctorReport() {
+  if (!state.doctor || !api?.copyText) return;
+  if (state.doctorCopyTimer) clearTimeout(state.doctorCopyTimer);
+  try {
+    await invoke(api.copyText, doctorText(state.doctor));
+    els.doctorCopy.textContent = 'copied';
+  } catch {
+    els.doctorCopy.textContent = 'copy failed';
+    showToast('Could not copy the setup report.', 'error');
+  }
+  state.doctorCopyTimer = setTimeout(() => {
+    els.doctorCopy.textContent = 'Copy report';
+  }, 1500);
 }
 
 document.addEventListener('DOMContentLoaded', start);

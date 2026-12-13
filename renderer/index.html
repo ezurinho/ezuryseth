@@ -22,7 +22,7 @@
         </div>
       </div>
       <div class="titlebar-right">
-        <button class="doctor-open" id="doctorOpen" type="button">Check my setup</button>
+        <button class="doctor-open" id="doctorOpen" type="button" aria-label="Check my setup"><span class="doctor-long">Check my setup</span><span class="doctor-short">Check</span></button>
         <div class="admin-group">
           <span class="admin-pill" id="adminPill" data-state="pending" title="Checking privileges">
             <span class="status-dot"></span>
@@ -49,7 +49,7 @@
     </header>
 
     <section class="doctor" id="doctorPanel" hidden aria-label="Setup check">
-      <div class="doctor-head"><strong>Check my setup</strong><button type="button" id="doctorClose">Close</button></div>
+      <div class="doctor-head"><strong>Check my setup</strong><span class="doctor-actions"><button type="button" id="doctorCopy" disabled>Copy report</button><button type="button" id="doctorClose">Close</button></span></div>
       <p class="doctor-sub" id="doctorSub">Reading local data. No account needed.</p>
       <dl class="doctor-rows" id="doctorRows"></dl>
     </section>
@@ -265,7 +265,7 @@
               <strong id="wearState">Reading wear…</strong>
               <small id="wearDetail">Estimates the cycles left before the 80% line.</small>
             </div>
-            <div class="wear-meter" id="wearMeter" role="img" aria-label="Battery health and the 80 percent replacement line">
+            <div class="wear-meter" id="wearMeter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-label="Battery health and the 80 percent replacement line">
               <div class="wear-meter-head">
                 <span>health</span>
                 <strong id="wearEstimate">—</strong>
@@ -275,6 +275,23 @@
                 <b id="wearMark" title="80% replacement line"></b>
               </div>
               <div class="wear-scale"><span>0%</span><span>80% line</span><span>100%</span></div>
+            </div>
+          </article>
+          <article class="battery-card history-card" id="batteryHistoryCard" data-state="idle" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">Capacity history</span>
+              <strong id="batteryHistoryState">Not read yet</strong>
+              <small id="batteryHistoryDetail">Reads the Windows battery report. It can take a few seconds and stays off the boot path.</small>
+              <button class="battery-report-button" id="batteryHistoryLoad" type="button">Read report</button>
+            </div>
+            <div class="battery-history-chart" id="batteryHistoryChart" role="img" aria-label="Battery capacity history is not loaded.">
+              <svg viewBox="0 0 240 84" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                <line class="battery-history-limit" x1="8" y1="50.7" x2="232" y2="50.7" />
+                <polyline class="battery-history-line" id="batteryHistoryLine" points="" />
+                <circle class="battery-history-dot" id="batteryHistoryFirst" cx="0" cy="0" r="2.4" hidden />
+                <circle class="battery-history-dot battery-history-dot-last" id="batteryHistoryLast" cx="0" cy="0" r="2.8" hidden />
+              </svg>
+              <div class="battery-history-scale"><span id="batteryHistoryStart">—</span><span>80% line</span><span id="batteryHistoryEnd">—</span></div>
             </div>
           </article>
           <article class="battery-card signature-card" id="signatureCard" data-state="loading" aria-live="polite">

@@ -2,7 +2,7 @@
 
 Ezuryseth is a local Windows maintenance utility for people who want a small, reversible cleanup pass and a read-only view of the machine, without an account or a cloud service.
 
-Release [1.38.48](https://github.com/ezurinho/ezuryseth/releases/tag/v1.38.48) (2026-12-13) carries `Ezuryseth-Setup-1.38.48.exe`, `Ezuryseth-Portable-1.38.48.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `docs/RELEASE.md`. The portable file is a self-extracting executable, not a raw application binary. Run the setup and launch Ezuryseth from the Start menu, or double-click the portable file. Both builds are unsigned, so SmartScreen may warn. The PC health card shows the Authenticode status and SHA-256 hash of the running build. The copy button puts the full hash on the clipboard. The card also lists the last elevation attempts with their time, result and reason. The build history marks the installed release, counts the newer builds and shows the setup file size, how many times it was downloaded and how old each build is, the setup size of the last four builds, their average size and the change against the previous build.
+Release [1.38.49](https://github.com/ezurinho/ezuryseth/releases/tag/v1.38.49) (2026-12-13) carries `Ezuryseth-Setup-1.38.49.exe`, `Ezuryseth-Portable-1.38.49.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `docs/RELEASE.md`. The portable file is a self-extracting executable, not a raw application binary. Run the setup and launch Ezuryseth from the Start menu, or double-click the portable file. Both builds are unsigned, so SmartScreen may warn. The PC health card shows the Authenticode status and SHA-256 hash of the running build. The copy button puts the full hash on the clipboard. The card also lists the last elevation attempts with their time, result and reason. The build history marks the installed release, counts the newer builds and shows the setup file size, how many times it was downloaded and how old each build is, the setup size of the last four builds, their average size and the change against the previous build. The Capacity history card reads the Windows battery report when you press **Read report**, draws the real daily full charge capacity against the 80% line and names the change. The scan stays off the boot path. Check my setup copies a plain report and includes the battery chart state.
 
 ## Screenshots
 
@@ -36,7 +36,7 @@ runs the new installer. The update needs no account and no separate feed.
 
 - Runs one confirmed optimization pass: documented Windows privacy and responsiveness values, temporary and browser cache cleanup, a memory-pressure check and network maintenance. It saves the registry values and active power plan before the first change and offers a restore path in Advanced.
 - Shows read-only CPU, GPU, RAM, disk, Windows readiness and network information. The score is a readiness signal, not an FPS benchmark.
-- Shows battery charge, capacity health, cycle count and time left on laptops. It reads the design capacity and the full charge capacity; a desktop shows AC power. The battery runway card turns health and cycles into a rough linear estimate of the cycles left before the 80% replacement line, with a flat bar and no extra scan.
+- Shows battery charge, capacity health, cycle count and time left on laptops. It reads the design capacity and the full charge capacity; a desktop shows AC power. The battery runway card turns health and cycles into a rough linear estimate of the cycles left before the 80% replacement line, with an accessible meter and no extra scan. Capacity history reads the Windows `powercfg /batteryreport /xml` output only when you ask, then plots the daily full charge capacity and the 80% line.
 - Shows whether the running Windows build has a valid Authenticode signature. An unsigned preview says so, and SmartScreen may warn.
 - Lists the last four GitHub builds with their date, setup sha256 and setup size. The size bars also show the average and the change against the previous build, so a reader can compare the running build with the feed.
 - Lists per-user and per-machine startup entries and can disable folder entries by moving the file into an app-owned backup.
@@ -54,6 +54,6 @@ Administrator rights are optional. Some entries require elevation and are skippe
 
 Use Settings > Apps > Ezuryseth > Uninstall. The uninstaller removes the app. `%APPDATA%\Ezuryseth` holds settings and the restore snapshots, so it is kept by default; delete that folder only after you no longer need the restore data.
 
-To check a setup or read the setup sizes, read [docs/VERIFY.md](docs/VERIFY.md). The three ideas and their sources are in [docs/RESEARCH.md](docs/RESEARCH.md).
+To check a setup or read the setup sizes, read [docs/VERIFY.md](docs/VERIFY.md). The three ideas and their sources for the battery runway are in [docs/RESEARCH.md](docs/RESEARCH.md); the round 51 ideas and sources are in [docs/RESEARCH-R51.md](docs/RESEARCH-R51.md).
 
 Releases before round 47 were published by GitHub Actions. From round 47, ezurinho publishes each release.
