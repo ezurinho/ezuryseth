@@ -488,8 +488,12 @@ function saveCsv(filename, text) {
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;
+  // A detached link can drop the download, and revoking at once can cancel
+  // the stream before the file is written. Keep both until the click is done.
+  (document.body || document.documentElement).appendChild(link);
   link.click();
-  URL.revokeObjectURL(url);
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function elevationHistoryCsv(history) {
@@ -533,13 +537,30 @@ function downloadHistory() {
   showToast(`history saved · ${history.length} ${history.length === 1 ? 'run' : 'runs'}`);
 }
 
-function elevationHistorySummary(history) {
-  const entries = Array.isArray(history) ? history : [];
+function relativeAge(at, now = Date.now()) {
+  const time = Number(at);
+  if (!Number.isFinite(time)) return '';
+  const minutes = Math.floor(Math.max(0, now - time) / 60000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days} ${days === 1 ? 'day' : 'days'} ago`;
+}
+
+function elevationHistorySummary(history, now = Date.now()) {
+  const entries = Array.isArray(history) ? history.filter(Boolean) : [];
   if (!entries.length) return 'No attempts';
-  const failed = entries.filter((entry) => entry && entry.result === 'failed').length;
-  return failed
+  const failed = entries.filter((entry) => entry.result === 'failed').length;
+  const base = failed
     ? `${entries.length} recorded · ${failed} failed`
     : `${entries.length} recorded`;
+  // The list is newest first, but an edited store may be out of order: use
+  // the newest timestamp, not the first row.
+  const times = entries.map((entry) => Number(entry.at)).filter(Number.isFinite);
+  const age = times.length ? relativeAge(Math.max(...times), now) : '';
+  return age ? `${base} · last ${age}` : base;
 }
 
 function renderElevationHistory() {

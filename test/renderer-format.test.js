@@ -26,13 +26,13 @@ function functionSource(name) {
   throw new Error(`could not read ${name}`);
 }
 
-const names = ['formatBytes', 'formatDuration', 'formatBatteryMinutes', 'sizeText', 'elevationHistorySummary', 'storageFill', 'checkedNote'];
+const names = ['formatBytes', 'formatDuration', 'formatBatteryMinutes', 'sizeText', 'relativeAge', 'elevationHistorySummary', 'storageFill', 'checkedNote'];
 const sandbox = {};
 vm.runInNewContext(
   `${names.map(functionSource).join('\n')}\nthis.api = { ${names.join(', ')} };`,
   sandbox
 );
-const { formatBytes, formatDuration, formatBatteryMinutes, sizeText, elevationHistorySummary, storageFill, checkedNote } = sandbox.api;
+const { formatBytes, formatDuration, formatBatteryMinutes, sizeText, relativeAge, elevationHistorySummary, storageFill, checkedNote } = sandbox.api;
 
 // A size that rounds to 1024 at one unit has to step up: 1,048,575 bytes is
 // 1 MB. The old formatter printed "1,024 KB", and the build card printed
@@ -74,6 +74,33 @@ assert.equal(
 assert.equal(
   elevationHistorySummary([{ result: 'already' }, { result: 'requested' }]),
   '2 recorded'
+);
+
+// The summary names the age of the newest attempt, so the card does not need
+// the list open to answer "when did I last try?". A hand-edited store can be
+// out of order: the newest timestamp wins, not the first row.
+const now = Date.parse('2026-12-13T12:00:00Z');
+assert.equal(relativeAge(now - 30 * 1000, now), 'just now');
+assert.equal(relativeAge(now - 5 * 60000, now), '5 min ago');
+assert.equal(relativeAge(now - 3 * 3600000, now), '3 h ago');
+assert.equal(relativeAge(now - 2 * 86400000, now), '2 days ago');
+assert.equal(relativeAge('nope', now), '');
+assert.equal(
+  elevationHistorySummary([{ result: 'failed', at: now - 5 * 60000 }], now),
+  '1 recorded · 1 failed · last 5 min ago'
+);
+assert.equal(
+  elevationHistorySummary([
+    { result: 'failed', at: now - 3600000 },
+    { result: 'requested', at: now - 60000 },
+  ], now),
+  '2 recorded · 1 failed · last 1 min ago',
+  'the newest timestamp wins'
+);
+assert.equal(
+  elevationHistorySummary([{ result: 'requested' }], now),
+  '1 recorded',
+  'a record with no date adds no age'
 );
 
 // The drive tile adds the used share. Free and size are separate counters,
