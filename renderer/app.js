@@ -1066,7 +1066,15 @@ function scoreTrendRangeText(points) {
   const first = points[0].score;
   const last = points[points.length - 1].score;
   const delta = last - first;
-  return `${first} → ${last} (${delta > 0 ? '+' : ''}${delta})`;
+  const base = `${first} → ${last} (${delta > 0 ? '+' : ''}${delta})`;
+  // The change alone does not say over how long: +12 in an hour and +12 in a
+  // month read the same. Name the span when both ends carry a real date.
+  const start = Date.parse(points[0].at || '');
+  const end = Date.parse(points[points.length - 1].at || '');
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return base;
+  const days = Math.round((end - start) / 86400000);
+  if (days < 1) return base;
+  return `${base} · ${days} ${days === 1 ? 'day' : 'days'}`;
 }
 
 function recordScoreHistory(score) {
@@ -4550,6 +4558,9 @@ async function runUpdateAction() {
       await invoke(api.downloadUpdate);
     } catch (error) {
       showToast(error.message, 'error');
+      // The button stayed disabled when the download never started, so the
+      // only way out was restarting the app. Put the card back in its state.
+      renderUpdate(state.update);
     }
     return;
   }

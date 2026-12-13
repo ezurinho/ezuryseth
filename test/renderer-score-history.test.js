@@ -89,4 +89,37 @@ assert.equal(scoreTrendRangeText([{ score: 80 }, { score: 60 }]), '80 → 60 (-2
 assert.equal(scoreTrendRangeText([{ score: 80 }]), '', 'one point has no range');
 assert.equal(scoreTrendRangeText(null), '', 'no list has no range');
 
+// The delta needs a span: +14 over three days and +14 in ten minutes were the
+// same line. Only real dates on both ends name the days.
+assert.equal(
+  scoreTrendRangeText([
+    { score: 60, at: '2026-01-01T09:00:00.000Z' },
+    { score: 74, at: '2026-01-04T09:00:00.000Z' },
+  ]),
+  '60 → 74 (+14) · 3 days'
+);
+assert.equal(
+  scoreTrendRangeText([
+    { score: 60, at: '2026-01-01T09:00:00.000Z' },
+    { score: 74, at: '2026-01-02T09:00:00.000Z' },
+  ]),
+  '60 → 74 (+14) · 1 day'
+);
+assert.equal(
+  scoreTrendRangeText([
+    { score: 60, at: '2026-01-01T09:00:00.000Z' },
+    { score: 74, at: '2026-01-01T11:00:00.000Z' },
+  ]),
+  '60 → 74 (+14)',
+  'a same-day change adds no day span'
+);
+assert.equal(
+  scoreTrendRangeText([
+    { score: 60, at: 'not a date' },
+    { score: 74, at: '2026-01-04T09:00:00.000Z' },
+  ]),
+  '60 → 74 (+14)',
+  'a corrupt date leaves the range line as it was'
+);
+
 console.log('renderer-score-history ok');
