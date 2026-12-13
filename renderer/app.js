@@ -932,19 +932,48 @@ function scoreTone(score) {
 const SCORE_HISTORY_KEY = 'ezuryseth.performanceHistory.v1';
 const SCORE_HISTORY_LIMIT = 24;
 
+// One stored point, or null when the record cannot be a real score. A
+// hand-edited or half-written store can hold null, "" or true, and Number()
+// reads all three as 0. That used to add a fake zero to the trend.
+function scoreHistoryPoint(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  const raw = entry.score;
+  const numeric =
+    typeof raw === 'number' || (typeof raw === 'string' && raw.trim() !== '')
+      ? Number(raw)
+      : NaN;
+  // A score outside 0–100 is corrupt too. Clamping used to turn 250 into a
+  // perfect 100 and -4 into a real zero, both of which moved the trend.
+  if (!Number.isFinite(numeric) || numeric < 0 || numeric > 100) return null;
+  return {
+    score: Math.round(numeric),
+    // A missing date stays empty: stamping "now" puts a corrupt point at the
+    // right edge of the chart and reads as a check that never happened.
+    at: typeof entry.at === 'string' ? entry.at : '',
+  };
+}
+
 function readScoreHistory() {
   try {
     const parsed = JSON.parse(localStorage.getItem(SCORE_HISTORY_KEY) || '[]');
     if (!Array.isArray(parsed)) return [];
     return parsed
-      .map((entry) => ({
-        score: Math.max(0, Math.min(100, Math.round(Number(entry?.score)))),
-        at: typeof entry?.at === 'string' ? entry.at : new Date().toISOString(),
-      }))
-      .filter((entry) => Number.isFinite(entry.score));
+      .map(scoreHistoryPoint)
+      .filter(Boolean)
+      .slice(-SCORE_HISTORY_LIMIT);
   } catch {
     return [];
   }
+}
+
+// The range line says where the points started, where they end and the change
+// between them, so a flat line at 0 from a corrupt record is visible at once.
+function scoreTrendRangeText(points) {
+  if (!Array.isArray(points) || points.length < 2) return '';
+  const first = points[0].score;
+  const last = points[points.length - 1].score;
+  const delta = last - first;
+  return `${first} → ${last} (${delta > 0 ? '+' : ''}${delta})`;
 }
 
 function recordScoreHistory(score) {
@@ -1008,8 +1037,12 @@ function renderScoreTrend() {
     els.scoreTrendLabel.textContent = `Recent checks · ${points.length}`;
   }
   if (els.scoreTrendRange) {
-    els.scoreTrendRange.textContent = `${points[0].score} → ${points[points.length - 1].score}`;
+    els.scoreTrendRange.textContent = scoreTrendRangeText(points);
   }
+  els.scoreTrend.setAttribute(
+    'aria-label',
+    `Score trend over ${points.length} checks: ${scoreTrendRangeText(points)}`
+  );
   els.scoreTrend.title = points
     .map((point) => {
       const date = new Date(point.at);
