@@ -5,6 +5,7 @@ const os = require('node:os');
 const DEFAULTS = Object.freeze({
   intervalMs: 10000,
   trimCooldownMs: 10 * 60 * 1000,
+  skipCooldownMs: 60 * 1000,
   pressureThreshold: 0.85,
   requiredSamples: 2,
 });
@@ -31,6 +32,7 @@ class AutoOptimizer {
     clearIntervalFn = clearInterval,
     intervalMs = DEFAULTS.intervalMs,
     trimCooldownMs = DEFAULTS.trimCooldownMs,
+    skipCooldownMs = DEFAULTS.skipCooldownMs,
     pressureThreshold = DEFAULTS.pressureThreshold,
     requiredSamples = DEFAULTS.requiredSamples,
   } = {}) {
@@ -44,6 +46,10 @@ class AutoOptimizer {
     this.clearIntervalFn = clearIntervalFn;
     this.intervalMs = Math.max(5000, Number(intervalMs) || DEFAULTS.intervalMs);
     this.trimCooldownMs = Math.max(60000, Number(trimCooldownMs) || DEFAULTS.trimCooldownMs);
+    // A skipped trim (no admin rights, a busy helper) used to leave the sample
+    // count at the threshold, so every tick tried again every 10 s. A short
+    // cooldown keeps the monitor from repeating work it cannot finish.
+    this.skipCooldownMs = Math.max(1000, Number(skipCooldownMs) || DEFAULTS.skipCooldownMs);
     this.pressureThreshold = Math.min(
       0.99,
       Math.max(0.5, Number(pressureThreshold) || DEFAULTS.pressureThreshold)
@@ -55,6 +61,7 @@ class AutoOptimizer {
     this.timer = null;
     this.pressureSamples = 0;
     this.lastTrimAt = 0;
+    this.lastSkipAt = 0;
     this.status = {
       enabled: false,
       phase: 'off',
@@ -62,6 +69,7 @@ class AutoOptimizer {
       memoryPercent: 0,
       lastTrimAt: null,
       lastFreedBytes: 0,
+      nextAttemptAt: null,
     };
   }
 
@@ -115,6 +123,7 @@ class AutoOptimizer {
 
     this.enabled = next;
     this.pressureSamples = 0;
+    this.lastSkipAt = 0;
 
     if (!next) {
       this.stopTimer();
@@ -132,6 +141,7 @@ class AutoOptimizer {
     this.enabled = false;
     this.stopTimer();
     this.pressureSamples = 0;
+    this.lastSkipAt = 0;
     return this.snapshot();
   }
 
@@ -173,7 +183,11 @@ class AutoOptimizer {
         return this.snapshot();
       }
 
-      const waitMs = this.lastTrimAt + this.trimCooldownMs - this.now();
+      const nextTrimAt = Math.max(
+        this.lastTrimAt + this.trimCooldownMs,
+        this.lastSkipAt + this.skipCooldownMs
+      );
+      const waitMs = nextTrimAt - this.now();
       if (waitMs > 0) {
         this.emit({
           phase: 'watching',
@@ -189,14 +203,19 @@ class AutoOptimizer {
 
       const result = await this.trimMemory();
       if (result?.skipped) {
+        this.lastSkipAt = this.now();
+        this.pressureSamples = 0;
+        const retryIn = Math.round(this.skipCooldownMs / 1000);
         this.emit({
           phase: 'watching',
-          message: `RAM trim skipped${result.reason ? `: ${result.reason}` : '.'}`,
+          message: `RAM trim skipped${result.reason ? `: ${result.reason}` : '.'} Next attempt in ${retryIn} s.`,
+          nextAttemptAt: new Date(this.lastSkipAt + this.skipCooldownMs).toISOString(),
         });
         return this.snapshot();
       }
 
       this.lastTrimAt = this.now();
+      this.lastSkipAt = 0;
       this.pressureSamples = 0;
       const freed = Math.max(0, Number(result?.workingSetFreedBytes) || 0);
       const message = result?.simulated
