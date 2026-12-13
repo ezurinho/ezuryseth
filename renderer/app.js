@@ -74,6 +74,7 @@ const state = {
   startupBusy: false,
   taskbar: null,
   taskbarBusy: false,
+  taskbarRestoredAt: 0,
   services: null,
   serviceBusy: false,
   processes: [],
@@ -3682,7 +3683,12 @@ function renderTaskbarLayout() {
   if (available) {
     const count = Number(data.shortcutCount) || 0;
     const label = count === 1 ? 'shortcut file' : 'shortcut files';
-    els.taskbarStatus.textContent = `Saved ${count} ${label} and the taskbar pin order.`;
+    // A restore keeps the backup: say when it last ran instead of dropping the
+    // card back to "No taskbar backup" with the Restore button disabled.
+    const restored = state.taskbarRestoredAt ? relativeAge(state.taskbarRestoredAt) : '';
+    els.taskbarStatus.textContent = `Saved ${count} ${label} and the taskbar pin order.${
+      restored ? ` Restored ${restored}.` : ''
+    }`;
     els.taskbarSummary.textContent = `Backup from ${formatBackupDate(
       data.createdAt
     )}. Restore rewrites the pinned apps and restarts Explorer for a moment.`;
@@ -3732,6 +3738,8 @@ async function backupTaskbarLayout() {
   renderTaskbarLayout();
   try {
     state.taskbar = await invoke(api.backupTaskbarLayout);
+    // A new backup is the current answer; an older restore no longer describes it.
+    state.taskbarRestoredAt = 0;
     const count = Number(state.taskbar?.shortcutCount) || 0;
     const label = count === 1 ? 'shortcut file' : 'shortcut files';
     addLog({
@@ -3763,7 +3771,10 @@ async function restoreTaskbarLayout() {
   renderTaskbarLayout();
   try {
     const result = await invoke(api.restoreTaskbarLayout);
-    state.taskbar = result;
+    // The restore result only says what changed. The backup is still on disk,
+    // and overwriting state.taskbar with the summary hid it: the card said "No
+    // backup", disabled Restore and lost the backup date. Re-read the state.
+    state.taskbarRestoredAt = Date.now();
     addLog({
       status: 'ok',
       title: 'Taskbar layout restored',
@@ -3775,6 +3786,7 @@ async function restoreTaskbarLayout() {
       meta: 'Taskbar layout',
     });
     showToast(result.explorerRestarted ? 'Taskbar layout restored.' : 'Taskbar layout restored. Restart Explorer.');
+    await loadTaskbarLayout();
   } catch (error) {
     addLog({ status: 'error', title: 'Could not restore the taskbar layout', detail: error.message });
     showToast(error.message, 'error');
