@@ -42,6 +42,20 @@ function isValidSnapshot(value) {
   );
 }
 
+/**
+ * A snapshot can hold values under HKLM, which Windows refuses to write back to
+ * a process that is not elevated. The check runs before the first change so a
+ * restore does not apply half the snapshot and then stop.
+ */
+function snapshotNeedsAdmin(snapshot) {
+  if (!isValidSnapshot(snapshot)) return false;
+  const known = new Map(REGISTRY_TWEAKS.map((tweak) => [tweak.id, tweak]));
+  return snapshot.registry.some((entry) => {
+    const tweak = known.get(entry.id);
+    return Boolean(tweak && /^HKLM\\/i.test(tweak.key));
+  });
+}
+
 function snapshotSummary(snapshot) {
   if (!isValidSnapshot(snapshot)) return { available: false };
   return {
@@ -274,8 +288,13 @@ async function runWithSnapshotGate({ ensureSnapshot, run } = {}) {
   return run();
 }
 
-async function restoreSystemSnapshot(snapshot, { runner = runProcess } = {}) {
+async function restoreSystemSnapshot(snapshot, { runner = runProcess, isAdmin = true } = {}) {
   if (!isValidSnapshot(snapshot)) throw new Error('Invalid Windows rollback snapshot.');
+  if (!isAdmin && snapshotNeedsAdmin(snapshot)) {
+    throw new Error(
+      'Administrator rights are required to restore this snapshot: it contains system-wide values. Click Elevate and try again.'
+    );
+  }
 
   const known = new Map(REGISTRY_TWEAKS.map((tweak) => [tweak.id, tweak]));
   const seen = new Set();
@@ -322,8 +341,16 @@ async function restoreSystemSnapshot(snapshot, { runner = runProcess } = {}) {
     }
 
     const result = await runner('reg', ['delete', tweak.key, '/v', tweak.name, '/f']);
-    if (result.ok) registryRemoved += 1;
-    else registrySkipped += 1;
+    if (result.ok) {
+      registryRemoved += 1;
+    } else {
+      // A delete Windows refused (access denied, policy) used to count as a
+      // quiet skip. The restore then returned ok and the caller deleted the
+      // snapshot, leaving the value in place with no way back.
+      registrySkipped += 1;
+      const reason = String(result.stderr || '').split(/\r?\n/)[0].trim();
+      errors.push(`Could not remove ${tweak.label}.${reason ? ` ${reason}` : ''}`);
+    }
   }
 
   if (snapshot.powerPlan) {
@@ -362,6 +389,7 @@ module.exports = {
   readSnapshot,
   restoreSystemSnapshot,
   runWithSnapshotGate,
+  snapshotNeedsAdmin,
   snapshotFilePath,
   snapshotStateSummary,
   snapshotSummary,

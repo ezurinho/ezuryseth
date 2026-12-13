@@ -1372,7 +1372,11 @@ function registerIpc() {
       throw new Error('No Windows rollback snapshot is available.');
     }
     const snapshot = inspection.snapshot;
-    const result = await restoreSystemSnapshot(snapshot);
+    // Pass the real elevation state: the restore refuses a snapshot with
+    // system-wide values before changing anything, instead of half-applying it.
+    const result = await restoreSystemSnapshot(snapshot, {
+      isAdmin: await getAdminStatus(),
+    });
     if (result.ok) clearSnapshot(filePath);
     return result;
   });

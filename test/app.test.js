@@ -307,6 +307,62 @@ test('restores existing values, eliminates missing ones and returns the plan', a
   assert.ok(commands.some((line) => line === 'powercfg /setactive 381b4222-f694-41f0-9685-ff5bb260df2e'));
 });
 
+test('a removal Windows refuses is an error, not a silent skip', async () => {
+  const gameMode = REGISTRY_TWEAKS.find((tweak) => tweak.id === 'game-mode');
+  const snapshot = {
+    version: 1,
+    createdAt: '2026-11-08T00:00:00.000Z',
+    powerPlan: null,
+    registry: [{
+      id: gameMode.id,
+      key: gameMode.key,
+      name: gameMode.name,
+      exists: false,
+      type: 'REG_DWORD',
+      data: null,
+    }],
+  };
+  const result = await restoreSystemSnapshot(snapshot, {
+    runner: async () => ({ ok: false, stdout: '', stderr: 'Access is denied.' }),
+  });
+
+  // The value is still there. Reporting ok here deleted the snapshot in main.js.
+  assert.equal(result.ok, false);
+  assert.equal(result.registryRemoved, 0);
+  assert.equal(result.registrySkipped, 1);
+  assert.match(result.errors[0], /Could not remove/);
+  assert.match(result.errors[0], /Access is denied/);
+});
+
+test('a system-wide snapshot is refused without elevation before any change', async () => {
+  const policy = REGISTRY_TWEAKS.find((tweak) => tweak.id === 'game-dvr-policy');
+  const snapshot = {
+    version: 1,
+    createdAt: '2026-11-08T00:00:00.000Z',
+    powerPlan: null,
+    registry: [{
+      id: policy.id,
+      key: policy.key,
+      name: policy.name,
+      exists: true,
+      type: 'REG_DWORD',
+      data: '0x0',
+    }],
+  };
+  const commands = [];
+  await assert.rejects(
+    restoreSystemSnapshot(snapshot, {
+      isAdmin: false,
+      runner: async (command, args) => {
+        commands.push([command, ...args].join(' '));
+        return { ok: true, stdout: '', stderr: '' };
+      },
+    }),
+    /Administrator rights are required/
+  );
+  assert.deepEqual(commands, [], 'nothing ran before the refusal');
+});
+
 test('saves, summarizes and deletes the rollback snapshot', () => {
   const root = sandbox('rollback');
   const file = path.join(root, 'windows-rollback.json');
