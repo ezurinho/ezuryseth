@@ -17,7 +17,7 @@ Open Ezuryseth. The title bar shows the installed build.
 ## Check my setup
 
 1. Press **Check my setup**.
-2. Read the state line and the nine rows. Each row has a PASS, WARN or FAIL
+2. Read the state line and the ten rows. Each row has a PASS, WARN or FAIL
    badge.
 3. The account row says it is not needed. The battery row says `Not read yet`
    until you read a capacity report.
@@ -223,30 +223,46 @@ and the name of the setup file.
    and the page does not scroll sideways. `test/brief.browser.test.js` renders
    the receipt at 360x800 and fails on a sideways scroll or a wide card.
 
+## Pass week (1.40.3)
+
+1. Press **Optimize PC** and let one pass finish. Under **Last pass**, the
+   **Last 7 days** line shows the freed total and the pass count, for example
+   `820 MB in 4 passes`, with `3 active days` under it.
+2. The seven marks below the line name the last seven local days. A day with a
+   pass is solid; a day without a pass stays an empty square. Hover a mark to
+   read its date and count.
+3. Run a second pass today. The count goes to 2, the freed total adds both
+   passes and today stays one active day.
+4. A saved pass without a freed number counts in the pass count and adds
+   `1 without a number` to the line. It is not added as zero.
+5. With no pass in the last seven days the line says `No passes in the last 7
+   days` and `The next pass starts this line.`
+6. Open **Check my setup**. The **Pass week** row repeats the line. A quiet week
+   is INFO, and the row never becomes the **Next step**.
+7. Set the window to 360 px. The line stacks above the seven marks and the page
+   does not scroll sideways. The title bar keeps the mark, the update dot, the
+   Check button and the administrator state on one row, with no overlap.
+
 ## This round
 
 Commands run on Linux on 14 December 2026:
 
 ```bash
-npm run check
-CHROMIUM_PATH=<chrome> npm run test:ui
-npx electron-builder --dir
+npm run lint
+npm test
+PLAYWRIGHT_BROWSERS_PATH=<browsers> npm run test:ui
 ```
 
 Results:
 
-- `npm test`: pass. The suite ran 222 tests: 218 pass and 4 skip. The four
-  skips are the Windows-only checks on this Linux machine.
-- `node --test test/brief.browser.test.js` with `CHROMIUM_PATH`: 3 browser tests
-  pass at 390 and 360 px. The 360 test renders the receipt, checks that it is no
-  wider than the window, and writes `ezuryseth-360x800.png` and
-  `ezuryseth-receipt-360x800.png`.
-- Lint and the English gate are clean (64 files).
-- `npx electron-builder --dir`: built `dist/linux-unpacked` at 1.40.2. The
-  Windows workflow builds both `.exe` files.
+- `npm test`: pass. The suite ran 280 tests: 274 pass and 6 skip. The skips are
+  the Windows-only checks on this Linux machine.
+- `npm run test:ui` with the shared Chromium: 15 browser tests pass, including
+  the ten setup rows at 390 px and the receipt at 360 px.
+- Lint is clean. The English gate is clean.
+- The packaged check needs a Windows runner, so the Windows workflow runs it;
+  the label it reads is `optimize pc` in `renderer/index.html`.
 
 Not tested in this round: a real Windows setup install, the Windows portable
-file on a Windows desktop and a real battery report. The running Linux package
-has no Windows registry or battery report. The Windows-only packaged tests were
-skipped. The Linux packaged window and smoke test passed on the available
-display.
+file on a Windows desktop, a real battery report and the packaged window. The
+running Linux machine has no Windows registry or battery report.

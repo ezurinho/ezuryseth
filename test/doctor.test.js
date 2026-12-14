@@ -141,8 +141,8 @@ assert.equal(sandbox.doctorRows(withBattery).find((row) => row.term === 'Battery
 assert.equal(sandbox.doctorOverall(sandbox.doctorRows(withBattery)).state, 'ready');
 
 const cleanPass = sandbox.doctorReport({
-  version: '1.40.2',
-  releases: [{ version: '1.40.2' }],
+  version: '1.40.3',
+  releases: [{ version: '1.40.3' }],
   lastPass: { state: 'ok', title: 'Clean pass', big: '700 MB', detail: '12 files deleted. 8 s.' },
 });
 const cleanPassRow = sandbox.doctorRows(cleanPass).find((row) => row.term === 'Last pass');
@@ -150,8 +150,8 @@ assert.equal(cleanPassRow.state, 'pass');
 assert.match(cleanPassRow.value, /^Clean pass\. 700 MB/);
 
 const failedPass = sandbox.doctorReport({
-  version: '1.40.2',
-  releases: [{ version: '1.40.2' }],
+  version: '1.40.3',
+  releases: [{ version: '1.40.3' }],
   lastPass: { state: 'error', title: 'Pass did not finish', big: 'No receipt', detail: 'Access denied.' },
 });
 assert.equal(sandbox.doctorRows(failedPass).find((row) => row.term === 'Last pass').state, 'warn');
