@@ -38,6 +38,7 @@ const state = {
   releaseError: null,
   doctorError: null,
   doctor: null,
+  nextStep: null,
   doctorCopyTimer: null,
   briefCopyTimer: null,
   batteryReport: null,
@@ -160,6 +161,14 @@ function cacheElements() {
   els.briefFree = $('#briefFree');
   els.briefBattery = $('#briefBattery');
   els.briefCopy = $('#briefCopy');
+  els.briefBar = $('#briefBar');
+  els.briefMeter = $('#briefMeter');
+  els.briefMeterFill = $('#briefMeterFill');
+  els.briefMeterValue = $('#briefMeterValue');
+  els.nextStep = $('#nextStep');
+  els.nextStepTitle = $('#nextStepTitle');
+  els.nextStepDetail = $('#nextStepDetail');
+  els.nextStepAction = $('#nextStepAction');
   els.storageCard = $('#storageCard');
   els.storageRoot = $('#storageRoot');
   els.storageState = $('#storageState');
@@ -1183,6 +1192,84 @@ function doctorText(report) {
   ].join('\n');
 }
 
+function nextSetupStep(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  const row = list.find((item) => item.state === 'fail')
+    || list.find((item) => item.state === 'warn');
+  if (!row) {
+    return {
+      state: 'ready',
+      title: 'Setup is ready',
+      detail: 'All setup checks passed. No action is needed.',
+      action: '',
+      label: '',
+    };
+  }
+  const state = row.state === 'fail' ? 'problem' : 'attention';
+  if (row.term === 'Battery chart') {
+    return {
+      state,
+      title: 'Read the battery report',
+      detail: row.value,
+      action: 'battery',
+      label: 'Open battery report',
+    };
+  }
+  if (row.term === 'Latest build') {
+    return {
+      state,
+      title: 'A newer build is available',
+      detail: row.value,
+      action: 'release',
+      label: 'Open build history',
+    };
+  }
+  return {
+    state,
+    title: `${row.term} needs attention`,
+    detail: row.value,
+    action: 'doctor',
+    label: 'Review setup check',
+  };
+}
+
+function renderNextStep(step) {
+  const data = step || {
+    state: 'idle',
+    title: 'Run Check my setup',
+    detail: 'The setup check finds the first thing worth fixing.',
+    action: 'doctor',
+    label: 'Check setup',
+  };
+  state.nextStep = data;
+  if (els.briefBar) els.briefBar.dataset.state = data.state;
+  if (els.nextStep) els.nextStep.dataset.state = data.state;
+  if (els.nextStepTitle) els.nextStepTitle.textContent = data.title;
+  if (els.nextStepDetail) els.nextStepDetail.textContent = data.detail;
+  if (els.nextStepAction) {
+    els.nextStepAction.textContent = data.label || 'Check setup';
+    els.nextStepAction.hidden = !data.action;
+  }
+}
+
+function followNextStep() {
+  const step = state.nextStep;
+  if (!step || !step.action) return;
+  if (step.action === 'battery') {
+    $('#batteryHistoryCard')?.scrollIntoView({ block: 'center' });
+    $('#batteryHistoryLoad')?.focus();
+    return;
+  }
+  if (step.action === 'release') {
+    const card = $('#releaseCard');
+    card?.setAttribute('tabindex', '-1');
+    card?.focus({ preventScroll: true });
+    card?.scrollIntoView({ block: 'center' });
+    return;
+  }
+  void openDoctor();
+}
+
 function renderDoctor(report) {
   if (!els.doctorRows) return;
   els.doctorRows.replaceChildren();
@@ -1206,6 +1293,7 @@ function renderDoctor(report) {
     dd.append(badge, value);
     els.doctorRows.append(dt, dd);
   }
+  renderNextStep(nextSetupStep(rows));
 }
 
 function renderReleaseSizes(payload) {
@@ -2054,6 +2142,16 @@ function paintBrief() {
   if (els.briefFree) els.briefFree.textContent = data.free || '—';
   if (els.briefBattery) els.briefBattery.textContent = data.battery || '—';
   if (els.briefCopy) els.briefCopy.disabled = !data.version && !data.score && !data.free;
+  if (els.briefMeter) {
+    const tone = data.score >= 85 ? 'ready' : data.score >= 70 ? 'attention' : data.score ? 'problem' : 'idle';
+    els.briefMeter.dataset.state = tone;
+    els.briefMeter.setAttribute('aria-valuenow', data.score ? String(data.score) : '0');
+    els.briefMeter.setAttribute('aria-valuetext', data.score
+      ? `${data.score} out of 100`
+      : 'Waiting for the health score');
+    if (els.briefMeterFill) els.briefMeterFill.style.width = data.score ? `${Math.max(0, Math.min(100, data.score))}%` : '0';
+    if (els.briefMeterValue) els.briefMeterValue.textContent = data.score ? `${data.score}/100` : '—';
+  }
 }
 
 async function copyBrief() {
@@ -2688,6 +2786,7 @@ function wireStaticEvents() {
   els.doctorRun?.addEventListener('click', () => openDoctor({ refresh: true }));
   els.doctorCopy?.addEventListener('click', copyDoctorReport);
   els.briefCopy?.addEventListener('click', copyBrief);
+  els.nextStepAction?.addEventListener('click', followNextStep);
   els.batteryHistoryLoad?.addEventListener('click', loadBatteryReport);
   els.updateAction.addEventListener('click', runUpdateAction);
   els.copyReport.addEventListener('click', copyReport);
@@ -2871,6 +2970,7 @@ function start() {
   cacheElements();
   wireWindowControls();
   wireStaticEvents();
+  renderNextStep();
 
   if (!api) {
     setBootStatus('error', 'The secure bridge did not load. Close the app and start it again.');

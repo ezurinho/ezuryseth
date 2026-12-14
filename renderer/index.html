@@ -52,7 +52,7 @@
       </div>
     </header>
 
-    <section class="brief" id="briefBar" aria-labelledby="briefLine">
+    <section class="brief" id="briefBar" data-state="idle" aria-labelledby="briefLine">
       <div class="brief-main">
         <span class="brief-kicker">Today · this PC</span>
         <strong id="briefLine" aria-live="polite">Reading this PC…</strong>
@@ -63,6 +63,19 @@
         <span><small>Battery</small><strong id="briefBattery">—</strong></span>
       </div>
       <button class="brief-copy" id="briefCopy" type="button" aria-describedby="briefLine" disabled>Copy brief</button>
+      <div class="brief-meter" id="briefMeter" role="meter" aria-label="PC health score" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Waiting for the health score" data-state="idle">
+        <span class="brief-meter-label">Health</span>
+        <span class="brief-meter-track" aria-hidden="true"><i id="briefMeterFill"></i></span>
+        <span class="brief-meter-value" id="briefMeterValue">—</span>
+      </div>
+      <div class="next-step" id="nextStep" role="status" aria-live="polite" aria-atomic="true" data-state="idle">
+        <span class="next-step-kicker">Next step</span>
+        <div class="next-step-copy">
+          <strong id="nextStepTitle">Run Check my setup</strong>
+          <span id="nextStepDetail">The setup check finds the first thing worth fixing.</span>
+        </div>
+        <button class="next-step-action" id="nextStepAction" type="button">Check setup</button>
+      </div>
     </section>
 
     <section class="doctor" id="doctorPanel" hidden aria-label="Setup check">

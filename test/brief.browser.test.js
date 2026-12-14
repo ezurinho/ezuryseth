@@ -116,6 +116,10 @@ test('the today brief shows the card values and copies plain text at 390 px', { 
     assert.match(await page.locator('#briefLine').textContent(), /Good condition .* 120 GB free/);
     assert.equal(await page.locator('#briefBattery').textContent(), '82%');
     assert.equal(await page.locator('#briefCopy').isDisabled(), false);
+    assert.equal(await page.locator('#nextStepTitle').textContent(), 'Run Check my setup');
+    assert.equal(await page.locator('#nextStepAction').textContent(), 'Check setup');
+    assert.equal(await page.locator('#briefMeter').getAttribute('aria-valuenow'), '82');
+    assert.equal(await page.locator('#briefMeterValue').textContent(), '82/100');
 
     await page.locator('#briefCopy').focus();
     assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'briefCopy');
@@ -133,10 +137,43 @@ test('the today brief shows the card values and copies plain text at 390 px', { 
     await page.waitForSelector('#doctorPanel:not([hidden])');
     assert.equal(await page.locator('#doctorRows dt').count(), 7);
     assert.match(await page.locator('#doctorRows').textContent(), /1\.39\.0/);
+    await page.waitForFunction(() => document.querySelector('#nextStepTitle')?.textContent === 'Read the battery report');
+    assert.equal(await page.locator('#nextStepAction').textContent(), 'Open battery report');
+    assert.equal(await page.locator('#briefBar').getAttribute('data-state'), 'attention');
+    await page.locator('#nextStepAction').focus();
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.activeElement?.id === 'batteryHistoryLoad');
     await page.keyboard.press('Escape');
 
     const strip = await page.locator('#briefBar').boundingBox();
     assert.ok(strip && strip.width <= 390, `brief is wider than the window: ${strip && strip.width}`);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
+test('the next step stays inside 360 px and has a large target', { timeout: 60000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch({
+    timeout: 30000,
+    ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+  });
+  const page = await browser.newPage({ viewport: { width: 360, height: 800 } });
+  try {
+    await page.addInitScript(stubBridge());
+    await page.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+    await page.locator('#doctorOpen').click();
+    await page.waitForSelector('#doctorPanel:not([hidden])');
+    await page.waitForFunction(() => document.querySelector('#nextStepTitle')?.textContent === 'Read the battery report');
+
+    const action = await page.locator('#nextStepAction').boundingBox();
+    const brief = await page.locator('#briefBar').boundingBox();
+    assert.ok(action && action.height >= 40, `next-step target is too short: ${action && action.height}`);
+    assert.ok(action && action.width >= 44, `next-step target is too narrow: ${action && action.width}`);
+    assert.ok(brief && brief.width <= 360, `brief is wider than the window: ${brief && brief.width}`);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
   } finally {
     await browser.close();

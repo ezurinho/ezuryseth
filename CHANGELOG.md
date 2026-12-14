@@ -1,3 +1,10 @@
+## 1.40.0 - 2026-12-14
+
+- Add the **Next step** strip: the first WARN or FAIL row from **Check my setup** becomes one action. It can open the battery report, open the build history or review the setup. The strip starts with a safe run-check action and adds no scan or network call.
+- Add a flat health meter under the Today facts. It shows the same score in text and uses `aria-valuenow`, so colour is not the only signal.
+- The next-step button has a 40 px minimum target and a polite live region. At 360 px it spans the width and the page does not scroll sideways.
+- test: cover the row priority, the battery and build actions, the ready state, the health meter, keyboard focus and the 360 px layout.
+
 ## 1.39.0 - 2026-12-14
 
 - Add **Today**: a flat strip at the top with PC health, free space and battery. **Copy brief** copies a short plain-text summary for support.

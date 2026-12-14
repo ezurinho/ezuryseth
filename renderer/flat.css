@@ -103,10 +103,134 @@ body {
   align-items: center;
   gap: 16px;
   margin-top: 18px;
-  padding: 14px 16px;
+  padding: 14px 16px 12px;
   border: 1px solid var(--line);
+  border-left: 3px solid var(--line-strong);
   border-radius: var(--radius);
   background: var(--panel-2);
+}
+
+.brief[data-state="ready"] {
+  border-left-color: var(--green);
+}
+
+.brief[data-state="attention"] {
+  border-left-color: var(--amber);
+}
+
+.brief[data-state="problem"] {
+  border-left-color: var(--red);
+}
+
+.brief-meter {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.brief-meter-label,
+.brief-meter-value {
+  color: var(--faint);
+  font: 500 9px/1.2 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.brief-meter-value {
+  min-width: 54px;
+  color: var(--text);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.brief-meter-track {
+  display: block;
+  height: 4px;
+  border: 1px solid var(--line);
+  background: var(--bg-deep);
+}
+
+.brief-meter-track i {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--line-strong);
+}
+
+.brief-meter[data-state="ready"] i {
+  background: var(--green);
+}
+
+.brief-meter[data-state="attention"] i {
+  background: var(--amber);
+}
+
+.brief-meter[data-state="problem"] i {
+  background: var(--red);
+}
+
+.next-step {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.next-step-kicker {
+  color: var(--lime);
+  font: 600 9px/1.2 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.next-step-copy {
+  min-width: 0;
+}
+
+.next-step-copy strong {
+  display: block;
+  color: var(--text);
+  font: 600 14px/1.25 var(--display);
+  letter-spacing: -0.01em;
+}
+
+.next-step-copy span {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.next-step-action {
+  min-width: 44px;
+  min-height: 40px;
+  padding: 9px 12px;
+  border: 1px solid var(--lime);
+  border-radius: var(--radius-sm);
+  background: var(--lime);
+  color: var(--bg);
+  font: 600 10px/1 var(--mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.next-step-action:hover {
+  background: #e4ff85;
+  border-color: #e4ff85;
+}
+
+.next-step-action[hidden] {
+  display: none;
 }
 
 .brief-main {
@@ -1412,6 +1536,16 @@ body {
   .brief-copy {
     width: 100%;
     padding: 10px;
+  }
+
+  .next-step {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .next-step-action {
+    width: 100%;
+    justify-self: stretch;
   }
 
   .titlebar {

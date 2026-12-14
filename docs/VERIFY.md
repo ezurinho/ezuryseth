@@ -41,6 +41,22 @@ The check reads local data only. It needs no account.
 
 The brief reads the values already on the page. It makes no new scan and no network call.
 
+## Next step
+
+1. Start the app. Under the Today facts, the strip says `Run Check my setup`
+   and the button says `Check setup`.
+2. Press **Check setup**. The setup panel opens. The strip now shows the first
+   warning or failure. On a laptop with no battery report, it says
+   `Read the battery report` and the button says `Open battery report`.
+3. Focus **Open battery report** and press Enter. The Capacity history card
+   scrolls into view and **Read report** gets focus.
+4. If every setup row passes, the strip says `Setup is ready` and hides the
+   action.
+5. Set the window to 360 px. The next-step button fills the width. The button
+   is at least 40 px high and the page does not scroll sideways.
+6. Read the health meter under the facts with a screen reader. It reports the
+   score from 0 to 100 and the same number is visible as text.
+
 ## Storage headroom
 
 1. Scroll to section 04.
@@ -118,7 +134,7 @@ The archive check, after `npm run pack`:
 stat -c '%s' dist/linux-unpacked/resources/app.asar
 ```
 
-The Linux archive after the round 53 build is 1,472,540 bytes. The Windows
+The Linux archive after the round 55 build is 1,485,637 bytes. The Windows
 archive can differ; run the command above on your build.
 
 On disk:
@@ -127,16 +143,20 @@ On disk:
 wc -c renderer/app.js renderer/storage.js renderer/advanced.js
 ```
 
-`app.js` is about 108,000 bytes, `storage.js` is about 9,000 bytes and
+`app.js` is 114,621 bytes, `storage.js` is about 9,000 bytes and
 `advanced.js` is about 96,100 bytes. The storage chunk loads after the first
 values, so the launch path does not parse it.
 
 ## Speed of the brief
 
-The brief reads values that are already on the page. It starts no new scan and
-makes no IPC call. It does not add a script chunk. The launch file is 111,361
-bytes (about 108,000 in round 53). The Linux archive is 1,479,033 bytes, up
-6,493 bytes (0.4%) from 1,472,540. The free value waits for the existing 9,048
+The next step reads the existing setup rows. It starts no new scan and makes no
+IPC call. It does not add a script chunk. The launch file is 114,621 bytes, up
+6,604 bytes from round 54. The Linux archive is 1,485,637 bytes, up 6,604 bytes
+(0.45%) from 1,479,033. The storage chunk still loads after the first values;
+it does not delay the window.
+
+The Today strip still reads values that are already on the page. It starts no
+new scan and makes no IPC call. The free value waits for the existing 9,048
 byte storage chunk; it does not delay the window.
 
 ## Measure a cold start
@@ -162,29 +182,27 @@ and the name of the setup file.
 
 ## This round
 
-Commands run on Linux on 13 December 2026:
+Commands run on Linux on 14 December 2026:
 
 ```bash
-npm test
-npm run lint
+npm run check
 CHROMIUM_PATH=<chrome> npm run test:ui
-node tools/check-english.js
-node scripts/release.js --check
+npx electron-builder --dir
 ```
 
 Results:
 
-- `npm test`: 220 tests, 216 pass, 4 skipped.
-- `npm run lint`: clean.
-- `npm run test:ui`: 14 browser tests pass at 1280 and 390 px.
-- `node tools/check-english.js`: 58 files clean.
-- `npm run check`: pass. `check:e2e` runs 4 packaged tests, 2 pass and 2 skip
-  (Windows-only). The Linux package opens and passes `--smoke-test`.
-- `npm run pack`: built `dist/linux-unpacked` at 1.39.0. The post-step
-  `publish-local.js` stopped because it expects `dist/win-unpacked`; that step is
-  Windows-only. The Windows workflow builds both `.exe` files.
+- `npm run check`: pass. The unit suite ran 221 tests: 217 pass and 4 skip.
+  `check:e2e` ran 4 packaged tests: 2 pass and 2 skip (Windows-only). The Linux
+  packaged window opens and the smoke test passes.
+- `npm run test:ui`: 15 browser tests pass at 1280, 390 and 360 px. The 360 px
+  test covers the next-step target and horizontal overflow.
+- Lint and the English gate are clean.
+- `npx electron-builder --dir`: built `dist/linux-unpacked` at 1.40.0. The
+  archive is 1,485,637 bytes. The Windows workflow builds both `.exe` files.
 
 Not tested in this round: a real Windows setup install, the Windows portable
 file on a Windows desktop and a real battery report. The running Linux package
-has no Windows registry or battery report. The Windows workflow builds both
-`.exe` files and runs the packaged app on a clean profile.
+has no Windows registry or battery report. The Windows-only packaged tests were
+skipped. The Linux packaged window and smoke test passed on the available
+display.
