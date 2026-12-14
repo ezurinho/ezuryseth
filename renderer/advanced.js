@@ -1,1004 +1,44 @@
 'use strict';
 
-/* ---------------- Rendering ---------------- */
-
-function renderQuickMode() {
-  if (!els.quickCard) return;
-  let dataState = 'detecting';
-  let status = 'Scanning Windows, memory and network…';
-  let ready = false;
-
-  if (state.auditError) {
-    const nonWindows = state.info?.isWindows === false;
-    dataState = nonWindows ? 'idle' : 'error';
-    status = nonWindows
-      ? 'Windows settings are read on Windows. The rest of the app works here.'
-      : 'Windows settings could not be read. Check the app log.';
-  } else if (state.info) {
-    dataState = 'ready';
-    status = 'Ready to optimize Windows, privacy, memory and network.';
-    ready = true;
-  }
-
-  if (state.busy) status = 'Applying changes… keep the app open.';
-
-  const auditWarnings = Array.isArray(state.audit?.items)
-    ? state.audit.items.filter((item) => item.state === 'warn').length
-    : null;
-  if (els.quickSystemState) {
-    els.quickSystemState.textContent = state.auditError
-      ? 'Check app log'
-      : auditWarnings === null
-        ? 'Checking…'
-        : auditWarnings
-          ? `${auditWarnings} to review`
-          : 'Ready';
-  }
-
-  els.quickCard.dataset.state = dataState;
-  els.quickStatus.textContent = status;
-  if (els.quickKickerText) els.quickKickerText.textContent = 'Local · reversible';
-  if (els.quickRamFact) els.quickRamFact.textContent = 'Smart trim';
-  if (els.quickNetworkFact) els.quickNetworkFact.textContent = 'DNS + TCP';
-  if (els.quickNote) {
-    els.quickNote.textContent =
-      'Windows 10/11 desktop or laptop. Reversible Windows and privacy tuning, memory care, network and power. Nothing runs until you confirm.';
-  }
-  if (els.quickActionTitle) els.quickActionTitle.textContent = state.busy ? 'working…' : 'optimize pc';
-  if (els.optimizePcBtn) {
-    els.optimizePcBtn.disabled = state.busy || !ready;
-    els.optimizePcBtn.title = state.busy
-      ? 'Optimization in progress.'
-      : ready
-        ? 'Apply reversible Windows, privacy, memory, network and power changes. Requires confirmation.'
-        : status;
-  }
-}
-
-let adminRelaunchPending = false;
-let lastAdminInfo = { isAdmin: false };
-const ELEVATION_HISTORY_KEY = 'ezuryseth.elevationHistory.v1';
-const ELEVATION_HISTORY_LIMIT = 5;
-
-function readElevationHistory() {
-  try {
-    const raw = window.localStorage.getItem(ELEVATION_HISTORY_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    if (!Array.isArray(parsed)) return [];
-    // A hand-edited or half-written store can hold nulls. Drop them here so
-    // the list and the export never read a property of nothing.
-    return parsed
-      .filter((entry) => entry && typeof entry === 'object')
-      .slice(0, ELEVATION_HISTORY_LIMIT);
-  } catch {
-    return [];
-  }
-}
-
-function addElevationEntry(history, result, reason, at = Date.now()) {
-  const entry = {
-    at: Number(at) || Date.now(),
-    result: String(result || 'unknown'),
-    reason: String(reason || 'No reason recorded').slice(0, 120),
-  };
-  return [entry, ...(Array.isArray(history) ? history : [])].slice(0, ELEVATION_HISTORY_LIMIT);
-}
-
-function storeElevationEntry(result, reason) {
-  try {
-    const history = addElevationEntry(readElevationHistory(), result, reason);
-    window.localStorage.setItem(ELEVATION_HISTORY_KEY, JSON.stringify(history));
-    renderElevationHistory();
-  } catch {
-    // Storage can be full or disabled. The live status still shows the result.
-  }
-}
-
-// A spreadsheet reads a cell that starts with =, +, -, @, a tab or a line
-// break as a formula. The OWASP CSV injection guidance is a leading
-// apostrophe, so an exported name or reason stays text.
-function csvText(value) {
-  const text = String(value ?? '');
-  // A plain number stays a number: a spreadsheet should sum -12, not read
-  // text. The formula store covers the rest of the leading characters,
-  // including the full-width forms OWASP lists for Excel.
-  if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(text)) return text;
-  return /^[=+\-@\t\r\n＝＋－＠]/.test(text) ? `'${text}` : text;
-}
-
-function csvCell(value) {
-  return `"${csvText(value).replace(/"/g, '""')}"`;
-}
-
-function toCsv(rows) {
-  return rows.map((row) => row.map(csvCell).join(',')).join('\r\n');
-}
-
-function saveCsv(filename, text) {
-  const blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  // A detached link can drop the download, and revoking at once can cancel
-  // the stream before the file is written. Keep both until the click is done.
-  (document.body || document.documentElement).appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-// A saved timestamp is a real date or unknown. Number(null), Number('') and
-// Number(' ') are 0, and new Date(null) is 1970, so a missing date used to
-// show as an attempt half a century ago.
-function historyTime(entry) {
-  const raw = entry ? entry.at : null;
-  if (raw === null || raw === undefined) return NaN;
-  if (typeof raw === 'string' && !raw.trim()) return NaN;
-  const time = Number(raw);
-  return Number.isFinite(time) && time > 0 ? time : NaN;
-}
-
-function elevationHistoryCsv(history) {
-  const rows = [['when', 'result', 'reason']];
-  for (const entry of history) {
-    // An old or hand-edited record may carry no usable timestamp. Unknown is
-    // not 1970 and it must not throw: the card and the csv both read it.
-    const at = historyTime(entry);
-    const when = Number.isFinite(at) ? new Date(at) : null;
-    rows.push([when && !Number.isNaN(when.getTime()) ? when.toISOString() : '', entry.result, entry.reason]);
-  }
-  return toCsv(rows);
-}
-
-function downloadElevationHistory() {
-  const history = readElevationHistory();
-  saveCsv('ezuryseth-elevation-history.csv', elevationHistoryCsv(history));
-  // A download is silent. Say what was written, or the button looks dead.
-  showToast(`elevation history saved · ${history.length} ${history.length === 1 ? 'attempt' : 'attempts'}`);
-}
-
-function runHistoryCsv(history) {
-  const rows = [['when', 'summary', 'freed_bytes', 'deleted_files', 'duration_ms', 'status']];
-  for (const entry of history || []) {
-    const at = Date.parse(entry.date);
-    rows.push([
-      Number.isNaN(at) ? '' : new Date(at).toISOString(),
-      entry.profileName || 'Optimization',
-      entry.freedBytes ?? '',
-      entry.deletedFiles ?? '',
-      entry.durationMs ?? '',
-      entry.status || 'ok',
-    ]);
-  }
-  return toCsv(rows);
-}
-
-function downloadHistory() {
-  const history = visibleHistory();
-  const all = Array.isArray(state.history) ? state.history.length : 0;
-  saveCsv('ezuryseth-history.csv', runHistoryCsv(history));
-  const count = `${history.length} ${history.length === 1 ? 'run' : 'runs'}`;
-  const range = history.length === all ? '' : ` of ${all}`;
-  showToast(`history saved · ${count}${range}`);
-}
-
-function relativeAge(at, now = Date.now()) {
-  const time = Number(at);
-  if (!Number.isFinite(time)) return '';
-  const minutes = Math.floor(Math.max(0, now - time) / 60000);
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days} ${days === 1 ? 'day' : 'days'} ago`;
-}
-
-// The live header said "Live" forever: when the poll failed, the last CPU and
-// RAM numbers stayed on screen with no hint that they were old. After one
-// failed read the stamp says so, and later names the last good sample.
-function liveStampText(failures, lastGoodAt, now = Date.now()) {
-  const count = Number(failures) || 0;
-  if (count <= 0) return 'Live';
-  if (count === 1) return 'Reconnecting…';
-  const age = lastGoodAt ? relativeAge(Number(lastGoodAt), now) : '';
-  return age ? `Stale · ${age}` : 'Stale';
-}
-
-function updateLiveStamp() {
-  if (!els.liveStamp) return;
-  const stale = liveFailures > 0;
-  els.liveStamp.textContent = liveStampText(liveFailures, lastLiveAt);
-  if (els.liveStamp.dataset) els.liveStamp.dataset.state = stale ? 'stale' : 'live';
-  if (stale) {
-    els.liveStamp.title = lastLiveAt
-      ? `No live sample since ${new Date(lastLiveAt).toLocaleTimeString('en-US', { hour12: false })} after ${liveFailures} failed ${liveFailures === 1 ? 'read' : 'reads'}`
-      : 'No live sample has arrived yet.';
-  }
-}
-
-function elevationHistorySummary(history, now = Date.now()) {
-  const entries = Array.isArray(history) ? history.filter(Boolean) : [];
-  if (!entries.length) return 'No attempts';
-  const failed = entries.filter((entry) => entry.result === 'failed').length;
-  const base = failed
-    ? `${entries.length} recorded · ${failed} failed`
-    : `${entries.length} recorded`;
-  // The list is newest first, but an edited store may be out of order: use
-  // the newest timestamp, not the first row.
-  const times = entries.map(historyTime).filter(Number.isFinite);
-  const age = times.length ? relativeAge(Math.max(...times), now) : '';
-  return age ? `${base} · last ${age}` : base;
-}
-
-function renderElevationHistory() {
-  if (!els.elevationHistoryRows) return;
-  const history = readElevationHistory();
-  els.elevationHistoryRows.textContent = '';
-  if (els.elevationHistoryEmpty) els.elevationHistoryEmpty.hidden = history.length > 0;
-  if (els.elevationHistoryCount) {
-    els.elevationHistoryCount.textContent = elevationHistorySummary(history);
-  }
-  if (els.exportElevationHistory) els.exportElevationHistory.disabled = history.length === 0;
-  if (typeof document.createElement !== 'function') return;
-  for (const entry of history) {
-    const row = document.createElement('li');
-    row.className = 'elevation-history-row';
-    row.dataset.result = entry.result;
-    const time = historyTime(entry);
-    const at = Number.isFinite(time) ? new Date(time) : null;
-    const when = at && !Number.isNaN(at.getTime()) ? at : null;
-    // The absolute date alone does not tell whether an attempt is recent. The
-    // row carries its age too, computed from the same validated timestamp.
-    const age = when ? relativeAge(time) : '';
-    row.textContent = `${when ? when.toLocaleString() : 'unknown date'}${age ? ` (${age})` : ''} · ${entry.result || 'unknown'} · ${entry.reason || ''}`;
-    els.elevationHistoryRows.appendChild(row);
-  }
-}
-
-function renderAdmin(info) {
-  renderElevationHistory();
-  lastAdminInfo = info;
-  const pending = adminRelaunchPending;
-  els.adminPill.dataset.state = pending ? 'pending' : info.isAdmin ? 'admin' : 'standard';
-  els.adminLabel.textContent = pending
-    ? 'UAC pending'
-    : info.isAdmin ? 'Administrator' : 'Standard mode';
-  if (els.adminState) {
-    els.adminState.textContent = pending
-      ? 'Accept the Windows prompt'
-      : info.isAdmin ? 'Full access' : 'Limited: some cleanups need approval';
-  }
-  els.adminPill.title = pending
-    ? 'Waiting for the Windows elevation prompt'
-    : info.isAdmin
-      ? 'Administrator rights are active'
-      : 'Run as administrator to clean C:\\Windows\\Temp';
-  els.elevateBtn.hidden = Boolean(info.isAdmin);
-  els.elevateBtn.disabled = pending;
-}
-
-function formatDisplay(display) {
-  if (!display || !display.width || !display.height) return '—';
-  const size = `${display.width} × ${display.height}`;
-  return display.refreshRate ? `${size} · ${display.refreshRate} Hz` : size;
-}
-
-async function loadStaticInfo() {
-  try {
-    const data = await invoke(api.getStaticInfo);
-    els.cpuModel.textContent = data.cpu.brand || 'CPU not detected';
-    els.cpuModel.title = data.cpu.brand || '';
-    els.cpuCoresTag.textContent = data.cpu.cores ? `${data.cpu.cores} threads` : '—';
-    els.cpuDetail.textContent = data.cpu.physicalCores ? `${data.cpu.physicalCores} cores` : 'Processor';
-    els.cpuSpeed.textContent = data.cpu.speed ? `${Math.round(data.cpu.speed)} GHz` : '';
-
-    if (data.ram.total) {
-      els.ramTag.textContent = formatMemory(data.ram.total);
-      els.ramTotal.textContent = `/ ${formatMemory(data.ram.total)}`;
-      els.ramFree.textContent = '— free';
-    }
-    if (els.quickActionDetail) {
-      const system = data.os.name || 'Windows 10/11';
-      const ram = data.ram.total ? `${formatMemory(data.ram.total)} RAM` : 'RAM check';
-      els.quickActionDetail.textContent = `${system} · ${ram}`;
-    }
-  } catch (error) {
-    console.warn('Could not read hardware:', error);
-    els.cpuModel.textContent = 'CPU unavailable';
-    if (els.quickActionDetail) els.quickActionDetail.textContent = 'Windows 10/11 · RAM check unavailable';
-  } finally {
-    markBoot('staticReady');
-  }
-}
-
-async function loadDeviceInfo() {
-  try {
-    const device = await invoke(api.getDeviceInfo);
-    if (els.quickDialogDevice) {
-      els.quickDialogDevice.textContent = device?.label || 'Unknown device';
-    }
-  } catch {
-    if (els.quickDialogDevice) els.quickDialogDevice.textContent = 'Unknown device';
-  }
-}
-
-// Some Windows battery drivers report 0x7fffffff when they have no estimate.
-// Turned into minutes that is over 1,000,000 hours, so anything above three
-// days is treated as "no estimate" instead of a number that cannot be true.
-function formatBatteryMinutes(minutes) {
-  const value = Number(minutes);
-  const maxMinutes = 3 * 24 * 60;
-  if (!Number.isFinite(value) || value <= 0 || value > maxMinutes) return '—';
-  const whole = Math.round(value);
-  const hours = Math.floor(whole / 60);
-  const rest = whole % 60;
-  return hours > 0 ? `${hours} h ${rest} min` : `${rest} min`;
-}
-
-function renderBatteryHealth(battery) {
-  if (!els.batteryCard) return;
-  const data = battery && typeof battery === 'object' ? battery : {};
-  const available = data.available === true;
-  const readNumber = (value) => (value === null || value === undefined ? NaN : Number(value));
-  const percent = readNumber(data.percent);
-  const health = readNumber(data.health);
-  const cycles = readNumber(data.cycles);
-
-  els.batteryCard.dataset.state = available ? 'ready' : 'unavailable';
-  els.batteryState.textContent = data.state || (available ? 'Battery present' : 'AC power');
-  els.batteryDetail.textContent =
-    data.detail || (available ? 'Battery data is ready.' : 'No battery data is available.');
-  els.batteryCharge.textContent = Number.isFinite(percent) ? `${percent}%` : '—';
-  els.batteryHealth.textContent = Number.isFinite(health) ? `${health}%` : '—';
-  els.batteryCycles.textContent = Number.isFinite(cycles) ? String(cycles) : '—';
-  els.batteryTime.textContent = formatBatteryMinutes(data.minutes);
-
-  if (els.batteryHealth) {
-    const worn = Number.isFinite(health) && health < 80;
-    els.batteryHealth.dataset.tone = worn ? 'warn' : 'ok';
-    els.batteryHealth.title = Number.isFinite(health)
-      ? 'Full charge capacity divided by design capacity.'
-      : '';
-  }
-  // The four numbers are visual-only without this: a screen reader used to
-  // hear the state and the detail, but not the charge, health or time left.
-  const numbers = [];
-  if (els.batteryCharge.textContent !== '—') numbers.push(`charge ${els.batteryCharge.textContent}`);
-  if (els.batteryHealth.textContent !== '—') numbers.push(`health ${els.batteryHealth.textContent}`);
-  if (els.batteryCycles.textContent !== '—') numbers.push(`${els.batteryCycles.textContent} cycles`);
-  if (els.batteryTime.textContent !== '—') numbers.push(`time left ${els.batteryTime.textContent}`);
-  els.batteryCard.setAttribute(
-    'aria-label',
-    `${els.batteryState.textContent}. ${els.batteryDetail.textContent}`
-      + (numbers.length ? ` ${numbers.join(', ')}.` : '')
-  );
-}
-
-async function loadBatteryHealth() {
-  if (!els.batteryCard) return;
-  if (!api?.getBattery) {
-    renderBatteryHealth(null);
-    return;
-  }
-  try {
-    renderBatteryHealth(await invoke(api.getBattery));
-  } catch {
-    renderBatteryHealth({
-      available: false,
-      error: true,
-      state: 'Battery unavailable',
-      detail: 'Could not read the battery state.',
-    });
-  }
-}
-
-function renderBuildSignature(signature) {
-  if (!els.signatureCard) return;
-  const data = signature && typeof signature === 'object' ? signature : {};
-  const status = data.signed === true ? 'SIGNED' : data.available === true ? 'UNSIGNED' : 'UNKNOWN';
-  els.signatureCard.dataset.state = data.available === true ? 'ready' : 'unavailable';
-  els.signatureState.textContent = data.state || 'Signature unavailable';
-  els.signatureDetail.textContent =
-    data.detail || 'Windows did not return the build signature.';
-  els.signatureStatus.textContent = status;
-  els.signatureStatus.dataset.tone = data.signed === true ? '' : 'warn';
-  els.signatureTrust.textContent = data.trusted === true ? 'Trusted' : data.signed === true ? 'Check' : 'No';
-  state.buildHash = typeof data.hash === 'string' ? data.hash : '';
-  if (els.signatureHash) {
-    els.signatureHash.textContent = state.buildHash ? `${state.buildHash.slice(0, 12)}…` : '—';
-    els.signatureHash.title = state.buildHash;
-  }
-  if (els.copySignatureHash) {
-    els.copySignatureHash.disabled = !state.buildHash;
-    els.copySignatureHash.textContent = 'copy hash';
-  }
-  els.signatureCard.setAttribute(
-    'aria-label',
-    `${els.signatureState.textContent}. ${els.signatureDetail.textContent}`
-  );
-}
-
-async function copyBuildHash() {
-  if (!state.buildHash) return;
-  if (state.buildHashCopyTimer) clearTimeout(state.buildHashCopyTimer);
-  try {
-    await invoke(api.copyText, state.buildHash);
-    els.copySignatureHash.textContent = 'copied';
-  } catch {
-    els.copySignatureHash.textContent = 'copy failed';
-    showToast('Could not copy the build hash.', 'error');
-  }
-  state.buildHashCopyTimer = setTimeout(() => {
-    els.copySignatureHash.textContent = 'copy hash';
-  }, 1500);
-}
-
-async function loadBuildSignature() {
-  if (!els.signatureCard) return;
-  if (!api?.getBuildSignature) {
-    renderBuildSignature(null);
-    return;
-  }
-  try {
-    renderBuildSignature(await invoke(api.getBuildSignature));
-  } catch {
-    renderBuildSignature({
-      available: false,
-      state: 'Signature unavailable',
-      detail: 'Could not read the build signature.',
-    });
-  }
-}
-
-function buildAgeDays(value, now = Date.now()) {
-  const at = Date.parse(value);
-  if (!Number.isFinite(at)) return null;
-  return Math.max(0, Math.floor((now - at) / 86400000));
-}
-
-function buildDate(value) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'date unknown';
-  return date.toISOString().slice(0, 10);
-}
-
-function sizeText(bytes) {
-  const value = Number(bytes);
-  if (!Number.isFinite(value) || value <= 0) return '';
-  // One formatter for every size the window shows, so a build card and the
-  // cleanup history cannot disagree about the same number or print 1,024 KB.
-  return formatBytes(value);
-}
-
-function versionParts(value) {
-  const match = String(value || '').trim().match(/^v?(\d+)\.(\d+)\.(\d+)$/);
-  return match ? match.slice(1).map(Number) : null;
-}
-
-function compareVersions(left, right) {
-  const a = versionParts(left);
-  const b = versionParts(right);
-  if (!a || !b) return null;
-  for (let index = 0; index < 3; index += 1) {
-    if (a[index] !== b[index]) return a[index] > b[index] ? 1 : -1;
-  }
-  return 0;
-}
-
-function renderReleaseHistory(payload) {
-  if (!els.releaseCard) return;
-  const releases = Array.isArray(payload && payload.releases) ? payload.releases : [];
-  const shown = releases.slice(0, 4);
-  const current = state.info && state.info.version;
-  const newer = shown.filter((release) => compareVersions(release.version, current) === 1);
-  els.releaseCard.dataset.state = shown.length ? 'ready' : 'unavailable';
-  if (!shown.length) {
-    els.releaseState.textContent = 'Build history unavailable';
-  } else if (newer.length) {
-    els.releaseState.textContent = `${newer.length} newer ${newer.length === 1 ? 'build' : 'builds'}`;
-  } else if (shown.some((release) => compareVersions(release.version, current) === 0)) {
-    els.releaseState.textContent = 'This build is current';
-  } else {
-    els.releaseState.textContent = `${shown.length} recent builds`;
-  }
-  els.releaseDetail.textContent = shown.length
-    ? 'From GitHub releases. The hash is the setup asset.'
-    : 'The GitHub release feed did not return a build.';
-  if (!els.releaseList) return;
-  if (els.releaseRetry) els.releaseRetry.hidden = shown.length > 0;
-  els.releaseList.replaceChildren();
-  for (const release of shown) {
-    const row = document.createElement('li');
-    const same = compareVersions(release.version, current) === 0;
-    if (same) row.dataset.current = 'true';
-    const label = document.createElement('strong');
-    label.textContent = `v${String(release.version || '?')}`;
-    if (same) {
-      const flag = document.createElement('em');
-      flag.className = 'release-flag';
-      flag.textContent = 'installed';
-      label.append(flag);
-    } else if (compareVersions(release.version, current) === 1) {
-      const flag = document.createElement('em');
-      flag.className = 'release-flag release-flag-new';
-      flag.textContent = 'newer';
-      label.append(flag);
-    }
-    const detail = document.createElement('small');
-    const digest = release.setup && release.setup.digest
-      ? `${release.setup.digest.slice(0, 12)}…`
-      : 'no setup hash';
-    const downloads = release.setup && Number(release.setup.downloads) > 0
-      ? ` · ${Number(release.setup.downloads)} ${Number(release.setup.downloads) === 1 ? 'download' : 'downloads'}`
-      : '';
-    const size = release.setup && Number(release.setup.bytes) > 0
-      ? ` · ${sizeText(release.setup.bytes)}`
-      : '';
-    const age = buildAgeDays(release.publishedAt);
-    const ageText = age === null ? '' : ` · ${age} ${age === 1 ? 'day' : 'days'} old`;
-    detail.textContent = `${buildDate(release.publishedAt)}${ageText} · ${digest}${size}${downloads}`;
-    row.append(label, detail);
-    els.releaseList.append(row);
-  }
-}
-
-async function loadReleaseHistory() {
-  if (!els.releaseCard) return;
-  if (els.releaseRetry) els.releaseRetry.disabled = true;
-  if (!api || typeof api.getReleaseHistory !== 'function') {
-    renderReleaseHistory(null);
-    if (els.releaseRetry) els.releaseRetry.disabled = false;
-    return;
-  }
-  try {
-    renderReleaseHistory(await invoke(api.getReleaseHistory));
-  } catch {
-    renderReleaseHistory(null);
-  } finally {
-    if (els.releaseRetry) els.releaseRetry.disabled = false;
-  }
-}
-
-async function loadGpuInfo() {
-  try {
-    const data = await invoke(api.getGpuInfo);
-    els.gpuModel.textContent = data.gpu.model || 'GPU not detected';
-    els.gpuModel.title = (data.gpu.allModels || []).join(' / ') || data.gpu.model || '';
-    els.gpuVram.textContent = data.gpu.vramGB ? String(data.gpu.vramGB) : '—';
-    els.gpuVendor.textContent = data.gpu.vendor || '—';
-    els.gpuDisplay.textContent = formatDisplay(data.display);
-    els.gpuDisplay.title = formatDisplay(data.display);
-  } catch (error) {
-    console.warn('Could not read graphics hardware:', error);
-    els.gpuModel.textContent = 'GPU unavailable';
-    els.gpuModel.title = '';
-    els.gpuVram.textContent = '—';
-    els.gpuVendor.textContent = '—';
-    els.gpuDisplay.textContent = '—';
-  } finally {
-    markBoot('gpuReady');
-  }
-}
-
-function renderLive(live) {
-  state.live = live;
-  const cpu = Math.max(0, Math.min(100, Number(live.cpuLoad) || 0));
-  els.cpuLoad.textContent = String(Math.round(cpu));
-  els.cpuBar.style.width = `${cpu}%`;
-  els.cpuBar.classList.toggle('is-hot', cpu >= 85);
-
-  const total = Math.max(0, Number(live.memTotal) || 0);
-  const rawUsed = Number(live.memUsed);
-  // A bad sample can claim more used memory than the PC owns. The tile used
-  // to print "32 GB / 16 GB" and "200% in use" from exactly that.
-  const used = total
-    ? Math.max(0, Math.min(total, Number.isFinite(rawUsed) ? rawUsed : 0))
-    : 0;
-  const percent = total ? (used / total) * 100 : 0;
-  els.ramUsed.textContent = formatMemory(used);
-  els.ramTotal.textContent = `/ ${formatMemory(total)}`;
-  els.ramBar.style.width = `${Math.max(0, Math.min(100, percent))}%`;
-  els.ramBar.classList.toggle('is-hot', percent >= 88);
-  els.ramPercent.textContent = `${memoryUsedShare(used, total)}% in use`;
-  els.ramFree.textContent = `${formatMemory(Math.max(0, total - used))} free`;
-  liveFailures = 0;
-  lastLiveAt = Date.now();
-  updateLiveStamp();
-  els.liveStamp.title = `Updated at ${new Date().toLocaleTimeString('en-US', { hour12: false })}`;
-  renderBottleneck();
-}
-
-function renderBottleneck() {
-  if (!els.bottleneckStrip) return;
-  const sample = state.bottleneck;
-  const verdict = sample?.verdict || {
-    state: 'loading',
-    label: 'Reading GPU and CPU…',
-    detail: 'A utilization sample, not a benchmark.',
-    advice: '',
-  };
-  const gpuValue = Number(sample?.gpu?.utilization);
-  const gpuPercent =
-    sample?.gpu?.available && Number.isFinite(gpuValue)
-      ? Math.max(0, Math.min(100, Math.round(gpuValue)))
-      : null;
-  const cpuValue = Number((sample?.live || state.live)?.cpuLoad);
-  const cpuPercent = Number.isFinite(cpuValue)
-    ? Math.max(0, Math.min(100, Math.round(cpuValue)))
-    : null;
-
-  els.bottleneckStrip.dataset.state = verdict.state || 'loading';
-  els.bottleneckTitle.textContent = verdict.label || 'Reading GPU and CPU…';
-  els.bottleneckDetail.textContent = verdict.detail || '';
-  els.bottleneckAdvice.textContent = verdict.advice || '';
-  els.bottleneckGpu.textContent = gpuPercent === null ? '—' : `${gpuPercent}%`;
-  els.bottleneckCpu.textContent = cpuPercent === null ? '—' : `${cpuPercent}%`;
-  els.bottleneckStrip.title = sample?.gpu?.source
-    ? `GPU sample: ${sample.gpu.source}`
-    : sample?.gpu?.reason || '';
-}
-
-function scoreTone(score) {
-  const value = Number(score);
-  if (!Number.isFinite(value)) return 'fair';
-  if (value >= 85) return 'good';
-  if (value >= 70) return 'fair';
-  return 'weak';
-}
-
-// A score is a number from 0 to 100, or a string that holds one. null, "",
-// true and {} all pass Number() as 0, and none of them is a score. The same
-// rule reads the card, the delta and the stored trend, so they cannot disagree.
-function scoreNumber(value) {
-  const numeric =
-    typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')
-      ? Number(value)
-      : NaN;
-  return Number.isFinite(numeric) && numeric >= 0 && numeric <= 100 ? numeric : null;
-}
-
-// A check from yesterday must not read as "Checked 14:03" and look fresh.
-function checkedNote(checkedAt, now = Date.now()) {
-  const at = new Date(checkedAt || now);
-  if (Number.isNaN(at.getTime())) return '';
-  const time = at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  if (at.toDateString() === new Date(now).toDateString()) return ` · Checked ${time}`;
-  const date = at.toLocaleDateString([], { month: 'short', day: 'numeric' });
-  return ` · Checked ${date}, ${time}`;
-}
-
-const SCORE_HISTORY_KEY = 'ezuryseth.performanceHistory.v1';
-const SCORE_HISTORY_LIMIT = 24;
-
-// One stored point, or null when the record cannot be a real score. A
-// hand-edited or half-written store can hold null, "" or true, and Number()
-// reads all three as 0. That used to add a fake zero to the trend.
-function scoreHistoryPoint(entry) {
-  if (!entry || typeof entry !== 'object') return null;
-  const raw = entry.score;
-  const numeric =
-    typeof raw === 'number' || (typeof raw === 'string' && raw.trim() !== '')
-      ? Number(raw)
-      : NaN;
-  // A score outside 0–100 is corrupt too. Clamping used to turn 250 into a
-  // perfect 100 and -4 into a real zero, both of which moved the trend.
-  if (!Number.isFinite(numeric) || numeric < 0 || numeric > 100) return null;
-  return {
-    score: Math.round(numeric),
-    // A missing date stays empty: stamping "now" puts a corrupt point at the
-    // right edge of the chart and reads as a check that never happened.
-    at: typeof entry.at === 'string' ? entry.at : '',
-  };
-}
-
-function readScoreHistory() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(SCORE_HISTORY_KEY) || '[]');
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .map(scoreHistoryPoint)
-      .filter(Boolean)
-      .slice(-SCORE_HISTORY_LIMIT);
-  } catch {
-    return [];
-  }
-}
-
-// The range line says where the points started, where they end and the change
-// between them, so a flat line at 0 from a corrupt record is visible at once.
-function scoreTrendRangeText(points) {
-  if (!Array.isArray(points) || points.length < 2) return '';
-  const first = points[0].score;
-  const last = points[points.length - 1].score;
-  const delta = last - first;
-  const base = `${first} → ${last} (${delta > 0 ? '+' : ''}${delta})`;
-  // The change alone does not say over how long: +12 in an hour and +12 in a
-  // month read the same. Name the span when both ends carry a real date.
-  const start = Date.parse(points[0].at || '');
-  const end = Date.parse(points[points.length - 1].at || '');
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return base;
-  const days = Math.round((end - start) / 86400000);
-  if (days < 1) return base;
-  return `${base} · ${days} ${days === 1 ? 'day' : 'days'}`;
-}
-
-function recordScoreHistory(score) {
-  if (!state.scoreHistoryLoaded) {
-    state.scoreHistory = readScoreHistory();
-    state.scoreHistoryLoaded = true;
-  }
-  const numeric = scoreNumber(score?.score);
-  if (numeric === null) return;
-  const value = Math.round(numeric);
-
-  const at = new Date(score?.checkedAt || Date.now());
-  const timestamp = Number.isNaN(at.getTime()) ? new Date() : at;
-  const last = state.scoreHistory[state.scoreHistory.length - 1];
-  const lastAt = last ? new Date(last.at).getTime() : NaN;
-  if (last && last.score === value && Math.abs(timestamp.getTime() - lastAt) < 15000) {
-    renderScoreTrend();
-    return;
-  }
-
-  state.scoreHistory.push({ score: value, at: timestamp.toISOString() });
-  if (state.scoreHistory.length > SCORE_HISTORY_LIMIT) {
-    state.scoreHistory.splice(0, state.scoreHistory.length - SCORE_HISTORY_LIMIT);
-  }
-  try {
-    localStorage.setItem(SCORE_HISTORY_KEY, JSON.stringify(state.scoreHistory));
-  } catch {
-    // The trend is optional; blocked storage must not break the score card.
-  }
-  renderScoreTrend();
-}
-
-function renderScoreTrend() {
-  if (!els.scoreTrend || !els.scoreTrendLine) return;
-  const points = state.scoreHistory.slice(-12);
-  if (points.length < 2) {
-    els.scoreTrend.hidden = true;
-    return;
-  }
-
-  const width = 160;
-  const height = 30;
-  const pad = 4;
-  const values = points.map((point) => point.score);
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const span = max - min;
-  const coords = points
-    .map((point, index) => {
-      const x = pad + (index / (points.length - 1)) * (width - pad * 2);
-      const y =
-        span === 0
-          ? height / 2
-          : height - pad - ((point.score - min) / span) * (height - pad * 2);
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(' ');
-
-  els.scoreTrendLine.setAttribute('points', coords);
-  els.scoreTrend.hidden = false;
-  if (els.scoreTrendLabel) {
-    els.scoreTrendLabel.textContent = `Recent checks · ${points.length}`;
-  }
-  if (els.scoreTrendRange) {
-    els.scoreTrendRange.textContent = scoreTrendRangeText(points);
-  }
-  els.scoreTrend.setAttribute(
-    'aria-label',
-    `Score trend over ${points.length} checks: ${scoreTrendRangeText(points)}`
-  );
-  els.scoreTrend.title = points
-    .map((point) => {
-      const date = new Date(point.at);
-      const label = Number.isNaN(date.getTime())
-        ? ''
-        : `${date.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${date.toLocaleTimeString([], {
-            hour: '2-digit',
-            minute: '2-digit',
-          })}`;
-      return `${point.score}${label ? ` · ${label}` : ''}`;
-    })
-    .join('\n');
-}
-
-function renderPerformanceScore(score, { before = null, record = true } = {}) {
-  if (!els.performanceCard || !score) return;
-  const numeric = scoreNumber(score.score);
-  if (numeric === null) {
-    // A partial payload used to show a perfect "ready" card with a 0.
-    els.performanceCard.dataset.state = 'error';
-    els.performanceCard.dataset.tone = 'weak';
-    els.scoreGauge.style.setProperty('--score-angle', '0deg');
-    if (els.scoreArc) els.scoreArc.style.strokeDashoffset = '100';
-    els.scoreGauge.setAttribute('aria-label', 'PC health score unavailable');
-    els.scoreValue.textContent = '—';
-    els.scoreGrade.textContent = 'Unavailable';
-    els.scoreSummary.textContent = 'The check did not return a score.';
-    if (els.scoreDelta) {
-      els.scoreDelta.hidden = true;
-      els.scoreDelta.textContent = '';
-    }
-    if (els.scoreCategories) els.scoreCategories.textContent = '';
-    if (els.scoreRecommendations) {
-      els.scoreRecommendations.textContent = '';
-      els.scoreRecommendations.hidden = true;
-    }
-    if (els.scoreNote) els.scoreNote.textContent = 'The check did not return a score.';
-    if (els.scoreRefresh) {
-      els.scoreRefresh.disabled = false;
-      els.scoreRefresh.textContent = 'Recheck';
-    }
-    return;
-  }
-  const value = Math.round(numeric);
-  const tone = scoreTone(value);
-
-  els.performanceCard.dataset.state = 'ready';
-  els.performanceCard.dataset.tone = tone;
-  els.scoreGauge.style.setProperty('--score-angle', `${value * 3.6}deg`);
-  if (els.scoreArc) els.scoreArc.style.strokeDashoffset = String(100 - value);
-  els.scoreGauge.setAttribute(
-    'aria-label',
-    `PC health score ${value} out of 100, ${score.grade || 'checked'}`
-  );
-  els.scoreValue.textContent = String(value);
-  els.scoreGrade.textContent = score.grade || 'Checked';
-  els.scoreSummary.textContent = score.summary || 'PC score ready.';
-  if (els.scoreRefresh) {
-    els.scoreRefresh.disabled = false;
-    els.scoreRefresh.textContent = 'Recheck';
-  }
-
-  const previous = scoreNumber(before?.score);
-  if (before && previous !== null) {
-    const previousValue = Math.round(previous);
-    const delta = value - previousValue;
-    const noise = Math.abs(delta) <= 2;
-    els.scoreDelta.hidden = false;
-    els.scoreDelta.dataset.tone = noise ? 'flat' : delta > 0 ? 'up' : 'down';
-    els.scoreDelta.textContent = `Before ${previousValue} → now ${value} (${delta > 0 ? '+' : ''}${delta})${
-      noise ? ' · within normal variation' : ''
-    }`;
-  } else if (els.scoreDelta) {
-    els.scoreDelta.hidden = true;
-    els.scoreDelta.textContent = '';
-  }
-
-  const previousById = new Map(
-    (Array.isArray(before?.categories) ? before.categories : []).map((category) => [category.id, category])
-  );
-
-  if (els.scoreCategories) {
-    els.scoreCategories.textContent = '';
-    const categories = Array.isArray(score.categories) ? score.categories : [];
-    for (const category of categories) {
-      const categoryNumeric = scoreNumber(category.score);
-      const available = category.available === true && categoryNumeric !== null;
-      const categoryScore = available ? Math.round(categoryNumeric) : null;
-      const item = document.createElement('div');
-      item.className = 'score-category';
-      item.dataset.tone = available ? scoreTone(categoryScore) : 'unknown';
-
-      const head = document.createElement('div');
-      head.className = 'score-category-head';
-      const label = document.createElement('span');
-      label.textContent = category.label || category.id || 'Check';
-
-      const metrics = document.createElement('span');
-      metrics.className = 'score-category-metrics';
-      const valueElement = document.createElement('strong');
-      valueElement.textContent = available ? `${categoryScore}` : '—';
-
-      const previousCategory = previousById.get(category.id);
-      const previousScore =
-        previousCategory?.available === true ? scoreNumber(previousCategory.score) : null;
-      const deltaElement = document.createElement('em');
-      deltaElement.className = 'score-category-delta';
-      if (available && Number.isFinite(previousScore)) {
-        const delta = categoryScore - Math.round(previousScore);
-        deltaElement.textContent = delta === 0 ? '=' : `${delta > 0 ? '+' : ''}${delta}`;
-        deltaElement.dataset.tone = delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat';
-        deltaElement.title = `Before ${Math.round(previousScore)} · now ${categoryScore}`;
-      } else {
-        deltaElement.hidden = true;
-      }
-
-      metrics.append(valueElement, deltaElement);
-      head.append(label, metrics);
-
-      const bar = document.createElement('div');
-      bar.className = 'score-category-bar';
-      const fill = document.createElement('span');
-      fill.style.width = available ? `${categoryScore}%` : '0%';
-      bar.append(fill);
-
-      const detail = document.createElement('small');
-      detail.textContent = category.detail || (available ? 'Checked' : 'Not available in this check');
-      detail.title = detail.textContent;
-
-      item.append(head, bar, detail);
-      els.scoreCategories.append(item);
-    }
-  }
-
-  if (els.scoreRecommendations) {
-    const recommendations = (Array.isArray(score.recommendations) ? score.recommendations : [])
-      .filter((recommendation) => recommendation && !/No obvious bottleneck/i.test(recommendation))
-      .slice(0, 3);
-    els.scoreRecommendations.textContent = '';
-    els.scoreRecommendations.hidden = recommendations.length === 0;
-    for (const recommendation of recommendations) {
-      const item = document.createElement('li');
-      item.textContent = recommendation;
-      els.scoreRecommendations.append(item);
-    }
-  }
-
-  if (els.scoreNote) {
-    const confidence =
-      score.confidence === 'high'
-        ? 'Complete check'
-        : score.confidence === 'medium'
-          ? 'Partial check'
-          : 'Limited check';
-    els.scoreNote.textContent =
-      `${confidence}${checkedNote(score.checkedAt)} · A readiness check, not a benchmark.`;
-  }
-
-  if (record) recordScoreHistory(score);
-}
-
-async function loadPerformanceScore({ measureNetwork = false, before = null, audit = null, record = true } = {}) {
-  if (!api?.getPerformanceScore || !els.performanceCard || state.performanceBusy) return;
-  state.performanceBusy = true;
-  state.performanceError = null;
-  if (els.scoreRefresh) {
-    els.scoreRefresh.disabled = true;
-    els.scoreRefresh.textContent = 'Checking…';
-  }
-  if (!state.performance) {
-    els.performanceCard.dataset.state = 'loading';
-    els.scoreGrade.textContent = 'Checking…';
-    els.scoreSummary.textContent = 'Reading CPU, memory, storage and Windows settings.';
-  }
-
-  try {
-    const score = await invoke(api.getPerformanceScore, {
-      measureNetwork,
-      audit,
-    });
-    state.performance = score;
-    renderPerformanceScore(score, { before: before || state.scoreBaseline, record });
-    markBoot('scoreReady');
-  } catch (error) {
-    state.performanceError = error.message;
-    els.performanceCard.dataset.state = 'error';
-    els.scoreGrade.textContent = 'Check unavailable';
-    els.scoreSummary.textContent = 'The PC score could not be read. Try Recheck.';
-    if (els.scoreNote) els.scoreNote.textContent = error.message;
-  } finally {
-    state.performanceBusy = false;
-    if (els.scoreRefresh) {
-      els.scoreRefresh.disabled = false;
-      els.scoreRefresh.textContent = 'Recheck';
-    }
-  }
-}
-
-async function capturePerformanceScore({ measureNetwork = false, latency = null } = {}) {
-  if (!api?.getPerformanceScore) return null;
-  try {
-    return await invoke(api.getPerformanceScore, { measureNetwork, latency });
-  } catch (error) {
-    console.warn('PC score:', error.message);
-    return null;
-  }
-}
+/*
+ * Lazy chunk for the Advanced and restore panel.
+ * app.js loads this file the first time the panel opens, so the launch path
+ * parses and runs about half of the renderer code. Keep this file dependency
+ * free: it only receives the app context from app.js.
+ */
+(function () {
+  const TWEAK_AUDIT_PURPOSE_FILTERS = Object.freeze([
+    { id: 'all', label: 'All' },
+    { id: 'performance', label: 'Performance' },
+    { id: 'privacy', label: 'Privacy' },
+    { id: 'ui', label: 'UI/UX' },
+  ]);
+
+  const TWEAK_AUDIT_EVIDENCE_FILTERS = Object.freeze([
+    { id: 'all', label: 'All' },
+    { id: 'DF', label: 'Documented' },
+    { id: 'RC', label: 'Conditional' },
+    { id: 'CU', label: 'Cosmetic' },
+    { id: 'SO', label: 'No effect' },
+    { id: 'SD', label: 'No docs' },
+  ]);
+
+  window.EzurysethAdvanced = function createAdvanced(ctx) {
+    const {
+      api,
+      els,
+      state,
+      invoke,
+      formatBytes,
+      formatBackupDate,
+      loadAudit,
+      loadHistory,
+      loadUpdateState,
+      addLog,
+      showToast,
+      setAdvStatus,
+    } = ctx;
+    let advancedDataPromise = null;
 
 function renderTweakAuditCard() {
   if (!els.tweakAuditTool || !state.tweakAudit) return;
@@ -1747,34 +787,6 @@ async function restoreDnsSettings() {
   }
 }
 
-// Free and size arrive from separate Windows counters and can disagree after
-// a corrupt read. Keep the used share inside 0–100 and never show more free
-// space than the volume has.
-function storageFill(size, free) {
-  const capacity = Number(size);
-  if (!Number.isFinite(capacity) || capacity <= 0) return null;
-  // A missing counter is not a full disk. Number(null) and Number('') are 0,
-  // so a failed read used to paint the volume as 100% used with 0 B free.
-  if (free === null || free === undefined || free === '') {
-    return { free: null, used: null, percent: null };
-  }
-  const numericFree = Number(free);
-  if (!Number.isFinite(numericFree)) return { free: null, used: null, percent: null };
-  const freeBytes = Math.max(0, Math.min(capacity, numericFree));
-  const used = capacity - freeBytes;
-  return { free: freeBytes, used, percent: Math.round((used / capacity) * 100) };
-}
-
-// One line for the whole storage card: the free space that is actually known.
-function storageFreeText(volumes) {
-  const fills = (Array.isArray(volumes) ? volumes : [])
-    .map((volume) => storageFill(volume && volume.size, volume && volume.free))
-    .filter((fill) => fill && fill.free !== null);
-  if (!fills.length) return '';
-  const total = fills.reduce((sum, fill) => sum + fill.free, 0);
-  return `${formatBytes(total)} free across ${fills.length} ${fills.length === 1 ? 'drive' : 'drives'}`;
-}
-
 function renderStorage() {
   if (!els.storageResults) return;
   const volumes = Array.isArray(state.storageVolumes) ? state.storageVolumes : [];
@@ -1804,7 +816,6 @@ function renderStorage() {
     els.storageResults.append(empty);
   } else {
     for (const volume of volumes) {
-      const fill = storageFill(volume.size, volume.free);
       const tile = document.createElement('div');
       tile.className = 'network-tile';
       const unhealthy = /warning|unhealthy|degraded|failed/i.test(
@@ -1814,9 +825,7 @@ function renderStorage() {
       const label = document.createElement('span');
       label.textContent = `${volume.letter}: ${volume.label}`;
       const value = document.createElement('strong');
-      value.textContent = `${volume.media || 'Unknown'} · ${
-        fill && fill.free !== null ? `${formatBytes(fill.free)} free` : 'free space unknown'
-      }`;
+      value.textContent = `${volume.media || 'Unknown'} · ${formatBytes(volume.free)} free`;
       const detail = document.createElement('small');
       const ioErrors = (Number(volume.readErrors) || 0) + (Number(volume.writeErrors) || 0);
       const health = [
@@ -1836,7 +845,7 @@ function renderStorage() {
         .join(' · ');
       detail.textContent = `${volume.fileSystem || 'Unknown FS'} · ${formatBytes(
         volume.size
-      )} total${fill && fill.percent !== null ? ` · ${fill.percent}% used` : ''}${volume.bus ? ` · ${volume.bus}` : ''}${volume.ssd ? ' · ReTrim supported' : ''} · ${health}`;
+      )} total${volume.bus ? ` · ${volume.bus}` : ''}${volume.ssd ? ' · ReTrim supported' : ''} · ${health}`;
       detail.title = `${health}${
         volume.powerOnHours !== null && volume.powerOnHours !== undefined
           ? ` · ${volume.powerOnHours} power-on hours`
@@ -1902,8 +911,6 @@ function renderStorage() {
       status =
         'Windows ReTrim is storage maintenance, not a speed boost. Close heavy apps before running it.';
     }
-    const freeText = storageFreeText(volumes);
-    if (freeText && !state.storageBusy && !error) status += ` · ${freeText}`;
     els.storageStatus.textContent = checkedLabel && !state.storageBusy && !error
       ? `${status} ${checkedLabel}`
       : status;
@@ -2736,267 +1743,6 @@ async function measureLatency() {
   }
 }
 
-function autoStatusText(auto) {
-  if (!auto?.enabled) return 'Off · RAM care';
-  const percent = Number.isFinite(Number(auto.memoryPercent))
-    ? `${Math.round(Number(auto.memoryPercent))}% used`
-    : 'Watching';
-  if (auto.phase === 'optimizing') return 'High pressure · trimming RAM…';
-  if (auto.phase === 'warning') return auto.message || 'Needs attention';
-  const trimmedAt = Date.parse(auto.lastTrimAt || '');
-  if (auto.lastFreedBytes > 0 && Number.isFinite(trimmedAt) && Date.now() - trimmedAt < 120000) {
-    return `Freed ${formatBytes(auto.lastFreedBytes)} · ${percent}`;
-  }
-  return `Watching · ${percent}`;
-}
-
-function applyAutoStatus(status) {
-  if (!status) return;
-  const previous = state.auto;
-  state.auto = status;
-
-  if (els.autoOptimizeBtn) {
-    const enabled = Boolean(status.enabled);
-    els.autoOptimizeBtn.setAttribute('aria-checked', String(enabled));
-    els.autoOptimizeBtn.dataset.phase = status.phase || (enabled ? 'watching' : 'off');
-    els.autoOptimizeBtn.title =
-      status.message || 'Watch RAM pressure and trim background memory under sustained pressure. It never closes apps.';
-  }
-  if (els.autoOptimizeStatus) els.autoOptimizeStatus.textContent = autoStatusText(status);
-
-  if (previous?.lastTrimAt && previous.lastTrimAt !== status.lastTrimAt && status.lastFreedBytes > 0) {
-    addLog({
-      status: 'ok',
-      title: 'Auto optimize trimmed memory',
-      detail: `${formatBytes(status.lastFreedBytes)} of background working set released.`,
-      meta: `${Math.round(Number(status.memoryPercent) || 0)}% RAM used`,
-    });
-  }
-}
-
-async function toggleAutoOptimize() {
-  if (!api?.setAutoEnabled || !els.autoOptimizeBtn || state.autoBusy) return;
-
-  const next = !state.auto?.enabled;
-  state.autoBusy = true;
-  els.autoOptimizeBtn.disabled = true;
-
-  try {
-    applyAutoStatus(await invoke(api.setAutoEnabled, next));
-    addLog({
-      status: 'info',
-      title: 'Auto optimize',
-      detail: next
-        ? 'Enabled. Watching RAM pressure and trimming background memory when it stays high.'
-        : 'Disabled. No automatic RAM trims will run.',
-    });
-    showToast(next ? 'Auto optimize is on.' : 'Auto optimize is off.', next ? 'ok' : 'info');
-  } catch (error) {
-    showToast(`Could not change auto optimize: ${error.message}`, 'error');
-  } finally {
-    state.autoBusy = false;
-    els.autoOptimizeBtn.disabled = false;
-  }
-}
-
-async function loadAutoState() {
-  if (!api?.getAutoState) return;
-  try {
-    applyAutoStatus(await invoke(api.getAutoState));
-  } catch (error) {
-    console.warn('Could not read auto optimize state:', error);
-  }
-}
-
-async function freeMemory() {
-  if (!api || !els.ramOptimizeBtn || state.ramBusy) return;
-
-  state.ramBusy = true;
-  const label = els.ramOptimizeBtn.querySelector('strong');
-  const previousLabel = label ? label.textContent : '';
-  els.ramOptimizeBtn.disabled = true;
-  els.ramOptimizeBtn.classList.add('is-busy');
-  if (label) label.textContent = 'Freeing…';
-
-  try {
-    const result = await invoke(api.optimizeMemory);
-
-    if (result.simulated) {
-      addLog({
-        status: 'info',
-        title: 'RAM trim simulated',
-        detail: 'Test mode enabled: no background processes were trimmed.',
-      });
-      showToast('RAM trim simulated (test mode).', 'warn');
-      return;
-    }
-
-    if (result.trimmed > 0) {
-      const freed = formatBytes(result.workingSetFreedBytes);
-      addLog({
-        status: 'ok',
-        title: 'Background memory trimmed',
-        detail: `${freed} of working set released from ${result.trimmed} app${result.trimmed === 1 ? '' : 's'}.`,
-        meta: `${formatBytes(result.beforeFree)} → ${formatBytes(result.afterFree)} free${
-          result.limited ? ' · run as administrator for more' : ''
-        }`,
-      });
-      showToast(`Freed ${freed} from background apps.`);
-    } else {
-      addLog({
-        status: 'info',
-        title: 'No background memory to trim',
-        detail: 'Apps are already lean, or Windows denied access to their working sets.',
-      });
-      showToast('No background memory needed trimming.', 'warn');
-    }
-
-    renderLive(await invoke(api.getLiveInfo));
-  } catch (error) {
-    addLog({ status: 'error', title: 'Could not free RAM', detail: error.message });
-    showToast(error.message, 'error');
-  } finally {
-    state.ramBusy = false;
-    els.ramOptimizeBtn.disabled = false;
-    els.ramOptimizeBtn.classList.remove('is-busy');
-    if (label) label.textContent = previousLabel;
-  }
-}
-
-function renderAuditError(message) {
-  if (!els.auditGrid) return;
-  const nonWindows = state.info?.isWindows === false;
-  els.auditGrid.innerHTML = '';
-  const box = document.createElement('div');
-  box.className = 'audit-loading';
-  if (!nonWindows) box.classList.add('audit-error');
-  const title = document.createElement('strong');
-  title.textContent = nonWindows ? 'Windows settings' : 'Windows audit unavailable';
-  const detail = document.createElement('span');
-  detail.textContent = nonWindows
-    ? 'These settings are read on Windows. The rest of the app works here.'
-    : message;
-  box.append(title, detail);
-  els.auditGrid.append(box);
-  if (els.auditSummary) {
-    els.auditSummary.textContent = nonWindows
-      ? 'Available on Windows.'
-      : 'Could not read Windows settings.';
-    els.auditSummary.dataset.state = nonWindows ? 'idle' : 'error';
-  }
-  if (els.auditCard) els.auditCard.dataset.state = nonWindows ? 'idle' : 'error';
-  if (els.auditMeta) {
-    els.auditMeta.textContent = nonWindows
-      ? 'This page reads Windows settings. Nothing is changed on this system.'
-      : 'The rest of the app still works. Run as administrator if the audit keeps failing.';
-  }
-  renderQuickMode();
-}
-
-function renderAudit(audit) {
-  const staleNote = audit?.stale ? ' Showing a cached result while refreshing.' : '';
-  if (!els.auditGrid) return;
-  const items = Array.isArray(audit?.items) ? audit.items : [];
-  if (!items.length) {
-    renderAuditError('No audit items were returned.');
-    return;
-  }
-
-  const warnings = items.filter((item) => item.state === 'warn').length;
-  els.auditGrid.innerHTML = '';
-
-  for (const item of items) {
-    const card = document.createElement('article');
-    card.className = 'audit-item';
-    card.dataset.state = ['ok', 'warn', 'error', 'info'].includes(item.state) ? item.state : 'info';
-
-    const head = document.createElement('div');
-    head.className = 'audit-item-head';
-    const dot = document.createElement('span');
-    dot.className = 'audit-item-dot';
-    dot.setAttribute('aria-hidden', 'true');
-    const title = document.createElement('h4');
-    title.textContent = item.title || 'Windows setting';
-    const value = document.createElement('span');
-    value.className = 'audit-value';
-    value.textContent = item.value || '—';
-    value.title = value.textContent;
-    head.append(dot, title, value);
-
-    const detail = document.createElement('p');
-    detail.className = 'audit-detail';
-    detail.textContent = item.detail || '';
-
-    card.append(head, detail);
-    els.auditGrid.append(card);
-  }
-
-  if (els.auditSummary) {
-    els.auditSummary.textContent = warnings
-      ? `${warnings} check${warnings === 1 ? ' needs' : 's need'} attention.`
-      : 'Windows looks ready.';
-    els.auditSummary.dataset.state = warnings ? 'warn' : 'ok';
-  }
-  if (els.auditCard) els.auditCard.dataset.state = warnings ? 'warn' : 'ready';
-  if (els.auditMeta) {
-    const checkedAt = new Date(audit.checkedAt || Date.now());
-    const time = Number.isNaN(checkedAt.getTime())
-      ? 'just now'
-      : checkedAt.toLocaleTimeString('en-US', { hour12: false });
-    els.auditMeta.textContent = `Checked at ${time}.${staleNote} Read-only: Ezuryseth never disables security features.`;
-  }
-
-  renderQuickMode();
-}
-
-function refreshPerformanceAfterAudit(attempt = 0) {
-  if (!state.performance) return;
-  if (state.performanceBusy) {
-    if (attempt >= 40) return;
-    window.setTimeout(() => refreshPerformanceAfterAudit(attempt + 1), 250);
-    return;
-  }
-  void loadPerformanceScore({ audit: state.audit, record: false });
-}
-
-async function loadAudit({ refresh = false } = {}) {
-  if (!api?.getSystemAudit || !els.auditGrid || state.auditBusy) return;
-  state.auditBusy = true;
-  state.auditError = null;
-  if (els.auditRefresh) {
-    els.auditRefresh.disabled = true;
-    els.auditRefresh.textContent = 'Checking…';
-  }
-
-  try {
-    const audit = await invoke(api.getSystemAudit, { refresh });
-    if (!Array.isArray(audit?.items) || !audit.items.length) {
-      throw new Error('Windows returned an incomplete audit.');
-    }
-    state.audit = audit;
-    renderAudit(audit);
-
-    if (audit.stale === true && !refresh) {
-      window.setTimeout(() => {
-        if (!state.auditBusy) void loadAudit({ refresh: true });
-      }, 80);
-    } else if (refresh && state.performance) {
-      refreshPerformanceAfterAudit();
-    }
-  } catch (error) {
-    state.audit = null;
-    state.auditError = error.message;
-    renderAuditError(error.message);
-  } finally {
-    state.auditBusy = false;
-    markBoot('auditReady');
-    if (els.auditRefresh) {
-      els.auditRefresh.disabled = false;
-      els.auditRefresh.textContent = 'Check again';
-    }
-  }
-}
-
 function setRollbackVisual(stateName, label) {
   if (els.rollbackBadge) {
     els.rollbackBadge.textContent = label;
@@ -3165,6 +1911,18 @@ async function restoreServiceProfile() {
     state.serviceBusy = false;
     renderServices();
   }
+}
+
+function relativeAge(at, now = Date.now()) {
+  const time = Number(at);
+  if (!Number.isFinite(time)) return '';
+  const minutes = Math.floor(Math.max(0, now - time) / 60000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days} ${days === 1 ? 'day' : 'days'} ago`;
 }
 
 function renderProcesses() {
@@ -3684,3 +2442,114 @@ async function repairGraphicsCaches() {
   }
 }
 
+
+async function runLimited(tasks, limit = 3) {
+  const queue = [...tasks];
+  const workers = Array.from({ length: Math.min(limit, queue.length) }, async () => {
+    while (queue.length) {
+      const task = queue.shift();
+      try {
+        await task();
+      } catch {
+        // Each loader owns its error state.
+      }
+    }
+  });
+  await Promise.all(workers);
+}
+
+// Advanced is a hidden details panel. Keep its registry, service, process and
+// network scans out of the launch path; opening the panel starts them once.
+
+function loadAdvancedData() {
+  if (advancedDataPromise) return advancedDataPromise;
+  advancedDataPromise = runLimited([
+    // Fast local reads first: the taskbar and startup cards should never wait
+    // behind several PowerShell scans.
+    () => loadTaskbarLayout(),
+    () => loadStartupApps(),
+    () => loadRollbackState(),
+    () => loadHistory(),
+    () => loadTweakAudit(),
+    // The storage card is a first-class health read. Start it with the second
+    // local batch so it cannot sit behind every network and power scan.
+    () => loadStorageState(),
+    () => loadNetworkAudit(),
+    () => loadDnsState(),
+    () => loadServiceState(),
+    () => loadProcesses(),
+    () => loadPowerState(),
+    () => loadPowerThrottlingState(),
+    () => loadUltimatePerformanceState(),
+    () => loadUpdateState(),
+  ]).then(() => undefined);
+  return advancedDataPromise;
+}
+
+  async function refresh() {
+    await Promise.all([
+      loadNetworkAudit(),
+      loadPowerState(),
+      loadUltimatePerformanceState(),
+      loadRollbackState(),
+      typeof loadServiceState === 'function' ? loadServiceState() : Promise.resolve(),
+    ]);
+  }
+
+  function refreshRollback() {
+    return loadRollbackState();
+  }
+
+  function wire() {
+    els.networkOptimizeBtn.addEventListener('click', optimizeNetwork);
+    els.latencyTestBtn.addEventListener('click', measureLatency);
+    els.networkAuditRefresh.addEventListener('click', loadNetworkAudit);
+    els.tcpApply.addEventListener('click', applyTcpLatencyProfile);
+    els.tcpRestore.addEventListener('click', restoreTcpLatencyProfile);
+    els.dnsBenchmark?.addEventListener('click', benchmarkDnsResolvers);
+    els.dnsApply?.addEventListener('click', applyFastestDns);
+    els.dnsRestore?.addEventListener('click', restoreDnsSettings);
+    els.storageRefresh?.addEventListener('click', loadStorageState);
+    els.storageTrim?.addEventListener('click', trimSsdVolumes);
+    els.powerApply.addEventListener('click', applyPowerProfile);
+    els.powerRestore.addEventListener('click', restorePowerProfile);
+    els.powerThrottlingApply?.addEventListener('click', applyPowerThrottlingProfile);
+    els.powerThrottlingRestore?.addEventListener('click', restorePowerThrottlingProfile);
+    els.ultimatePerformanceApply?.addEventListener('click', applyUltimatePerformanceProfile);
+    els.ultimatePerformanceRestore?.addEventListener('click', restoreUltimatePerformanceProfile);
+    els.openTweakAudit.addEventListener('click', openTweakAudit);
+    els.tweakAuditClose.addEventListener('click', closeTweakAudit);
+    els.tweakAuditDialog.addEventListener('click', (event) => {
+      if (event.target === els.tweakAuditDialog) closeTweakAudit();
+    });
+    els.tweakAuditDialog.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeTweakAudit();
+      }
+    });
+    els.tweakAuditPurposeFilters.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-purpose]');
+      if (button) setTweakAuditPurpose(button.dataset.purpose);
+    });
+    els.tweakAuditEvidenceFilters.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-verdict]');
+      if (button) setTweakAuditVerdict(button.dataset.verdict);
+    });
+    els.startupRefresh.addEventListener('click', loadStartupApps);
+    els.startupFilter?.addEventListener('input', (event) => {
+      state.startupFilter = event.target.value;
+      renderStartupApps();
+    });
+    els.taskbarBackup?.addEventListener('click', backupTaskbarLayout);
+    els.taskbarRestore?.addEventListener('click', restoreTaskbarLayout);
+    els.serviceApply.addEventListener('click', applyServiceProfile);
+    els.serviceRestore.addEventListener('click', restoreServiceProfile);
+    els.processRefresh.addEventListener('click', loadProcesses);
+    els.restoreWindowsBtn.addEventListener('click', restoreWindowsSettings);
+    els.clearShaderCaches.addEventListener('click', repairGraphicsCaches);
+  }
+
+  return { load: loadAdvancedData, wire, refresh, refreshRollback };
+  };
+})();

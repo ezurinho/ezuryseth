@@ -1,5 +1,6 @@
 'use strict';
 
+const mainStartedAt = Date.now();
 const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
@@ -18,6 +19,7 @@ const {
   parseWindowsBuild,
 } = require('./src/device-profile');
 const { readBatteryHealth } = require('./src/battery-health');
+const { readBatteryReport } = require('./src/battery-report');
 const { readBuildSignature } = require('./src/build-signature');
 const { sanitizeWindowState } = require('./src/window-state');
 
@@ -85,6 +87,7 @@ const { cacheSuccess } = require('./src/release-history');
 const Store = require('./src/store');
 
 const APP_NAME = 'Ezuryseth';
+const WINDOW_SHOW_FALLBACK_MS = 6000;
 const AUDIT_CACHE_TTL_MS = 10 * 60 * 1000;
 const GPU_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const CPU_SAMPLE_WINDOWS = 3;
@@ -115,6 +118,7 @@ if (process.argv.includes('--help') || process.argv.includes('-h')) {
   console.log('  --smoke-tweak       apply and restore the transparency check');
   console.log('  --minimized         start hidden for an automated check');
   console.log('  --test-offscreen    show an off-screen window for an automated check');
+  console.log('  --startup-probe     print cold start timings and exit');
   console.log('  --updated           finish a portable update and remove the old file');
   process.exit(0);
 }
@@ -128,8 +132,11 @@ const isSmokeTest = process.argv.includes('--smoke-test');
 const isSmokeTweak = process.argv.includes('--smoke-tweak');
 const isMinimizedTest = process.argv.includes('--minimized');
 const isOffscreenTest = process.argv.includes('--test-offscreen');
-const isUnattendedTest = isMinimizedTest || isOffscreenTest;
-const hasSingleInstanceLock = isSmokeTest ? true : app.requestSingleInstanceLock();
+const isStartupProbe = process.argv.includes('--startup-probe');
+const isUnattendedTest = isMinimizedTest || isOffscreenTest || isStartupProbe;
+const hasSingleInstanceLock = isSmokeTest || isStartupProbe ? true : app.requestSingleInstanceLock();
+const probeCreatedAt = typeof process.getCreationTime === 'function' ? process.getCreationTime() : null;
+const probeMarks = { readyToShowAt: null, didFinishLoadAt: null, mainLoadedAt: Date.now(), requiresMs: Date.now() - mainStartedAt };
 
 let mainWindow = null;
 let store = null;
@@ -281,7 +288,7 @@ function createWindow() {
     ...(savedWindow.x !== null ? { x: savedWindow.x, y: savedWindow.y } : {}),
     ...(isUnattendedTest ? { x: -32000, y: -32000, skipTaskbar: true } : {}),
     frame: false,
-    backgroundColor: '#06080d',
+    backgroundColor: '#0b0d11',
     title: APP_NAME,
     icon: path.join(__dirname, 'assets', 'icon.png'),
     webPreferences: {
@@ -373,7 +380,21 @@ function createWindow() {
 
   if (savedWindow.maximized && !isUnattendedTest) mainWindow.maximize();
 
-  mainWindow.once('ready-to-show', () => {
+  // ready-to-show is the normal path. If the renderer never paints, the timer
+  // still reveals the window so the app cannot sit hidden with no way in.
+  let showFallback = null;
+  const revealWindow = () => {
+    if (showFallback) {
+      clearTimeout(showFallback);
+      showFallback = null;
+    }
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (isStartupProbe) {
+      probeMarks.readyToShowAt = probeMarks.readyToShowAt || Date.now();
+      mainWindow.setSkipTaskbar(true);
+      mainWindow.showInactive();
+      return;
+    }
     if (isSmokeTest) return;
     if (isMinimizedTest) {
       // Keep test runs out of the user's way: off-screen, hidden and without a
@@ -390,11 +411,51 @@ function createWindow() {
       return;
     }
     mainWindow.show();
-  });
+  };
+
+  mainWindow.once('ready-to-show', revealWindow);
+  if (!isSmokeTest && !isMinimizedTest) {
+    showFallback = setTimeout(() => {
+      console.warn(`The window did not report ready-to-show in ${WINDOW_SHOW_FALLBACK_MS} ms; showing it now.`);
+      revealWindow();
+    }, WINDOW_SHOW_FALLBACK_MS);
+    // The app keeps the process alive. A test with a fake window should not.
+    if (typeof showFallback.unref === 'function') showFallback.unref();
+  }
 
   if (isSmokeTest) {
     mainWindow.webContents.once('did-finish-load', () => {
       setTimeout(() => app.exit(0), 1500);
+    });
+  }
+
+  if (isStartupProbe) {
+    mainWindow.webContents.once('did-finish-load', async () => {
+      probeMarks.didFinishLoadAt = Date.now();
+      let marks = {};
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        try {
+          marks = await mainWindow.webContents.executeJavaScript('window.__ezurysethBoot || {}');
+        } catch {
+          marks = {};
+        }
+        if (marks && marks.coreReady) break;
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+      const now = Date.now();
+      const since = (stamp) => (probeCreatedAt && stamp ? stamp - probeCreatedAt : null);
+      console.log(`STARTUP_PROBE ${JSON.stringify({
+        totalMs: probeCreatedAt ? now - probeCreatedAt : null,
+        mainLoadedMs: since(probeMarks.mainLoadedAt),
+        requiresMs: probeMarks.requiresMs,
+        readyToShowMs: since(probeMarks.readyToShowAt),
+        didFinishLoadMs: since(probeMarks.didFinishLoadAt),
+        coreReadyMs: since(probeMarks.didFinishLoadAt) !== null && marks.coreReady
+          ? since(probeMarks.didFinishLoadAt) + marks.coreReady
+          : null,
+        marks,
+      })}`);
+      app.exit(0);
     });
   }
 
@@ -406,6 +467,10 @@ function createWindow() {
   mainWindow.on('maximize', notifyState);
   mainWindow.on('unmaximize', notifyState);
   mainWindow.on('closed', () => {
+    if (showFallback) {
+      clearTimeout(showFallback);
+      showFallback = null;
+    }
     mainWindow = null;
   });
 
@@ -1328,6 +1393,7 @@ function registerIpc() {
     };
   });
   handle('system:battery', () => readBatteryHealth());
+  handle('system:battery-report', () => readBatteryReport());
   handle('app:signature', () => {
     if (!buildSignaturePromise) {
       buildSignaturePromise = readBuildSignature({ executablePath: process.execPath });
@@ -1337,6 +1403,7 @@ function registerIpc() {
   registerReleaseHistoryIpc();
   handle('system:gpu', () => getGpuInfo());
   handle('system:live', () => getLiveInfo());
+  handle('system:disk', () => getSystemDiskInfo());
   handle('system:bottleneck', async () => {
     const live = getLiveInfo();
     const gpu = await readGpuLoadCached();
@@ -1747,6 +1814,9 @@ async function bootstrap() {
   registerIpc();
 
   if (isSmokeTweak) await applySmokeTweak();
+  // Start the privilege check while the window loads. The renderer asks for it
+  // on its first paint, so this overlaps two slow steps instead of chaining them.
+  void getAdminStatus();
   createWindow();
   screen.on('display-added', invalidateGpuCache);
   screen.on('display-removed', invalidateGpuCache);

@@ -1,14 +1,27 @@
 'use strict';
 
-// The renderer is a set of classic scripts loaded in one order by index.html.
-// Read them as one source so a function keeps the same test after it moves to
-// another file, and so a script tag added to one place cannot be forgotten in
-// the other.
+// The renderer is a set of classic scripts. app.js is the launch path;
+// advanced.js and storage.js are lazy chunks that app.js appends the first
+// time they are needed. Read them as one source so a function keeps the same
+// test after it moves to another file, and so a script added to one place
+// cannot be forgotten in the other.
 
 const fs = require('node:fs');
 const path = require('node:path');
 
 const RENDERER = path.join(__dirname, '..', 'renderer');
+
+// The lazy chunks are named in app.js, not in index.html: a <script src> tag
+// would load them on startup and defeat the split. Read the names from the
+// loader so a renamed chunk fails here instead of in the browser.
+function lazyScriptNames() {
+  const app = fs.readFileSync(path.join(RENDERER, 'app.js'), 'utf8');
+  const names = Array.from(
+    app.matchAll(/script\.src = '([^']+\.js)'/g),
+    (match) => match[1]
+  );
+  return names;
+}
 
 function scriptNames() {
   const html = fs.readFileSync(path.join(RENDERER, 'index.html'), 'utf8');
@@ -18,9 +31,12 @@ function scriptNames() {
   );
   if (!names.length) throw new Error('index.html lists no renderer scripts');
   if (names[0] !== 'app.js') throw new Error('app.js must load first');
+  for (const name of lazyScriptNames()) {
+    if (!names.includes(name)) names.push(name);
+  }
   for (const name of names) {
     if (!fs.existsSync(path.join(RENDERER, name))) {
-      throw new Error(`index.html names a missing script: ${name}`);
+      throw new Error(`the renderer names a missing script: ${name}`);
     }
   }
   return names;

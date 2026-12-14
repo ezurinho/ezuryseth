@@ -1,0 +1,252 @@
+# Verify Ezuryseth
+
+Open Ezuryseth. The title bar shows the installed build.
+
+## First start
+
+1. Start the setup or the portable file. The window must appear within six
+   seconds. If the page paints late, the fallback shows the window.
+2. The boot strip says `Starting Ezuryseth…` and then disappears. If the secure
+   bridge fails, it stays red and says `The secure bridge did not load. Close the
+   app and start it again.`
+3. The window background is `#0b0d11`; there is no white or black flash.
+4. Start a second copy. The first window comes to the front and the second copy
+   exits.
+5. The footer says `made by ezur`.
+
+## Check my setup
+
+1. Press **Check my setup**.
+2. Read the state line and the nine rows. Each row has a PASS, WARN or FAIL
+   badge.
+3. The account row says it is not needed. The battery row says `Not read yet`
+   until you read a capacity report.
+4. Press **Run again**. It re-reads the release feed and keeps the panel open.
+5. Press **Copy report**. The text starts with `Ezuryseth setup check`, and each
+   line starts with `[PASS]`, `[WARN]` or `[FAIL]`.
+6. Press Escape. The panel closes and focus returns to the **Check my setup**
+   button.
+
+The check reads local data only. It needs no account.
+
+## Today brief
+
+1. Start the app. The strip under the title bar says `Today · this PC`.
+2. **Health** matches the PC health score, **Free** matches the storage card and **Battery** matches the power card. On a desktop, Battery reads `AC power`.
+3. The sentence reads `Good condition · 120 GB free.` (or the real values). A score below 85 says `Fair`; below 70 says `Weak`.
+4. Press **Copy brief**. Paste into a text editor. The text starts with `Ezuryseth system brief` and lists the version, PC health, free space and battery.
+5. Set the window to 390 px. The strip stacks, the three facts stay in one row, and **Copy brief** spans the width. The page does not scroll sideways.
+6. Press Tab until **Copy brief** has focus. Press Enter. It copies the same text.
+7. Start the page without the secure bridge. The sentence says `Reading this PC…` and the button is disabled.
+
+The brief reads the values already on the page. It makes no new scan and no network call.
+
+## Next step
+
+1. Start the app. Under the Today facts, the strip says `Run Check my setup`
+   and the button says `Check setup`.
+2. Press **Check setup**. The setup panel opens. The strip now shows the first
+   warning or failure. On a laptop with no battery report, it says
+   `Read the battery report` and the button says `Open battery report`.
+3. Focus **Open battery report** and press Enter. The Capacity history card
+   scrolls into view and **Read report** gets focus.
+4. If every setup row passes, the strip says `Setup is ready` and hides the
+   action.
+5. Set the window to 360 px. The next-step button fills the width. The button
+   is at least 40 px high and the page does not scroll sideways.
+6. Read the health meter under the facts with a screen reader. It reports the
+   score from 0 to 100 and the same number is visible as text.
+
+## Storage headroom
+
+1. Scroll to section 04.
+2. **Free**, **Total** and **Free share** show the real system drive.
+3. The first launch shows one bar. Each new local day adds one bar. A second
+   reading on the same day replaces the first. The list keeps 14 days.
+4. The bar is green above 20% and 25 GB free, amber below either limit, and red
+   below 10% or 15 GB.
+5. If the read fails, the card says `Free space is unknown` and shows the cause.
+   It does not invent a number.
+6. On Windows, compare the value with File Explorer > This PC > Local disk (C:).
+
+The samples stay in local storage on this PC. The card makes no network call.
+
+## Fill runway (1.40.1)
+
+1. Scroll to **Storage headroom**. Under the bars, **Fill runway** names the
+   next question: when does the drive run out at the saved rate?
+2. With one saved day, it says `Need two days`. It does not invent a rate.
+3. With two or more days that lose space, it shows the rounded days, for
+   example `Full in about 42 days`, and the date under the same rate. The value
+   turns amber at 90 days or less and at 30 days or less.
+4. With a flat or rising drive, it says `No fill trend`. With a last reading
+   more than seven days old, it says `Trend is old` and names the date.
+5. The dashed amber line in the chart is the 20% watch limit. It is a guide,
+   not a measurement of a single bar.
+6. Open **Check my setup**. The **Storage trend** row repeats the runway. A
+   row with no trend is `INFO`, not a failure, so the next step stays on a real
+   warning. The panel also names the pass count, for example `7 of 9 pass`.
+7. Set the window to 360 px. The Today strip, the next-step block and the
+   setup panel must not overlap. The page must not scroll sideways.
+
+`test/brief.browser.test.js` renders the real page with the bridge stubbed at
+360x800 and fails on a horizontal scroll or on an overlap between the next-step
+block and the content below. Run it with `EZURYSETH_CAPTURE=1` to write
+`docs/screenshots/ezuryseth-360x800.png`. That capture comes from the test, not
+from a hand-made mock.
+
+## Setup size
+
+1. Open **Build history**.
+2. The **Setup size · last builds** bars show the setup file size of the last
+   four builds.
+3. The longest bar is the largest setup. Each bar shows its size in MB. The line
+   above the bars shows the average size and the change against the previous
+   build.
+4. If the bars are missing, the release list did not load. Press **retry**.
+
+## Battery runway
+
+1. On a laptop, read **Battery runway** under the power card.
+2. With health and cycles, it shows `About N cycles to 80%` and a meter. The dark
+   line marks 80%.
+3. With no cycle count, it says the runway is unknown. On a desktop it says there
+   is no battery to project.
+4. The estimate is linear from the saved health and cycle numbers. It is not a
+   guarantee. No network call is made.
+
+## Battery capacity history
+
+1. On a laptop, find **Capacity history** under the runway card.
+2. Press **Read report**. Windows writes `powercfg /batteryreport /xml` to a
+   temporary file. The app reads it, removes the file and draws the daily full
+   charge capacity.
+3. The line must use real dates from the report. The dashed line is 80% health.
+   The first and last dates sit under the chart.
+4. If Windows returns one reading, the card says so and waits for another day. If
+   the report fails, read the cause, then press **Try again**. The report is read
+   only when you press the button; it is not part of the boot path.
+5. Open **Check my setup** after a report. The Battery chart row must match the
+   card.
+
+## Startup budget
+
+1. Scroll to **Startup budget** (section 03).
+2. **This launch** shows the renderer mark and the core data mark in
+   milliseconds, the launch bytes and the lazy chunk size.
+3. The bars are the last five launches on this PC. Each bar shows its value and
+   date. The line above gives the median and the fastest value.
+4. Open **Advanced & restore** once. The **Lazy chunk** value changes from `on
+   open` to a size in KB. The panel must open in the same window, with no reload.
+5. Press `Ctrl+R` and open the app again. The new launcher bar replaces the
+   oldest one. The list never grows past five.
+
+The card reads local marks only. It sends nothing and writes only the five
+numbers to local storage.
+
+## The advanced chunk stays off the launch path
+
+1. Open the app with DevTools (`Ctrl+Shift+I`).
+2. Open the Network panel and reload the window.
+3. `advanced.js` must not appear in the list until **Advanced & restore** opens.
+4. Open the panel. `advanced.js` appears once. Close and open the panel again;
+   the file must not load a second time.
+
+The archive check, after `npm run pack`:
+
+```bash
+stat -c '%s' dist/linux-unpacked/resources/app.asar
+```
+
+The Linux archive after the round 55 build is 1,485,637 bytes. The Windows
+archive can differ; run the command above on your build.
+
+On disk:
+
+```bash
+wc -c renderer/app.js renderer/storage.js renderer/advanced.js
+```
+
+`app.js` is 114,621 bytes, `storage.js` is about 9,000 bytes and
+`advanced.js` is about 96,100 bytes. The storage chunk loads after the first
+values, so the launch path does not parse it.
+
+## Speed of the brief
+
+The next step reads the existing setup rows. It starts no new scan and makes no
+IPC call. It does not add a script chunk. The launch file is 114,621 bytes, up
+6,604 bytes from round 54. The Linux archive is 1,485,637 bytes, up 6,604 bytes
+(0.45%) from 1,479,033. The storage chunk still loads after the first values;
+it does not delay the window.
+
+The Today strip still reads values that are already on the page. It starts no
+new scan and makes no IPC call. The free value waits for the existing 9,048
+byte storage chunk; it does not delay the window.
+
+## Measure a cold start
+
+The probe opens an off-screen window, reads the marks and exits. Run it three
+times and use the median:
+
+```bash
+npx electron . --startup-probe --user-data-dir=/tmp/ezuryseth-probe-1
+npx electron . --startup-probe --user-data-dir=/tmp/ezuryseth-probe-2
+npx electron . --startup-probe --user-data-dir=/tmp/ezuryseth-probe-3
+```
+
+Each run prints one `STARTUP_PROBE` JSON line with `totalMs`, `mainLoadedMs`,
+`requiresMs`, `didFinishLoadMs` and the renderer `marks`. The probe does not
+change settings, does not show a taskbar entry and exits by itself.
+
+## One real build check
+
+Install the setup, launch the app and confirm the title bar shows the same build
+as the setup file name. If it does not, send the build number from the title bar
+and the name of the setup file.
+
+## Cleanup receipt (1.40.2)
+
+1. Press **Optimize PC** and confirm. While the pass runs, **Last pass** says
+   `Pass running` and the big number is `…`.
+2. After a clean pass, the card says `Clean pass` and the big number is the
+   measured space freed. The line below names the files deleted, the Windows
+   values, the files in use and the seconds.
+3. Press **Copy receipt**. The text starts with `Ezuryseth cleanup receipt`, and
+   the lines `Result:`, `Freed:`, `Files deleted:` and `Duration:` follow. It has
+   no file paths and no account data.
+4. Make a pass fail. The card says `Pass did not finish`, the big number is
+   `No receipt`, and the line names the reason.
+5. Open **Check my setup**. The **Last pass** row repeats the result: PASS for a
+   clean pass, WARN for a failed pass, INFO when no pass ran. The row never
+   becomes the **Next step**.
+6. Set the window to 360 px. The receipt stacks, the big number stays readable
+   and the page does not scroll sideways. `test/brief.browser.test.js` renders
+   the receipt at 360x800 and fails on a sideways scroll or a wide card.
+
+## This round
+
+Commands run on Linux on 14 December 2026:
+
+```bash
+npm run check
+CHROMIUM_PATH=<chrome> npm run test:ui
+npx electron-builder --dir
+```
+
+Results:
+
+- `npm test`: pass. The suite ran 222 tests: 218 pass and 4 skip. The four
+  skips are the Windows-only checks on this Linux machine.
+- `node --test test/brief.browser.test.js` with `CHROMIUM_PATH`: 3 browser tests
+  pass at 390 and 360 px. The 360 test renders the receipt, checks that it is no
+  wider than the window, and writes `ezuryseth-360x800.png` and
+  `ezuryseth-receipt-360x800.png`.
+- Lint and the English gate are clean (64 files).
+- `npx electron-builder --dir`: built `dist/linux-unpacked` at 1.40.2. The
+  Windows workflow builds both `.exe` files.
+
+Not tested in this round: a real Windows setup install, the Windows portable
+file on a Windows desktop and a real battery report. The running Linux package
+has no Windows registry or battery report. The Windows-only packaged tests were
+skipped. The Linux packaged window and smoke test passed on the available
+display.

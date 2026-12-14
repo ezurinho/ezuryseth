@@ -87,6 +87,8 @@ test('main wires the IPC handlers without opening a window', async () => {
   assert.ok(handlers.has('app:info'));
   assert.ok(handlers.has('app:release-history'));
 
+  assert.ok(handlers.has('system:battery-report'));
+
   // A download made before the last close is offered again without a network
   // round trip, but only while the file still matches its recorded digest.
   const installer = 'Ezuryseth-Setup-1.38.43.exe';

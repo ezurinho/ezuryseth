@@ -7,9 +7,13 @@
   <title>Ezuryseth</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="theme.css">
-  <link rel="stylesheet" href="mauve.css">
+  <link rel="stylesheet" href="flat.css">
 </head>
 <body>
+  <div class="boot-strip" id="bootStatus" data-state="starting" role="status" aria-live="polite">
+    <span class="boot-strip-dot" aria-hidden="true"></span>
+    <span id="bootStatusText">Starting Ezuryseth…</span>
+  </div>
   <div class="app">
     <header class="titlebar" id="titlebar">
       <div class="brand">
@@ -26,6 +30,7 @@
           <span class="update-dot" aria-hidden="true"></span>
           <span id="updatePillLabel">updates</span>
         </button>
+        <button class="doctor-open" id="doctorOpen" type="button" aria-label="Check my setup" aria-controls="doctorPanel" aria-expanded="false"><span class="doctor-long">Check my setup</span><span class="doctor-short">Check</span></button>
         <div class="admin-group">
           <span class="admin-pill" id="adminPill" data-state="pending" title="Checking privileges">
             <span class="status-dot"></span>
@@ -50,6 +55,39 @@
         </div>
       </div>
     </header>
+
+    <section class="brief" id="briefBar" data-state="idle" aria-labelledby="briefLine">
+      <div class="brief-main">
+        <span class="brief-kicker">Today · this PC</span>
+        <strong id="briefLine" aria-live="polite">Reading this PC…</strong>
+      </div>
+      <div class="brief-facts">
+        <span><small>Health</small><strong id="briefScore">—</strong></span>
+        <span><small>Free</small><strong id="briefFree">—</strong></span>
+        <span><small>Battery</small><strong id="briefBattery">—</strong></span>
+      </div>
+      <button class="brief-copy" id="briefCopy" type="button" aria-describedby="briefLine" disabled>Copy brief</button>
+      <div class="brief-meter" id="briefMeter" role="meter" aria-label="PC health score" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Waiting for the health score" data-state="idle">
+        <span class="brief-meter-label">Health</span>
+        <span class="brief-meter-track" aria-hidden="true"><i id="briefMeterFill"></i></span>
+        <span class="brief-meter-value" id="briefMeterValue">—</span>
+      </div>
+      <div class="next-step" id="nextStep" role="status" aria-live="polite" aria-atomic="true" data-state="idle">
+        <span class="next-step-kicker">Next step</span>
+        <div class="next-step-copy">
+          <strong id="nextStepTitle">Run Check my setup</strong>
+          <span id="nextStepDetail">The setup check finds the first thing worth fixing.</span>
+        </div>
+        <button class="next-step-action" id="nextStepAction" type="button">Check setup</button>
+      </div>
+    </section>
+
+    <section class="doctor" id="doctorPanel" hidden aria-label="Setup check">
+      <div class="doctor-head"><strong>Check my setup</strong><span class="doctor-actions"><button type="button" id="doctorRun">Run again</button><button type="button" id="doctorCopy" disabled>Copy report</button><button type="button" id="doctorClose">Close</button></span></div>
+      <p class="doctor-sub" id="doctorSub">Reading local data. No account needed.</p>
+      <p class="doctor-state" id="doctorState" data-state="checking">Checking…</p>
+      <dl class="doctor-rows" id="doctorRows"></dl>
+    </section>
 
     <section class="smoke-tweak" id="smokeTweak" hidden>
       <strong>Smoke test</strong>
@@ -183,7 +221,7 @@
               <span class="simple-action-ring" aria-hidden="true"></span>
               <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h13.8l-2.2 3.2H8.3v2.7h6.9l-1.8 3.1H8.3v3.7h8.7L14.8 20H5V4Z" fill="currentColor"/></svg></span>
               <span class="quick-action-copy">
-                <strong id="quickActionTitle">optimize pc</strong>
+                <strong id="quickActionTitle">OPTIMIZE PC</strong>
                 <small id="quickActionDetail">Checking system…</small>
               </span>
               <span class="quick-action-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
@@ -191,6 +229,17 @@
             <span class="simple-action-note">Confirmation required · backups before changes</span>
           </div>
         </div>
+        <article class="pass-receipt" id="passReceipt" data-state="idle" aria-labelledby="passReceiptTitle">
+          <div class="pass-receipt-head">
+            <span class="pass-receipt-kicker">Last pass</span>
+            <strong id="passReceiptTitle">No pass yet</strong>
+          </div>
+          <p class="pass-receipt-big" id="passReceiptBig">—</p>
+          <p class="pass-receipt-detail" id="passReceiptDetail">Run Optimize PC to see what it freed.</p>
+          <div class="pass-receipt-actions">
+            <button class="btn btn-ghost" id="copyReceipt" type="button" disabled>Copy receipt</button>
+          </div>
+        </article>
         <article class="elevation-history" id="elevationHistory" aria-labelledby="elevationHistoryTitle">
           <div class="elevation-history-head">
             <h3 id="elevationHistoryTitle">Elevation history</h3>
@@ -256,6 +305,41 @@
               <span><small>Time left</small><strong id="batteryTime">—</strong></span>
             </div>
           </article>
+          <article class="battery-card wear-card" id="wearCard" data-state="loading" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">Battery runway</span>
+              <strong id="wearState">Reading wear…</strong>
+              <small id="wearDetail">Estimates the cycles left before the 80% line.</small>
+            </div>
+            <div class="wear-meter" id="wearMeter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-label="Battery health and the 80 percent replacement line">
+              <div class="wear-meter-head">
+                <span>health</span>
+                <strong id="wearEstimate">—</strong>
+              </div>
+              <div class="wear-track">
+                <i id="wearFill"></i>
+                <b id="wearMark" title="80% replacement line"></b>
+              </div>
+              <div class="wear-scale"><span>0%</span><span>80% line</span><span>100%</span></div>
+            </div>
+          </article>
+          <article class="battery-card history-card" id="batteryHistoryCard" data-state="idle" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">Capacity history</span>
+              <strong id="batteryHistoryState">Not read yet</strong>
+              <small id="batteryHistoryDetail">Reads the Windows battery report. It can take a few seconds and stays off the boot path.</small>
+              <button class="battery-report-button" id="batteryHistoryLoad" type="button">Read report</button>
+            </div>
+            <div class="battery-history-chart" id="batteryHistoryChart" role="img" aria-label="Battery capacity history is not loaded.">
+              <svg viewBox="0 0 240 84" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                <line class="battery-history-limit" x1="8" y1="50.7" x2="232" y2="50.7" />
+                <polyline class="battery-history-line" id="batteryHistoryLine" points="" />
+                <circle class="battery-history-dot" id="batteryHistoryFirst" cx="0" cy="0" r="2.4" hidden />
+                <circle class="battery-history-dot battery-history-dot-last" id="batteryHistoryLast" cx="0" cy="0" r="2.8" hidden />
+              </svg>
+              <div class="battery-history-scale"><span id="batteryHistoryStart">—</span><span>80% line</span><span id="batteryHistoryEnd">—</span></div>
+            </div>
+          </article>
           <article class="battery-card signature-card" id="signatureCard" data-state="loading" aria-live="polite">
             <div class="battery-copy">
               <span class="battery-kicker">Build signature</span>
@@ -279,6 +363,11 @@
               <button class="release-retry" id="releaseRetry" type="button" hidden>retry</button>
             </div>
             <ol class="release-list" id="releaseList"></ol>
+            <div class="release-sizes" id="releaseSizes" hidden>
+              <span class="release-sizes-label">Setup size · last builds</span>
+              <span class="release-size-summary" id="releaseSizeSummary"></span>
+              <div class="release-size-bars" id="releaseSizeBars"></div>
+            </div>
           </article>
           <ul class="score-recommendations" id="scoreRecommendations" hidden></ul>
           <div class="score-trend" id="scoreTrend" hidden>
@@ -290,7 +379,35 @@
               <polyline id="scoreTrendLine" points="" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </div>
-          <p class="score-note" id="scoreNote">A readiness score, not a benchmark. Network appears only after a sample. Run optimize pc to compare before and after.</p>
+          <p class="score-note" id="scoreNote">A readiness score, not a benchmark. Network appears only after a sample. Run OPTIMIZE PC to compare before and after.</p>
+        </article>
+      </section>
+
+      <section class="section speed-section" id="startupSection" aria-labelledby="startupSectionTitle">
+        <div class="section-head simple-head">
+          <h2 id="startupSectionTitle"><span class="section-index">03</span> Startup budget</h2>
+          <span class="section-note">Measured here · stays on this PC</span>
+        </div>
+        <article class="startup-budget" id="startupBudget" data-state="loading">
+          <div class="startup-budget-top">
+            <div class="startup-budget-copy">
+              <span class="battery-kicker">This launch</span>
+              <strong id="startupReady">Reading marks…</strong>
+              <small id="startupDetail">Renderer ready and core data, from the marks in this window.</small>
+            </div>
+            <div class="startup-budget-stats">
+              <span><small>Renderer</small><strong id="startupRenderer">—</strong></span>
+              <span><small>Core data</small><strong id="startupCore">—</strong></span>
+              <span><small>Launch JS</small><strong id="startupBytes">—</strong></span>
+              <span><small>Lazy chunk</small><strong id="startupLazy">—</strong></span>
+            </div>
+          </div>
+          <div class="startup-chart-head">
+            <span id="startupChartTitle">Recent launches · renderer ready (ms)</span>
+            <span id="startupChartMeta">—</span>
+          </div>
+          <div class="startup-bars" id="startupBars" role="img" aria-label="Renderer ready time for recent launches"></div>
+          <p class="startup-note">Bars use the five saved launches on this PC. The Advanced panel code loads only when you open it.</p>
         </article>
       </section>
 
@@ -352,6 +469,38 @@
             <p class="latency-hint" id="networkAuditHint">Read-only audit. Applying the TCP profile needs administrator rights and saves a backup first.</p>
           </div>
         </div>
+      </section>
+
+      <section class="section storage-section" id="storageSection" aria-labelledby="storageSectionTitle">
+        <div class="section-head simple-head">
+          <h2 id="storageSectionTitle"><span class="section-index">04</span> Storage headroom</h2>
+          <span class="section-note">System drive · stays on this PC</span>
+        </div>
+        <article class="storage-card" id="storageCard" data-state="loading">
+          <div class="storage-top">
+            <div class="storage-copy">
+              <span class="battery-kicker">System drive <span id="storageRoot">—</span></span>
+              <strong id="storageState">Reading free space…</strong>
+              <small id="storageDetail">One reading per day, kept on this PC. No account and no network call.</small>
+            </div>
+            <div class="storage-metrics">
+              <span><small>Free</small><strong id="storageFree">—</strong></span>
+              <span><small>Total</small><strong id="storageTotal">—</strong></span>
+              <span><small>Free share</small><strong id="storagePercent">—</strong></span>
+            </div>
+          </div>
+          <div class="storage-chart-head">
+            <span id="storageChartTitle">Free space · recent days <small class="storage-watch-key">dashed 20% watch</small></span>
+            <span id="storageChartMeta">—</span>
+          </div>
+          <div class="storage-bars" id="storageBars" role="img" aria-label="Free space on the system drive for recent days"></div>
+          <div class="storage-runway" id="storageRunway" data-state="waiting" role="status" aria-live="polite">
+            <span class="storage-runway-kicker">Fill runway</span>
+            <strong id="storageRunwayValue">Need two days</strong>
+            <span id="storageRunwayDetail">One saved reading is not a trend. The next local day adds the second point.</span>
+          </div>
+          <p class="storage-note" id="storageNote">The card keeps one sample per local day. A full drive can stop Windows updates and temporary files.</p>
+        </article>
       </section>
 
       <section class="section legacy" hidden>
@@ -611,22 +760,6 @@
               </div>
               <button class="btn btn-ghost" id="clearShaderCaches" type="button">Clear caches</button>
             </div>
-            <aside class="history-card">
-              <div class="history-head">
-                <div class="history-title"><span class="history-dot"></span><h2>history</h2><span class="history-total" id="historyTotal" hidden></span></div>
-                <div class="history-actions">
-                  <button class="mini-btn" id="exportHistory" type="button" disabled>export csv</button>
-                  <button class="mini-btn" id="clearHistory" type="button" disabled>clear</button>
-                </div>
-              </div>
-              <div class="history-filter">
-                <input id="historyFilter" type="search" placeholder="filter runs" aria-label="filter runs" autocomplete="off" spellcheck="false">
-                <span class="history-filter-count" id="historyFilterCount" hidden></span>
-              </div>
-              <div class="history-list" id="historyList" aria-live="polite">
-                <p class="history-empty" id="historyEmpty">No saved runs yet. Every optimization will show up here.</p>
-              </div>
-            </aside>
             <p class="adv-status" id="advStatus" role="status"></p>
           </div>
         </details>
@@ -647,6 +780,16 @@
               <p class="console-empty" id="consoleEmpty">No activity yet. Hit “Optimize System” to start.</p>
             </div>
           </div>
+
+          <aside class="history-card">
+            <div class="history-head">
+              <div class="history-title"><span class="history-dot"></span><h2>History</h2></div>
+              <button class="mini-btn" id="clearHistory" type="button" disabled>Clear</button>
+            </div>
+            <div class="history-list" id="historyList" aria-live="polite">
+              <p class="history-empty" id="historyEmpty">No saved runs yet. Every optimization will show up here.</p>
+            </div>
+          </aside>
         </div>
       </section>
 
@@ -657,14 +800,14 @@
           </span>
           <div class="update-copy">
             <div class="update-title-row">
-              <h2>updates</h2>
+              <h2>Updates</h2>
               <span class="update-version" id="updateVersion">v...</span>
             </div>
-            <p class="update-status" id="updateStatus" role="status">checking for a new version…</p>
+            <p class="update-status" id="updateStatus" role="status">Checking GitHub for a new version…</p>
             <p class="update-notes" id="updateNotes" hidden></p>
             <div class="update-progress" id="updateProgress" hidden><span id="updateProgressBar"></span></div>
           </div>
-          <button class="btn btn-ghost update-action" id="updateAction" type="button" disabled>check now</button>
+          <button class="btn btn-ghost update-action" id="updateAction" type="button" disabled>Check now</button>
         </div>
       </section>
 
@@ -723,9 +866,5 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="app.js"></script>
-  <script src="app-render.js"></script>
-  <script src="app-log.js"></script>
-  <script src="app-actions.js"></script>
-  <script src="app-wiring.js"></script>
 </body>
 </html>

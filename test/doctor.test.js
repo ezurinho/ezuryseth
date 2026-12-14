@@ -1,0 +1,160 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const source = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'app.js'), 'utf8');
+
+function extract(name) {
+  const start = source.indexOf(`function ${name}(`);
+  assert.ok(start >= 0, `${name} exists`);
+  const open = source.indexOf('{', start);
+  let depth = 0;
+  let end = open;
+  for (; end < source.length; end += 1) {
+    if (source[end] === '{') depth += 1;
+    if (source[end] === '}') {
+      depth -= 1;
+      if (depth === 0) break;
+    }
+  }
+  return source.slice(start, end + 1);
+}
+
+const sandbox = {};
+vm.runInNewContext(
+  `${extract('versionParts')}\n${extract('compareVersions')}\n${extract('doctorReport')}\n${extract('doctorRows')}\n${extract('doctorOverall')}\n${extract('doctorText')}\n${extract('batteryHistoryModel')}\n${extract('batteryReportSummary')}\n${extract('releaseSizeRows')}\n${extract('releaseSizeSummary')}\n`
+    + 'this.doctorReport = doctorReport; this.doctorRows = doctorRows; this.doctorOverall = doctorOverall; this.doctorText = doctorText; this.batteryHistoryModel = batteryHistoryModel; this.batteryReportSummary = batteryReportSummary; this.releaseSizeRows = releaseSizeRows; this.releaseSizeSummary = releaseSizeSummary;',
+  sandbox,
+);
+
+const report = sandbox.doctorReport({
+  version: '1.38.46',
+  releases: [{ version: '1.38.46' }, { version: '1.38.45' }],
+});
+assert.equal(report.version, '1.38.46');
+assert.equal(report.latest, '1.38.46');
+assert.equal(report.update, 'This build is current.');
+assert.equal(report.missing, 'No required data is missing.');
+assert.equal(report.error, 'No error recorded.');
+
+const reportRows = sandbox.doctorRows(report);
+assert.equal(reportRows.length, 9);
+assert.equal(reportRows.map((row) => row.state).join(','), 'pass,pass,pass,pass,warn,info,info,pass,pass');
+assert.equal(reportRows[5].term, 'Storage trend');
+assert.match(reportRows[5].value, /Not read yet/);
+assert.equal(sandbox.doctorOverall(reportRows).state, 'attention');
+assert.match(sandbox.doctorOverall(reportRows).text, /1 check needs attention/);
+assert.match(sandbox.doctorText(report), /^\[PASS\] Installed build: 1\.38\.46$/m);
+assert.match(sandbox.doctorText(report), /^\[WARN\] Battery chart:/m);
+
+const newer = sandbox.doctorReport({
+  version: '1.38.45',
+  releases: [{ version: '1.38.46' }],
+  error: 'Release feed failed.',
+});
+assert.equal(newer.update, 'Build 1.38.46 is newer.');
+assert.equal(newer.error, 'Release feed failed.');
+assert.equal(newer.cause, 'Read the error above, then retry the card it names.');
+assert.equal(sandbox.doctorOverall(sandbox.doctorRows(newer)).state, 'problem');
+assert.match(sandbox.doctorOverall(sandbox.doctorRows(newer)).text, /1 check failed/);
+
+const missing = sandbox.doctorReport({});
+assert.equal(missing.version, 'Unknown');
+assert.equal(missing.latest, 'Unknown');
+assert.match(missing.missing, /version is missing/);
+assert.match(missing.missing, /release list did not load/);
+assert.equal(sandbox.doctorOverall(sandbox.doctorRows(missing)).state, 'problem');
+
+const rows = sandbox.releaseSizeRows({
+  releases: [
+    { version: '1.38.46', setup: { bytes: 90 * 1024 * 1024 } },
+    { version: '1.38.45', setup: { bytes: 45 * 1024 * 1024 } },
+    { version: '1.38.44', setup: { bytes: 0 } },
+  ],
+});
+assert.equal(rows.length, 2);
+assert.equal(rows[0].pct, 100);
+assert.equal(rows[1].pct, 50);
+
+const summary = sandbox.releaseSizeSummary(rows);
+assert.equal(summary.average, 67.5 * 1024 * 1024);
+assert.equal(summary.delta, 45 * 1024 * 1024);
+assert.equal(sandbox.releaseSizeSummary([]), null);
+assert.equal(sandbox.releaseSizeSummary([{ bytes: 10 }, { bytes: 20 }]).delta, -10);
+assert.equal(sandbox.releaseSizeSummary([{ bytes: 10 }]).delta, null);
+
+const feedError = sandbox.doctorReport({
+  version: '1.38.47',
+  releases: [],
+  error: 'Build feed: HTTP 503',
+  errorCause: 'The GitHub build feed did not answer. Check the network and press retry in Build history.',
+});
+assert.equal(feedError.error, 'Build feed: HTTP 503');
+assert.match(feedError.cause, /press retry in Build history/);
+
+const batteryReport = {
+  available: true,
+  health: 91,
+  history: [
+    { date: '2026-12-11', health: 92.2 },
+    { date: '2026-12-12', health: 91.6 },
+    { date: '2026-12-13', health: 91 },
+  ],
+};
+const batteryModel = sandbox.batteryHistoryModel(batteryReport.history);
+assert.equal(batteryModel.ready, true);
+assert.equal(batteryModel.count, 3);
+assert.equal(batteryModel.delta, -1.2);
+assert.equal(batteryModel.points.split(' ').length, 3);
+assert.match(batteryModel.points, /^8,/);
+assert.match(sandbox.batteryReportSummary(batteryReport), /down 1\.2 points/);
+assert.match(sandbox.batteryReportSummary({ available: true, history: [] }), /One capacity reading|no capacity history/);
+assert.match(sandbox.batteryReportSummary(null), /Not read yet/);
+
+const withBattery = sandbox.doctorReport({
+  version: '1.38.49',
+  releases: [{ version: '1.38.49' }],
+  battery: sandbox.batteryReportSummary(batteryReport),
+});
+assert.match(withBattery.battery, /3 daily readings/);
+
+const filling = sandbox.doctorReport({
+  version: '1.40.1',
+  releases: [{ version: '1.40.1' }],
+  storageTrend: { value: 'Full in about 12 days', detail: 'At the saved rate, around 2026-12-26.' },
+});
+const fillingRow = sandbox.doctorRows(filling).find((row) => row.term === 'Storage trend');
+assert.equal(fillingRow.state, 'warn');
+assert.match(fillingRow.value, /Full in about 12 days\. At the saved rate/);
+
+const steadyTrend = sandbox.doctorReport({
+  version: '1.40.1',
+  releases: [{ version: '1.40.1' }],
+  storageTrend: { value: 'No fill trend', detail: '3 saved days.' },
+});
+assert.equal(sandbox.doctorRows(steadyTrend).find((row) => row.term === 'Storage trend').state, 'pass');
+assert.match(sandbox.doctorText(withBattery), /Battery chart: 3 daily readings/);
+assert.equal(sandbox.doctorRows(withBattery).find((row) => row.term === 'Battery chart').state, 'pass');
+assert.equal(sandbox.doctorOverall(sandbox.doctorRows(withBattery)).state, 'ready');
+
+const cleanPass = sandbox.doctorReport({
+  version: '1.40.2',
+  releases: [{ version: '1.40.2' }],
+  lastPass: { state: 'ok', title: 'Clean pass', big: '700 MB', detail: '12 files deleted. 8 s.' },
+});
+const cleanPassRow = sandbox.doctorRows(cleanPass).find((row) => row.term === 'Last pass');
+assert.equal(cleanPassRow.state, 'pass');
+assert.match(cleanPassRow.value, /^Clean pass\. 700 MB/);
+
+const failedPass = sandbox.doctorReport({
+  version: '1.40.2',
+  releases: [{ version: '1.40.2' }],
+  lastPass: { state: 'error', title: 'Pass did not finish', big: 'No receipt', detail: 'Access denied.' },
+});
+assert.equal(sandbox.doctorRows(failedPass).find((row) => row.term === 'Last pass').state, 'warn');
+assert.match(sandbox.doctorText(failedPass), /^\[WARN\] Last pass: Pass did not finish/m);
+
+console.log('doctor and setup size ok');

@@ -1,3 +1,71 @@
+## 1.40.2 - 2026-12-14
+
+- Add a flat **Last pass** receipt under the quick card: the measured space freed, files deleted, Windows values, files in use and duration. **Copy receipt** writes plain text with no file paths. A failed pass shows `No receipt` and the reason.
+- Add a **Last pass** row to **Check my setup**: PASS for a clean pass, WARN for a failed pass, INFO when no pass ran. The row never becomes the next step, so a failed pass cannot hide a setup warning.
+- The receipt keeps the flat rules: solid lines, tabular numbers, and a stacked layout at 360 px.
+- test: add `test/receipt.test.js`, extend the doctor test to nine rows, and render the receipt at 360x800 in the browser suite.
+
+## 1.40.1 - 2026-12-14
+
+- Add **Fill runway** to Storage headroom. The saved days become one number: about how many days remain before the drive is full, with the date and the saved rate. One reading says `Need two days`; a trend older than a week says `Trend is old`; a flat or rising drive says `No fill trend`.
+- Add a dashed 20% watch line to the storage chart, so the amber limit is visible without a label on every bar.
+- **Check my setup** now says how many rows pass, for example `6 of 8 pass`, and adds a **Storage trend** row that reads the runway. A row with no trend is information, not a failure.
+- Fix the 360 px layout: the title bar, the Today strip and the setup panel keep their height, so the next-step block cannot overlap the content below.
+- test: cover the runway rate, the soon and watch states, the old trend, the one-reading case and the doctor row. Add a real 360x800 capture and an overlap check to the browser suite.
+
+## 1.40.0 - 2026-12-14
+
+- Add the **Next step** strip: the first WARN or FAIL row from **Check my setup** becomes one action. It can open the battery report, open the build history or review the setup. The strip starts with a safe run-check action and adds no scan or network call.
+- Add a flat health meter under the Today facts. It shows the same score in text and uses `aria-valuenow`, so colour is not the only signal.
+- The next-step button has a 40 px minimum target and a polite live region. At 360 px it spans the width and the page does not scroll sideways.
+- test: cover the row priority, the battery and build actions, the ready state, the health meter, keyboard focus and the 360 px layout.
+
+## 1.39.0 - 2026-12-14
+
+- Add **Today**: a flat strip at the top with PC health, free space and battery. **Copy brief** copies a short plain-text summary for support.
+- Raise the section headings to 16 px and give the sections more space. Metrics use tabular numbers, so a value does not move when its digits change.
+- test: cover the brief text, the copy action, the disabled state and the 390 px layout. Add the case to `npm run test:ui`.
+
+## 1.38.51 - 2026-12-13
+
+- Add **Storage headroom**: read the real system drive, save one sample per local day and draw the last 14 days as flat bars. The bar turns amber below 20% or 25 GB and red below 10% or 15 GB.
+- Check my setup now shows a PASS, WARN or FAIL badge on each row, an overall state and a **Run again** button. The copied report carries the same states.
+- If the window does not paint, a six-second fallback shows it. A static boot strip stays visible when the secure bridge fails, with a clear error instead of a blank window.
+- test: cover the free-space limits, the daily history, the chart model, the doctor states, the boot error and the 390 px card.
+
+## 1.38.50 - 2026-12-13
+
+- Split the renderer: the Advanced and restore panel now lives in `renderer/advanced.js` and loads on first open. The launch file drops from 190,896 to 100,323 bytes; the lazy chunk is 96,137 bytes.
+- Add **Startup budget**: five launch bars, the median, the renderer and core marks, the launch bytes and the lazy chunk size. It reads local marks only.
+- Add `--startup-probe`, which prints one JSON line with the process, main module, window and renderer marks, then exits.
+- Start the privilege check while the window loads, so the first core read does not wait for a later call. In the same-session A/B the renderer mark stayed at 9-10 ms and the total stayed in its usual 2.2-2.3 s band. The measured win is the launch path (191 KB to 103 KB) and the archive (753,112 to 732,774 bytes), not wall-clock seconds on this fast machine.
+- New hand-written flat layer in `renderer/flat.css`. The extra palette file is gone, and 47 KB of rules that only styled the permanently hidden legacy panels are removed. The app archive drops from 753,112 to 732,774 bytes.
+- test: a browser test proves the chunk is absent before open, loads once, and the startup card reads real marks.
+
+## 1.38.49 - 2026-12-13
+
+- Add Capacity history: read the Windows `powercfg /batteryreport /xml` report on demand and draw the real daily full charge capacity against the 80% line.
+- The battery runway is now an accessible meter with its value in text. The top bar keeps a compact Check button at 390 px.
+- Check my setup copies a plain seven-row report that includes the battery chart state.
+- test: cover the report parser, a successful run, a timeout, a bad report, the empty state, the chart, the meter and the doctor copy.
+
+## 1.38.48 - 2026-12-13
+
+- Add Battery runway: a flat estimate of the cycles left before 80% health, from the battery health and cycle count.
+- The estimate needs no new scan, account or network call, and says when the cycle count is missing.
+- test: cover the estimate, the 80% line and the desktop empty state in the real page.
+
+## 1.38.47 - 2026-12-13
+
+- Check my setup reports a failed GitHub build feed as the last error, with the cause and the retry step.
+- Build history shows the average setup size and the change against the previous build.
+- test: cover the build-feed error in the doctor and the size summary in the real page.
+
+## 1.38.46 - 2026-12-13
+
+- Add Check my setup, a local doctor for version, release, window, account data and the last error.
+- Show a setup-size bar for the last four builds in Build history.
+
 ## 1.38.45 - 2026-12-12
 
 - Show the age of each build in Build history. It uses the release time from GitHub.

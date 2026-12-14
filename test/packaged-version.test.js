@@ -25,17 +25,19 @@ const MISSING = !fs.existsSync(LINUX_ASAR)
 
 async function makeAsar(version) {
   const asar = require('@electron/asar');
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ezuryseth-asar-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ezuryseth-asar-'));
+  const folder = path.join(root, 'src');
+  fs.mkdirSync(folder);
   fs.writeFileSync(
     path.join(folder, 'package.json'),
     JSON.stringify({ name: 'ezuryseth', version, main: 'main.js' })
   );
   fs.writeFileSync(path.join(folder, 'main.js'), '// fixture\n');
-  const out = path.join(folder, 'app.asar');
-  // createPackage returns a promise in this version: await it, or the test
-  // ends while the asar is still being written.
+  // The output must stay outside the folder asar walks. Writing app.asar
+  // inside it can make the archive include itself while it is still zeroed.
+  const out = path.join(root, 'app.asar');
   await asar.createPackage(folder, out);
-  return { out, folder };
+  return { out, folder: root };
 }
 
 test('the packaged build carries the version in package.json', { skip: MISSING }, () => {
@@ -71,13 +73,15 @@ test('a packaged build with another version fails with both versions', async () 
 
 test('a missing package.json inside the asar is named, not swallowed', async () => {
   const asar = require('@electron/asar');
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ezuryseth-empty-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ezuryseth-empty-'));
+  const folder = path.join(root, 'src');
+  fs.mkdirSync(folder);
   fs.writeFileSync(path.join(folder, 'main.js'), '// fixture\n');
-  const out = path.join(folder, 'app.asar');
+  const out = path.join(root, 'app.asar');
   await asar.createPackage(folder, out);
   try {
     assert.throws(() => readPackagedVersion(out), /package\.json|version|JSON/i);
   } finally {
-    fs.rmSync(folder, { recursive: true, force: true });
+    fs.rmSync(root, { recursive: true, force: true });
   }
 });

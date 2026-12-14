@@ -8,31 +8,16 @@ const GB = 1024 * 1024 * 1024;
 const MARK_SVG =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h13.8l-2.2 3.2H8.3v2.7h6.9l-1.8 3.1H8.3v3.7h8.7L14.8 20H5V4Z" fill="currentColor"/></svg>';
 
-const TWEAK_AUDIT_PURPOSE_FILTERS = Object.freeze([
-  { id: 'all', label: 'All' },
-  { id: 'performance', label: 'Performance' },
-  { id: 'privacy', label: 'Privacy' },
-  { id: 'ui', label: 'UI/UX' },
-]);
-
-const TWEAK_AUDIT_EVIDENCE_FILTERS = Object.freeze([
-  { id: 'all', label: 'All' },
-  { id: 'DF', label: 'Documented' },
-  { id: 'RC', label: 'Conditional' },
-  { id: 'CU', label: 'Cosmetic' },
-  { id: 'SO', label: 'No effect' },
-  { id: 'SD', label: 'No docs' },
-]);
-
 const els = {};
 const MAX_LOG_LINES = 200;
 let liveTimer = null;
 let livePollingActive = false;
 let livePollingBusy = false;
-let liveFailures = 0;
-let lastLiveAt = 0;
-let advancedDataPromise = null;
+let advancedModule = null;
+let advancedLoad = null;
+let storageLoad = null;
 let toastTimer = null;
+let bootHideTimer = null;
 const LIVE_POLL_MS = 5000;
 const BOOT_STARTED_AT = performance.now();
 const bootMarks = {};
@@ -48,7 +33,18 @@ const state = {
   busy: false,
   history: [],
   lastReportText: '',
+  lastReceipt: null,
   update: null,
+  releaseHistory: null,
+  releaseError: null,
+  doctorError: null,
+  doctor: null,
+  nextStep: null,
+  storageTrend: null,
+  doctorCopyTimer: null,
+  briefCopyTimer: null,
+  batteryReport: null,
+  batteryReportBusy: false,
   quick: null,
   ramBusy: false,
   auto: null,
@@ -79,9 +75,9 @@ const state = {
   services: null,
   serviceBusy: false,
   processes: [],
+  processBusy: false,
   processesAt: 0,
   processesError: '',
-  processBusy: false,
   networkAudit: null,
   networkAuditBusy: false,
   tcpBusy: false,
@@ -125,6 +121,23 @@ function cacheElements() {
   els.batteryHealth = $('#batteryHealth');
   els.batteryCycles = $('#batteryCycles');
   els.batteryTime = $('#batteryTime');
+  els.wearCard = $('#wearCard');
+  els.wearState = $('#wearState');
+  els.wearDetail = $('#wearDetail');
+  els.wearEstimate = $('#wearEstimate');
+  els.wearFill = $('#wearFill');
+  els.wearMark = $('#wearMark');
+  els.wearMeter = $('#wearMeter');
+  els.batteryHistoryCard = $('#batteryHistoryCard');
+  els.batteryHistoryState = $('#batteryHistoryState');
+  els.batteryHistoryDetail = $('#batteryHistoryDetail');
+  els.batteryHistoryLoad = $('#batteryHistoryLoad');
+  els.batteryHistoryChart = $('#batteryHistoryChart');
+  els.batteryHistoryLine = $('#batteryHistoryLine');
+  els.batteryHistoryFirst = $('#batteryHistoryFirst');
+  els.batteryHistoryLast = $('#batteryHistoryLast');
+  els.batteryHistoryStart = $('#batteryHistoryStart');
+  els.batteryHistoryEnd = $('#batteryHistoryEnd');
   els.signatureCard = $('#signatureCard');
   els.signatureState = $('#signatureState');
   els.signatureDetail = $('#signatureDetail');
@@ -137,6 +150,44 @@ function cacheElements() {
   els.releaseDetail = $('#releaseDetail');
   els.releaseList = $('#releaseList');
   els.releaseRetry = $('#releaseRetry');
+  els.releaseSizes = $('#releaseSizes');
+  els.releaseSizeBars = $('#releaseSizeBars');
+  els.releaseSizeSummary = $('#releaseSizeSummary');
+  els.bootStatus = $('#bootStatus');
+  els.bootStatusText = $('#bootStatusText');
+  els.doctorPanel = $('#doctorPanel');
+  els.doctorRows = $('#doctorRows');
+  els.doctorSub = $('#doctorSub');
+  els.doctorState = $('#doctorState');
+  els.doctorRun = $('#doctorRun');
+  els.doctorClose = $('#doctorClose');
+  els.doctorCopy = $('#doctorCopy');
+  els.briefLine = $('#briefLine');
+  els.briefScore = $('#briefScore');
+  els.briefFree = $('#briefFree');
+  els.briefBattery = $('#briefBattery');
+  els.briefCopy = $('#briefCopy');
+  els.briefBar = $('#briefBar');
+  els.briefMeter = $('#briefMeter');
+  els.briefMeterFill = $('#briefMeterFill');
+  els.briefMeterValue = $('#briefMeterValue');
+  els.nextStep = $('#nextStep');
+  els.nextStepTitle = $('#nextStepTitle');
+  els.nextStepDetail = $('#nextStepDetail');
+  els.nextStepAction = $('#nextStepAction');
+  els.storageCard = $('#storageCard');
+  els.storageRoot = $('#storageRoot');
+  els.storageState = $('#storageState');
+  els.storageDetail = $('#storageDetail');
+  els.storageFree = $('#storageFree');
+  els.storageTotal = $('#storageTotal');
+  els.storagePercent = $('#storagePercent');
+  els.storageChartMeta = $('#storageChartMeta');
+  els.storageBars = $('#storageBars');
+  els.storageNote = $('#storageNote');
+  els.storageRunway = $('#storageRunway');
+  els.storageRunwayValue = $('#storageRunwayValue');
+  els.storageRunwayDetail = $('#storageRunwayDetail');
   els.liveStamp = $('#liveStamp');
   els.cpuModel = $('#cpuModel');
   els.cpuCoresTag = $('#cpuCoresTag');
@@ -165,6 +216,11 @@ function cacheElements() {
   els.latencyQuality = $('#latencyQuality');
   els.latencyHint = $('#latencyHint');
   els.optimizeBtn = $('#optimizeBtn');
+  els.passReceipt = $('#passReceipt');
+  els.passReceiptTitle = $('#passReceiptTitle');
+  els.passReceiptBig = $('#passReceiptBig');
+  els.passReceiptDetail = $('#passReceiptDetail');
+  els.copyReceipt = $('#copyReceipt');
   els.quickCard = $('#quickCard');
   els.quickStatus = $('#quickStatus');
   els.quickSystemState = $('#quickSystemState');
@@ -201,8 +257,8 @@ function cacheElements() {
   els.startupBadge = $('#startupBadge');
   els.startupStatus = $('#startupStatus');
   els.startupRefresh = $('#startupRefresh');
-  els.startupFilter = $('#startupFilter');
   els.startupList = $('#startupList');
+  els.startupFilter = $('#startupFilter');
   els.taskbarTool = $('#taskbarTool');
   els.taskbarBadge = $('#taskbarBadge');
   els.taskbarStatus = $('#taskbarStatus');
@@ -303,16 +359,12 @@ function cacheElements() {
   els.advStatus = $('#advStatus');
   els.historyList = $('#historyList');
   els.historyEmpty = $('#historyEmpty');
-  els.historyTotal = $('#historyTotal');
-  els.historyFilter = $('#historyFilter');
-  els.historyFilterCount = $('#historyFilterCount');
   els.clearHistory = $('#clearHistory');
-  els.exportHistory = $('#exportHistory');
   els.copyReport = $('#copyReport');
+  els.updateCard = $('#updateCard');
   els.updatePill = $('#updatePill');
   els.updatePillLabel = $('#updatePillLabel');
   els.updateNotes = $('#updateNotes');
-  els.updateCard = $('#updateCard');
   els.updateVersion = $('#updateVersion');
   els.updateStatus = $('#updateStatus');
   els.updateProgress = $('#updateProgress');
@@ -325,6 +377,15 @@ function cacheElements() {
   els.appVersion = $('#appVersion');
   els.toast = $('#toast');
   els.titlebar = $('#titlebar');
+  els.startupBudget = $('#startupBudget');
+  els.startupReady = $('#startupReady');
+  els.startupDetail = $('#startupDetail');
+  els.startupRenderer = $('#startupRenderer');
+  els.startupCore = $('#startupCore');
+  els.startupBytes = $('#startupBytes');
+  els.startupLazy = $('#startupLazy');
+  els.startupChartMeta = $('#startupChartMeta');
+  els.startupBars = $('#startupBars');
 }
 
 function unwrap(result) {
@@ -344,20 +405,12 @@ function formatBytes(bytes) {
   let scaled = value / 1024;
   let index = 0;
   // Rounding can reach 1024 at one unit: 1,048,575 bytes must read 1 MB,
-  // not "1,024 KB". The backend `formatBytes` steps up at the same point.
+  // not "1,024 KB". The backend formatBytes steps up at the same point.
   while (scaled >= 1023.5 && index < units.length - 1) {
     scaled /= 1024;
     index += 1;
   }
   return `${scaled.toLocaleString('en-US', { maximumFractionDigits: 0 })} ${units[index]}`;
-}
-
-function formatDuration(milliseconds) {
-  const seconds = Math.round((Number(milliseconds) || 0) / 1000);
-  if (!Number.isFinite(seconds) || seconds <= 0) return '';
-  const minutes = Math.floor(seconds / 60);
-  const rest = seconds % 60;
-  return minutes > 0 ? `${minutes} min ${rest} s` : `${rest} s`;
 }
 
 function formatMemory(bytes) {
@@ -370,14 +423,2876 @@ function formatMemory(bytes) {
 
 // Round the memory share for the tile. A rounded 100 next to free memory
 // reads as a full PC, so the text stays at 99 while any memory is free.
-function memoryUsedShare(used, total) {
-  const capacity = Number(total);
-  if (!(capacity > 0)) return 0;
-  // A corrupt or half-read sample can say more memory is used than the PC
-  // has. Clamp it here too: the old rule only capped the free-memory case and
-  // printed "200% in use" for used > total.
-  const usedBytes = Math.max(0, Math.min(capacity, Number(used) || 0));
-  if (usedBytes >= capacity) return 100;
-  return Math.min(99, Math.round((usedBytes / capacity) * 100));
+function memoryUsedPercent(used, total) {
+  if (!(Number(total) > 0)) return 0;
+  const percent = Math.max(0, Math.min(100, (Number(used) / Number(total)) * 100));
+  return Number(total) - Number(used) > 0 ? Math.min(99, Math.round(percent)) : Math.round(percent);
 }
 
+const STARTUP_RUNS_KEY = 'ezuryseth.startupRuns';
+const STARTUP_LAZY_KEY = 'ezuryseth.lazyChunkBytes';
+const STARTUP_RUN_LIMIT = 5;
+let startupRunRecorded = false;
+
+function readStartupRuns() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(STARTUP_RUNS_KEY) || '[]');
+    if (!Array.isArray(stored)) return [];
+    return stored
+      .filter((run) => Number.isFinite(Number(run?.renderer)))
+      .slice(-STARTUP_RUN_LIMIT);
+  } catch {
+    return [];
+  }
+}
+
+function launchScriptBytes() {
+  let total = 0;
+  for (const entry of performance.getEntriesByType('resource')) {
+    if (!/\.(js|css)(\?|$)/.test(entry.name)) continue;
+    total += entry.decodedBodySize || entry.encodedBodySize || 0;
+  }
+  return total;
+}
+
+function lazyChunkBytes() {
+  const entry = performance
+    .getEntriesByType('resource')
+    .find((item) => /advanced\.js(\?|$)/.test(item.name));
+  const size = entry ? entry.decodedBodySize || entry.encodedBodySize || 0 : 0;
+  if (size) {
+    try {
+      localStorage.setItem(STARTUP_LAZY_KEY, String(size));
+    } catch {
+      // A blocked store only hides the saved size.
+    }
+    return size;
+  }
+  try {
+    return Number(localStorage.getItem(STARTUP_LAZY_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function medianOf(values) {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((left, right) => left - right);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : Math.round((sorted[middle - 1] + sorted[middle]) / 2);
+}
+
+function recordStartupRun() {
+  const marks = window.__ezurysethBoot || {};
+  if (!Number.isFinite(marks.rendererReady)) return null;
+  const runs = readStartupRuns();
+  // One saved run per launch: a second call must not count the same window twice.
+  if (startupRunRecorded) return runs[runs.length - 1] || null;
+  startupRunRecorded = true;
+  runs.push({
+    at: Date.now(),
+    renderer: marks.rendererReady,
+    core: Number.isFinite(marks.coreReady) ? marks.coreReady : null,
+    js: launchScriptBytes(),
+  });
+  try {
+    localStorage.setItem(STARTUP_RUNS_KEY, JSON.stringify(runs.slice(-STARTUP_RUN_LIMIT)));
+  } catch {
+    // The card still shows this launch when storage is blocked.
+  }
+  return runs[runs.length - 1];
+}
+
+function renderStartupBudget() {
+  if (!els.startupBudget) return;
+  const marks = window.__ezurysethBoot || {};
+  const runs = readStartupRuns();
+  const values = runs.map((run) => run.renderer);
+  const median = medianOf(values);
+  const latest = runs[runs.length - 1] || null;
+  const js = latest?.js || launchScriptBytes();
+  const lazy = lazyChunkBytes();
+
+  els.startupBudget.dataset.state = Number.isFinite(marks.rendererReady) ? 'ready' : 'empty';
+  els.startupReady.textContent = Number.isFinite(marks.rendererReady)
+    ? `Renderer ready in ${marks.rendererReady} ms`
+    : 'No boot mark in this window';
+  els.startupRenderer.textContent = Number.isFinite(marks.rendererReady) ? `${marks.rendererReady} ms` : '—';
+  els.startupCore.textContent = Number.isFinite(marks.coreReady) ? `${marks.coreReady} ms` : '—';
+  els.startupBytes.textContent = js ? formatBytes(js) : '—';
+  els.startupLazy.textContent = lazy ? formatBytes(lazy) : 'on open';
+  els.startupDetail.textContent = runs.length
+    ? `${runs.length} saved launch${runs.length === 1 ? '' : 'es'} · median ${median} ms · ${js ? formatBytes(js) : 'script bytes unknown'} on the launch path.`
+    : 'Open the app again to save a second launch.';
+  els.startupChartMeta.textContent = runs.length ? `median ${median} ms · fastest ${Math.min(...values)} ms` : 'No saved launches';
+
+  els.startupBars.replaceChildren();
+  if (!runs.length) {
+    const empty = document.createElement('span');
+    empty.className = 'startup-empty';
+    empty.textContent = 'No launch marks yet.';
+    els.startupBars.append(empty);
+    els.startupBars.setAttribute('aria-label', 'No launches saved');
+    return;
+  }
+
+  const max = Math.max(...values, 1);
+  for (const run of runs) {
+    const column = document.createElement('span');
+    column.className = 'startup-bar';
+    const value = document.createElement('b');
+    value.textContent = String(run.renderer);
+    const bar = document.createElement('i');
+    bar.style.setProperty('--bar', `${Math.max(6, Math.round((run.renderer / max) * 100))}%`);
+    bar.setAttribute('aria-hidden', 'true');
+    const day = document.createElement('small');
+    day.textContent = new Date(run.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    column.title = `${new Date(run.at).toLocaleString('en-US')} · renderer ${run.renderer} ms`;
+    column.append(value, bar, day);
+    els.startupBars.append(column);
+  }
+  els.startupBars.setAttribute(
+    'aria-label',
+    `Renderer ready by launch: ${runs.map((run) => `${run.renderer} milliseconds`).join(', ')}. Median ${median} milliseconds.`
+  );
+}
+
+/* ---------------- Rendering ---------------- */
+
+function renderQuickMode() {
+  if (!els.quickCard) return;
+  let dataState = 'detecting';
+  let status = 'Scanning Windows, memory and network…';
+  let ready = false;
+
+  if (state.auditError) {
+    const nonWindows = state.info?.isWindows === false;
+    dataState = nonWindows ? 'idle' : 'error';
+    status = nonWindows
+      ? 'Windows settings are read on Windows. The rest of the app works here.'
+      : 'Windows settings could not be read. Check the app log.';
+  } else if (state.info) {
+    dataState = 'ready';
+    status = 'Ready to optimize Windows, privacy, memory and network.';
+    ready = true;
+  }
+
+  if (state.busy) status = 'Applying changes… keep the app open.';
+
+  const auditWarnings = Array.isArray(state.audit?.items)
+    ? state.audit.items.filter((item) => item.state === 'warn').length
+    : null;
+  if (els.quickSystemState) {
+    els.quickSystemState.textContent = state.auditError
+      ? 'Check app log'
+      : auditWarnings === null
+        ? 'Checking…'
+        : auditWarnings
+          ? `${auditWarnings} to review`
+          : 'Ready';
+  }
+
+  els.quickCard.dataset.state = dataState;
+  els.quickStatus.textContent = status;
+  if (els.quickKickerText) els.quickKickerText.textContent = 'Local · reversible';
+  if (els.quickRamFact) els.quickRamFact.textContent = 'Smart trim';
+  if (els.quickNetworkFact) els.quickNetworkFact.textContent = 'DNS + TCP';
+  if (els.quickNote) {
+    els.quickNote.textContent =
+      'Windows 10/11 desktop or laptop. Reversible Windows and privacy tuning, memory care, network and power. Nothing runs until you confirm.';
+  }
+  if (els.quickActionTitle) els.quickActionTitle.textContent = state.busy ? 'WORKING…' : 'OPTIMIZE PC';
+  if (els.optimizePcBtn) {
+    els.optimizePcBtn.disabled = state.busy || !ready;
+    els.optimizePcBtn.title = state.busy
+      ? 'Optimization in progress.'
+      : ready
+        ? 'Apply reversible Windows, privacy, memory, network and power changes. Requires confirmation.'
+        : status;
+  }
+}
+
+let adminRelaunchPending = false;
+let lastAdminInfo = { isAdmin: false };
+const ELEVATION_HISTORY_KEY = 'ezuryseth.elevationHistory.v1';
+const ELEVATION_HISTORY_LIMIT = 5;
+
+function readElevationHistory() {
+  try {
+    const raw = window.localStorage.getItem(ELEVATION_HISTORY_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.slice(0, ELEVATION_HISTORY_LIMIT) : [];
+  } catch {
+    return [];
+  }
+}
+
+function addElevationEntry(history, result, reason, at = Date.now()) {
+  const entry = {
+    at: Number(at) || Date.now(),
+    result: String(result || 'unknown'),
+    reason: String(reason || 'No reason recorded').slice(0, 120),
+  };
+  return [entry, ...(Array.isArray(history) ? history : [])].slice(0, ELEVATION_HISTORY_LIMIT);
+}
+
+function storeElevationEntry(result, reason) {
+  try {
+    const history = addElevationEntry(readElevationHistory(), result, reason);
+    window.localStorage.setItem(ELEVATION_HISTORY_KEY, JSON.stringify(history));
+    renderElevationHistory();
+  } catch {
+    // Storage can be full or disabled. The live status still shows the result.
+  }
+}
+
+// A saved timestamp is a real date or unknown. Number(null), Number('') and
+// Number(' ') are 0, and new Date(null) is 1970, so a missing date used to
+// show as an attempt half a century ago.
+function historyTime(entry) {
+  const raw = entry ? entry.at : null;
+  if (raw === null || raw === undefined) return NaN;
+  if (typeof raw === 'string' && !raw.trim()) return NaN;
+  const time = Number(raw);
+  return Number.isFinite(time) && time > 0 ? time : NaN;
+}
+
+// The absolute date alone does not tell whether an attempt is recent.
+function relativeAge(at, now = Date.now()) {
+  const time = Number(at);
+  if (!Number.isFinite(time)) return '';
+  const minutes = Math.floor(Math.max(0, now - time) / 60000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days} ${days === 1 ? 'day' : 'days'} ago`;
+}
+
+function elevationHistoryCsv(history) {
+  const cell = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+  const rows = [['when', 'result', 'reason']];
+  for (const entry of history) {
+    // An old or hand-edited record may carry no usable timestamp. Unknown is
+    // not 1970 and it must not throw: the card and the csv both read it.
+    const at = historyTime(entry);
+    const when = Number.isFinite(at) ? new Date(at) : null;
+    rows.push([when && !Number.isNaN(when.getTime()) ? when.toISOString() : '', entry.result, entry.reason]);
+  }
+  return rows.map((row) => row.map(cell).join(',')).join('\r\n');
+}
+
+function saveCsv(filename, text) {
+  const blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  // A detached link can drop the download, and revoking at once can cancel
+  // the stream before the file is written. Keep both until the click is done.
+  (document.body || document.documentElement).appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function downloadElevationHistory() {
+  saveCsv('ezuryseth-elevation-history.csv', elevationHistoryCsv(readElevationHistory()));
+}
+
+function renderElevationHistory() {
+  if (!els.elevationHistoryRows) return;
+  const history = readElevationHistory();
+  els.elevationHistoryRows.textContent = '';
+  if (els.elevationHistoryEmpty) els.elevationHistoryEmpty.hidden = history.length > 0;
+  if (els.elevationHistoryCount) {
+    els.elevationHistoryCount.textContent = history.length
+      ? `${history.length} recorded` : 'No attempts';
+  }
+  if (els.exportElevationHistory) els.exportElevationHistory.disabled = history.length === 0;
+  if (typeof document.createElement !== 'function') return;
+  for (const entry of history) {
+    const row = document.createElement('li');
+    row.className = 'elevation-history-row';
+    row.dataset.result = entry.result;
+    const time = historyTime(entry);
+    const at = Number.isFinite(time) ? new Date(time) : null;
+    const when = at && !Number.isNaN(at.getTime()) ? at : null;
+    const age = when ? relativeAge(time) : '';
+    row.textContent = `${when ? when.toLocaleString() : 'unknown date'}${age ? ` (${age})` : ''} · ${entry.result || 'unknown'} · ${entry.reason || ''}`;
+    els.elevationHistoryRows.appendChild(row);
+  }
+}
+
+function renderAdmin(info) {
+  renderElevationHistory();
+  lastAdminInfo = info;
+  const pending = adminRelaunchPending;
+  els.adminPill.dataset.state = pending ? 'pending' : info.isAdmin ? 'admin' : 'standard';
+  els.adminLabel.textContent = pending
+    ? 'UAC pending'
+    : info.isAdmin ? 'Administrator' : 'Standard mode';
+  if (els.adminState) {
+    els.adminState.textContent = pending
+      ? 'Accept the Windows prompt'
+      : info.isAdmin ? 'Full access' : 'Limited: some cleanups need approval';
+  }
+  els.adminPill.title = pending
+    ? 'Waiting for the Windows elevation prompt'
+    : info.isAdmin
+      ? 'Administrator rights are active'
+      : 'Run as administrator to clean C:\\Windows\\Temp';
+  els.elevateBtn.hidden = Boolean(info.isAdmin);
+  els.elevateBtn.disabled = pending;
+}
+
+function formatDisplay(display) {
+  if (!display || !display.width || !display.height) return '—';
+  const size = `${display.width} × ${display.height}`;
+  return display.refreshRate ? `${size} · ${display.refreshRate} Hz` : size;
+}
+
+async function loadStaticInfo() {
+  try {
+    const data = await invoke(api.getStaticInfo);
+    els.cpuModel.textContent = data.cpu.brand || 'CPU not detected';
+    els.cpuModel.title = data.cpu.brand || '';
+    els.cpuCoresTag.textContent = data.cpu.cores ? `${data.cpu.cores} threads` : '—';
+    els.cpuDetail.textContent = data.cpu.physicalCores ? `${data.cpu.physicalCores} cores` : 'Processor';
+    els.cpuSpeed.textContent = data.cpu.speed ? `${Math.round(data.cpu.speed)} GHz` : '';
+
+    if (data.ram.total) {
+      els.ramTag.textContent = formatMemory(data.ram.total);
+      els.ramTotal.textContent = `/ ${formatMemory(data.ram.total)}`;
+      els.ramFree.textContent = '— free';
+    }
+    if (els.quickActionDetail) {
+      const system = data.os.name || 'Windows 10/11';
+      const ram = data.ram.total ? `${formatMemory(data.ram.total)} RAM` : 'RAM check';
+      els.quickActionDetail.textContent = `${system} · ${ram}`;
+    }
+  } catch (error) {
+    console.warn('Could not read hardware:', error);
+    els.cpuModel.textContent = 'CPU unavailable';
+    if (els.quickActionDetail) els.quickActionDetail.textContent = 'Windows 10/11 · RAM check unavailable';
+  } finally {
+    markBoot('staticReady');
+  }
+}
+
+async function loadDeviceInfo() {
+  try {
+    const device = await invoke(api.getDeviceInfo);
+    if (els.quickDialogDevice) {
+      els.quickDialogDevice.textContent = device?.label || 'Unknown device';
+    }
+  } catch {
+    if (els.quickDialogDevice) els.quickDialogDevice.textContent = 'Unknown device';
+  }
+}
+
+function formatBatteryMinutes(minutes) {
+  const value = Number(minutes);
+  // 0x7fffffff minutes is a Windows "no estimate" sentinel, and no laptop
+  // lasts three days on one charge: both show no time instead of a fake one.
+  const maxMinutes = 3 * 24 * 60;
+  if (!Number.isFinite(value) || value <= 0 || value > maxMinutes) return '—';
+  const whole = Math.round(value);
+  const hours = Math.floor(whole / 60);
+  const rest = whole % 60;
+  return hours > 0 ? `${hours} h ${rest} min` : `${rest} min`;
+}
+
+function renderBatteryHealth(battery) {
+  if (!els.batteryCard) return;
+  const data = battery && typeof battery === 'object' ? battery : {};
+  const available = data.available === true;
+  const readNumber = (value) => (value === null || value === undefined ? NaN : Number(value));
+  const percent = readNumber(data.percent);
+  const health = readNumber(data.health);
+  const cycles = readNumber(data.cycles);
+
+  els.batteryCard.dataset.state = available ? 'ready' : 'unavailable';
+  els.batteryState.textContent = data.state || (available ? 'Battery present' : 'AC power');
+  els.batteryDetail.textContent =
+    data.detail || (available ? 'Battery data is ready.' : 'No battery data is available.');
+  els.batteryCharge.textContent = Number.isFinite(percent) ? `${percent}%` : '—';
+  els.batteryHealth.textContent = Number.isFinite(health) ? `${health}%` : '—';
+  els.batteryCycles.textContent = Number.isFinite(cycles) ? String(cycles) : '—';
+  els.batteryTime.textContent = formatBatteryMinutes(data.minutes);
+
+  if (els.batteryHealth) {
+    const worn = Number.isFinite(health) && health < 80;
+    els.batteryHealth.dataset.tone = worn ? 'warn' : 'ok';
+    els.batteryHealth.title = Number.isFinite(health)
+      ? 'Full charge capacity divided by design capacity.'
+      : '';
+  }
+  els.batteryCard.setAttribute(
+    'aria-label',
+    `${els.batteryState.textContent}. ${els.batteryDetail.textContent}`
+  );
+  renderBatteryWear(data);
+  paintBrief();
+}
+
+function batteryRunway(health, cycles) {
+  const h = Number(health);
+  const c = Number(cycles);
+  if (!Number.isFinite(h) || h <= 0) return { state: 'none' };
+  const current = Math.min(100, Math.max(0, h));
+  if (!Number.isFinite(c) || c <= 0) return { state: 'unknown', health: current };
+  const wear = 100 - current;
+  if (wear <= 0.5) return { state: 'fresh', health: current, cycles: c, wear: 0 };
+  const perCycle = wear / c;
+  if (!(perCycle > 0)) return { state: 'unknown', health: current, cycles: c };
+  if (current <= 80) return { state: 'replace', health: current, cycles: c, wear: Math.round(wear * 10) / 10 };
+  return {
+    state: 'ready',
+    health: current,
+    cycles: c,
+    wear: Math.round(wear * 10) / 10,
+    left: Math.ceil((current - 80) / perCycle),
+  };
+}
+
+function renderBatteryWear(data) {
+  if (!els.wearCard) return;
+  const available = data.available === true;
+  const runway = available ? batteryRunway(data.health, data.cycles) : { state: 'none' };
+  const health = Number.isFinite(runway.health) ? runway.health : 0;
+  const fill = Math.min(100, Math.max(0, health));
+  els.wearFill.style.width = `${fill}%`;
+  els.wearMark.style.left = '80%';
+  els.wearCard.dataset.state = runway.state === 'ready' || runway.state === 'fresh' ? 'ready' : 'unavailable';
+  els.wearFill.dataset.tone = runway.state === 'replace' ? 'warn' : 'ok';
+  const meterLabel = Number.isFinite(runway.health)
+    ? `${runway.health}% battery health. The replacement line is at 80%.`
+    : 'Battery health is not available. The replacement line is at 80%.';
+  els.wearMeter.setAttribute('aria-label', meterLabel);
+  if (Number.isFinite(runway.health)) {
+    els.wearMeter.setAttribute('aria-valuenow', String(runway.health));
+    els.wearMeter.setAttribute(
+      'aria-valuetext',
+      `${runway.health} percent battery health; the replacement line is 80 percent`
+    );
+  } else {
+    els.wearMeter.removeAttribute('aria-valuenow');
+    els.wearMeter.removeAttribute('aria-valuetext');
+  }
+  if (runway.state === 'ready') {
+    els.wearState.textContent = `About ${runway.left} cycles to 80%`;
+    els.wearDetail.textContent = `Linear estimate from ${runway.health}% health and ${runway.cycles} cycles. ${runway.wear}% wear so far. Not a guarantee.`;
+    els.wearEstimate.textContent = `${runway.left} left`;
+  } else if (runway.state === 'fresh') {
+    els.wearState.textContent = 'No wear measured yet';
+    els.wearDetail.textContent = 'Windows reports 100% health. Run another check after more cycles for an estimate.';
+    els.wearEstimate.textContent = 'fresh';
+  } else if (runway.state === 'replace') {
+    els.wearState.textContent = 'At the 80% line';
+    els.wearDetail.textContent = `Health is ${runway.health}%. Plan a replacement battery if runtime is too short.`;
+    els.wearEstimate.textContent = 'plan';
+  } else if (runway.state === 'unknown') {
+    els.wearState.textContent = 'Cycle count not reported';
+    els.wearDetail.textContent = `Health is ${runway.health}%. Windows did not return a cycle count, so the runway is unknown.`;
+    els.wearEstimate.textContent = '—';
+  } else {
+    els.wearState.textContent = 'No battery to project';
+    els.wearDetail.textContent = 'This desktop runs on AC power. The wear runway needs a laptop battery.';
+    els.wearEstimate.textContent = '—';
+  }
+}
+
+async function loadBatteryHealth() {
+  if (!els.batteryCard) return;
+  if (!api?.getBattery) {
+    renderBatteryHealth(null);
+    return;
+  }
+  try {
+    renderBatteryHealth(await invoke(api.getBattery));
+  } catch {
+    renderBatteryHealth({
+      available: false,
+      error: true,
+      state: 'Battery unavailable',
+      detail: 'Could not read the battery state.',
+    });
+  }
+}
+
+function shortDate(value) {
+  const text = String(value || '');
+  return /^\d{4}-\d{2}-\d{2}/.test(text) ? text.slice(5, 10) : '—';
+}
+
+function batteryHistoryModel(history) {
+  const entries = (Array.isArray(history) ? history : [])
+    .filter((entry) => entry && Number.isFinite(Number(entry.health)) && Number(entry.health) > 0)
+    .slice(-8);
+  if (entries.length < 2) {
+    return { ready: false, count: entries.length, points: '', first: null, last: null };
+  }
+  const min = 70;
+  const max = 100;
+  const xStep = 224 / (entries.length - 1);
+  const yFor = (health) => {
+    const value = Math.max(min, Math.min(max, Number(health)));
+    return Math.round((8 + ((max - value) / (max - min)) * 64) * 10) / 10;
+  };
+  const points = entries.map((entry, index) => {
+    const x = Math.round((8 + index * xStep) * 10) / 10;
+    return `${x},${yFor(entry.health)}`;
+  }).join(' ');
+  const first = entries[0];
+  const last = entries[entries.length - 1];
+  return {
+    ready: true,
+    count: entries.length,
+    points,
+    first,
+    last,
+    delta: Math.round((Number(last.health) - Number(first.health)) * 10) / 10,
+  };
+}
+
+function batteryReportSummary(report) {
+  if (!report || typeof report !== 'object') {
+    return 'Not read yet. Open Capacity history and press Read report.';
+  }
+  if (report.available !== true) {
+    return report.detail || report.state || 'The battery report is not available.';
+  }
+  const model = batteryHistoryModel(report.history);
+  if (model.ready) {
+    const direction = model.delta < 0 ? 'down' : model.delta > 0 ? 'up' : 'steady';
+    const change = model.delta === 0 ? 'steady' : `${direction} ${Math.abs(model.delta)} points`;
+    return `${model.count} daily readings. Full charge capacity ${change}, from ${model.first.health}% to ${model.last.health}% health.`;
+  }
+  if (Number.isFinite(Number(report.health))) {
+    return `One capacity reading at ${report.health}% health. A second daily reading draws the line.`;
+  }
+  return 'The report is ready, but Windows returned no capacity history.';
+}
+
+function renderBatteryReport(report) {
+  if (!els.batteryHistoryCard) return;
+  const data = report && typeof report === 'object' ? report : {};
+  const available = data.available === true;
+  const model = batteryHistoryModel(data.history);
+  state.batteryReport = data;
+  els.batteryHistoryCard.dataset.state = available ? 'ready' : data.error ? 'unavailable' : 'idle';
+  els.batteryHistoryLoad.disabled = false;
+  els.batteryHistoryLoad.textContent = available ? 'Read again' : 'Try again';
+  els.batteryHistoryLine.setAttribute('points', model.ready ? model.points : '');
+  if (model.ready) {
+    els.batteryHistoryFirst.removeAttribute('hidden');
+    els.batteryHistoryLast.removeAttribute('hidden');
+  } else {
+    els.batteryHistoryFirst.setAttribute('hidden', '');
+    els.batteryHistoryLast.setAttribute('hidden', '');
+  }
+  if (model.ready) {
+    const firstPoint = model.points.split(' ')[0].split(',');
+    const lastPoint = model.points.split(' ').pop().split(',');
+    els.batteryHistoryFirst.setAttribute('cx', firstPoint[0]);
+    els.batteryHistoryFirst.setAttribute('cy', firstPoint[1]);
+    els.batteryHistoryLast.setAttribute('cx', lastPoint[0]);
+    els.batteryHistoryLast.setAttribute('cy', lastPoint[1]);
+    els.batteryHistoryStart.textContent = shortDate(model.first.date);
+    els.batteryHistoryEnd.textContent = shortDate(model.last.date);
+  } else {
+    els.batteryHistoryStart.textContent = '—';
+    els.batteryHistoryEnd.textContent = '—';
+  }
+
+  if (!available) {
+    els.batteryHistoryState.textContent = data.state || 'Battery report unavailable';
+    els.batteryHistoryDetail.textContent = data.detail || 'Windows did not return a battery report.';
+    els.batteryHistoryChart.setAttribute(
+      'aria-label',
+      `Battery capacity history is not available. ${els.batteryHistoryDetail.textContent}`
+    );
+    return;
+  }
+
+  if (model.ready) {
+    const change = model.delta === 0
+      ? 'steady'
+      : `${model.delta < 0 ? 'down' : 'up'} ${Math.abs(model.delta)} points`;
+    els.batteryHistoryState.textContent = `Capacity ${change}`;
+    els.batteryHistoryDetail.textContent =
+      `${model.count} daily readings. The line is full charge capacity as a share of design capacity. The 80% line is the replacement guide.`;
+    els.batteryHistoryChart.setAttribute(
+      'aria-label',
+      `Battery capacity history: ${model.count} readings from ${model.first.date} to ${model.last.date}. `
+        + `Health ${model.first.health}% to ${model.last.health}%. The 80% line is shown.`
+    );
+    return;
+  }
+
+  if (Number.isFinite(Number(data.health))) {
+    els.batteryHistoryState.textContent = 'One reading';
+    els.batteryHistoryDetail.textContent =
+      `Full charge is ${data.health}% of design capacity. Another daily reading draws the line.`;
+    els.batteryHistoryChart.setAttribute(
+      'aria-label',
+      `Battery capacity history has one reading at ${data.health}% health. The 80% line is shown.`
+    );
+    return;
+  }
+
+  els.batteryHistoryState.textContent = 'No daily history';
+  els.batteryHistoryDetail.textContent = 'Windows returned the battery, but no capacity history.';
+  els.batteryHistoryChart.setAttribute('aria-label', 'Battery capacity history has no readings.');
+}
+
+async function loadBatteryReport() {
+  if (!els.batteryHistoryCard || state.batteryReportBusy) return;
+  if (!api || typeof api.getBatteryReport !== 'function') {
+    renderBatteryReport({
+      available: false,
+      state: 'Battery report unavailable',
+      detail: 'This build cannot read the Windows battery report.',
+    });
+    return;
+  }
+  state.batteryReportBusy = true;
+  els.batteryHistoryLoad.disabled = true;
+  els.batteryHistoryLoad.textContent = 'Reading…';
+  els.batteryHistoryState.textContent = 'Reading Windows report…';
+  els.batteryHistoryDetail.textContent = 'This can take a few seconds. It does not change any setting.';
+  try {
+    renderBatteryReport(await invoke(api.getBatteryReport));
+  } catch (error) {
+    renderBatteryReport({
+      available: false,
+      error: true,
+      state: 'Battery report unavailable',
+      detail: error.message || 'Windows did not return a battery report.',
+    });
+  } finally {
+    state.batteryReportBusy = false;
+    els.batteryHistoryLoad.disabled = false;
+  }
+}
+
+function renderBuildSignature(signature) {
+  if (!els.signatureCard) return;
+  const data = signature && typeof signature === 'object' ? signature : {};
+  const status = data.signed === true ? 'SIGNED' : data.available === true ? 'UNSIGNED' : 'UNKNOWN';
+  els.signatureCard.dataset.state = data.available === true ? 'ready' : 'unavailable';
+  els.signatureState.textContent = data.state || 'Signature unavailable';
+  els.signatureDetail.textContent =
+    data.detail || 'Windows did not return the build signature.';
+  els.signatureStatus.textContent = status;
+  els.signatureStatus.dataset.tone = data.signed === true ? '' : 'warn';
+  els.signatureTrust.textContent = data.trusted === true ? 'Trusted' : data.signed === true ? 'Check' : 'No';
+  state.buildHash = typeof data.hash === 'string' ? data.hash : '';
+  if (els.signatureHash) {
+    els.signatureHash.textContent = state.buildHash ? `${state.buildHash.slice(0, 12)}…` : '—';
+    els.signatureHash.title = state.buildHash;
+  }
+  if (els.copySignatureHash) {
+    els.copySignatureHash.disabled = !state.buildHash;
+    els.copySignatureHash.textContent = 'copy hash';
+  }
+  els.signatureCard.setAttribute(
+    'aria-label',
+    `${els.signatureState.textContent}. ${els.signatureDetail.textContent}`
+  );
+}
+
+async function copyBuildHash() {
+  if (!state.buildHash) return;
+  if (state.buildHashCopyTimer) clearTimeout(state.buildHashCopyTimer);
+  try {
+    await invoke(api.copyText, state.buildHash);
+    els.copySignatureHash.textContent = 'copied';
+  } catch {
+    els.copySignatureHash.textContent = 'copy failed';
+    showToast('Could not copy the build hash.', 'error');
+  }
+  state.buildHashCopyTimer = setTimeout(() => {
+    els.copySignatureHash.textContent = 'copy hash';
+  }, 1500);
+}
+
+async function loadBuildSignature() {
+  if (!els.signatureCard) return;
+  if (!api?.getBuildSignature) {
+    renderBuildSignature(null);
+    return;
+  }
+  try {
+    renderBuildSignature(await invoke(api.getBuildSignature));
+  } catch {
+    renderBuildSignature({
+      available: false,
+      state: 'Signature unavailable',
+      detail: 'Could not read the build signature.',
+    });
+  }
+}
+
+function buildAgeDays(value, now = Date.now()) {
+  const at = Date.parse(value);
+  if (!Number.isFinite(at)) return null;
+  return Math.max(0, Math.floor((now - at) / 86400000));
+}
+
+function buildDate(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'date unknown';
+  return date.toISOString().slice(0, 10);
+}
+
+function sizeText(bytes) {
+  const value = Number(bytes);
+  if (!Number.isFinite(value) || value <= 0) return '';
+  // Step up when rounding reaches 1024 at the smaller unit: 1,048,575 bytes
+  // is 1 MB, not "1024 KB". The live formatter follows the same rule.
+  if (value >= 1024 * 1024 * 1023.5) return `${Math.round(value / (1024 * 1024 * 1024))} GB`;
+  if (value >= 1024 * 1023.5) return `${Math.round(value / (1024 * 1024))} MB`;
+  if (value >= 1023.5) return `${Math.round(value / 1024)} KB`;
+  return `${Math.round(value)} B`;
+}
+
+function versionParts(value) {
+  const match = String(value || '').trim().match(/^v?(\d+)\.(\d+)\.(\d+)$/);
+  return match ? match.slice(1).map(Number) : null;
+}
+
+function compareVersions(left, right) {
+  const a = versionParts(left);
+  const b = versionParts(right);
+  if (!a || !b) return null;
+  for (let index = 0; index < 3; index += 1) {
+    if (a[index] !== b[index]) return a[index] > b[index] ? 1 : -1;
+  }
+  return 0;
+}
+
+function releaseSizeRows(payload) {
+  const releases = Array.isArray(payload && payload.releases) ? payload.releases : [];
+  const rows = releases.slice(0, 4).map((release) => {
+    const bytes = Number(release.setup && release.setup.bytes);
+    return { version: String(release.version || '?'), bytes: Number.isFinite(bytes) && bytes > 0 ? bytes : null };
+  }).filter((row) => row.bytes !== null);
+  const max = Math.max(0, ...rows.map((row) => row.bytes));
+  return rows.map((row) => ({ ...row, pct: max ? Math.round((row.bytes / max) * 100) : 0 }));
+}
+
+function releaseSizeSummary(rows) {
+  const list = Array.isArray(rows) ? rows.filter((row) => Number.isFinite(row.bytes) && row.bytes > 0) : [];
+  if (!list.length) return null;
+  const average = Math.round(list.reduce((sum, row) => sum + row.bytes, 0) / list.length);
+  const delta = list.length > 1 ? list[0].bytes - list[1].bytes : null;
+  return { average, delta };
+}
+
+function receiptModel(report) {
+  const data = report || {};
+  if (data.error) {
+    const reason = String(data.error);
+    return {
+      state: 'error',
+      title: 'Pass did not finish',
+      big: 'No receipt',
+      detail: reason,
+      text: ['Ezuryseth cleanup receipt', 'Result: did not finish', `Reason: ${reason}`].join('\n'),
+    };
+  }
+  if (!data.summary) {
+    return { state: 'idle', title: 'No pass yet', big: '—', detail: 'Run Optimize PC to see what it freed.', text: '' };
+  }
+  const summary = data.summary || {};
+  const freed = Math.max(0, Number(summary.freedBytes) || 0);
+  const files = Math.max(0, Number(summary.deletedFiles) || 0);
+  const failed = Math.max(0, Number(summary.failedFiles) || 0);
+  const tweaks = Math.max(0, Number(summary.systemTweaks && summary.systemTweaks.count) || 0);
+  const seconds = Math.max(0, Math.round((Number(data.durationMs) || 0) / 1000));
+  const steps = Array.isArray(data.steps) ? data.steps : [];
+  const statuses = steps.map((step) => String((step && step.status) || ''));
+  const state = statuses.includes('error') ? 'error' : statuses.includes('warn') ? 'warn' : 'ok';
+  const title = state === 'error' ? 'Finished with errors' : state === 'warn' ? 'Finished with warnings' : 'Clean pass';
+  const big = freed > 0 ? formatBytes(freed) : 'Nothing to free';
+  const facts = [files ? `${files.toLocaleString('en-US')} files deleted` : 'No files deleted'];
+  if (tweaks) facts.push(`${tweaks} Windows values`);
+  if (failed) facts.push(`${failed} files in use`);
+  if (seconds) facts.push(`${seconds} s`);
+  const detail = `${facts.join(' · ')}.`;
+  const text = [
+    'Ezuryseth cleanup receipt',
+    `Result: ${title}`,
+    `Freed: ${big}`,
+    `Files deleted: ${files}`,
+    tweaks ? `Windows values: ${tweaks}` : '',
+    failed ? `Files in use: ${failed}` : '',
+    `Duration: ${seconds} s`,
+  ].filter(Boolean).join('\n');
+  return { state, title, big, detail, text };
+}
+
+function renderReceipt(model) {
+  const data = model || receiptModel(null);
+  state.lastReceipt = data;
+  if (!els.passReceipt) return;
+  els.passReceipt.dataset.state = data.state;
+  if (els.passReceiptTitle) els.passReceiptTitle.textContent = data.title;
+  if (els.passReceiptBig) els.passReceiptBig.textContent = data.big;
+  if (els.passReceiptDetail) els.passReceiptDetail.textContent = data.detail;
+  if (els.copyReceipt) els.copyReceipt.disabled = !data.text;
+}
+
+function doctorReport(input) {
+  const data = input || {};
+  const version = data.version || 'Unknown';
+  const releases = Array.isArray(data.releases) ? data.releases : [];
+  const latest = releases.length ? String(releases[0].version || 'Unknown') : null;
+  const newer = latest && compareVersions(latest, version) === 1;
+  const missing = [];
+  if (!data.version) missing.push('The app version is missing.');
+  if (!latest) missing.push('The release list did not load. Click retry in Build history.');
+  return {
+    version,
+    latest: latest || 'Unknown',
+    update: newer ? `Build ${latest} is newer.` : latest ? 'This build is current.' : 'Could not check for a newer build.',
+    browser: 'Connected. This window is open.',
+    account: 'Not needed. This check reads local data.',
+    missing: missing.length ? missing.join(' ') : 'No required data is missing.',
+    error: data.error || 'No error recorded.',
+    cause: data.errorCause || (data.error ? 'Read the error above, then retry the card it names.' : 'None.'),
+    battery: data.battery || 'Not read yet. Open Capacity history and press Read report.',
+    storageTrend: (() => {
+      const trend = data.storageTrend;
+      if (!trend || !trend.value) return 'Not read yet. Open Storage headroom.';
+      return trend.detail ? `${trend.value}. ${trend.detail}` : String(trend.value);
+    })(),
+    lastPass: (() => {
+      const receipt = data.lastPass;
+      if (!receipt || !receipt.title || ['idle', 'running'].includes(receipt.state)) return 'No pass yet. Run Optimize PC.';
+      return `${receipt.title}. ${receipt.big}. ${receipt.detail}`;
+    })(),
+  };
+}
+
+function doctorRows(report) {
+  const data = report || {};
+  const update = String(data.update || 'Could not check for a newer build.');
+  const battery = String(data.battery || 'Unknown');
+  const storageTrend = String(data.storageTrend || 'Not read yet. Open Storage headroom.');
+  const lastPass = String(data.lastPass || 'No pass yet. Run Optimize PC.');
+  const missing = String(data.missing || 'Unknown');
+  const rawError = String(data.error || 'Unknown');
+  const error = /^No error recorded\.?$/i.test(rawError)
+    ? 'No error recorded.'
+    : `${rawError} ${data.cause || ''}`.trim();
+  return [
+    { term: 'Installed build', value: data.version || 'Unknown', state: data.version && data.version !== 'Unknown' ? 'pass' : 'fail' },
+    { term: 'Latest build', value: update, state: /is current/i.test(update) ? 'pass' : /is newer/i.test(update) ? 'warn' : 'fail' },
+    { term: 'This window', value: data.browser || 'Unknown', state: /connected/i.test(String(data.browser || '')) ? 'pass' : 'fail' },
+    { term: 'Account', value: data.account || 'Unknown', state: /not needed/i.test(String(data.account || '')) ? 'pass' : 'warn' },
+    { term: 'Battery chart', value: battery, state: /daily readings/i.test(battery) ? 'pass' : /not read yet|one capacity reading/i.test(battery) ? 'warn' : 'fail' },
+    { term: 'Storage trend', value: storageTrend, state: /full in about|trend is old/i.test(storageTrend) ? 'warn' : /need two|not read yet/i.test(storageTrend) ? 'info' : 'pass' },
+    { term: 'Last pass', value: lastPass, state: /clean pass/i.test(lastPass) ? 'pass' : /no pass yet|running/i.test(lastPass) ? 'info' : 'warn' },
+    { term: 'Missing data', value: missing, state: /no required data/i.test(missing) ? 'pass' : 'fail' },
+    { term: 'Last error', value: error, state: /no error recorded/i.test(error) ? 'pass' : 'fail' },
+  ];
+}
+
+function doctorOverall(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  const failed = list.filter((row) => row.state === 'fail').length;
+  const warned = list.filter((row) => row.state === 'warn').length;
+  const passed = list.filter((row) => row.state === 'pass').length;
+  if (failed) {
+    return { state: 'problem', text: `${failed} check${failed === 1 ? '' : 's'} failed. ${passed} of ${list.length} pass. Read the rows below.` };
+  }
+  if (warned) {
+    return { state: 'attention', text: `${warned} check${warned === 1 ? '' : 's'} ${warned === 1 ? 'needs' : 'need'} attention. ${passed} of ${list.length} pass. The app still runs.` };
+  }
+  return { state: 'ready', text: `Setup is ready. All ${list.length} checks passed.` };
+}
+
+function doctorText(report) {
+  const rows = doctorRows(report);
+  return [
+    'Ezuryseth setup check',
+    ...rows.map((row) => `[${row.state.toUpperCase()}] ${row.term}: ${row.value}`),
+  ].join('\n');
+}
+
+function nextSetupStep(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  const actionable = list.filter((item) => item.term !== 'Last pass');
+  const row = actionable.find((item) => item.state === 'fail')
+    || actionable.find((item) => item.state === 'warn');
+  if (!row) {
+    return {
+      state: 'ready',
+      title: 'Setup is ready',
+      detail: 'All setup checks passed. No action is needed.',
+      action: '',
+      label: '',
+    };
+  }
+  const state = row.state === 'fail' ? 'problem' : 'attention';
+  if (row.term === 'Battery chart') {
+    return {
+      state,
+      title: 'Read the battery report',
+      detail: row.value,
+      action: 'battery',
+      label: 'Open battery report',
+    };
+  }
+  if (row.term === 'Latest build') {
+    return {
+      state,
+      title: 'A newer build is available',
+      detail: row.value,
+      action: 'release',
+      label: 'Open build history',
+    };
+  }
+  return {
+    state,
+    title: `${row.term} needs attention`,
+    detail: row.value,
+    action: 'doctor',
+    label: 'Review setup check',
+  };
+}
+
+function renderNextStep(step) {
+  const data = step || {
+    state: 'idle',
+    title: 'Run Check my setup',
+    detail: 'The setup check finds the first thing worth fixing.',
+    action: 'doctor',
+    label: 'Check setup',
+  };
+  state.nextStep = data;
+  if (els.briefBar) els.briefBar.dataset.state = data.state;
+  if (els.nextStep) els.nextStep.dataset.state = data.state;
+  if (els.nextStepTitle) els.nextStepTitle.textContent = data.title;
+  if (els.nextStepDetail) els.nextStepDetail.textContent = data.detail;
+  if (els.nextStepAction) {
+    els.nextStepAction.textContent = data.label || 'Check setup';
+    els.nextStepAction.hidden = !data.action;
+  }
+}
+
+function followNextStep() {
+  const step = state.nextStep;
+  if (!step || !step.action) return;
+  if (step.action === 'battery') {
+    $('#batteryHistoryCard')?.scrollIntoView({ block: 'center' });
+    $('#batteryHistoryLoad')?.focus();
+    return;
+  }
+  if (step.action === 'release') {
+    const card = $('#releaseCard');
+    card?.setAttribute('tabindex', '-1');
+    card?.focus({ preventScroll: true });
+    card?.scrollIntoView({ block: 'center' });
+    return;
+  }
+  void openDoctor();
+}
+
+function renderDoctor(report) {
+  if (!els.doctorRows) return;
+  els.doctorRows.replaceChildren();
+  const rows = doctorRows(report);
+  const overall = doctorOverall(rows);
+  if (els.doctorState) {
+    els.doctorState.dataset.state = overall.state;
+    els.doctorState.textContent = overall.text;
+  }
+  if (els.doctorCopy) els.doctorCopy.disabled = false;
+  for (const row of rows) {
+    const dt = document.createElement('dt');
+    const dd = document.createElement('dd');
+    const badge = document.createElement('span');
+    const value = document.createElement('span');
+    dt.textContent = row.term;
+    badge.className = 'doctor-badge';
+    badge.dataset.state = row.state;
+    badge.textContent = row.state.toUpperCase();
+    value.textContent = row.value;
+    dd.append(badge, value);
+    els.doctorRows.append(dt, dd);
+  }
+  renderNextStep(nextSetupStep(rows));
+}
+
+function renderReleaseSizes(payload) {
+  if (!els.releaseSizes || !els.releaseSizeBars) return;
+  const rows = releaseSizeRows(payload);
+  els.releaseSizes.hidden = rows.length === 0;
+  els.releaseSizeBars.replaceChildren();
+  const summary = releaseSizeSummary(rows);
+  if (els.releaseSizeSummary) {
+    if (!summary) {
+      els.releaseSizeSummary.textContent = '';
+    } else {
+      const delta = summary.delta === null
+        ? 'no previous size'
+        : summary.delta === 0
+          ? 'same as previous'
+          : `${summary.delta > 0 ? '+' : '-'}${formatBytes(Math.abs(summary.delta))} vs previous`;
+      els.releaseSizeSummary.textContent = `Average ${formatBytes(summary.average)} · ${delta}`;
+    }
+  }
+  for (const row of rows) {
+    const bar = document.createElement('div');
+    bar.className = 'release-size-row';
+    bar.dataset.version = row.version;
+    bar.dataset.pct = String(row.pct);
+    bar.setAttribute('role', 'img');
+    bar.setAttribute('aria-label', `v${row.version} setup size ${formatBytes(row.bytes)}`);
+    const label = document.createElement('span');
+    label.textContent = `v${row.version}`;
+    const track = document.createElement('i');
+    const fill = document.createElement('em');
+    fill.style.width = `${row.pct}%`;
+    track.append(fill);
+    const size = document.createElement('b');
+    size.textContent = formatBytes(row.bytes);
+    bar.append(label, track, size);
+    els.releaseSizeBars.append(bar);
+  }
+}
+
+function renderReleaseHistory(payload) {
+  state.releaseHistory = payload;
+  if (!els.releaseCard) return;
+  const releases = Array.isArray(payload && payload.releases) ? payload.releases : [];
+  const shown = releases.slice(0, 4);
+  const current = state.info && state.info.version;
+  const newer = shown.filter((release) => compareVersions(release.version, current) === 1);
+  els.releaseCard.dataset.state = shown.length ? 'ready' : 'unavailable';
+  if (!shown.length) {
+    els.releaseState.textContent = 'Build history unavailable';
+  } else if (newer.length) {
+    els.releaseState.textContent = `${newer.length} newer ${newer.length === 1 ? 'build' : 'builds'}`;
+  } else if (shown.some((release) => compareVersions(release.version, current) === 0)) {
+    els.releaseState.textContent = 'This build is current';
+  } else {
+    els.releaseState.textContent = `${shown.length} recent builds`;
+  }
+  els.releaseDetail.textContent = shown.length
+    ? 'From GitHub releases. The hash is the setup asset.'
+    : 'The GitHub release feed did not return a build.';
+  if (!els.releaseList) return;
+  if (els.releaseRetry) els.releaseRetry.hidden = shown.length > 0;
+  els.releaseList.replaceChildren();
+  for (const release of shown) {
+    const row = document.createElement('li');
+    const same = compareVersions(release.version, current) === 0;
+    if (same) row.dataset.current = 'true';
+    const label = document.createElement('strong');
+    label.textContent = `v${String(release.version || '?')}`;
+    if (same) {
+      const flag = document.createElement('em');
+      flag.className = 'release-flag';
+      flag.textContent = 'installed';
+      label.append(flag);
+    } else if (compareVersions(release.version, current) === 1) {
+      const flag = document.createElement('em');
+      flag.className = 'release-flag release-flag-new';
+      flag.textContent = 'newer';
+      label.append(flag);
+    }
+    const detail = document.createElement('small');
+    const digest = release.setup && release.setup.digest
+      ? `${release.setup.digest.slice(0, 12)}…`
+      : 'no setup hash';
+    const downloads = release.setup && Number(release.setup.downloads) > 0
+      ? ` · ${Number(release.setup.downloads)} ${Number(release.setup.downloads) === 1 ? 'download' : 'downloads'}`
+      : '';
+    const size = release.setup && Number(release.setup.bytes) > 0
+      ? ` · ${sizeText(release.setup.bytes)}`
+      : '';
+    const age = buildAgeDays(release.publishedAt);
+    const ageText = age === null ? '' : ` · ${age} ${age === 1 ? 'day' : 'days'} old`;
+    detail.textContent = `${buildDate(release.publishedAt)}${ageText} · ${digest}${size}${downloads}`;
+    row.append(label, detail);
+    els.releaseList.append(row);
+  }
+  renderReleaseSizes(payload);
+}
+
+async function loadReleaseHistory() {
+  if (!els.releaseCard) return;
+  if (els.releaseRetry) els.releaseRetry.disabled = true;
+  if (!api || typeof api.getReleaseHistory !== 'function') {
+    renderReleaseHistory(null);
+    if (els.releaseRetry) els.releaseRetry.disabled = false;
+    return;
+  }
+  try {
+    state.releaseError = null;
+    renderReleaseHistory(await invoke(api.getReleaseHistory));
+  } catch (error) {
+    state.releaseError = error.message || 'The GitHub release feed did not answer.';
+    renderReleaseHistory(null);
+  } finally {
+    if (els.releaseRetry) els.releaseRetry.disabled = false;
+  }
+}
+
+async function loadGpuInfo() {
+  try {
+    const data = await invoke(api.getGpuInfo);
+    els.gpuModel.textContent = data.gpu.model || 'GPU not detected';
+    els.gpuModel.title = (data.gpu.allModels || []).join(' / ') || data.gpu.model || '';
+    els.gpuVram.textContent = data.gpu.vramGB ? String(data.gpu.vramGB) : '—';
+    els.gpuVendor.textContent = data.gpu.vendor || '—';
+    els.gpuDisplay.textContent = formatDisplay(data.display);
+    els.gpuDisplay.title = formatDisplay(data.display);
+  } catch (error) {
+    console.warn('Could not read graphics hardware:', error);
+    els.gpuModel.textContent = 'GPU unavailable';
+    els.gpuModel.title = '';
+    els.gpuVram.textContent = '—';
+    els.gpuVendor.textContent = '—';
+    els.gpuDisplay.textContent = '—';
+  } finally {
+    markBoot('gpuReady');
+  }
+}
+
+function renderLive(live) {
+  state.live = live;
+  const cpu = Math.max(0, Math.min(100, Number(live.cpuLoad) || 0));
+  els.cpuLoad.textContent = String(Math.round(cpu));
+  els.cpuBar.style.width = `${cpu}%`;
+  els.cpuBar.classList.toggle('is-hot', cpu >= 85);
+
+  const total = Number(live.memTotal) || 0;
+  // A corrupt or half-read sample can say more memory is used than the PC
+  // has. Clamp it here: the tile used to print "32 GB" of "16 GB".
+  const used = Math.min(total, Math.max(0, Number(live.memUsed) || 0));
+  const percent = total ? (used / total) * 100 : 0;
+  els.ramUsed.textContent = formatMemory(used);
+  els.ramTotal.textContent = `/ ${formatMemory(total)}`;
+  els.ramBar.style.width = `${Math.max(0, Math.min(100, percent))}%`;
+  els.ramBar.classList.toggle('is-hot', percent >= 88);
+  els.ramPercent.textContent = `${memoryUsedPercent(used, total)}% in use`;
+  els.ramFree.textContent = `${formatMemory(Math.max(0, total - used))} free`;
+  els.liveStamp.title = `Updated at ${new Date().toLocaleTimeString('en-US', { hour12: false })}`;
+  renderBottleneck();
+}
+
+function renderBottleneck() {
+  if (!els.bottleneckStrip) return;
+  const sample = state.bottleneck;
+  const verdict = sample?.verdict || {
+    state: 'loading',
+    label: 'Reading GPU and CPU…',
+    detail: 'A utilization sample, not a benchmark.',
+    advice: '',
+  };
+  const gpuValue = Number(sample?.gpu?.utilization);
+  const gpuPercent =
+    sample?.gpu?.available && Number.isFinite(gpuValue)
+      ? Math.max(0, Math.min(100, Math.round(gpuValue)))
+      : null;
+  const cpuValue = Number((sample?.live || state.live)?.cpuLoad);
+  const cpuPercent = Number.isFinite(cpuValue)
+    ? Math.max(0, Math.min(100, Math.round(cpuValue)))
+    : null;
+
+  els.bottleneckStrip.dataset.state = verdict.state || 'loading';
+  els.bottleneckTitle.textContent = verdict.label || 'Reading GPU and CPU…';
+  els.bottleneckDetail.textContent = verdict.detail || '';
+  els.bottleneckAdvice.textContent = verdict.advice || '';
+  els.bottleneckGpu.textContent = gpuPercent === null ? '—' : `${gpuPercent}%`;
+  els.bottleneckCpu.textContent = cpuPercent === null ? '—' : `${cpuPercent}%`;
+  els.bottleneckStrip.title = sample?.gpu?.source
+    ? `GPU sample: ${sample.gpu.source}`
+    : sample?.gpu?.reason || '';
+}
+
+function scoreTone(score) {
+  const value = Number(score);
+  if (!Number.isFinite(value)) return 'fair';
+  if (value >= 85) return 'good';
+  if (value >= 70) return 'fair';
+  return 'weak';
+}
+
+const SCORE_HISTORY_KEY = 'ezuryseth.performanceHistory.v1';
+const SCORE_HISTORY_LIMIT = 24;
+
+function readScoreHistory() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(SCORE_HISTORY_KEY) || '[]');
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((entry) => ({
+        score: Math.max(0, Math.min(100, Math.round(Number(entry?.score)))),
+        at: typeof entry?.at === 'string' ? entry.at : new Date().toISOString(),
+      }))
+      .filter((entry) => Number.isFinite(entry.score));
+  } catch {
+    return [];
+  }
+}
+
+function recordScoreHistory(score) {
+  if (!state.scoreHistoryLoaded) {
+    state.scoreHistory = readScoreHistory();
+    state.scoreHistoryLoaded = true;
+  }
+  const value = Math.round(Number(score?.score));
+  if (!Number.isFinite(value)) return;
+
+  const at = new Date(score?.checkedAt || Date.now());
+  const timestamp = Number.isNaN(at.getTime()) ? new Date() : at;
+  const last = state.scoreHistory[state.scoreHistory.length - 1];
+  const lastAt = last ? new Date(last.at).getTime() : NaN;
+  if (last && last.score === value && Math.abs(timestamp.getTime() - lastAt) < 15000) {
+    renderScoreTrend();
+    return;
+  }
+
+  state.scoreHistory.push({ score: value, at: timestamp.toISOString() });
+  if (state.scoreHistory.length > SCORE_HISTORY_LIMIT) {
+    state.scoreHistory.splice(0, state.scoreHistory.length - SCORE_HISTORY_LIMIT);
+  }
+  try {
+    localStorage.setItem(SCORE_HISTORY_KEY, JSON.stringify(state.scoreHistory));
+  } catch {
+    // The trend is optional; blocked storage must not break the score card.
+  }
+  renderScoreTrend();
+}
+
+function renderScoreTrend() {
+  if (!els.scoreTrend || !els.scoreTrendLine) return;
+  const points = state.scoreHistory.slice(-12);
+  if (points.length < 2) {
+    els.scoreTrend.hidden = true;
+    return;
+  }
+
+  const width = 160;
+  const height = 30;
+  const pad = 4;
+  const values = points.map((point) => point.score);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min;
+  const coords = points
+    .map((point, index) => {
+      const x = pad + (index / (points.length - 1)) * (width - pad * 2);
+      const y =
+        span === 0
+          ? height / 2
+          : height - pad - ((point.score - min) / span) * (height - pad * 2);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(' ');
+
+  els.scoreTrendLine.setAttribute('points', coords);
+  els.scoreTrend.hidden = false;
+  if (els.scoreTrendLabel) {
+    els.scoreTrendLabel.textContent = `Recent checks · ${points.length}`;
+  }
+  if (els.scoreTrendRange) {
+    els.scoreTrendRange.textContent = `${points[0].score} → ${points[points.length - 1].score}`;
+  }
+  els.scoreTrend.title = points
+    .map((point) => {
+      const date = new Date(point.at);
+      const label = Number.isNaN(date.getTime())
+        ? ''
+        : `${date.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${date.toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+          })}`;
+      return `${point.score}${label ? ` · ${label}` : ''}`;
+    })
+    .join('\n');
+}
+
+function renderPerformanceScore(score, { before = null, record = true } = {}) {
+  if (!els.performanceCard || !score) return;
+  const value = Math.max(0, Math.min(100, Math.round(Number(score.score) || 0)));
+  const tone = scoreTone(value);
+
+  els.performanceCard.dataset.state = 'ready';
+  els.performanceCard.dataset.tone = tone;
+  els.scoreGauge.style.setProperty('--score-angle', `${value * 3.6}deg`);
+  if (els.scoreArc) els.scoreArc.style.strokeDashoffset = String(100 - value);
+  els.scoreGauge.setAttribute(
+    'aria-label',
+    `PC health score ${value} out of 100, ${score.grade || 'checked'}`
+  );
+  els.scoreValue.textContent = String(value);
+  els.scoreGrade.textContent = score.grade || 'Checked';
+  els.scoreSummary.textContent = score.summary || 'PC score ready.';
+  if (els.scoreRefresh) {
+    els.scoreRefresh.disabled = false;
+    els.scoreRefresh.textContent = 'Recheck';
+  }
+
+  const previous = Number(before?.score);
+  if (before && Number.isFinite(previous)) {
+    const previousValue = Math.max(0, Math.min(100, Math.round(previous)));
+    const delta = value - previousValue;
+    const noise = Math.abs(delta) <= 2;
+    els.scoreDelta.hidden = false;
+    els.scoreDelta.dataset.tone = noise ? 'flat' : delta > 0 ? 'up' : 'down';
+    els.scoreDelta.textContent = `Before ${previousValue} → now ${value} (${delta > 0 ? '+' : ''}${delta})${
+      noise ? ' · within normal variation' : ''
+    }`;
+  } else if (els.scoreDelta) {
+    els.scoreDelta.hidden = true;
+    els.scoreDelta.textContent = '';
+  }
+
+  const previousById = new Map(
+    (Array.isArray(before?.categories) ? before.categories : []).map((category) => [category.id, category])
+  );
+
+  if (els.scoreCategories) {
+    els.scoreCategories.textContent = '';
+    const categories = Array.isArray(score.categories) ? score.categories : [];
+    for (const category of categories) {
+      const available = category.available === true && Number.isFinite(Number(category.score));
+      const categoryScore = available ? Math.max(0, Math.min(100, Math.round(Number(category.score)))) : null;
+      const item = document.createElement('div');
+      item.className = 'score-category';
+      item.dataset.tone = available ? scoreTone(categoryScore) : 'unknown';
+
+      const head = document.createElement('div');
+      head.className = 'score-category-head';
+      const label = document.createElement('span');
+      label.textContent = category.label || category.id || 'Check';
+
+      const metrics = document.createElement('span');
+      metrics.className = 'score-category-metrics';
+      const valueElement = document.createElement('strong');
+      valueElement.textContent = available ? `${categoryScore}` : '—';
+
+      const previousCategory = previousById.get(category.id);
+      const previousScore =
+        previousCategory?.available === true ? Number(previousCategory.score) : null;
+      const deltaElement = document.createElement('em');
+      deltaElement.className = 'score-category-delta';
+      if (available && Number.isFinite(previousScore)) {
+        const delta = categoryScore - Math.round(previousScore);
+        deltaElement.textContent = delta === 0 ? '=' : `${delta > 0 ? '+' : ''}${delta}`;
+        deltaElement.dataset.tone = delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat';
+        deltaElement.title = `Before ${Math.round(previousScore)} · now ${categoryScore}`;
+      } else {
+        deltaElement.hidden = true;
+      }
+
+      metrics.append(valueElement, deltaElement);
+      head.append(label, metrics);
+
+      const bar = document.createElement('div');
+      bar.className = 'score-category-bar';
+      const fill = document.createElement('span');
+      fill.style.width = available ? `${categoryScore}%` : '0%';
+      bar.append(fill);
+
+      const detail = document.createElement('small');
+      detail.textContent = category.detail || (available ? 'Checked' : 'Not available in this check');
+      detail.title = detail.textContent;
+
+      item.append(head, bar, detail);
+      els.scoreCategories.append(item);
+    }
+  }
+
+  if (els.scoreRecommendations) {
+    const recommendations = (Array.isArray(score.recommendations) ? score.recommendations : [])
+      .filter((recommendation) => recommendation && !/No obvious bottleneck/i.test(recommendation))
+      .slice(0, 3);
+    els.scoreRecommendations.textContent = '';
+    els.scoreRecommendations.hidden = recommendations.length === 0;
+    for (const recommendation of recommendations) {
+      const item = document.createElement('li');
+      item.textContent = recommendation;
+      els.scoreRecommendations.append(item);
+    }
+  }
+
+  if (els.scoreNote) {
+    const confidence =
+      score.confidence === 'high'
+        ? 'Complete check'
+        : score.confidence === 'medium'
+          ? 'Partial check'
+          : 'Limited check';
+    const checkedAt = new Date(score.checkedAt || Date.now());
+    const checked = Number.isNaN(checkedAt.getTime())
+      ? ''
+      : ` · Checked ${checkedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    els.scoreNote.textContent = `${confidence}${checked} · A readiness check, not a benchmark.`;
+  }
+
+  if (record) recordScoreHistory(score);
+  paintBrief();
+}
+
+async function loadPerformanceScore({ measureNetwork = false, before = null, audit = null, record = true } = {}) {
+  if (!api?.getPerformanceScore || !els.performanceCard || state.performanceBusy) return;
+  state.performanceBusy = true;
+  state.performanceError = null;
+  if (els.scoreRefresh) {
+    els.scoreRefresh.disabled = true;
+    els.scoreRefresh.textContent = 'Checking…';
+  }
+  if (!state.performance) {
+    els.performanceCard.dataset.state = 'loading';
+    els.scoreGrade.textContent = 'Checking…';
+    els.scoreSummary.textContent = 'Reading CPU, memory, storage and Windows settings.';
+  }
+
+  try {
+    const score = await invoke(api.getPerformanceScore, {
+      measureNetwork,
+      audit,
+    });
+    state.performance = score;
+    renderPerformanceScore(score, { before: before || state.scoreBaseline, record });
+    markBoot('scoreReady');
+  } catch (error) {
+    state.performanceError = error.message;
+    els.performanceCard.dataset.state = 'error';
+    els.scoreGrade.textContent = 'Check unavailable';
+    els.scoreSummary.textContent = 'The PC score could not be read. Try Recheck.';
+    if (els.scoreNote) els.scoreNote.textContent = error.message;
+  } finally {
+    state.performanceBusy = false;
+    if (els.scoreRefresh) {
+      els.scoreRefresh.disabled = false;
+      els.scoreRefresh.textContent = 'Recheck';
+    }
+  }
+}
+
+async function capturePerformanceScore({ measureNetwork = false, latency = null } = {}) {
+  if (!api?.getPerformanceScore) return null;
+  try {
+    return await invoke(api.getPerformanceScore, { measureNetwork, latency });
+  } catch (error) {
+    console.warn('PC score:', error.message);
+    return null;
+  }
+}
+
+
+
+
+
+function autoStatusText(auto) {
+  if (!auto?.enabled) return 'Off · RAM care';
+  const percent = Number.isFinite(Number(auto.memoryPercent))
+    ? `${Math.round(Number(auto.memoryPercent))}% used`
+    : 'Watching';
+  if (auto.phase === 'optimizing') return 'High pressure · trimming RAM…';
+  if (auto.phase === 'warning') return auto.message || 'Needs attention';
+  const trimmedAt = Date.parse(auto.lastTrimAt || '');
+  if (auto.lastFreedBytes > 0 && Number.isFinite(trimmedAt) && Date.now() - trimmedAt < 120000) {
+    return `Freed ${formatBytes(auto.lastFreedBytes)} · ${percent}`;
+  }
+  return `Watching · ${percent}`;
+}
+
+function applyAutoStatus(status) {
+  if (!status) return;
+  const previous = state.auto;
+  state.auto = status;
+
+  if (els.autoOptimizeBtn) {
+    const enabled = Boolean(status.enabled);
+    els.autoOptimizeBtn.setAttribute('aria-checked', String(enabled));
+    els.autoOptimizeBtn.dataset.phase = status.phase || (enabled ? 'watching' : 'off');
+    els.autoOptimizeBtn.title =
+      status.message || 'Watch RAM pressure and trim background memory under sustained pressure. It never closes apps.';
+  }
+  if (els.autoOptimizeStatus) els.autoOptimizeStatus.textContent = autoStatusText(status);
+
+  if (previous?.lastTrimAt && previous.lastTrimAt !== status.lastTrimAt && status.lastFreedBytes > 0) {
+    addLog({
+      status: 'ok',
+      title: 'Auto optimize trimmed memory',
+      detail: `${formatBytes(status.lastFreedBytes)} of background working set released.`,
+      meta: `${Math.round(Number(status.memoryPercent) || 0)}% RAM used`,
+    });
+  }
+}
+
+async function toggleAutoOptimize() {
+  if (!api?.setAutoEnabled || !els.autoOptimizeBtn || state.autoBusy) return;
+
+  const next = !state.auto?.enabled;
+  state.autoBusy = true;
+  els.autoOptimizeBtn.disabled = true;
+
+  try {
+    applyAutoStatus(await invoke(api.setAutoEnabled, next));
+    addLog({
+      status: 'info',
+      title: 'Auto optimize',
+      detail: next
+        ? 'Enabled. Watching RAM pressure and trimming background memory when it stays high.'
+        : 'Disabled. No automatic RAM trims will run.',
+    });
+    showToast(next ? 'Auto optimize is on.' : 'Auto optimize is off.', next ? 'ok' : 'info');
+  } catch (error) {
+    showToast(`Could not change auto optimize: ${error.message}`, 'error');
+  } finally {
+    state.autoBusy = false;
+    els.autoOptimizeBtn.disabled = false;
+  }
+}
+
+async function loadAutoState() {
+  if (!api?.getAutoState) return;
+  try {
+    applyAutoStatus(await invoke(api.getAutoState));
+  } catch (error) {
+    console.warn('Could not read auto optimize state:', error);
+  }
+}
+
+async function freeMemory() {
+  if (!api || !els.ramOptimizeBtn || state.ramBusy) return;
+
+  state.ramBusy = true;
+  const label = els.ramOptimizeBtn.querySelector('strong');
+  const previousLabel = label ? label.textContent : '';
+  els.ramOptimizeBtn.disabled = true;
+  els.ramOptimizeBtn.classList.add('is-busy');
+  if (label) label.textContent = 'Freeing…';
+
+  try {
+    const result = await invoke(api.optimizeMemory);
+
+    if (result.simulated) {
+      addLog({
+        status: 'info',
+        title: 'RAM trim simulated',
+        detail: 'Test mode enabled: no background processes were trimmed.',
+      });
+      showToast('RAM trim simulated (test mode).', 'warn');
+      return;
+    }
+
+    if (result.trimmed > 0) {
+      const freed = formatBytes(result.workingSetFreedBytes);
+      addLog({
+        status: 'ok',
+        title: 'Background memory trimmed',
+        detail: `${freed} of working set released from ${result.trimmed} app${result.trimmed === 1 ? '' : 's'}.`,
+        meta: `${formatBytes(result.beforeFree)} → ${formatBytes(result.afterFree)} free${
+          result.limited ? ' · run as administrator for more' : ''
+        }`,
+      });
+      showToast(`Freed ${freed} from background apps.`);
+    } else {
+      addLog({
+        status: 'info',
+        title: 'No background memory to trim',
+        detail: 'Apps are already lean, or Windows denied access to their working sets.',
+      });
+      showToast('No background memory needed trimming.', 'warn');
+    }
+
+    renderLive(await invoke(api.getLiveInfo));
+  } catch (error) {
+    addLog({ status: 'error', title: 'Could not free RAM', detail: error.message });
+    showToast(error.message, 'error');
+  } finally {
+    state.ramBusy = false;
+    els.ramOptimizeBtn.disabled = false;
+    els.ramOptimizeBtn.classList.remove('is-busy');
+    if (label) label.textContent = previousLabel;
+  }
+}
+
+function renderAuditError(message) {
+  if (!els.auditGrid) return;
+  const nonWindows = state.info?.isWindows === false;
+  els.auditGrid.innerHTML = '';
+  const box = document.createElement('div');
+  box.className = 'audit-loading';
+  if (!nonWindows) box.classList.add('audit-error');
+  const title = document.createElement('strong');
+  title.textContent = nonWindows ? 'Windows settings' : 'Windows audit unavailable';
+  const detail = document.createElement('span');
+  detail.textContent = nonWindows
+    ? 'These settings are read on Windows. The rest of the app works here.'
+    : message;
+  box.append(title, detail);
+  els.auditGrid.append(box);
+  if (els.auditSummary) {
+    els.auditSummary.textContent = nonWindows
+      ? 'Available on Windows.'
+      : 'Could not read Windows settings.';
+    els.auditSummary.dataset.state = nonWindows ? 'idle' : 'error';
+  }
+  if (els.auditCard) els.auditCard.dataset.state = nonWindows ? 'idle' : 'error';
+  if (els.auditMeta) {
+    els.auditMeta.textContent = nonWindows
+      ? 'This page reads Windows settings. Nothing is changed on this system.'
+      : 'The rest of the app still works. Run as administrator if the audit keeps failing.';
+  }
+  renderQuickMode();
+}
+
+function renderAudit(audit) {
+  const staleNote = audit?.stale ? ' Showing a cached result while refreshing.' : '';
+  if (!els.auditGrid) return;
+  const items = Array.isArray(audit?.items) ? audit.items : [];
+  if (!items.length) {
+    renderAuditError('No audit items were returned.');
+    return;
+  }
+
+  const warnings = items.filter((item) => item.state === 'warn').length;
+  els.auditGrid.innerHTML = '';
+
+  for (const item of items) {
+    const card = document.createElement('article');
+    card.className = 'audit-item';
+    card.dataset.state = ['ok', 'warn', 'error', 'info'].includes(item.state) ? item.state : 'info';
+
+    const head = document.createElement('div');
+    head.className = 'audit-item-head';
+    const dot = document.createElement('span');
+    dot.className = 'audit-item-dot';
+    dot.setAttribute('aria-hidden', 'true');
+    const title = document.createElement('h4');
+    title.textContent = item.title || 'Windows setting';
+    const value = document.createElement('span');
+    value.className = 'audit-value';
+    value.textContent = item.value || '—';
+    value.title = value.textContent;
+    head.append(dot, title, value);
+
+    const detail = document.createElement('p');
+    detail.className = 'audit-detail';
+    detail.textContent = item.detail || '';
+
+    card.append(head, detail);
+    els.auditGrid.append(card);
+  }
+
+  if (els.auditSummary) {
+    els.auditSummary.textContent = warnings
+      ? `${warnings} check${warnings === 1 ? ' needs' : 's need'} attention.`
+      : 'Windows looks ready.';
+    els.auditSummary.dataset.state = warnings ? 'warn' : 'ok';
+  }
+  if (els.auditCard) els.auditCard.dataset.state = warnings ? 'warn' : 'ready';
+  if (els.auditMeta) {
+    const checkedAt = new Date(audit.checkedAt || Date.now());
+    const time = Number.isNaN(checkedAt.getTime())
+      ? 'just now'
+      : checkedAt.toLocaleTimeString('en-US', { hour12: false });
+    els.auditMeta.textContent = `Checked at ${time}.${staleNote} Read-only: Ezuryseth never disables security features.`;
+  }
+
+  renderQuickMode();
+}
+
+function refreshPerformanceAfterAudit(attempt = 0) {
+  if (!state.performance) return;
+  if (state.performanceBusy) {
+    if (attempt >= 40) return;
+    window.setTimeout(() => refreshPerformanceAfterAudit(attempt + 1), 250);
+    return;
+  }
+  void loadPerformanceScore({ audit: state.audit, record: false });
+}
+
+async function loadAudit({ refresh = false } = {}) {
+  if (!api?.getSystemAudit || !els.auditGrid || state.auditBusy) return;
+  state.auditBusy = true;
+  state.auditError = null;
+  if (els.auditRefresh) {
+    els.auditRefresh.disabled = true;
+    els.auditRefresh.textContent = 'Checking…';
+  }
+
+  try {
+    const audit = await invoke(api.getSystemAudit, { refresh });
+    if (!Array.isArray(audit?.items) || !audit.items.length) {
+      throw new Error('Windows returned an incomplete audit.');
+    }
+    state.audit = audit;
+    renderAudit(audit);
+
+    if (audit.stale === true && !refresh) {
+      window.setTimeout(() => {
+        if (!state.auditBusy) void loadAudit({ refresh: true });
+      }, 80);
+    } else if (refresh && state.performance) {
+      refreshPerformanceAfterAudit();
+    }
+  } catch (error) {
+    state.audit = null;
+    state.auditError = error.message;
+    renderAuditError(error.message);
+  } finally {
+    state.auditBusy = false;
+    markBoot('auditReady');
+    if (els.auditRefresh) {
+      els.auditRefresh.disabled = false;
+      els.auditRefresh.textContent = 'Check again';
+    }
+  }
+}
+
+
+
+/* ---------------- Log ---------------- */
+
+function addLog({ status = 'info', title = '', detail = '', meta = '' }) {
+  if (!els.console) return;
+  if (els.consoleEmpty) els.consoleEmpty.hidden = true;
+
+  const line = document.createElement('div');
+  line.className = 'log-line';
+  line.dataset.status = status;
+
+  const time = document.createElement('span');
+  time.className = 'log-time';
+  time.textContent = new Date().toLocaleTimeString('en-US', { hour12: false });
+
+  const bullet = document.createElement('span');
+  bullet.className = 'log-bullet';
+
+  const content = document.createElement('div');
+  content.className = 'log-content';
+
+  const heading = document.createElement('strong');
+  heading.textContent = title;
+  content.append(heading);
+
+  if (detail) {
+    const paragraph = document.createElement('span');
+    paragraph.className = 'log-detail';
+    paragraph.textContent = detail;
+    content.append(paragraph);
+  }
+
+  if (meta) {
+    const metaLine = document.createElement('span');
+    metaLine.className = 'log-meta';
+    metaLine.textContent = meta;
+    content.append(metaLine);
+  }
+
+  line.append(time, bullet, content);
+  els.console.append(line);
+  const lines = els.console.querySelectorAll('.log-line');
+  if (lines.length > MAX_LOG_LINES) {
+    for (let index = 0; index < lines.length - MAX_LOG_LINES; index += 1) {
+      lines[index].remove();
+    }
+  }
+  els.console.scrollTop = els.console.scrollHeight;
+}
+
+function setLogState(label, status) {
+  els.logState.textContent = label;
+  if (status) els.logState.dataset.state = status;
+  else delete els.logState.dataset.state;
+}
+
+function briefSentence(data) {
+  const score = Number(data && data.score);
+  const free = String((data && data.free) || '');
+  if (!Number.isFinite(score) || score <= 0) {
+    return free ? `${free} free on this PC.` : 'Reading this PC…';
+  }
+  const grade = String((data && data.grade) || '').trim()
+    || (score >= 85 ? 'Good' : score >= 70 ? 'Fair' : 'Weak');
+  return `${grade} condition${free ? ` · ${free} free` : ''}.`;
+}
+
+function briefText(data) {
+  const lines = ['Ezuryseth system brief'];
+  const version = String((data && data.version) || '').trim();
+  const score = Number(data && data.score);
+  const free = String((data && data.free) || '').trim();
+  const total = String((data && data.total) || '').trim();
+  const percent = String((data && data.percent) || '').trim();
+  const battery = String((data && data.battery) || '').trim();
+  if (version) lines.push(`Version: ${version}`);
+  if (Number.isFinite(score) && score > 0) {
+    const grade = String((data && data.grade) || '').trim() || briefSentence(data).split(' ')[0];
+    lines.push(`PC health: ${score}/100 (${grade})`);
+  }
+  if (free) {
+    const size = total ? `${free} of ${total}` : free;
+    lines.push(`Free space: ${size}${percent ? ` (${percent})` : ''}`);
+  }
+  if (battery) lines.push(`Battery: ${battery}`);
+  return lines.join('\n');
+}
+
+function briefSnapshot() {
+  const rawScore = Number.parseInt((els.scoreValue?.textContent || '').trim(), 10);
+  const score = Number.isFinite(rawScore) && rawScore > 0 ? rawScore : null;
+  const free = (els.storageFree?.textContent || '').trim();
+  const total = (els.storageTotal?.textContent || '').trim();
+  const percent = (els.storagePercent?.textContent || '').trim();
+  const charge = (els.batteryCharge?.textContent || '').trim();
+  const batteryState = (els.batteryState?.textContent || '').trim();
+  const battery = charge && charge !== '—'
+    ? charge
+    : /ac power/i.test(batteryState)
+      ? 'AC power'
+      : '';
+  return {
+    version: state.info?.version || '',
+    score,
+    grade: (els.scoreGrade?.textContent || '').trim(),
+    free: free && free !== '—' ? free : '',
+    total: total && total !== '—' ? total : '',
+    percent: percent && percent !== '—' ? percent : '',
+    battery,
+  };
+}
+
+function paintBrief() {
+  if (!els.briefLine) return;
+  const data = briefSnapshot();
+  els.briefLine.textContent = briefSentence(data);
+  if (els.briefScore) els.briefScore.textContent = data.score ? `${data.score}/100` : '—';
+  if (els.briefFree) els.briefFree.textContent = data.free || '—';
+  if (els.briefBattery) els.briefBattery.textContent = data.battery || '—';
+  if (els.briefCopy) els.briefCopy.disabled = !data.version && !data.score && !data.free;
+  if (els.briefMeter) {
+    const tone = data.score >= 85 ? 'ready' : data.score >= 70 ? 'attention' : data.score ? 'problem' : 'idle';
+    els.briefMeter.dataset.state = tone;
+    els.briefMeter.setAttribute('aria-valuenow', data.score ? String(data.score) : '0');
+    els.briefMeter.setAttribute('aria-valuetext', data.score
+      ? `${data.score} out of 100`
+      : 'Waiting for the health score');
+    if (els.briefMeterFill) els.briefMeterFill.style.width = data.score ? `${Math.max(0, Math.min(100, data.score))}%` : '0';
+    if (els.briefMeterValue) els.briefMeterValue.textContent = data.score ? `${data.score}/100` : '—';
+  }
+}
+
+async function copyBrief() {
+  if (!els.briefCopy || els.briefCopy.disabled || !api?.copyText) return;
+  if (state.briefCopyTimer) clearTimeout(state.briefCopyTimer);
+  try {
+    await invoke(api.copyText, briefText(briefSnapshot()));
+    els.briefCopy.textContent = 'Copied';
+  } catch {
+    els.briefCopy.textContent = 'Copy failed';
+    showToast('Could not copy the system brief.', 'error');
+  }
+  state.briefCopyTimer = setTimeout(() => {
+    if (els.briefCopy) els.briefCopy.textContent = 'Copy brief';
+  }, 1500);
+}
+
+function showToast(message, type = 'ok') {
+  els.toast.textContent = message;
+  els.toast.dataset.type = type;
+  els.toast.classList.add('is-visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => els.toast.classList.remove('is-visible'), 4200);
+}
+
+function setAdvStatus(message, type = 'info') {
+  els.advStatus.textContent = message;
+  els.advStatus.dataset.type = type;
+}
+
+/* ---------------- Actions ---------------- */
+
+function setBusy(busy) {
+  state.busy = busy;
+  els.optimizeBtn.disabled = busy;
+  els.optimizeBtn.classList.toggle('is-busy', busy);
+  els.ctaIcon.innerHTML = busy ? '<span class="spinner"></span>' : MARK_SVG;
+  els.ctaTitle.textContent = busy ? 'Optimizing…' : 'Optimize PC';
+  els.ctaSub.textContent = busy ? 'Do not close the app' : '';
+  if (els.quickOptimizeBtn) els.quickOptimizeBtn.disabled = busy;
+  if (els.optimizePcBtn) {
+    els.optimizePcBtn.disabled = busy;
+    els.optimizePcBtn.classList.toggle('is-busy', busy);
+  }
+  if (els.restoreWindowsBtn) {
+    if (busy) {
+      els.restoreWindowsBtn.disabled = true;
+      els.restoreWindowsBtn.title = 'Wait for the optimization to finish.';
+    } else {
+      void refreshAdvanced('rollback');
+    }
+  }
+  if (busy) renderQuickMode();
+  if (!busy) renderQuickMode();
+}
+
+async function runOptimization({ quick = false } = {}) {
+  if (state.busy) return;
+  if (state.rollbackBusy) {
+    showToast('Wait for Windows rollback to finish.', 'warn');
+    return;
+  }
+
+  setBusy(true);
+  setLogState('Running', 'busy');
+  renderReceipt({ state: 'running', title: 'Pass running', big: '…', detail: 'Windows, privacy, cleanup and network.', text: '' });
+  addLog({
+    status: 'info',
+    title: quick ? 'Standard optimization started' : 'Optimization started',
+    detail: 'Windows, privacy, cleanup and network.',
+  });
+
+  try {
+    const report = await invoke(api.optimize, {});
+    addLog({
+      status: 'info',
+      title: 'Optimization finished',
+      detail: `${report.profile.name} · ${Math.round(report.durationMs / 1000)} s.`,
+    });
+    for (const step of report.steps) {
+      addLog({ status: step.status, title: step.title, detail: step.detail, meta: step.meta });
+    }
+
+    const summary = report.summary || {};
+    const parts = [];
+    if (summary.deletedFiles) parts.push(`${summary.deletedFiles.toLocaleString('en-US')} files deleted`);
+    parts.push(`${formatBytes(summary.freedBytes)} freed`);
+    if (summary.systemTweaks && summary.systemTweaks.count) {
+      parts.push(`${summary.systemTweaks.count} Windows values`);
+    }
+    if (summary.failedFiles) parts.push(`${summary.failedFiles} files in use`);
+    addLog({ status: 'ok', title: 'Summary', detail: `${parts.join(' · ')}.` });
+    renderReceipt(receiptModel(report));
+
+    state.lastReportText = buildReportText(report);
+    els.copyReport.disabled = false;
+
+    const statuses = report.steps.map((step) => step.status);
+    const hasError = statuses.includes('error');
+    const hasWarn = statuses.includes('warn');
+    setLogState(hasError ? 'With errors' : hasWarn ? 'With warnings' : 'Completed', hasError ? 'error' : hasWarn ? 'warn' : 'ok');
+    showToast(
+      hasError
+        ? 'Optimization finished with errors.'
+        : quick
+          ? 'Standard optimization complete.'
+          : 'Optimization completed successfully.',
+      hasError ? 'error' : hasWarn ? 'warn' : 'ok'
+    );
+
+    await Promise.all([loadHistory(), loadAudit(), refreshAdvanced('rollback')]);
+  } catch (error) {
+    addLog({ status: 'error', title: 'Optimization not completed', detail: error.message });
+    renderReceipt(receiptModel({ error: error.message }));
+    setLogState('Error', 'error');
+    showToast(error.message, 'error');
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function runFullOptimization() {
+  if (state.busy) return;
+
+  setBusy(true);
+  setLogState('Running', 'busy');
+  addLog({
+    status: 'info',
+    title: 'Full PC optimization started',
+    detail: 'Windows, privacy, memory, network, optional services and TCP.',
+  });
+
+  let beforeScore = null;
+  try {
+    beforeScore = await capturePerformanceScore({ measureNetwork: true });
+    if (beforeScore) {
+      state.performance = beforeScore;
+      state.scoreBaseline = beforeScore;
+      renderPerformanceScore(beforeScore);
+      addLog({
+        status: 'info',
+        title: 'PC score before optimization',
+        detail: `${beforeScore.score}/100 · ${beforeScore.grade} · ${beforeScore.summary}`,
+      });
+    }
+
+    const report = await invoke(api.optimizeFull);
+    addLog({
+      status: 'info',
+      title: 'Full PC optimization finished',
+      detail: `${report.steps.length} steps · ${Math.round(report.durationMs / 1000)} s.`,
+    });
+    for (const step of report.steps) {
+      addLog({ status: step.status, title: step.title, detail: step.detail, meta: step.meta });
+    }
+
+    const summary = report.summary || {};
+    const parts = [];
+    if (summary.windows) parts.push(`${summary.windows} Windows tweaks`);
+    if (summary.network) parts.push(`${summary.network} network steps`);
+    if (summary.services) parts.push(`${summary.services} services`);
+    if (summary.tcp) parts.push(`${summary.tcp} TCP values`);
+    if (summary.ram?.workingSetFreedBytes) parts.push(`${formatBytes(summary.ram.workingSetFreedBytes)} RAM`);
+    if (summary.latency?.quality) parts.push(`latency ${summary.latency.quality}`);
+    addLog({
+      status: 'ok',
+      title: 'Optimization summary',
+      detail: `${parts.join(' · ') || 'No changes were needed'}.`,
+    });
+
+    const afterScore = await capturePerformanceScore({
+      latency: summary.latency || null,
+      measureNetwork: !summary.latency,
+    });
+    if (afterScore) {
+      state.performance = afterScore;
+      renderPerformanceScore(afterScore, { before: beforeScore });
+      if (beforeScore) {
+        const delta = afterScore.score - beforeScore.score;
+        addLog({
+          status: delta > 0 ? 'ok' : delta < 0 ? 'warn' : 'info',
+          title: 'PC score after optimization',
+          detail: `${beforeScore.score} → ${afterScore.score} (${delta >= 0 ? '+' : ''}${delta}) · ${afterScore.grade}`,
+          meta: afterScore.summary,
+        });
+      }
+    } else if (beforeScore) {
+      addLog({
+        status: 'warn',
+        title: 'PC score after optimization unavailable',
+        detail: 'The optimization finished, but the score could not be recalculated.',
+      });
+    }
+
+    state.lastReportText = buildReportText(report);
+    if (beforeScore && afterScore) {
+      const delta = afterScore.score - beforeScore.score;
+      state.lastReportText += `\nPC health score: ${beforeScore.score} → ${afterScore.score} (${delta >= 0 ? '+' : ''}${delta})`;
+    }
+    els.copyReport.disabled = false;
+
+    const statuses = report.steps.map((step) => step.status);
+    const hasError = statuses.includes('error');
+    const hasWarn = statuses.includes('warn');
+    setLogState(hasError ? 'With errors' : hasWarn ? 'With warnings' : 'Completed', hasError ? 'error' : hasWarn ? 'warn' : 'ok');
+    showToast(
+      hasError
+        ? 'Full PC optimization finished with errors.'
+        : hasWarn
+          ? 'Full PC optimization applied with warnings.'
+          : 'PC optimized.',
+      hasError ? 'error' : hasWarn ? 'warn' : 'ok'
+    );
+
+    await Promise.all([loadHistory(), loadAudit(), refreshAdvanced('all')]);
+  } catch (error) {
+    addLog({ status: 'error', title: 'Full PC optimization not completed', detail: error.message });
+    setLogState('Error', 'error');
+    showToast(error.message, 'error');
+  } finally {
+    setBusy(false);
+  }
+}
+
+function closeQuickDialog() {
+  if (els.quickDialog && els.quickDialog.open) els.quickDialog.close();
+}
+
+async function openModeDialog(mode = 'full') {
+  if (state.busy) return;
+
+  const full = mode === 'full';
+  state.quick = { mode: full ? 'full' : 'standard' };
+  if (els.optimizePcBtn) els.optimizePcBtn.disabled = true;
+
+  try {
+    if (els.quickDialogTitle) {
+      els.quickDialogTitle.textContent = full ? 'Full PC optimization' : 'Standard PC optimization';
+    }
+    if (els.quickDialogLeadText) {
+      els.quickDialogLeadText.textContent = full
+        ? 'A reversible Windows and privacy pass with memory care, network tuning and optional services. A rollback snapshot is saved first.'
+        : 'A reversible Windows, privacy and cleanup pass with network tuning. It does not include RAM, services or the TCP profile.';
+    }
+    if (els.quickDialogProfileValue) {
+      els.quickDialogProfileValue.textContent = full ? 'PC care · full' : 'PC care · standard';
+    }
+    if (els.quickDialogSystem) {
+      els.quickDialogSystem.textContent = full
+        ? 'Windows + privacy + RAM + network + optional services + TCP'
+        : 'Windows + privacy + cleanup + network';
+    }
+    if (els.quickDialogDevice) {
+      els.quickDialogDevice.textContent = 'Detecting…';
+      void loadDeviceInfo();
+    }
+    if (els.quickDialogRamRow) els.quickDialogRamRow.hidden = !full;
+    if (els.quickDialogRam) els.quickDialogRam.textContent = 'Smart trim above 80%';
+    if (els.quickDialogScore) {
+      els.quickDialogScore.textContent = state.performance
+        ? `${Math.round(state.performance.score)}/100 · ${state.performance.grade}`
+        : 'Checking…';
+      if (!state.performance) loadPerformanceScore();
+    }
+
+    const warnings = [];
+    if (!state.info?.isAdmin) {
+      warnings.push(
+        full
+          ? 'Without administrator rights, the High performance plan, optional services and TCP profile are skipped. The rest still applies.'
+          : 'Some system-wide values need administrator rights; the rest still applies.'
+      );
+    }
+    if (els.quickDialogWarning) {
+      els.quickDialogWarning.hidden = warnings.length === 0;
+      els.quickDialogWarning.textContent = warnings.join(' ');
+    }
+    els.quickDialogConfirm.disabled = false;
+    els.quickDialogConfirm.textContent = full ? 'Apply full optimization' : 'Apply & optimize';
+    els.quickDialogCancel.textContent = 'Cancel';
+
+    if (!els.quickDialog.open) els.quickDialog.showModal();
+    els.quickDialogConfirm.focus();
+    window.requestAnimationFrame(() => {
+      if (els.quickDialog.open) els.quickDialogConfirm.focus();
+    });
+  } catch (error) {
+    state.quick = null;
+    showToast(error.message, 'error');
+  } finally {
+    renderQuickMode();
+  }
+}
+
+function openStandardOptimization() {
+  return openModeDialog('standard');
+}
+
+function openFullOptimization() {
+  return openModeDialog('full');
+}
+
+function confirmQuickOptimization() {
+  const pending = state.quick;
+  if (!pending || els.quickDialogConfirm.disabled) return;
+  els.quickDialog.close();
+  if (pending.mode === 'full') runFullOptimization();
+  else runOptimization({ quick: true });
+}
+
+function formatBackupDate(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'Unknown date';
+  return new Intl.DateTimeFormat('en-US', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+}
+
+function formatHistoryDate(iso, now = Date.now()) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+  // The card keeps every run forever. Without the year, last year's run read
+  // as this month, so the year appears only when it differs from now.
+  const sameYear = date.getFullYear() === new Date(now).getFullYear();
+  return new Intl.DateTimeFormat('en-US', {
+    day: '2-digit',
+    month: 'short',
+    ...(sameYear ? {} : { year: 'numeric' }),
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+}
+
+function renderHistory() {
+  if (!els.historyList) return;
+  $$('.history-item', els.historyList).forEach((item) => item.remove());
+  els.historyEmpty.hidden = state.history.length > 0;
+  els.clearHistory.disabled = !state.history.length;
+
+  for (const entry of state.history) {
+    const item = document.createElement('article');
+    item.className = 'history-item';
+    item.style.setProperty('--accent', entry.accent || '#22d3ee');
+
+    const bullet = document.createElement('span');
+    bullet.className = 'history-bullet';
+
+    const body = document.createElement('div');
+    body.className = 'history-body';
+
+    const line = document.createElement('div');
+    line.className = 'history-line';
+    const name = document.createElement('strong');
+    name.textContent = entry.profileName || 'Optimization';
+    line.append(name);
+
+    if (entry.status === 'warn' || entry.status === 'error') {
+      const badge = document.createElement('span');
+      badge.className = 'history-status';
+      badge.dataset.status = entry.status;
+      badge.textContent = entry.status === 'error' ? 'Error' : 'Warning';
+      line.append(badge);
+    }
+
+    const time = document.createElement('time');
+    time.dateTime = entry.date || '';
+    time.textContent = formatHistoryDate(entry.date);
+    line.append(time);
+
+    const metrics = document.createElement('div');
+    metrics.className = 'history-metrics';
+    metrics.textContent = `${formatBytes(entry.freedBytes)} freed · ${(
+      Number(entry.deletedFiles) || 0
+    ).toLocaleString('en-US')} files`;
+
+    const tags = document.createElement('div');
+    tags.className = 'history-tags';
+    const tagList = [];
+    if (entry.failedFiles) tagList.push(`${entry.failedFiles} in use`);
+    tags.textContent = tagList.length ? tagList.join(' · ') : 'No changes recorded';
+
+    body.append(line, metrics, tags);
+    item.append(bullet, body);
+    els.historyList.append(item);
+  }
+}
+
+async function loadHistory() {
+  try {
+    state.history = await invoke(api.getHistory);
+    renderHistory();
+  } catch (error) {
+    console.warn('Could not read history:', error);
+  }
+}
+
+async function clearHistory() {
+  if (!state.history.length) return;
+  const confirmed = window.confirm(
+    'Clear the entire optimization history? Backups will not be deleted.'
+  );
+  if (!confirmed) return;
+
+  try {
+    await invoke(api.clearHistory);
+    state.history = [];
+    renderHistory();
+    showToast('History cleared.');
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function relaunchAdmin() {
+  if (adminRelaunchPending) return;
+  adminRelaunchPending = true;
+  renderAdmin(lastAdminInfo);
+  try {
+    const result = await invoke(api.relaunchAsAdmin);
+    if (result.alreadyAdmin) {
+      lastAdminInfo = { isAdmin: true };
+      renderAdmin(lastAdminInfo);
+      storeElevationEntry('already', 'Already running as administrator');
+      showToast('The app is already running as administrator.');
+      return;
+    }
+    storeElevationEntry('requested', 'Restart requested');
+    showToast('Accept the UAC prompt to restart with administrator rights.', 'warn');
+  } catch (error) {
+    storeElevationEntry('failed', error.message);
+    showToast(error.message, 'error');
+  } finally {
+    adminRelaunchPending = false;
+    renderAdmin(lastAdminInfo);
+  }
+}
+
+function updateActionLabel(status) {
+  if (!status) return 'check now';
+  switch (status.state) {
+    case 'available':
+      return 'download';
+    case 'downloaded':
+      return 'restart & install';
+    case 'checking':
+      return 'checking…';
+    case 'downloading':
+      return 'downloading…';
+    case 'error':
+      return 'retry';
+    case 'up-to-date':
+      return 'check again';
+    default:
+      return 'check now';
+  }
+}
+
+function updatePillText(status) {
+  switch (status?.state) {
+    case 'checking':
+      return 'checking';
+    case 'available':
+      return `v${status.version || status.availableVersion || 'new'} ready`;
+    case 'downloading':
+      return `${Math.max(0, Math.min(100, Number(status.percent) || 0))}%`;
+    case 'downloaded':
+      return 'restart to update';
+    case 'up-to-date':
+      return 'up to date';
+    case 'error':
+      return 'retry update';
+    default:
+      return 'updates';
+  }
+}
+
+function renderUpdate(status) {
+  if (!status || !els.updateCard) return;
+  state.update = status;
+  els.updateCard.dataset.state = status.state || 'idle';
+  els.updateVersion.textContent = `v${status.currentVersion || state.info?.version || '—'}`;
+  els.updateStatus.textContent = status.message || 'Check for a new version.';
+
+  const percent = Math.max(0, Math.min(100, Number(status.percent) || 0));
+  const showProgress = status.state === 'downloading' || status.state === 'downloaded';
+  els.updateProgress.hidden = !showProgress;
+  els.updateProgressBar.style.width = `${percent}%`;
+
+  let disabled = !status.canCheck;
+  if (status.state === 'available') disabled = !status.canDownload;
+  else if (status.state === 'downloaded') disabled = !status.canInstall;
+  else if (status.state === 'checking' || status.state === 'downloading') disabled = true;
+  else if (['dev', 'portable', 'unconfigured', 'disabled', 'unsupported'].includes(status.state)) {
+    disabled = true;
+  }
+
+  els.updateAction.textContent = updateActionLabel(status);
+  els.updateAction.disabled = disabled;
+
+  // The pill is the visible path from any page: it names the state, carries
+  // the short changelog in its tooltip and runs the same action as the card.
+  if (els.updatePill) {
+    els.updatePill.dataset.state = status.state || 'idle';
+    els.updatePill.disabled = status.state === 'checking' || status.state === 'downloading';
+    els.updatePill.title = status.notes || status.message || 'check for updates';
+    if (els.updatePillLabel) els.updatePillLabel.textContent = updatePillText(status);
+  }
+  if (els.updateNotes) {
+    els.updateNotes.textContent = status.notes || '';
+    els.updateNotes.hidden = !status.notes;
+  }
+}
+
+function handleUpdateStatus(status) {
+  const previous = state.update?.state;
+  renderUpdate(status);
+  if (status.state === 'available' && previous !== 'available') {
+    showToast(`New version ${status.version || ''} available.`, 'warn');
+  }
+  if (status.state === 'downloaded' && previous !== 'downloaded') {
+    showToast('Update downloaded. Restart to install it.');
+  }
+  if (status.state === 'error' && previous === 'checking') {
+    showToast(status.message, 'error');
+  }
+}
+
+async function loadUpdateState() {
+  if (!api.getUpdateState) return;
+  if (typeof api.onUpdateStatus === 'function') {
+    state.unsubscribeUpdates = api.onUpdateStatus(handleUpdateStatus);
+  }
+  try {
+    renderUpdate(await invoke(api.getUpdateState));
+  } catch (error) {
+    console.warn('Could not read the update state:', error);
+  }
+}
+
+async function runUpdateAction() {
+  const status = state.update;
+  if (!status) return;
+
+  if (status.state === 'downloaded') {
+    const confirmed = window.confirm(
+      `Ezuryseth will restart to install version ${status.version || 'new'}. Continue?`
+    );
+    if (!confirmed) return;
+    els.updateAction.disabled = true;
+    els.updateAction.textContent = 'Restarting…';
+    try {
+      await invoke(api.installUpdate);
+    } catch (error) {
+      showToast(error.message, 'error');
+      renderUpdate(state.update);
+    }
+    return;
+  }
+
+  if (status.state === 'available') {
+    els.updateAction.disabled = true;
+    try {
+      await invoke(api.downloadUpdate);
+    } catch (error) {
+      showToast(error.message, 'error');
+      // A download that never starts used to leave the button dead with the
+      // "Downloading…" label, so the only way to retry was a restart.
+      renderUpdate(state.update);
+    }
+    return;
+  }
+
+  try {
+    await invoke(api.checkForUpdates);
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function copyReceipt() {
+  const model = state.lastReceipt;
+  if (!model || !model.text) {
+    showToast('There is no receipt to copy yet.', 'warn');
+    return;
+  }
+  try {
+    await invoke(api.copyText, model.text);
+    els.copyReceipt.textContent = 'Copied';
+    setTimeout(() => { if (els.copyReceipt) els.copyReceipt.textContent = 'Copy receipt'; }, 1500);
+  } catch {
+    showToast('Could not copy the receipt.', 'error');
+  }
+}
+
+function buildReportText(report) {
+  const summary = report.summary || {};
+  const lines = [
+    'Ezuryseth — Optimization report',
+    `Date: ${new Date(report.startedAt).toLocaleString('en-US')}`,
+    `Plan: ${report.profile.name}`,
+    `Duration: ${Math.round(report.durationMs / 1000)} s`,
+    '',
+    ...report.steps.map((step) => `[${String(step.status).toUpperCase()}] ${step.title}: ${step.detail}`),
+    '',
+    `Space freed: ${formatBytes(summary.freedBytes)}`,
+    `Files deleted: ${summary.deletedFiles || 0}`,
+  ];
+  if (summary.systemTweaks && summary.systemTweaks.count) {
+    lines.push(`Windows tweaks: ${summary.systemTweaks.count}`);
+  }
+  if (summary.services !== undefined) lines.push(`Optional services changed: ${summary.services}`);
+  if (summary.tcp !== undefined) lines.push(`TCP values changed: ${summary.tcp}`);
+  if (summary.latency?.quality) lines.push(`Network sample: ${summary.latency.quality}`);
+  return lines.join('\n');
+}
+
+async function copyReport() {
+  if (!state.lastReportText) {
+    showToast('There is no report to copy yet.', 'warn');
+    return;
+  }
+  try {
+    await invoke(api.copyText, state.lastReportText);
+    els.copyReport.textContent = 'Copied';
+    setTimeout(() => {
+      els.copyReport.textContent = 'Copy report';
+    }, 1500);
+  } catch {
+    showToast('Could not copy the report.', 'error');
+  }
+}
+
+/* ---------------- Wiring ---------------- */
+
+function wireWindowControls() {
+  if (!api) return;
+  $('#winMin').addEventListener('click', () => api.window.minimize());
+  $('#winMax').addEventListener('click', () => api.window.toggleMaximize());
+  $('#winClose').addEventListener('click', () => api.window.close());
+  els.titlebar.addEventListener('dblclick', (event) => {
+    if (!event.target.closest('button')) api.window.toggleMaximize();
+  });
+  api.window.onState(({ maximized }) => {
+    const button = $('#winMax');
+    button.title = maximized ? 'Restore' : 'Maximize';
+    button.setAttribute('aria-label', button.title);
+  });
+}
+
+function wireStaticEvents() {
+  els.optimizeBtn.addEventListener('click', () => runOptimization());
+  els.copySignatureHash?.addEventListener('click', copyBuildHash);
+  els.ramOptimizeBtn.addEventListener('click', freeMemory);
+  els.autoOptimizeBtn.addEventListener('click', toggleAutoOptimize);
+  els.optimizePcBtn?.addEventListener('click', openFullOptimization);
+  els.quickOptimizeBtn?.addEventListener('click', openStandardOptimization);
+  els.standardOptimizeBtn?.addEventListener('click', openStandardOptimization);
+  els.auditRefresh.addEventListener('click', () => loadAudit({ refresh: true }));
+  els.advancedPanel?.addEventListener('toggle', () => {
+    if (els.advancedPanel.open) void loadAdvanced();
+  });
+  els.quickDialogClose.addEventListener('click', closeQuickDialog);
+  els.quickDialogCancel.addEventListener('click', closeQuickDialog);
+  els.quickDialogConfirm.addEventListener('click', confirmQuickOptimization);
+  els.quickDialog.addEventListener('click', (event) => {
+    if (event.target === els.quickDialog) closeQuickDialog();
+  });
+  if (els.scoreRefresh) {
+    els.scoreRefresh.addEventListener('click', () => loadPerformanceScore({ measureNetwork: true }));
+  }
+  els.quickDialog.addEventListener('close', () => {
+    state.quick = null;
+    els.quickDialogConfirm.disabled = false;
+    els.quickDialogConfirm.textContent = 'Apply & optimize';
+    els.quickDialogCancel.textContent = 'Cancel';
+    els.quickDialogWarning.hidden = true;
+    els.quickDialogRamRow.hidden = false;
+    renderQuickMode();
+  });
+  els.elevateBtn.addEventListener('click', relaunchAdmin);
+  els.exportElevationHistory?.addEventListener('click', downloadElevationHistory);
+  els.releaseRetry?.addEventListener('click', loadReleaseHistory);
+  $('#doctorOpen')?.addEventListener('click', () => openDoctor());
+  $('#doctorClose')?.addEventListener('click', closeDoctor);
+  els.doctorRun?.addEventListener('click', () => openDoctor({ refresh: true }));
+  els.doctorCopy?.addEventListener('click', copyDoctorReport);
+  els.briefCopy?.addEventListener('click', copyBrief);
+  els.nextStepAction?.addEventListener('click', followNextStep);
+  els.batteryHistoryLoad?.addEventListener('click', loadBatteryReport);
+  els.updateAction.addEventListener('click', runUpdateAction);
+  els.updatePill?.addEventListener('click', runUpdateAction);
+  els.copyReport.addEventListener('click', copyReport);
+  if (els.copyReceipt) els.copyReceipt.addEventListener('click', copyReceipt);
+  els.clearHistory.addEventListener('click', clearHistory);
+  els.clearLog.addEventListener('click', () => {
+    $$('.log-line', els.console).forEach((line) => line.remove());
+    if (els.consoleEmpty) els.consoleEmpty.hidden = false;
+    setLogState('Idle', '');
+  });
+}
+
+async function loadCore() {
+  try {
+    const info = await invoke(api.getInfo);
+    state.info = info;
+    renderAdmin(info);
+    renderQuickMode();
+    els.appVersion.textContent = `v${info.version}`;
+    paintBrief();
+    if (info.settingsWarning) {
+      addLog({ status: 'warn', title: 'Settings reset', detail: info.settingsWarning });
+      showToast(info.settingsWarning, 'warn');
+    }
+    markBoot('coreReady');
+  } catch (error) {
+    addLog({ status: 'error', title: 'Startup error', detail: error.message });
+    setLogState('Error', 'error');
+    showToast('Could not start the app engine.', 'error');
+  }
+}
+
+function stopLivePolling() {
+  livePollingActive = false;
+  clearTimeout(liveTimer);
+  liveTimer = null;
+}
+
+async function liveTick() {
+  if (!livePollingActive || livePollingBusy || document.visibilityState === 'hidden') return;
+  livePollingBusy = true;
+  try {
+    if (api.getBottleneck) {
+      const sample = await invoke(api.getBottleneck);
+      if (sample?.live && livePollingActive && document.visibilityState !== 'hidden') {
+        state.bottleneck = sample;
+        renderLive(sample.live);
+      }
+    } else {
+      const live = await invoke(api.getLiveInfo);
+      if (livePollingActive && document.visibilityState !== 'hidden') renderLive(live);
+    }
+    markBoot('liveReady');
+  } catch {
+    // Keep the last known values; the next tick may recover.
+  } finally {
+    livePollingBusy = false;
+    if (livePollingActive && document.visibilityState !== 'hidden') {
+      liveTimer = window.setTimeout(liveTick, LIVE_POLL_MS);
+    } else {
+      liveTimer = null;
+    }
+  }
+}
+
+function startLivePolling() {
+  if (document.visibilityState === 'hidden' || livePollingActive) return;
+  livePollingActive = true;
+  void liveTick();
+}
+
+// The advanced panel is a separate script. Load it on first open, then keep
+// the parsed chunk for the rest of the session.
+function loadAdvanced() {
+  if (advancedLoad) return advancedLoad;
+  advancedLoad = new Promise((resolve, reject) => {
+    if (window.EzurysethAdvanced) {
+      resolve(window.EzurysethAdvanced);
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'advanced.js';
+    script.onload = () => resolve(window.EzurysethAdvanced);
+    script.onerror = () => reject(new Error('The advanced panel did not load. Reload the app and try again.'));
+    document.head.append(script);
+  })
+    .then((factory) => {
+      advancedModule = factory({
+        api,
+        els,
+        state,
+        invoke,
+        formatBytes,
+        formatBackupDate,
+        loadAudit,
+        loadHistory,
+        loadUpdateState,
+        addLog,
+        showToast,
+        setAdvStatus,
+      });
+      advancedModule.wire();
+      renderStartupBudget();
+      return advancedModule.load();
+    })
+    .catch((error) => {
+      advancedLoad = null;
+      addLog({ status: 'error', title: 'Advanced panel did not load', detail: error.message });
+      showToast(error.message, 'error');
+      throw error;
+    });
+  return advancedLoad;
+}
+
+function refreshAdvanced(kind = 'all') {
+  if (!advancedModule) return Promise.resolve();
+  return kind === 'rollback' ? advancedModule.refreshRollback() : advancedModule.refresh();
+}
+
+function showStorageError(message) {
+  if (!els.storageCard) return;
+  els.storageCard.dataset.state = 'error';
+  if (els.storageState) els.storageState.textContent = 'Free space is unknown';
+  if (els.storageDetail) els.storageDetail.textContent = message;
+  if (els.storageBars) {
+    els.storageBars.replaceChildren();
+    els.storageBars.setAttribute('aria-label', 'Free space is not available.');
+  }
+  if (els.storageChartMeta) els.storageChartMeta.textContent = 'No reading';
+}
+
+// The storage card is a separate chunk. Load it after the first values, like
+// the advanced panel, so the launch path stays small.
+function loadStorage() {
+  if (storageLoad) return storageLoad;
+  storageLoad = new Promise((resolve, reject) => {
+    if (window.EzurysethStorage) {
+      resolve(window.EzurysethStorage);
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'storage.js';
+    script.onload = () => resolve(window.EzurysethStorage);
+    script.onerror = () => reject(new Error('The storage card did not load. Reload the app and try again.'));
+    document.head.append(script);
+  })
+    .then((factory) => factory({
+      api,
+      els,
+      invoke,
+      formatBytes,
+      showToast,
+      onTrend: (trend) => { state.storageTrend = trend; },
+    }).load())
+    .then(() => paintBrief())
+    .catch((error) => {
+      storageLoad = null;
+      showStorageError(error.message);
+      paintBrief();
+      addLog({ status: 'warn', title: 'Storage card did not load', detail: error.message });
+    });
+  return storageLoad;
+}
+
+function syncLivePolling() {
+  if (document.visibilityState === 'hidden') stopLivePolling();
+  else startLivePolling();
+}
+
+document.addEventListener('visibilitychange', syncLivePolling);
+
+function setBootStatus(stateName, text) {
+  if (!els.bootStatus) return;
+  if (bootHideTimer) {
+    clearTimeout(bootHideTimer);
+    bootHideTimer = null;
+  }
+  els.bootStatus.hidden = false;
+  els.bootStatus.dataset.state = stateName;
+  if (els.bootStatusText) els.bootStatusText.textContent = text;
+  if (stateName === 'ready') {
+    bootHideTimer = window.setTimeout(() => {
+      if (els.bootStatus) els.bootStatus.hidden = true;
+    }, 700);
+  }
+}
+
+function start() {
+  cacheElements();
+  wireWindowControls();
+  wireStaticEvents();
+  renderNextStep();
+
+  if (!api) {
+    setBootStatus('error', 'The secure bridge did not load. Close the app and start it again.');
+    addLog({ status: 'error', title: 'Critical error', detail: 'The secure Electron bridge is not available.' });
+    setLogState('Error', 'error');
+    return;
+  }
+
+  window.addEventListener('focus', () => {
+    startLivePolling();
+  });
+
+  if (api.getSmokeTweak) {
+    void api
+      .getSmokeTweak()
+      .then((result) => {
+        const tweak = unwrap(result);
+        const banner = $('#smokeTweak');
+        const text = $('#smokeTweakText');
+        if (tweak && tweak.active && banner && text) {
+          text.textContent = `${tweak.label}: off. ${tweak.name} = ${tweak.value}. Restores after ${tweak.restoreSeconds} seconds.`;
+          banner.hidden = false;
+        }
+      })
+      .catch(() => {
+        // The banner is only for the Windows smoke run.
+      });
+  }
+
+  markBoot('rendererReady');
+  setBootStatus('ready', 'Interface ready');
+  loadCore().then(async () => {
+    if (!state.info) {
+      setBootStatus('error', 'The app engine did not answer. Close the app and start it again.');
+      return;
+    }
+    recordStartupRun();
+    renderStartupBudget();
+    // Start the read-only audit after the core read, so its scan cannot delay
+    // the first useful values. The score still waits for the audit.
+    const auditLoad = loadAudit();
+    if (api.onAutoStatus) state.unsubscribeAuto = api.onAutoStatus(applyAutoStatus);
+    loadAutoState();
+
+    const staticLoad = loadStaticInfo();
+    void loadBatteryHealth();
+    void loadBuildSignature();
+    void loadReleaseHistory();
+    void loadStorage();
+    void loadGpuInfo();
+
+    startLivePolling();
+    if (els.advancedPanel?.open) void loadAdvanced();
+
+    void Promise.allSettled([staticLoad]);
+    await auditLoad;
+    await loadPerformanceScore({ audit: state.audit });
+  }).catch((error) => {
+    setBootStatus('error', `The interface could not read the system: ${error.message}`);
+  });
+}
+
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || !els.doctorPanel || els.doctorPanel.hidden) return;
+  closeDoctor();
+});
+
+window.addEventListener('beforeunload', () => {
+  stopLivePolling();
+  clearTimeout(toastTimer);
+  if (state.unsubscribeUpdates) state.unsubscribeUpdates();
+  if (state.unsubscribeAuto) state.unsubscribeAuto();
+});
+
+async function openDoctor({ refresh = false } = {}) {
+  if (!els.doctorPanel) return;
+  els.doctorPanel.hidden = false;
+  $('#doctorOpen')?.setAttribute('aria-expanded', 'true');
+  if (refresh) {
+    state.releaseHistory = null;
+    state.releaseError = null;
+    state.doctor = null;
+  }
+  els.doctorSub.textContent = 'Reading local data. No account needed.';
+  if (!state.releaseHistory) await loadReleaseHistory();
+  const buildError = state.releaseError ? `Build feed: ${state.releaseError}` : '';
+  state.doctor = doctorReport({
+    version: state.info && state.info.version,
+    releases: state.releaseHistory && state.releaseHistory.releases,
+    error: buildError || state.performanceError || state.auditError || state.doctorError,
+    errorCause: buildError
+      ? 'The GitHub build feed did not answer. Check the network and press retry in Build history.'
+      : '',
+    battery: batteryReportSummary(state.batteryReport),
+    storageTrend: state.storageTrend,
+    lastPass: state.lastReceipt,
+  });
+  renderDoctor(state.doctor);
+  els.doctorClose?.focus();
+}
+
+function closeDoctor() {
+  if (!els.doctorPanel) return;
+  els.doctorPanel.hidden = true;
+  $('#doctorOpen')?.setAttribute('aria-expanded', 'false');
+  $('#doctorOpen')?.focus();
+}
+
+async function copyDoctorReport() {
+  if (!state.doctor || !api?.copyText) return;
+  if (state.doctorCopyTimer) clearTimeout(state.doctorCopyTimer);
+  try {
+    await invoke(api.copyText, doctorText(state.doctor));
+    els.doctorCopy.textContent = 'copied';
+  } catch {
+    els.doctorCopy.textContent = 'copy failed';
+    showToast('Could not copy the setup report.', 'error');
+  }
+  state.doctorCopyTimer = setTimeout(() => {
+    els.doctorCopy.textContent = 'Copy report';
+  }, 1500);
+}
+
+document.addEventListener('DOMContentLoaded', start);
