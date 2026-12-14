@@ -1,3 +1,12 @@
+## 1.40.3 - 2026-12-14
+
+- Add **Last 7 days** under the cleanup receipt: the freed total, the pass count and how many days ran a pass. A saved pass without a freed number counts as a pass and is named in the note; it is never added as zero.
+- Add a **Pass week** row to **Check my setup**. A week with no pass is information, not a failure, and the row never becomes the next step.
+- Stack the setup rows below 400 px and raise the setup button to a 40 px target, so ten rows read at 360 px without a sideways scroll.
+- Fix the title bar at 360 px: the update pill lost its label there and the app name ran under the controls. Below 381 px the mark stands alone, the update pill keeps its dot and its `Check for updates` name, and the ten-row setup panel stays inside the window.
+- Fix the quick action label after the lowercase pass: the button and its score note now read `optimize pc`, which the packaged check also reads.
+- test: add `test/weekly.test.js` for the empty week, an unmeasured pass, the seven-day edge, a future row and a bad date; extend the doctor, brief and battery tests to ten rows.
+
 ## 1.40.2 - 2026-12-14
 
 - Add a flat **Last pass** receipt under the quick card: the measured space freed, files deleted, Windows values, files in use and duration. **Copy receipt** writes plain text with no file paths. A failed pass shows `No receipt` and the reason.

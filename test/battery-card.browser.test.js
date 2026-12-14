@@ -273,7 +273,7 @@ test('build history offers a retry after a failed feed and then shows the builds
   }
 });
 
-test('check my setup shows nine rows and the feed error with a cause', { timeout: 60000 }, async () => {
+test('check my setup shows ten rows and the feed error with a cause', { timeout: 60000 }, async () => {
   const server = await serve();
   const browser = await chromium.launch({
     timeout: 30000,
@@ -295,8 +295,8 @@ test('check my setup shows nine rows and the feed error with a cause', { timeout
     await page.locator('#doctorOpen').click();
     await page.waitForSelector('#doctorPanel:not([hidden])');
 
-    assert.equal(await page.locator('#doctorRows dt').count(), 9);
-    assert.equal(await page.locator('#doctorRows dd').count(), 9);
+    assert.equal(await page.locator('#doctorRows dt').count(), 10);
+    assert.equal(await page.locator('#doctorRows dd').count(), 10);
     const text = await page.locator('#doctorRows').textContent();
     assert.match(text, /1\.38\.47/);
     assert.match(text, /Build feed: feed down/);
@@ -412,7 +412,7 @@ test('capacity history draws real daily readings and feeds the doctor', { timeou
 
     await page.locator('#doctorOpen').click();
     await page.waitForSelector('#doctorPanel:not([hidden])');
-    assert.equal(await page.locator('#doctorRows dt').count(), 9);
+    assert.equal(await page.locator('#doctorRows dt').count(), 10);
     const doctor = await page.locator('#doctorRows').textContent();
     assert.match(doctor, /3 daily readings/);
     assert.match(doctor, /Full charge capacity down 1\.2 points/);
@@ -469,15 +469,15 @@ test('storage keeps one real reading per day and the doctor shows states', { tim
 
     await page.locator('#doctorOpen').click();
     await page.waitForSelector('#doctorPanel:not([hidden])');
-    assert.equal(await page.locator('#doctorRows dt').count(), 9);
-    assert.equal(await page.locator('.doctor-badge').count(), 9);
+    assert.equal(await page.locator('#doctorRows dt').count(), 10);
+    assert.equal(await page.locator('.doctor-badge').count(), 10);
     assert.ok(await page.locator('.doctor-badge[data-state="pass"]').count() >= 5);
     assert.ok(['attention', 'problem'].includes(await page.locator('#doctorState').getAttribute('data-state')));
     assert.match(await page.locator('#doctorState').textContent(), /checks? (failed|needs? attention)/);
     assert.equal(await page.locator('#doctorOpen').getAttribute('aria-expanded'), 'true');
     await page.locator('#doctorRun').click();
     await page.waitForSelector('#doctorRows dt');
-    assert.equal(await page.locator('#doctorRows dt').count(), 9);
+    assert.equal(await page.locator('#doctorRows dt').count(), 10);
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#doctorOpen').getAttribute('aria-expanded'), 'false');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);

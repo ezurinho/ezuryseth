@@ -41,8 +41,8 @@ assert.equal(report.missing, 'No required data is missing.');
 assert.equal(report.error, 'No error recorded.');
 
 const reportRows = sandbox.doctorRows(report);
-assert.equal(reportRows.length, 9);
-assert.equal(reportRows.map((row) => row.state).join(','), 'pass,pass,pass,pass,warn,info,info,pass,pass');
+assert.equal(reportRows.length, 10);
+assert.equal(reportRows.map((row) => row.state).join(','), 'pass,pass,pass,pass,warn,info,info,info,pass,pass');
 assert.equal(reportRows[5].term, 'Storage trend');
 assert.match(reportRows[5].value, /Not read yet/);
 assert.equal(sandbox.doctorOverall(reportRows).state, 'attention');
@@ -141,8 +141,8 @@ assert.equal(sandbox.doctorRows(withBattery).find((row) => row.term === 'Battery
 assert.equal(sandbox.doctorOverall(sandbox.doctorRows(withBattery)).state, 'ready');
 
 const cleanPass = sandbox.doctorReport({
-  version: '1.40.2',
-  releases: [{ version: '1.40.2' }],
+  version: '1.40.3',
+  releases: [{ version: '1.40.3' }],
   lastPass: { state: 'ok', title: 'Clean pass', big: '700 MB', detail: '12 files deleted. 8 s.' },
 });
 const cleanPassRow = sandbox.doctorRows(cleanPass).find((row) => row.term === 'Last pass');
@@ -150,11 +150,39 @@ assert.equal(cleanPassRow.state, 'pass');
 assert.match(cleanPassRow.value, /^Clean pass\. 700 MB/);
 
 const failedPass = sandbox.doctorReport({
-  version: '1.40.2',
-  releases: [{ version: '1.40.2' }],
+  version: '1.40.3',
+  releases: [{ version: '1.40.3' }],
   lastPass: { state: 'error', title: 'Pass did not finish', big: 'No receipt', detail: 'Access denied.' },
 });
 assert.equal(sandbox.doctorRows(failedPass).find((row) => row.term === 'Last pass').state, 'warn');
 assert.match(sandbox.doctorText(failedPass), /^\[WARN\] Last pass: Pass did not finish/m);
+
+const weekPass = sandbox.doctorReport({
+  version: '1.40.3',
+  releases: [{ version: '1.40.3' }],
+  passWeek: { passes: 4, measured: 3, unmeasured: 1, doctor: '820 MB freed in 4 passes over 3 days, 1 without a number.' },
+});
+const weekRow = sandbox.doctorRows(weekPass).find((row) => row.term === 'Pass week');
+assert.equal(weekRow.state, 'pass');
+assert.match(weekRow.value, /^820 MB freed in 4 passes over 3 days/);
+
+const quietWeek = sandbox.doctorReport({
+  version: '1.40.3',
+  releases: [{ version: '1.40.3' }],
+  passWeek: { passes: 0, measured: 0, unmeasured: 0, doctor: 'No passes in the last 7 days.' },
+});
+const quietWeekRow = sandbox.doctorRows(quietWeek).find((row) => row.term === 'Pass week');
+assert.equal(quietWeekRow.state, 'info');
+assert.equal(quietWeekRow.value, 'No passes in the last 7 days.');
+
+// A week with no measured pass is information, and it never becomes the next
+// step, so it cannot hide a real setup warning.
+const unknownWeek = sandbox.doctorReport({
+  version: '1.40.3',
+  releases: [{ version: '1.40.3' }],
+  passWeek: { passes: 2, measured: 0, unmeasured: 2, doctor: '2 passes in the last 7 days, no freed number saved.' },
+});
+assert.equal(sandbox.doctorRows(unknownWeek).find((row) => row.term === 'Pass week').state, 'info');
+assert.equal(sandbox.doctorRows(unknownWeek).find((row) => row.term === 'Pass week').value.includes('no freed number'), true);
 
 console.log('doctor and setup size ok');

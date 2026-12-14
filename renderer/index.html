@@ -32,7 +32,7 @@
           <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
           <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
         </button>
-        <button class="update-pill" id="updatePill" type="button" data-state="idle" title="check for updates">
+        <button class="update-pill" id="updatePill" type="button" data-state="idle" title="check for updates" aria-label="Check for updates">
           <span class="update-dot" aria-hidden="true"></span>
           <span id="updatePillLabel">updates</span>
         </button>
@@ -227,7 +227,7 @@
               <span class="simple-action-ring" aria-hidden="true"></span>
               <span class="quick-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h13.8l-2.2 3.2H8.3v2.7h6.9l-1.8 3.1H8.3v3.7h8.7L14.8 20H5V4Z" fill="currentColor"/></svg></span>
               <span class="quick-action-copy">
-                <strong id="quickActionTitle">OPTIMIZE PC</strong>
+                <strong id="quickActionTitle">optimize pc</strong>
                 <small id="quickActionDetail">Checking system…</small>
               </span>
               <span class="quick-action-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
@@ -242,6 +242,14 @@
           </div>
           <p class="pass-receipt-big" id="passReceiptBig">—</p>
           <p class="pass-receipt-detail" id="passReceiptDetail">Run Optimize PC to see what it freed.</p>
+          <div class="pass-week" id="passWeek" data-state="empty">
+            <div class="pass-week-copy">
+              <span class="pass-week-kicker">Last 7 days</span>
+              <strong id="passWeekValue">No passes in the last 7 days</strong>
+              <span class="pass-week-detail" id="passWeekDetail">The next pass starts this line.</span>
+            </div>
+            <div class="pass-week-days" id="passWeekDays" role="img" aria-label="No passes in the last seven days"></div>
+          </div>
           <div class="pass-receipt-actions">
             <button class="btn btn-ghost" id="copyReceipt" type="button" disabled>Copy receipt</button>
           </div>
@@ -385,7 +393,7 @@
               <polyline id="scoreTrendLine" points="" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </div>
-          <p class="score-note" id="scoreNote">A readiness score, not a benchmark. Network appears only after a sample. Run OPTIMIZE PC to compare before and after.</p>
+          <p class="score-note" id="scoreNote">A readiness score, not a benchmark. Network appears only after a sample. Run optimize pc to compare before and after.</p>
         </article>
       </section>
 

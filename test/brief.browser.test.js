@@ -32,7 +32,7 @@ function stubBridge() {
     window.fps = new Proxy({
       getInfo: () => Promise.resolve({
         ok: true,
-        data: { isAdmin: true, version: '1.40.2' },
+        data: { isAdmin: true, version: '1.40.3' },
       }),
       getSmokeTweak: () => Promise.resolve(null),
       getBattery: () => Promise.resolve({
@@ -81,9 +81,24 @@ function stubBridge() {
       }),
       getReleaseHistory: () => Promise.resolve({
         ok: true,
-        data: { releases: [{ version: '1.40.2', publishedAt: '2026-12-14T10:00:00Z', setup: null }] },
+        data: { releases: [{ version: '1.40.3', publishedAt: '2026-12-14T10:00:00Z', setup: null }] },
       }),
-      getHistory: () => Promise.resolve([]),
+      getHistory: () => {
+        const daysAgo = (days) => {
+          const date = new Date();
+          date.setDate(date.getDate() - days);
+          return date.toISOString();
+        };
+        return Promise.resolve({
+          ok: true,
+          data: [
+            { id: 'a', date: daysAgo(0), profileName: 'Standard optimization', freedBytes: 734003200, deletedFiles: 1240, failedFiles: 2, durationMs: 8400, status: 'ok' },
+            { id: 'b', date: daysAgo(1), profileName: 'Standard optimization', freedBytes: 125829120, deletedFiles: 300, failedFiles: 0, durationMs: 5000, status: 'ok' },
+            { id: 'c', date: daysAgo(2), profileName: 'Standard optimization', deletedFiles: 10, failedFiles: 0, durationMs: 4000, status: 'ok' },
+            { id: 'd', date: daysAgo(9), profileName: 'Standard optimization', freedBytes: 99999999, deletedFiles: 10, failedFiles: 0, durationMs: 4000, status: 'ok' },
+          ],
+        });
+      },
       copyText: (text) => { window.__copied = text; return Promise.resolve({ ok: true }); },
       onAutoStatus: () => () => {},
       onUpdateStatus: () => () => {},
@@ -128,16 +143,22 @@ test('the today brief shows the card values and copies plain text at 390 px', { 
 
     const copied = await page.evaluate(() => window.__copied);
     assert.match(copied, /^Ezuryseth system brief$/m);
-    assert.match(copied, /^Version: 1\.40\.2$/m);
+    assert.match(copied, /^Version: 1\.40\.3$/m);
     assert.match(copied, /^PC health: 82\/100 \(Good\)$/m);
     assert.match(copied, /^Free space: 120 GB of 500 GB \(24%\)$/m);
     assert.match(copied, /^Battery: 82%$/m);
 
+    await page.waitForFunction(() => document.querySelector('#passWeekValue')?.textContent === '820 MB in 3 passes');
+    assert.equal(await page.locator('#passWeekDays .pass-week-day').count(), 7);
+    assert.equal(await page.locator('#passWeekDays .pass-week-day[data-state="ran"]').count(), 3);
+
     await page.locator('#doctorOpen').click();
     await page.waitForSelector('#doctorPanel:not([hidden])');
-    assert.equal(await page.locator('#doctorRows dt').count(), 9);
-    assert.match(await page.locator('#doctorRows').textContent(), /1\.40\.2/);
+    assert.equal(await page.locator('#doctorRows dt').count(), 10);
+    assert.match(await page.locator('#doctorRows').textContent(), /1\.40\.3/);
     assert.match(await page.locator('#doctorRows').textContent(), /Last pass/);
+    assert.match(await page.locator('#doctorRows').textContent(), /Pass week/);
+    assert.match(await page.locator('#doctorRows').textContent(), /820 MB freed in 3 passes/);
     await page.waitForFunction(() => document.querySelector('#nextStepTitle')?.textContent === 'Read the battery report');
     assert.equal(await page.locator('#nextStepAction').textContent(), 'Open battery report');
     assert.equal(await page.locator('#briefBar').getAttribute('data-state'), 'attention');
@@ -172,6 +193,7 @@ test('the next step stays inside 360 px and has a large target', { timeout: 6000
     await page.keyboard.press('Escape');
     await page.waitForSelector('#doctorPanel[hidden]', { state: 'attached' });
 
+    await page.waitForFunction(() => document.querySelector('#passWeekValue')?.textContent === '820 MB in 3 passes');
     await page.evaluate(() => {
       window.renderReceipt(window.receiptModel({
         durationMs: 8400,
@@ -182,8 +204,17 @@ test('the next step stays inside 360 px and has a large target', { timeout: 6000
     assert.equal(await page.locator('#passReceiptBig').textContent(), '700 MB');
     assert.match(await page.locator('#passReceiptDetail').textContent(), /1,240 files deleted/);
     assert.equal(await page.locator('#copyReceipt').isDisabled(), false);
+    await page.locator('#copyReceipt').focus();
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.querySelector('#copyReceipt')?.textContent === 'Copied');
+    const copiedReceipt = await page.evaluate(() => window.__copied);
+    assert.match(copiedReceipt, /^Freed: 700 MB$/m);
+    assert.match(copiedReceipt, /^Last 7 days: 820 MB in 3 passes$/m);
     const receipt = await page.locator('#passReceipt').boundingBox();
     assert.ok(receipt && receipt.width <= 360, `receipt is wider than the window: ${receipt && receipt.width}`);
+    const week = await page.locator('#passWeek').boundingBox();
+    assert.ok(week && week.width <= 360, `the week line is wider than the window: ${week && week.width}`);
+    assert.equal(await page.locator('#passWeekDays .pass-week-day').count(), 7);
 
     const action = await page.locator('#nextStepAction').boundingBox();
     const brief = await page.locator('#briefBar').boundingBox();
@@ -197,6 +228,23 @@ test('the next step stays inside 360 px and has a large target', { timeout: 6000
     assert.ok(step.x >= brief.x && step.x + step.width <= brief.x + brief.width + 1, `the next step must not lean out of the brief: ${step.x}+${step.width} vs ${brief.x}+${brief.width}`);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     assert.equal(await page.locator('#storageRunway').count(), 1);
+    // The title bar has one row. The update pill loses its label here, so the
+    // app name must not run under it, and the pill must keep a name.
+    const bar = await page.evaluate(() => {
+      const name = document.querySelector('.brand-title').getBoundingClientRect();
+      const right = document.querySelector('.titlebar-right').getBoundingClientRect();
+      const pill = document.querySelector('#updatePill');
+      return {
+        nameRight: name.right,
+        rightLeft: right.left,
+        label: pill.getAttribute('aria-label') || '',
+        pillWidth: pill.getBoundingClientRect().width,
+      };
+    });
+    assert.ok(bar.nameRight <= bar.rightLeft + 1,
+      `the app name overlaps the titlebar controls: ${bar.nameRight} vs ${bar.rightLeft}`);
+    assert.equal(bar.label, 'Check for updates');
+    assert.ok(bar.pillWidth >= 22, `the update pill is too small: ${bar.pillWidth}`);
     if (process.env.EZURYSETH_CAPTURE) {
       await page.screenshot({ path: path.join(ROOT, 'docs', 'screenshots', 'ezuryseth-360x800.png') });
       await page.locator('#passReceipt').scrollIntoViewIfNeeded();
