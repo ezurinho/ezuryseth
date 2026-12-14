@@ -1,3 +1,9 @@
+## 1.39.0 - 2026-12-14
+
+- Add **Today**: a flat strip at the top with PC health, free space and battery. **Copy brief** copies a short plain-text summary for support.
+- Raise the section headings to 16 px and give the sections more space. Metrics use tabular numbers, so a value does not move when its digits change.
+- test: cover the brief text, the copy action, the disabled state and the 390 px layout. Add the case to `npm run test:ui`.
+
 ## 1.38.51 - 2026-12-13
 
 - Add **Storage headroom**: read the real system drive, save one sample per local day and draw the last 14 days as flat bars. The bar turns amber below 20% or 25 GB and red below 10% or 15 GB.

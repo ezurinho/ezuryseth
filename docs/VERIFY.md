@@ -29,6 +29,18 @@ Open Ezuryseth. The title bar shows the installed build.
 
 The check reads local data only. It needs no account.
 
+## Today brief
+
+1. Start the app. The strip under the title bar says `Today · this PC`.
+2. **Health** matches the PC health score, **Free** matches the storage card and **Battery** matches the power card. On a desktop, Battery reads `AC power`.
+3. The sentence reads `Good condition · 120 GB free.` (or the real values). A score below 85 says `Fair`; below 70 says `Weak`.
+4. Press **Copy brief**. Paste into a text editor. The text starts with `Ezuryseth system brief` and lists the version, PC health, free space and battery.
+5. Set the window to 390 px. The strip stacks, the three facts stay in one row, and **Copy brief** spans the width. The page does not scroll sideways.
+6. Press Tab until **Copy brief** has focus. Press Enter. It copies the same text.
+7. Start the page without the secure bridge. The sentence says `Reading this PC…` and the button is disabled.
+
+The brief reads the values already on the page. It makes no new scan and no network call.
+
 ## Storage headroom
 
 1. Scroll to section 04.
@@ -119,6 +131,14 @@ wc -c renderer/app.js renderer/storage.js renderer/advanced.js
 `advanced.js` is about 96,100 bytes. The storage chunk loads after the first
 values, so the launch path does not parse it.
 
+## Speed of the brief
+
+The brief reads values that are already on the page. It starts no new scan and
+makes no IPC call. It does not add a script chunk. The launch file is 111,361
+bytes (about 108,000 in round 53). The Linux archive is 1,479,033 bytes, up
+6,493 bytes (0.4%) from 1,472,540. The free value waits for the existing 9,048
+byte storage chunk; it does not delay the window.
+
 ## Measure a cold start
 
 The probe opens an off-screen window, reads the marks and exits. Run it three
@@ -154,13 +174,17 @@ node scripts/release.js --check
 
 Results:
 
-- `npm test`: 218 tests, 214 pass, 4 skipped.
+- `npm test`: 220 tests, 216 pass, 4 skipped.
 - `npm run lint`: clean.
-- `npm run test:ui`: 12 browser tests pass at 1280 and 390 px.
-- `node tools/check-english.js`: 56 files clean.
-- `npm run check:e2e`: 4 packaged tests, 2 pass and 2 skip (Windows-only).
-  The packaged app opens and passes `--smoke-test`.
+- `npm run test:ui`: 14 browser tests pass at 1280 and 390 px.
+- `node tools/check-english.js`: 58 files clean.
+- `npm run check`: pass. `check:e2e` runs 4 packaged tests, 2 pass and 2 skip
+  (Windows-only). The Linux package opens and passes `--smoke-test`.
+- `npm run pack`: built `dist/linux-unpacked` at 1.39.0. The post-step
+  `publish-local.js` stopped because it expects `dist/win-unpacked`; that step is
+  Windows-only. The Windows workflow builds both `.exe` files.
 
 Not tested in this round: a real Windows setup install, the Windows portable
-file on a Windows desktop and a real battery report. The Windows workflow builds
-both `.exe` files and runs the portable `--smoke-test` on a clean profile.
+file on a Windows desktop and a real battery report. The running Linux package
+has no Windows registry or battery report. The Windows workflow builds both
+`.exe` files and runs the packaged app on a clean profile.

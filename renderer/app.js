@@ -39,6 +39,7 @@ const state = {
   doctorError: null,
   doctor: null,
   doctorCopyTimer: null,
+  briefCopyTimer: null,
   batteryReport: null,
   batteryReportBusy: false,
   quick: null,
@@ -154,6 +155,11 @@ function cacheElements() {
   els.doctorRun = $('#doctorRun');
   els.doctorClose = $('#doctorClose');
   els.doctorCopy = $('#doctorCopy');
+  els.briefLine = $('#briefLine');
+  els.briefScore = $('#briefScore');
+  els.briefFree = $('#briefFree');
+  els.briefBattery = $('#briefBattery');
+  els.briefCopy = $('#briefCopy');
   els.storageCard = $('#storageCard');
   els.storageRoot = $('#storageRoot');
   els.storageState = $('#storageState');
@@ -758,6 +764,7 @@ function renderBatteryHealth(battery) {
     `${els.batteryState.textContent}. ${els.batteryDetail.textContent}`
   );
   renderBatteryWear(data);
+  paintBrief();
 }
 
 function batteryRunway(health, cycles) {
@@ -1611,6 +1618,7 @@ function renderPerformanceScore(score, { before = null, record = true } = {}) {
   }
 
   if (record) recordScoreHistory(score);
+  paintBrief();
 }
 
 async function loadPerformanceScore({ measureNetwork = false, before = null, audit = null, record = true } = {}) {
@@ -1980,6 +1988,87 @@ function setLogState(label, status) {
   els.logState.textContent = label;
   if (status) els.logState.dataset.state = status;
   else delete els.logState.dataset.state;
+}
+
+function briefSentence(data) {
+  const score = Number(data && data.score);
+  const free = String((data && data.free) || '');
+  if (!Number.isFinite(score) || score <= 0) {
+    return free ? `${free} free on this PC.` : 'Reading this PC…';
+  }
+  const grade = String((data && data.grade) || '').trim()
+    || (score >= 85 ? 'Good' : score >= 70 ? 'Fair' : 'Weak');
+  return `${grade} condition${free ? ` · ${free} free` : ''}.`;
+}
+
+function briefText(data) {
+  const lines = ['Ezuryseth system brief'];
+  const version = String((data && data.version) || '').trim();
+  const score = Number(data && data.score);
+  const free = String((data && data.free) || '').trim();
+  const total = String((data && data.total) || '').trim();
+  const percent = String((data && data.percent) || '').trim();
+  const battery = String((data && data.battery) || '').trim();
+  if (version) lines.push(`Version: ${version}`);
+  if (Number.isFinite(score) && score > 0) {
+    const grade = String((data && data.grade) || '').trim() || briefSentence(data).split(' ')[0];
+    lines.push(`PC health: ${score}/100 (${grade})`);
+  }
+  if (free) {
+    const size = total ? `${free} of ${total}` : free;
+    lines.push(`Free space: ${size}${percent ? ` (${percent})` : ''}`);
+  }
+  if (battery) lines.push(`Battery: ${battery}`);
+  return lines.join('\n');
+}
+
+function briefSnapshot() {
+  const rawScore = Number.parseInt((els.scoreValue?.textContent || '').trim(), 10);
+  const score = Number.isFinite(rawScore) && rawScore > 0 ? rawScore : null;
+  const free = (els.storageFree?.textContent || '').trim();
+  const total = (els.storageTotal?.textContent || '').trim();
+  const percent = (els.storagePercent?.textContent || '').trim();
+  const charge = (els.batteryCharge?.textContent || '').trim();
+  const batteryState = (els.batteryState?.textContent || '').trim();
+  const battery = charge && charge !== '—'
+    ? charge
+    : /ac power/i.test(batteryState)
+      ? 'AC power'
+      : '';
+  return {
+    version: state.info?.version || '',
+    score,
+    grade: (els.scoreGrade?.textContent || '').trim(),
+    free: free && free !== '—' ? free : '',
+    total: total && total !== '—' ? total : '',
+    percent: percent && percent !== '—' ? percent : '',
+    battery,
+  };
+}
+
+function paintBrief() {
+  if (!els.briefLine) return;
+  const data = briefSnapshot();
+  els.briefLine.textContent = briefSentence(data);
+  if (els.briefScore) els.briefScore.textContent = data.score ? `${data.score}/100` : '—';
+  if (els.briefFree) els.briefFree.textContent = data.free || '—';
+  if (els.briefBattery) els.briefBattery.textContent = data.battery || '—';
+  if (els.briefCopy) els.briefCopy.disabled = !data.version && !data.score && !data.free;
+}
+
+async function copyBrief() {
+  if (!els.briefCopy || els.briefCopy.disabled || !api?.copyText) return;
+  if (state.briefCopyTimer) clearTimeout(state.briefCopyTimer);
+  try {
+    await invoke(api.copyText, briefText(briefSnapshot()));
+    els.briefCopy.textContent = 'Copied';
+  } catch {
+    els.briefCopy.textContent = 'Copy failed';
+    showToast('Could not copy the system brief.', 'error');
+  }
+  state.briefCopyTimer = setTimeout(() => {
+    if (els.briefCopy) els.briefCopy.textContent = 'Copy brief';
+  }, 1500);
 }
 
 function showToast(message, type = 'ok') {
@@ -2598,6 +2687,7 @@ function wireStaticEvents() {
   $('#doctorClose')?.addEventListener('click', closeDoctor);
   els.doctorRun?.addEventListener('click', () => openDoctor({ refresh: true }));
   els.doctorCopy?.addEventListener('click', copyDoctorReport);
+  els.briefCopy?.addEventListener('click', copyBrief);
   els.batteryHistoryLoad?.addEventListener('click', loadBatteryReport);
   els.updateAction.addEventListener('click', runUpdateAction);
   els.copyReport.addEventListener('click', copyReport);
@@ -2616,6 +2706,7 @@ async function loadCore() {
     renderAdmin(info);
     renderQuickMode();
     els.appVersion.textContent = `v${info.version}`;
+    paintBrief();
     if (info.settingsWarning) {
       addLog({ status: 'warn', title: 'Settings reset', detail: info.settingsWarning });
       showToast(info.settingsWarning, 'warn');
@@ -2743,9 +2834,11 @@ function loadStorage() {
     document.head.append(script);
   })
     .then((factory) => factory({ api, els, invoke, formatBytes, showToast }).load())
+    .then(() => paintBrief())
     .catch((error) => {
       storageLoad = null;
       showStorageError(error.message);
+      paintBrief();
       addLog({ status: 'warn', title: 'Storage card did not load', detail: error.message });
     });
   return storageLoad;

@@ -95,6 +95,101 @@ body {
   gap: 10px;
 }
 
+/* A short brief at the top. The reader gets the state of this PC before
+   scrolling, and can copy the same facts for a support message. */
+.brief {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 16px;
+  margin-top: 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+}
+
+.brief-main {
+  min-width: 0;
+}
+
+.brief-kicker {
+  display: block;
+  color: var(--lime);
+  font: 600 9px/1.2 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.brief-main strong {
+  display: block;
+  margin-top: 4px;
+  color: var(--text);
+  font: 600 17px/1.25 var(--display);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.brief-facts {
+  display: flex;
+  align-items: stretch;
+  border-left: 1px solid var(--line);
+}
+
+.brief-facts span {
+  display: grid;
+  gap: 3px;
+  min-width: 72px;
+  padding: 0 12px;
+  border-right: 1px solid var(--line);
+}
+
+.brief-facts span:last-child {
+  border-right: 0;
+}
+
+.brief-facts small {
+  color: var(--faint);
+  font: 500 9px/1.2 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.brief-facts strong {
+  color: var(--text);
+  font: 600 13px/1.1 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.brief-copy {
+  padding: 9px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: 600 10px/1 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.brief-copy:hover:not(:disabled) {
+  border-color: var(--lime);
+  background: #1a2010;
+  color: var(--lime);
+}
+
+.brief-copy:disabled {
+  border-color: var(--line);
+  color: var(--faint);
+}
+
+.score-gauge span,
+.battery-metrics strong,
+.storage-metrics strong {
+  font-variant-numeric: tabular-nums;
+}
+
 .doctor-open,
 .elevate-btn,
 .win-btn {
@@ -139,7 +234,7 @@ body {
 }
 
 .section {
-  margin: 26px 0 0;
+  margin: 30px 0 0;
   padding: 0;
   border: 0;
   background: transparent;
@@ -147,7 +242,7 @@ body {
 
 .section-head {
   align-items: center;
-  padding: 0 0 10px;
+  padding: 0 0 12px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -155,7 +250,7 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
-  font: 700 15px/1.2 var(--display);
+  font: 700 16px/1.2 var(--display);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text);
@@ -1291,6 +1386,32 @@ body {
 @media (max-width: 760px) {
   .app {
     padding: 0 14px;
+  }
+
+  .brief {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .brief-facts {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    padding-top: 10px;
+  }
+
+  .brief-facts span {
+    flex: 1;
+    min-width: 0;
+    padding: 0 8px;
+  }
+
+  .brief-facts span:first-child {
+    padding-left: 0;
+  }
+
+  .brief-copy {
+    width: 100%;
+    padding: 10px;
   }
 
   .titlebar {

@@ -52,6 +52,19 @@
       </div>
     </header>
 
+    <section class="brief" id="briefBar" aria-labelledby="briefLine">
+      <div class="brief-main">
+        <span class="brief-kicker">Today · this PC</span>
+        <strong id="briefLine" aria-live="polite">Reading this PC…</strong>
+      </div>
+      <div class="brief-facts">
+        <span><small>Health</small><strong id="briefScore">—</strong></span>
+        <span><small>Free</small><strong id="briefFree">—</strong></span>
+        <span><small>Battery</small><strong id="briefBattery">—</strong></span>
+      </div>
+      <button class="brief-copy" id="briefCopy" type="button" aria-describedby="briefLine" disabled>Copy brief</button>
+    </section>
+
     <section class="doctor" id="doctorPanel" hidden aria-label="Setup check">
       <div class="doctor-head"><strong>Check my setup</strong><span class="doctor-actions"><button type="button" id="doctorRun">Run again</button><button type="button" id="doctorCopy" disabled>Copy report</button><button type="button" id="doctorClose">Close</button></span></div>
       <p class="doctor-sub" id="doctorSub">Reading local data. No account needed.</p>

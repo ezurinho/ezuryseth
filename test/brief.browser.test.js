@@ -1,0 +1,164 @@
+'use strict';
+
+// The real page, with the Electron bridge stubbed. The brief reads the same
+// values as the cards and copies plain text for a support message.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const ROOT = path.resolve(__dirname, '..');
+const GB = 1024 * 1024 * 1024;
+
+function serve() {
+  const server = http.createServer((req, res) => {
+    const file = path.join(ROOT, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+    if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+      res.writeHead(404); res.end('not found'); return;
+    }
+    const type = file.endsWith('.js') ? 'text/javascript'
+      : file.endsWith('.css') ? 'text/css'
+        : file.endsWith('.html') ? 'text/html' : 'application/octet-stream';
+    res.writeHead(200, { 'content-type': type }); res.end(fs.readFileSync(file));
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
+}
+
+function stubBridge() {
+  return () => {
+    const empty = () => Promise.resolve({});
+    window.fps = new Proxy({
+      getInfo: () => Promise.resolve({
+        ok: true,
+        data: { isAdmin: true, version: '1.39.0' },
+      }),
+      getSmokeTweak: () => Promise.resolve(null),
+      getBattery: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          error: false,
+          state: 'On battery',
+          detail: 'Full charge is 90% of the design capacity.',
+          percent: 82,
+          health: 90,
+          cycles: 120,
+          minutes: 130,
+        },
+      }),
+      getDiskInfo: () => Promise.resolve({
+        ok: true,
+        data: { root: 'C:\\', total: 500 * GB, free: 120 * GB, freePercent: 24 },
+      }),
+      getSystemAudit: () => Promise.resolve({
+        ok: true,
+        data: {
+          checkedAt: '2026-12-14T10:00:00Z',
+          items: [
+            { state: 'ok', title: 'Hardware graphics scheduling', value: 'On', detail: 'Windows manages the GPU queue.' },
+            { state: 'ok', title: 'Memory integrity', value: 'On', detail: 'Core isolation is on.' },
+            { state: 'ok', title: 'Power plan', value: 'Balanced', detail: 'The active plan is balanced.' },
+          ],
+        },
+      }),
+      getPerformanceScore: () => Promise.resolve({
+        ok: true,
+        data: {
+          score: 82,
+          grade: 'Good',
+          summary: 'The main parts answer quickly.',
+          categories: [
+            { id: 'cpu', label: 'CPU', available: true, score: 82, detail: 'Ready.' },
+          ],
+          checkedAt: '2026-12-14T10:00:00Z',
+        },
+      }),
+      getBuildSignature: () => Promise.resolve({
+        ok: true,
+        data: { available: false, state: 'Signature unavailable', detail: 'Build signatures are read on Windows.' },
+      }),
+      getReleaseHistory: () => Promise.resolve({
+        ok: true,
+        data: { releases: [{ version: '1.39.0', publishedAt: '2026-12-14T10:00:00Z', setup: null }] },
+      }),
+      getHistory: () => Promise.resolve([]),
+      copyText: (text) => { window.__copied = text; return Promise.resolve({ ok: true }); },
+      onAutoStatus: () => () => {},
+      onUpdateStatus: () => () => {},
+      window: {
+        minimize() {}, toggleMaximize() {}, close() {}, onState: () => () => {},
+      },
+    }, {
+      get(target, key) {
+        if (key in target) return target[key];
+        return empty;
+      },
+    });
+  };
+}
+
+test('the today brief shows the card values and copies plain text at 390 px', { timeout: 60000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch({
+    timeout: 30000,
+    ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+  });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    await page.addInitScript(stubBridge());
+    const base = `http://127.0.0.1:${server.address().port}`;
+    await page.goto(`${base}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+    await page.waitForFunction(() => document.querySelector('#briefFree')?.textContent === '120 GB');
+
+    assert.match(await page.locator('#briefLine').textContent(), /Good condition .* 120 GB free/);
+    assert.equal(await page.locator('#briefBattery').textContent(), '82%');
+    assert.equal(await page.locator('#briefCopy').isDisabled(), false);
+
+    await page.locator('#briefCopy').focus();
+    assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'briefCopy');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.querySelector('#briefCopy')?.textContent === 'Copied');
+
+    const copied = await page.evaluate(() => window.__copied);
+    assert.match(copied, /^Ezuryseth system brief$/m);
+    assert.match(copied, /^Version: 1\.39\.0$/m);
+    assert.match(copied, /^PC health: 82\/100 \(Good\)$/m);
+    assert.match(copied, /^Free space: 120 GB of 500 GB \(24%\)$/m);
+    assert.match(copied, /^Battery: 82%$/m);
+
+    await page.locator('#doctorOpen').click();
+    await page.waitForSelector('#doctorPanel:not([hidden])');
+    assert.equal(await page.locator('#doctorRows dt').count(), 7);
+    assert.match(await page.locator('#doctorRows').textContent(), /1\.39\.0/);
+    await page.keyboard.press('Escape');
+
+    const strip = await page.locator('#briefBar').boundingBox();
+    assert.ok(strip && strip.width <= 390, `brief is wider than the window: ${strip && strip.width}`);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
+test('the brief stays readable when the values are not ready', { timeout: 60000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch({
+    timeout: 30000,
+    ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+  });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    await page.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#bootStatus[data-state="error"]');
+    assert.equal(await page.locator('#briefLine').textContent(), 'Reading this PC…');
+    assert.equal(await page.locator('#briefCopy').isDisabled(), true);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});

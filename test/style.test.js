@@ -114,6 +114,17 @@ test('no loaded sheet paints a glow filter', () => {
   }
 });
 
+test('the brief is a flat strip and stacks on a narrow window', () => {
+  const flat = readSheet('flat.css');
+  const brief = rule(flat, '.brief');
+  assert.match(brief, /background: var\(--panel-2\);/);
+  assert.doesNotMatch(brief, /box-shadow/);
+  assert.doesNotMatch(brief, /gradient\(/);
+  const narrow = flat.slice(flat.indexOf('@media (max-width: 760px)'));
+  assert.match(narrow, /\.brief \{[\s\S]*?grid-template-columns: 1fr;/);
+  assert.match(narrow, /\.brief-copy \{[\s\S]*?width: 100%;/);
+});
+
 test('the narrow titlebar keeps every control inside 390 px', () => {
   const css = readSheet('flat.css');
   const start = css.indexOf('@media (max-width: 520px)');
