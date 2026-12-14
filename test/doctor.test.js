@@ -41,8 +41,10 @@ assert.equal(report.missing, 'No required data is missing.');
 assert.equal(report.error, 'No error recorded.');
 
 const reportRows = sandbox.doctorRows(report);
-assert.equal(reportRows.length, 7);
-assert.equal(reportRows.map((row) => row.state).join(','), 'pass,pass,pass,pass,warn,pass,pass');
+assert.equal(reportRows.length, 8);
+assert.equal(reportRows.map((row) => row.state).join(','), 'pass,pass,pass,pass,warn,info,pass,pass');
+assert.equal(reportRows[5].term, 'Storage trend');
+assert.match(reportRows[5].value, /Not read yet/);
 assert.equal(sandbox.doctorOverall(reportRows).state, 'attention');
 assert.match(sandbox.doctorOverall(reportRows).text, /1 check needs attention/);
 assert.match(sandbox.doctorText(report), /^\[PASS\] Installed build: 1\.38\.46$/m);
@@ -118,6 +120,22 @@ const withBattery = sandbox.doctorReport({
   battery: sandbox.batteryReportSummary(batteryReport),
 });
 assert.match(withBattery.battery, /3 daily readings/);
+
+const filling = sandbox.doctorReport({
+  version: '1.40.1',
+  releases: [{ version: '1.40.1' }],
+  storageTrend: { value: 'Full in about 12 days', detail: 'At the saved rate, around 2026-12-26.' },
+});
+const fillingRow = sandbox.doctorRows(filling).find((row) => row.term === 'Storage trend');
+assert.equal(fillingRow.state, 'warn');
+assert.match(fillingRow.value, /Full in about 12 days\. At the saved rate/);
+
+const steadyTrend = sandbox.doctorReport({
+  version: '1.40.1',
+  releases: [{ version: '1.40.1' }],
+  storageTrend: { value: 'No fill trend', detail: '3 saved days.' },
+});
+assert.equal(sandbox.doctorRows(steadyTrend).find((row) => row.term === 'Storage trend').state, 'pass');
 assert.match(sandbox.doctorText(withBattery), /Battery chart: 3 daily readings/);
 assert.equal(sandbox.doctorRows(withBattery).find((row) => row.term === 'Battery chart').state, 'pass');
 assert.equal(sandbox.doctorOverall(sandbox.doctorRows(withBattery)).state, 'ready');

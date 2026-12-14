@@ -69,6 +69,9 @@ function makeEls() {
     storageChartMeta: makeElement(),
     storageBars: makeElement(),
     storageNote: makeElement(),
+    storageRunway: makeElement(),
+    storageRunwayValue: makeElement(),
+    storageRunwayDetail: makeElement(),
   };
 }
 
@@ -145,6 +148,41 @@ const duplicate = mod.storageHistoryModel([
 assert.equal(duplicate.count, 1);
 assert.equal(duplicate.last.free, 110 * GB);
 assert.equal(mod.storageHistoryModel([]).count, 0);
+
+const runwayHistory = [
+  { date: '2026-12-11', free: 200 * GB, total: 500 * GB },
+  { date: '2026-12-12', free: 160 * GB, total: 500 * GB },
+  { date: '2026-12-13', free: 120 * GB, total: 500 * GB },
+];
+const runway = mod.storageRunway(runwayHistory, day(2026, 12, 14));
+assert.equal(runway.state, 'soon');
+assert.equal(runway.days, 3);
+assert.match(runway.value, /^Full in about 3 days$/);
+assert.equal(runway.date, '2026-12-16');
+assert.match(runway.detail, /around 2026-12-16/);
+
+const flatRunway = mod.storageRunway([
+  { date: '2026-12-11', free: 100 * GB, total: 500 * GB },
+  { date: '2026-12-13', free: 120 * GB, total: 500 * GB },
+], day(2026, 12, 14));
+assert.equal(flatRunway.state, 'steady');
+assert.equal(flatRunway.value, 'No fill trend');
+
+const onePoint = mod.storageRunway([runwayHistory[0]], day(2026, 12, 14));
+assert.equal(onePoint.state, 'waiting');
+assert.equal(onePoint.value, 'Need two days');
+
+const oldTrend = mod.storageRunway(runwayHistory, day(2027, 1, 10));
+assert.equal(oldTrend.state, 'stale');
+assert.equal(oldTrend.value, 'Trend is old');
+assert.match(oldTrend.detail, /2026-12-13/);
+
+const slowRunway = mod.storageRunway([
+  { date: '2026-12-01', free: 200 * GB, total: 500 * GB },
+  { date: '2026-12-13', free: 199 * GB, total: 500 * GB },
+], day(2026, 12, 14));
+assert.equal(slowRunway.state, 'ok');
+assert.match(slowRunway.value, /^Full in about \d+ days$/);
 
 store.set('ezuryseth.storageHistory', 'not json');
 assert.equal(mod.readStorageHistory().length, 0);

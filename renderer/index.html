@@ -475,10 +475,15 @@
             </div>
           </div>
           <div class="storage-chart-head">
-            <span id="storageChartTitle">Free space · recent days</span>
+            <span id="storageChartTitle">Free space · recent days <small class="storage-watch-key">dashed 20% watch</small></span>
             <span id="storageChartMeta">—</span>
           </div>
           <div class="storage-bars" id="storageBars" role="img" aria-label="Free space on the system drive for recent days"></div>
+          <div class="storage-runway" id="storageRunway" data-state="waiting" role="status" aria-live="polite">
+            <span class="storage-runway-kicker">Fill runway</span>
+            <strong id="storageRunwayValue">Need two days</strong>
+            <span id="storageRunwayDetail">One saved reading is not a trend. The next local day adds the second point.</span>
+          </div>
           <p class="storage-note" id="storageNote">The card keeps one sample per local day. A full drive can stop Windows updates and temporary files.</p>
         </article>
       </section>

@@ -1,3 +1,11 @@
+## 1.40.1 - 2026-12-14
+
+- Add **Fill runway** to Storage headroom. The saved days become one number: about how many days remain before the drive is full, with the date and the saved rate. One reading says `Need two days`; a trend older than a week says `Trend is old`; a flat or rising drive says `No fill trend`.
+- Add a dashed 20% watch line to the storage chart, so the amber limit is visible without a label on every bar.
+- **Check my setup** now says how many rows pass, for example `6 of 8 pass`, and adds a **Storage trend** row that reads the runway. A row with no trend is information, not a failure.
+- Fix the 360 px layout: the title bar, the Today strip and the setup panel keep their height, so the next-step block cannot overlap the content below.
+- test: cover the runway rate, the soon and watch states, the old trend, the one-reading case and the doctor row. Add a real 360x800 capture and an overlap check to the browser suite.
+
 ## 1.40.0 - 2026-12-14
 
 - Add the **Next step** strip: the first WARN or FAIL row from **Check my setup** becomes one action. It can open the battery report, open the build history or review the setup. The strip starts with a safe run-check action and adds no scan or network call.

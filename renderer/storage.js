@@ -2,7 +2,7 @@
 
 // The storage card is a separate chunk. It loads after the first useful values,
 // so the launch path does not parse it. The page calls it once.
-window.EzurysethStorage = function createStorage({ api, els, invoke, formatBytes, showToast }) {
+window.EzurysethStorage = function createStorage({ api, els, invoke, formatBytes, showToast, onTrend }) {
   const GB = 1024 * 1024 * 1024;
   const HISTORY_KEY = 'ezuryseth.storageHistory';
   const HISTORY_LIMIT = 14;
@@ -134,6 +134,84 @@ window.EzurysethStorage = function createStorage({ api, els, invoke, formatBytes
     };
   }
 
+  // The next question after "how much is left" is "when does it run out".
+  // The runway uses the saved days only. One reading is not a trend, and for
+  // more than ten years the card says so instead of printing a huge number.
+  function storageRunway(history, today = new Date()) {
+    const model = storageHistoryModel(history);
+    if (model.count < 2) {
+      return {
+        state: 'waiting',
+        days: null,
+        date: null,
+        rate: null,
+        value: 'Need two days',
+        detail: 'One saved reading is not a trend. The next local day adds the second point.',
+      };
+    }
+    const start = new Date(`${model.first.date}T00:00:00`);
+    const end = new Date(`${model.last.date}T00:00:00`);
+    const span = Math.round((end.getTime() - start.getTime()) / 86400000);
+    if (!Number.isFinite(span) || span <= 0) {
+      return {
+        state: 'waiting',
+        days: null,
+        date: null,
+        rate: null,
+        value: 'Need two days',
+        detail: 'The saved readings share one date, so they cannot show a rate.',
+      };
+    }
+    const now = today instanceof Date ? today : new Date(today);
+    const age = Number.isFinite(now.getTime())
+      ? Math.round((now.getTime() - end.getTime()) / 86400000)
+      : 0;
+    if (age > 7) {
+      return {
+        state: 'stale',
+        days: null,
+        date: null,
+        rate: null,
+        value: 'Trend is old',
+        detail: `The last saved reading is from ${model.last.date}. Start the app to add a new one.`,
+      };
+    }
+    const rate = (model.last.free - model.first.free) / span;
+    if (rate >= 0) {
+      return {
+        state: 'steady',
+        days: null,
+        date: null,
+        rate,
+        value: 'No fill trend',
+        detail: `${model.count} saved days. Free space is not falling.`,
+      };
+    }
+    const days = Math.max(1, Math.floor(model.last.free / -rate));
+    const when = new Date(end.getTime() + days * 86400000);
+    const date = Number.isNaN(when.getTime()) ? '' : when.toISOString().slice(0, 10);
+    const state = days <= 30 ? 'soon' : days <= 90 ? 'watch' : 'ok';
+    const value = days >= 3650 ? 'More than 10 years' : `Full in about ${days} day${days === 1 ? '' : 's'}`;
+    return {
+      state,
+      days,
+      date,
+      rate,
+      value,
+      detail: date ? `At the saved rate, around ${date}.` : 'At the saved rate of the saved days.',
+    };
+  }
+
+  function renderRunway(row) {
+    if (!els.storageRunway) return;
+    const data = row || {};
+    els.storageRunway.dataset.state = data.state || 'waiting';
+    if (els.storageRunwayValue) els.storageRunwayValue.textContent = data.value || 'Need two days';
+    if (els.storageRunwayDetail) {
+      els.storageRunwayDetail.textContent = data.detail || 'One saved reading is not a trend.';
+    }
+  }
+
   function renderStorage(disk, error, history) {
     if (!els.storageCard) return;
     if (error || !disk) {
@@ -150,6 +228,8 @@ window.EzurysethStorage = function createStorage({ api, els, invoke, formatBytes
         els.storageBars.setAttribute('aria-label', 'Free space is not available.');
       }
       if (els.storageNote) els.storageNote.textContent = 'Reload the app to try again. The app reads only the system drive.';
+      renderRunway(null);
+      if (onTrend) onTrend(null);
       return;
     }
 
@@ -196,6 +276,9 @@ window.EzurysethStorage = function createStorage({ api, els, invoke, formatBytes
           ? 'Below 20% or 25 GB free, Windows updates may need more room. The bar turns amber.'
           : 'The chart keeps one sample per local day on this PC. Below 10% free space, Windows updates can fail.';
     }
+    const runway = storageRunway(history || readStorageHistory());
+    renderRunway(runway);
+    if (onTrend) onTrend(runway);
   }
 
   async function load() {
@@ -222,5 +305,6 @@ window.EzurysethStorage = function createStorage({ api, els, invoke, formatBytes
     readStorageHistory,
     recordStorageSample,
     storageHistoryModel,
+    storageRunway,
   };
 };

@@ -71,6 +71,30 @@ The brief reads the values already on the page. It makes no new scan and no netw
 
 The samples stay in local storage on this PC. The card makes no network call.
 
+## Fill runway (1.40.1)
+
+1. Scroll to **Storage headroom**. Under the bars, **Fill runway** names the
+   next question: when does the drive run out at the saved rate?
+2. With one saved day, it says `Need two days`. It does not invent a rate.
+3. With two or more days that lose space, it shows the rounded days, for
+   example `Full in about 42 days`, and the date under the same rate. The value
+   turns amber at 90 days or less and at 30 days or less.
+4. With a flat or rising drive, it says `No fill trend`. With a last reading
+   more than seven days old, it says `Trend is old` and names the date.
+5. The dashed amber line in the chart is the 20% watch limit. It is a guide,
+   not a measurement of a single bar.
+6. Open **Check my setup**. The **Storage trend** row repeats the runway. A
+   row with no trend is `INFO`, not a failure, so the next step stays on a real
+   warning. The panel also names the pass count, for example `6 of 8 pass`.
+7. Set the window to 360 px. The Today strip, the next-step block and the
+   setup panel must not overlap. The page must not scroll sideways.
+
+`test/brief.browser.test.js` renders the real page with the bridge stubbed at
+360x800 and fails on a horizontal scroll or on an overlap between the next-step
+block and the content below. Run it with `EZURYSETH_CAPTURE=1` to write
+`docs/screenshots/ezuryseth-360x800.png`. That capture comes from the test, not
+from a hand-made mock.
+
 ## Setup size
 
 1. Open **Build history**.

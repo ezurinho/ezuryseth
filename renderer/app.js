@@ -39,6 +39,7 @@ const state = {
   doctorError: null,
   doctor: null,
   nextStep: null,
+  storageTrend: null,
   doctorCopyTimer: null,
   briefCopyTimer: null,
   batteryReport: null,
@@ -179,6 +180,9 @@ function cacheElements() {
   els.storageChartMeta = $('#storageChartMeta');
   els.storageBars = $('#storageBars');
   els.storageNote = $('#storageNote');
+  els.storageRunway = $('#storageRunway');
+  els.storageRunwayValue = $('#storageRunwayValue');
+  els.storageRunwayDetail = $('#storageRunwayDetail');
   els.liveStamp = $('#liveStamp');
   els.cpuModel = $('#cpuModel');
   els.cpuCoresTag = $('#cpuCoresTag');
@@ -1148,6 +1152,11 @@ function doctorReport(input) {
     error: data.error || 'No error recorded.',
     cause: data.errorCause || (data.error ? 'Read the error above, then retry the card it names.' : 'None.'),
     battery: data.battery || 'Not read yet. Open Capacity history and press Read report.',
+    storageTrend: (() => {
+      const trend = data.storageTrend;
+      if (!trend || !trend.value) return 'Not read yet. Open Storage headroom.';
+      return trend.detail ? `${trend.value}. ${trend.detail}` : String(trend.value);
+    })(),
   };
 }
 
@@ -1155,6 +1164,7 @@ function doctorRows(report) {
   const data = report || {};
   const update = String(data.update || 'Could not check for a newer build.');
   const battery = String(data.battery || 'Unknown');
+  const storageTrend = String(data.storageTrend || 'Not read yet. Open Storage headroom.');
   const missing = String(data.missing || 'Unknown');
   const rawError = String(data.error || 'Unknown');
   const error = /^No error recorded\.?$/i.test(rawError)
@@ -1166,6 +1176,7 @@ function doctorRows(report) {
     { term: 'This window', value: data.browser || 'Unknown', state: /connected/i.test(String(data.browser || '')) ? 'pass' : 'fail' },
     { term: 'Account', value: data.account || 'Unknown', state: /not needed/i.test(String(data.account || '')) ? 'pass' : 'warn' },
     { term: 'Battery chart', value: battery, state: /daily readings/i.test(battery) ? 'pass' : /not read yet|one capacity reading/i.test(battery) ? 'warn' : 'fail' },
+    { term: 'Storage trend', value: storageTrend, state: /full in about|trend is old/i.test(storageTrend) ? 'warn' : /need two|not read yet/i.test(storageTrend) ? 'info' : 'pass' },
     { term: 'Missing data', value: missing, state: /no required data/i.test(missing) ? 'pass' : 'fail' },
     { term: 'Last error', value: error, state: /no error recorded/i.test(error) ? 'pass' : 'fail' },
   ];
@@ -1175,11 +1186,12 @@ function doctorOverall(rows) {
   const list = Array.isArray(rows) ? rows : [];
   const failed = list.filter((row) => row.state === 'fail').length;
   const warned = list.filter((row) => row.state === 'warn').length;
+  const passed = list.filter((row) => row.state === 'pass').length;
   if (failed) {
-    return { state: 'problem', text: `${failed} check${failed === 1 ? '' : 's'} failed. Read the rows below.` };
+    return { state: 'problem', text: `${failed} check${failed === 1 ? '' : 's'} failed. ${passed} of ${list.length} pass. Read the rows below.` };
   }
   if (warned) {
-    return { state: 'attention', text: `${warned} check${warned === 1 ? '' : 's'} ${warned === 1 ? 'needs' : 'need'} attention. The app still runs.` };
+    return { state: 'attention', text: `${warned} check${warned === 1 ? '' : 's'} ${warned === 1 ? 'needs' : 'need'} attention. ${passed} of ${list.length} pass. The app still runs.` };
   }
   return { state: 'ready', text: `Setup is ready. All ${list.length} checks passed.` };
 }
@@ -2932,7 +2944,14 @@ function loadStorage() {
     script.onerror = () => reject(new Error('The storage card did not load. Reload the app and try again.'));
     document.head.append(script);
   })
-    .then((factory) => factory({ api, els, invoke, formatBytes, showToast }).load())
+    .then((factory) => factory({
+      api,
+      els,
+      invoke,
+      formatBytes,
+      showToast,
+      onTrend: (trend) => { state.storageTrend = trend; },
+    }).load())
     .then(() => paintBrief())
     .catch((error) => {
       storageLoad = null;
@@ -3065,6 +3084,7 @@ async function openDoctor({ refresh = false } = {}) {
       ? 'The GitHub build feed did not answer. Check the network and press retry in Build history.'
       : '',
     battery: batteryReportSummary(state.batteryReport),
+    storageTrend: state.storageTrend,
   });
   renderDoctor(state.doctor);
   els.doctorClose?.focus();
