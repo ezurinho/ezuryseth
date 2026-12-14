@@ -3245,27 +3245,50 @@ async function loadProcesses() {
   }
 }
 
+// A name, its command or its scope is enough to find an entry. The filter
+// is only a view: the counts and the backup still cover every entry.
+function startupMatches(entries, query) {
+  if (!Array.isArray(entries)) return [];
+  const needle = String(query || '').trim().toLowerCase();
+  if (!needle) return entries;
+  return entries.filter((entry) =>
+    [entry.name, entry.command, entry.scopeLabel].some((value) =>
+      String(value || '').toLowerCase().includes(needle)
+    )
+  );
+}
+
 function renderStartupApps() {
   if (!els.startupList) return;
   els.startupList.textContent = '';
-  const entries = state.startupApps;
-  const enabled = entries.filter((entry) => !entry.disabled).length;
-  const disabled = entries.length - enabled;
+  const all = Array.isArray(state.startupApps) ? state.startupApps : [];
+  const entries = startupMatches(all, state.startupFilter);
+  const enabled = all.filter((entry) => !entry.disabled).length;
+  const disabled = all.length - enabled;
 
   if (els.startupBadge) {
-    els.startupBadge.textContent = entries.length ? `${enabled} on · ${disabled} off` : 'None';
-    els.startupBadge.dataset.state = entries.length ? 'ready' : 'empty';
+    els.startupBadge.textContent = all.length ? `${enabled} on · ${disabled} off` : 'None';
+    els.startupBadge.dataset.state = all.length ? 'ready' : 'empty';
   }
   if (els.startupStatus) {
-    els.startupStatus.textContent = entries.length
-      ? 'Run keys and Startup folder files are listed together. Disable keeps an exact copy; Enable restores it.'
+    els.startupStatus.textContent = all.length
+      ? entries.length === all.length
+        ? 'Run keys and Startup folder files are listed together. Disable keeps an exact copy; Enable restores it.'
+        : `Showing ${entries.length} of ${all.length} entries. The filter does not change what Disable or Enable touches.`
       : 'No removable startup entries were found.';
   }
 
-  if (!entries.length) {
+  if (!all.length) {
     const empty = document.createElement('div');
     empty.className = 'startup-empty';
     empty.textContent = 'Nothing to manage here.';
+    els.startupList.append(empty);
+    return;
+  }
+  if (!entries.length) {
+    const empty = document.createElement('div');
+    empty.className = 'startup-empty';
+    empty.textContent = 'No startup entries match this filter.';
     els.startupList.append(empty);
     return;
   }

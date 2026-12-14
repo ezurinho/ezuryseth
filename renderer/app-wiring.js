@@ -56,6 +56,10 @@ function wireStaticEvents() {
   els.standardOptimizeBtn?.addEventListener('click', openStandardOptimization);
   els.auditRefresh.addEventListener('click', () => loadAudit({ refresh: true }));
   els.startupRefresh.addEventListener('click', loadStartupApps);
+  els.startupFilter?.addEventListener('input', (event) => {
+    state.startupFilter = event.target.value;
+    renderStartupApps();
+  });
   els.taskbarBackup?.addEventListener('click', backupTaskbarLayout);
   els.taskbarRestore?.addEventListener('click', restoreTaskbarLayout);
   els.serviceApply.addEventListener('click', applyServiceProfile);

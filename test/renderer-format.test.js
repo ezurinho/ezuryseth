@@ -5,6 +5,8 @@
 // so the test never keeps a second copy of the formatting rules.
 
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const vm = require('node:vm');
 const { rendererSource } = require('../tools/renderer-source');
 
@@ -25,13 +27,13 @@ function functionSource(name) {
   throw new Error(`could not read ${name}`);
 }
 
-const names = ['formatBytes', 'formatDuration', 'formatBatteryMinutes', 'sizeText', 'relativeAge', 'liveStampText', 'historyTime', 'elevationHistorySummary', 'storageFill', 'storageFreeText', 'checkedNote', 'formatHistoryDate', 'savedFreedBytes', 'historyTotalText', 'historyMetricsText', 'historyMatches'];
+const names = ['formatBytes', 'formatDuration', 'formatBatteryMinutes', 'sizeText', 'relativeAge', 'liveStampText', 'historyTime', 'elevationHistorySummary', 'storageFill', 'storageFreeText', 'checkedNote', 'formatHistoryDate', 'savedFreedBytes', 'historyTotalText', 'historyMetricsText', 'historyMatches', 'startupMatches'];
 const sandbox = {};
 vm.runInNewContext(
   `${names.map(functionSource).join('\n')}\nthis.api = { ${names.join(', ')} };`,
   sandbox
 );
-const { formatBytes, formatDuration, formatBatteryMinutes, sizeText, relativeAge, liveStampText, elevationHistorySummary, storageFill, storageFreeText, checkedNote, formatHistoryDate, historyTotalText, historyMetricsText, historyMatches } = sandbox.api;
+const { formatBytes, formatDuration, formatBatteryMinutes, sizeText, relativeAge, liveStampText, elevationHistorySummary, storageFill, storageFreeText, checkedNote, formatHistoryDate, historyTotalText, historyMetricsText, historyMatches, startupMatches } = sandbox.api;
 
 // A size that rounds to 1024 at one unit has to step up: 1,048,575 bytes is
 // 1 MB. The old formatter printed "1,024 KB", and the build card printed
@@ -221,5 +223,21 @@ assert.equal(
   true,
   'the metrics line is searchable'
 );
+
+// The startup filter reads the name, the command and the scope. Blank input
+// keeps every row, and a miss is an empty list, not the whole list.
+const startup = [
+  { name: 'Steam', command: 'C:\\Steam\\steam.exe', scopeLabel: 'current user' },
+  { name: 'OneDrive', command: 'C:\\OneDrive\\OneDrive.exe', scopeLabel: 'all users' },
+];
+assert.deepEqual(startupMatches(startup, 'steam').map((entry) => entry.name), ['Steam']);
+assert.deepEqual(startupMatches(startup, 'ALL USERS').map((entry) => entry.name), ['OneDrive']);
+assert.deepEqual(startupMatches(startup, 'onedrive.exe').map((entry) => entry.name), ['OneDrive']);
+assert.equal(startupMatches(startup, '   ').length, 2);
+assert.equal(startupMatches(startup, 'missing').length, 0);
+assert.equal(startupMatches(null, 'steam').length, 0, 'no list is an empty result');
+const page = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
+assert.ok(page.includes('id="startupFilter"'), 'the startup filter is in the page');
+assert.ok(source.includes("els.startupFilter?.addEventListener('input'"), 'the filter repaints on input');
 
 console.log('renderer-format ok');

@@ -71,6 +71,7 @@ const state = {
   rollbackBusy: false,
   shaderBusy: false,
   startupApps: [],
+  startupFilter: '',
   startupBusy: false,
   taskbar: null,
   taskbarBusy: false,
@@ -200,6 +201,7 @@ function cacheElements() {
   els.startupBadge = $('#startupBadge');
   els.startupStatus = $('#startupStatus');
   els.startupRefresh = $('#startupRefresh');
+  els.startupFilter = $('#startupFilter');
   els.startupList = $('#startupList');
   els.taskbarTool = $('#taskbarTool');
   els.taskbarBadge = $('#taskbarBadge');

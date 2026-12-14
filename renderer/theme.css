@@ -3152,6 +3152,24 @@ body {
   margin-top: 10px;
 }
 
+.startup-filter {
+  width: 100%;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 9px;
+  background: rgba(8, 12, 20, 0.5);
+  color: var(--text);
+  font: 12px/1.4 var(--font-body);
+  outline: none;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+.startup-filter::placeholder { color: var(--muted); }
+.startup-filter:focus-visible { border-color: var(--accent); }
+@media (prefers-reduced-motion: reduce) {
+  .startup-filter { transition: none; }
+}
+
 .startup-list {
   display: flex;
   flex-direction: column;
