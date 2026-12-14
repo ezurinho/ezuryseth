@@ -931,6 +931,7 @@ let updateStatus = {
   canInstall: false,
   feedConfigured: false,
   portable: false,
+  notes: '',
 };
 let updateCheckTimer = null;
 let updaterInitialized = false;
@@ -1177,6 +1178,7 @@ async function checkForUpdates(manual) {
       version,
       percent: 0,
       message: `Version ${version} is available.`,
+      notes: githubUpdate.releaseNotes(release),
       canCheck: false,
       canDownload: true,
       canInstall: false,

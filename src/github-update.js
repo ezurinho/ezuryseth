@@ -67,6 +67,24 @@ function digestOf(asset) {
   return match ? match[1] : null;
 }
 
+function releaseNotes(release, limit = 240) {
+  const body = String((release && release.body) || '').replace(/\r\n/g, '\n');
+  const plain = body
+    .split('\n')
+    .map((line) => line
+      .replace(/^#{1,6}\s*/, '')
+      .replace(/^[-*+]\s+/, '')
+      .replace(/^\d+\.\s+/, '')
+      .replace(/[*_`>]/g, '')
+      .trim())
+    .filter(Boolean)
+    .join(' · ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!plain) return '';
+  return plain.length > limit ? `${plain.slice(0, limit - 1).trimEnd()}…` : plain;
+}
+
 function buildFromRelease(release) {
   if (!release || typeof release !== 'object') return null;
   const version = String(release.tag_name || '').trim().replace(/^v/, '');
@@ -224,6 +242,7 @@ module.exports = {
   parseVersion,
   readRelease,
   releaseAsset,
+  releaseNotes,
   removeOldApp,
   sha256File,
   stagePortable,

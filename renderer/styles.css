@@ -150,6 +150,65 @@ button:disabled {
   -webkit-app-region: no-drag;
 }
 
+.update-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.05);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: lowercase;
+  transition: opacity 160ms ease, transform 160ms ease, border-color 160ms ease;
+}
+.update-pill:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(167, 139, 250, 0.4);
+  color: var(--text);
+}
+.update-pill .update-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+.update-pill[data-state="available"],
+.update-pill[data-state="downloaded"] {
+  color: var(--violet);
+  border-color: rgba(167, 139, 250, 0.4);
+  background: rgba(167, 139, 250, 0.08);
+}
+.update-pill[data-state="available"] .update-dot,
+.update-pill[data-state="downloaded"] .update-dot {
+  background: var(--violet);
+}
+.update-pill[data-state="error"] {
+  color: var(--amber);
+  border-color: rgba(251, 191, 36, 0.3);
+}
+.update-pill[data-state="error"] .update-dot {
+  background: var(--amber);
+}
+.update-pill:disabled {
+  opacity: 0.6;
+}
+.update-notes {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update-pill {
+    transition: none;
+  }
+}
+
 .admin-pill {
   display: inline-flex;
   align-items: center;

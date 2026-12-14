@@ -309,6 +309,9 @@ function cacheElements() {
   els.clearHistory = $('#clearHistory');
   els.exportHistory = $('#exportHistory');
   els.copyReport = $('#copyReport');
+  els.updatePill = $('#updatePill');
+  els.updatePillLabel = $('#updatePillLabel');
+  els.updateNotes = $('#updateNotes');
   els.updateCard = $('#updateCard');
   els.updateVersion = $('#updateVersion');
   els.updateStatus = $('#updateStatus');

@@ -22,6 +22,10 @@
         </div>
       </div>
       <div class="titlebar-right">
+        <button class="update-pill" id="updatePill" type="button" data-state="idle" title="check for updates">
+          <span class="update-dot" aria-hidden="true"></span>
+          <span id="updatePillLabel">updates</span>
+        </button>
         <div class="admin-group">
           <span class="admin-pill" id="adminPill" data-state="pending" title="Checking privileges">
             <span class="status-dot"></span>
@@ -653,13 +657,14 @@
           </span>
           <div class="update-copy">
             <div class="update-title-row">
-              <h2>Updates</h2>
+              <h2>updates</h2>
               <span class="update-version" id="updateVersion">v...</span>
             </div>
-            <p class="update-status" id="updateStatus" role="status">Checking GitHub for a new version…</p>
+            <p class="update-status" id="updateStatus" role="status">checking for a new version…</p>
+            <p class="update-notes" id="updateNotes" hidden></p>
             <div class="update-progress" id="updateProgress" hidden><span id="updateProgressBar"></span></div>
           </div>
-          <button class="btn btn-ghost update-action" id="updateAction" type="button" disabled>Check now</button>
+          <button class="btn btn-ghost update-action" id="updateAction" type="button" disabled>check now</button>
         </div>
       </section>
 

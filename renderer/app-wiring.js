@@ -92,6 +92,7 @@ function wireStaticEvents() {
   els.exportElevationHistory?.addEventListener('click', downloadElevationHistory);
   els.releaseRetry?.addEventListener('click', loadReleaseHistory);
   els.updateAction.addEventListener('click', runUpdateAction);
+  els.updatePill?.addEventListener('click', runUpdateAction);
   els.copyReport.addEventListener('click', copyReport);
   els.clearHistory.addEventListener('click', clearHistory);
   els.exportHistory?.addEventListener('click', downloadHistory);
@@ -249,6 +250,8 @@ function start() {
   // data load instead of waiting for preferences; the score still waits for
   // the audit before it samples CPU.
   const auditLoad = loadAudit();
+  // The header pill shows the update state without opening Advanced.
+  void loadUpdateState();
   loadCore().then(async () => {
     if (api.onAutoStatus) state.unsubscribeAuto = api.onAutoStatus(applyAutoStatus);
     loadAutoState();

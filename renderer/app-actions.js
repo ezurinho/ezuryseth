@@ -495,22 +495,41 @@ async function relaunchAdmin() {
 }
 
 function updateActionLabel(status) {
-  if (!status) return 'Check now';
+  if (!status) return 'check now';
   switch (status.state) {
     case 'available':
-      return 'Download';
+      return 'download';
     case 'downloaded':
-      return 'Restart & install';
+      return 'restart & install';
     case 'checking':
-      return 'Checking…';
+      return 'checking…';
     case 'downloading':
-      return 'Downloading…';
+      return 'downloading…';
     case 'error':
-      return 'Retry';
+      return 'retry';
     case 'up-to-date':
-      return 'Check again';
+      return 'check again';
     default:
-      return 'Check now';
+      return 'check now';
+  }
+}
+
+function updatePillText(status) {
+  switch (status?.state) {
+    case 'checking':
+      return 'checking';
+    case 'available':
+      return `v${status.version || status.availableVersion || 'new'} ready`;
+    case 'downloading':
+      return `${Math.max(0, Math.min(100, Number(status.percent) || 0))}%`;
+    case 'downloaded':
+      return 'restart to update';
+    case 'up-to-date':
+      return 'up to date';
+    case 'error':
+      return 'retry update';
+    default:
+      return 'updates';
   }
 }
 
@@ -536,6 +555,19 @@ function renderUpdate(status) {
 
   els.updateAction.textContent = updateActionLabel(status);
   els.updateAction.disabled = disabled;
+
+  // The pill is the visible path from any page: it names the state, carries
+  // the short changelog in its tooltip and runs the same action as the card.
+  if (els.updatePill) {
+    els.updatePill.dataset.state = status.state || 'idle';
+    els.updatePill.disabled = status.state === 'checking' || status.state === 'downloading';
+    els.updatePill.title = status.notes || status.message || 'check for updates';
+    if (els.updatePillLabel) els.updatePillLabel.textContent = updatePillText(status);
+  }
+  if (els.updateNotes) {
+    els.updateNotes.textContent = status.notes || '';
+    els.updateNotes.hidden = !status.notes;
+  }
 }
 
 function handleUpdateStatus(status) {
@@ -552,9 +584,12 @@ function handleUpdateStatus(status) {
   }
 }
 
+let updateListenerBound = false;
+
 async function loadUpdateState() {
   if (!api.getUpdateState) return;
-  if (typeof api.onUpdateStatus === 'function') {
+  if (typeof api.onUpdateStatus === 'function' && !updateListenerBound) {
+    updateListenerBound = true;
     state.unsubscribeUpdates = api.onUpdateStatus(handleUpdateStatus);
   }
   try {

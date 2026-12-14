@@ -30,7 +30,10 @@ The app answers `--help` and `--version` without opening the window. The automat
 The app checks the latest GitHub release. It downloads the setup or portable
 exe, checks the SHA-256 digest from the GitHub asset and then restarts. A
 portable build keeps the old exe as `.old` until the next start. A setup build
-runs the new installer. The update needs no account and no separate feed.
+runs the new installer. The update needs no account and no separate feed. The
+header pill shows the state from any page (`updates`, `v1.39.0 ready`,
+`restart to update`); its tooltip and the updates card carry a short changelog
+from the release body.
 
 ## What it does
 
