@@ -1863,3 +1863,34 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* 360px: the update pill kept the word and pushed over the wordmark. The dot
+   still says the state, and the admin pill moves to its text-only state. */
+@media (max-width: 560px) {
+  .brand-text {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .brand-title {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #updatePillLabel {
+    display: none;
+  }
+
+  .update-pill {
+    padding: 6px 8px;
+  }
+
+  .admin-pill {
+    display: none;
+  }
+
+  .titlebar-right {
+    flex: none;
+  }
+}

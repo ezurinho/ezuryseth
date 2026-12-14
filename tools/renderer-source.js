@@ -23,14 +23,27 @@ function lazyScriptNames() {
   return names;
 }
 
+// theme.js runs before the stylesheets so the first frame is already the
+// chosen theme. It holds no app logic, so it stays out of the app source the
+// tests read; it is checked here for order and for its own file.
+const PREPAINT = new Set(['theme.js']);
+
 function scriptNames() {
   const html = fs.readFileSync(path.join(RENDERER, 'index.html'), 'utf8');
-  const names = Array.from(
+  const listed = Array.from(
     html.matchAll(/<script src="([^"]+)"><\/script>/g),
     (match) => match[1]
   );
+  const bootstrap = listed.filter((name) => PREPAINT.has(name));
+  const names = listed.filter((name) => !PREPAINT.has(name));
   if (!names.length) throw new Error('index.html lists no renderer scripts');
   if (names[0] !== 'app.js') throw new Error('app.js must load first');
+  if (!bootstrap.includes('theme.js')) throw new Error('theme.js must load before app.js');
+  const firstStyle = html.indexOf('rel="stylesheet"');
+  const themeAt = html.indexOf('src="theme.js"');
+  if (firstStyle < 0 || themeAt < 0 || themeAt > firstStyle) {
+    throw new Error('theme.js must load before the first stylesheet');
+  }
   for (const name of lazyScriptNames()) {
     if (!names.includes(name)) names.push(name);
   }
