@@ -90,7 +90,7 @@ body {
   margin-top: 2px;
   font-size: 9px;
   letter-spacing: 0.22em;
-  text-transform: uppercase;
+  text-transform: lowercase;
   color: var(--faint);
 }
 
@@ -101,7 +101,7 @@ body {
   border-radius: 999px;
   font-size: 10px;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: lowercase;
   color: var(--muted);
 }
 
@@ -128,7 +128,7 @@ body {
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: lowercase;
   cursor: pointer;
   transition: 160ms ease;
 }
@@ -225,7 +225,7 @@ body {
   font-size: 9.5px;
   font-weight: 600;
   letter-spacing: 0.10em;
-  text-transform: uppercase;
+  text-transform: lowercase;
   text-align: right;
 }
 
@@ -296,7 +296,7 @@ body {
   font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.16em;
-  text-transform: uppercase;
+  text-transform: lowercase;
   color: var(--muted);
 }
 
@@ -632,7 +632,7 @@ body {
   color: var(--faint);
   font-size: 9px;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: lowercase;
 }
 
 .stat-rows strong {
@@ -811,7 +811,7 @@ body {
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.18em;
-  text-transform: uppercase;
+  text-transform: lowercase;
 }
 
 .quick-pulse {
@@ -862,7 +862,7 @@ body {
   font-size: 8.5px;
   font-weight: 600;
   letter-spacing: 0.12em;
-  text-transform: uppercase;
+  text-transform: lowercase;
 }
 
 .quick-fact strong {
@@ -1255,7 +1255,7 @@ body {
   font-size: 9px;
   font-weight: 650;
   letter-spacing: 0.14em;
-  text-transform: uppercase;
+  text-transform: lowercase;
 }
 
 .score-copy > strong {
@@ -1346,7 +1346,7 @@ body {
   font-weight: 650;
   letter-spacing: 0.1em;
   text-overflow: ellipsis;
-  text-transform: uppercase;
+  text-transform: lowercase;
   white-space: nowrap;
 }
 
@@ -1454,7 +1454,7 @@ body {
   font-size: 8.5px;
   font-weight: 650;
   letter-spacing: 0.14em;
-  text-transform: uppercase;
+  text-transform: lowercase;
 }
 
 .bottleneck-kicker span {
@@ -1493,7 +1493,7 @@ body {
   font-size: 8px;
   font-weight: 650;
   letter-spacing: 0.1em;
-  text-transform: uppercase;
+  text-transform: lowercase;
 }
 
 .bottleneck-metrics strong {
@@ -1566,7 +1566,7 @@ body {
   font-size: 8.5px;
   font-weight: 650;
   letter-spacing: 0.12em;
-  text-transform: uppercase;
+  text-transform: lowercase;
 }
 
 .score-trend-copy small {
@@ -2184,7 +2184,7 @@ body {
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.18em;
-  text-transform: uppercase;
+  text-transform: lowercase;
 }
 
 .quick-dialog-close {
@@ -2249,7 +2249,7 @@ body {
   font-size: 9.5px;
   font-weight: 600;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: lowercase;
 }
 
 .quick-dialog-details dd {
@@ -2452,7 +2452,7 @@ body {
   font-size: 8.5px;
   font-weight: 700;
   letter-spacing: 0.17em;
-  text-transform: uppercase;
+  text-transform: lowercase;
 }
 
 .audit-head h3 {
@@ -2557,7 +2557,7 @@ body {
   font-weight: 700;
   letter-spacing: 0.04em;
   text-overflow: ellipsis;
-  text-transform: uppercase;
+  text-transform: lowercase;
   white-space: nowrap;
 }
 
@@ -2724,7 +2724,7 @@ body {
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: lowercase;
 }
 
 .tool-badge[data-state="ready"] {
@@ -2924,7 +2924,7 @@ body {
   font-size: 8.5px;
   font-weight: 700;
   letter-spacing: 0.14em;
-  text-transform: uppercase;
+  text-transform: lowercase;
 }
 
 .latency-actions {
@@ -2943,7 +2943,7 @@ body {
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
+  text-transform: lowercase;
 }
 
 .latency-quality[data-state="loading"] {
@@ -3001,7 +3001,7 @@ body {
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.1em;
-  text-transform: uppercase;
+  text-transform: lowercase;
 }
 
 .latency-tile strong {
@@ -3063,7 +3063,7 @@ body {
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.1em;
-  text-transform: uppercase;
+  text-transform: lowercase;
 }
 
 .boost-copy strong {
@@ -3332,7 +3332,7 @@ body {
   color: var(--faint);
   font-size: 8.5px;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: lowercase;
 }
 
 .network-tile > strong {
@@ -3433,7 +3433,7 @@ body {
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.07em;
-  text-transform: uppercase;
+  text-transform: lowercase;
 }
 
 .tweak-audit-summary-card small {
@@ -3481,7 +3481,7 @@ body {
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: lowercase;
 }
 
 .tweak-audit-filters {
@@ -3660,7 +3660,7 @@ body {
   font-weight: 700;
   letter-spacing: 0.06em;
   line-height: 1.4;
-  text-transform: uppercase;
+  text-transform: lowercase;
 }
 
 .tweak-audit-badge[data-verdict="DF"] {

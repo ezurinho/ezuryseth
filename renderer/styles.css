@@ -297,7 +297,7 @@ button:disabled {
   font-size: 12.5px;
   font-weight: 600;
   letter-spacing: 0.12em;
-  text-transform: uppercase;
+  text-transform: lowercase;
   color: #cbd5e1;
 }
 
@@ -380,7 +380,7 @@ button:disabled {
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.1em;
-  text-transform: uppercase;
+  text-transform: lowercase;
   color: var(--muted);
 }
 
@@ -432,7 +432,7 @@ button:disabled {
   margin-left: 3px;
   font-size: 9.5px;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: lowercase;
   color: var(--faint);
 }
 
@@ -493,7 +493,7 @@ button:disabled {
 
 .stat-rows span {
   letter-spacing: 0.05em;
-  text-transform: uppercase;
+  text-transform: lowercase;
   color: var(--faint);
   flex: 0 0 auto;
 }
@@ -1046,7 +1046,7 @@ button:disabled {
 .custom-arg label {
   font-size: 10px;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: lowercase;
   color: var(--faint);
 }
 
@@ -1241,7 +1241,7 @@ button:disabled {
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.12em;
-  text-transform: uppercase;
+  text-transform: lowercase;
   color: #cbd5e1;
 }
 
@@ -1254,7 +1254,7 @@ button:disabled {
 .log-state {
   font-size: 9.5px;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
+  text-transform: lowercase;
   color: var(--faint);
 }
 
@@ -1538,7 +1538,7 @@ button:disabled {
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
+  text-transform: lowercase;
   transition: background 0.15s ease, opacity 0.15s ease;
 }
 
@@ -1575,7 +1575,7 @@ button:disabled {
 .backup-label span {
   font-size: 9.5px;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: lowercase;
   color: var(--faint);
 }
 
@@ -1916,7 +1916,7 @@ button:disabled {
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.12em;
-  text-transform: uppercase;
+  text-transform: lowercase;
   color: #cbd5e1;
 }
 
@@ -2076,7 +2076,7 @@ button:disabled {
 .quick-fact span {
   font-size: 8.5px;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: lowercase;
   color: var(--faint);
 }
 
@@ -2256,7 +2256,7 @@ button:disabled {
 .quick-dialog-details dt {
   font-size: 8.5px;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: lowercase;
   color: var(--faint);
 }
 
@@ -2538,7 +2538,7 @@ button:disabled {
   font-size: 10px;
   font-style: normal;
   font-weight: 600;
-  text-transform: uppercase;
+  text-transform: lowercase;
 }
 
 .release-flag-new {
@@ -2584,7 +2584,7 @@ button:disabled {
   margin-bottom: 3px;
   font-size: 10px;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: lowercase;
   color: var(--muted);
 }
 
