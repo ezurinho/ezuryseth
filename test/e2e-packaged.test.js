@@ -271,7 +271,7 @@ function assertSimpleLayout(layout) {
   assert.ok(layout.card.right <= layout.viewport.width + 1, 'optimization card overflows the viewport');
   assert.equal(layout.action.visible, true, 'the single action is not visible');
   assert.equal(layout.action.disabled, false, 'the single action is disabled');
-  assert.match(layout.action.label, /OPTIMIZE PC/i);
+  assert.match(layout.action.label, /optimize pc/i);
   assert.match(layout.action.detail, /Windows/i);
   assert.match(layout.action.detail, /RAM/i);
   assert.equal(layout.ctaHidden, true, 'the old CTA is visible');
@@ -372,7 +372,7 @@ test('the packaged app shows the general optimizer without game profiles',
               (view) =>
                 view.ready === 'complete' &&
                 view.version === VERSION &&
-                view.action === 'OPTIMIZE PC' &&
+                view.action === 'optimize pc' &&
                 view.score === 'ready'
             ),
         { label: 'the general optimizer', timeout: 40000 }
@@ -617,7 +617,7 @@ test('the packaged app opens and shows the general optimizer',
         { label: 'the general optimizer', timeout: 40000 }
       );
       assert.equal(view.version, VERSION, 'the window shows another version');
-      assert.equal(view.action, 'OPTIMIZE PC');
+      assert.equal(view.action, 'optimize pc');
       assert.equal(view.categories, 5, 'the PC score categories are missing');
 
       const layout = await client.evaluate(simpleLayoutExpression());
@@ -626,7 +626,7 @@ test('the packaged app opens and shows the general optimizer',
       assert.ok(layout.primary.width > 0, `the primary section has no width ${seen}`);
       assert.ok(layout.card.width > 0, `the optimization card is missing ${seen}`);
       assert.equal(layout.action.visible, true, `the action is not visible ${seen}`);
-      assert.match(layout.action.label, /OPTIMIZE PC/i);
+      assert.match(layout.action.label, /optimize pc/i);
       assert.equal(layout.ctaHidden, true, `the old CTA is visible ${seen}`);
       assert.equal(layout.visibleLegacySections, 0, `a legacy section is visible ${seen}`);
       assert.equal(layout.performance.state, 'ready', `the score is not ready ${seen}`);
