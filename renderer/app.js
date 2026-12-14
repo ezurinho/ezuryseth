@@ -34,6 +34,7 @@ const state = {
   history: [],
   lastReportText: '',
   lastReceipt: null,
+  week: null,
   update: null,
   releaseHistory: null,
   releaseError: null,
@@ -220,6 +221,10 @@ function cacheElements() {
   els.passReceiptTitle = $('#passReceiptTitle');
   els.passReceiptBig = $('#passReceiptBig');
   els.passReceiptDetail = $('#passReceiptDetail');
+  els.passWeek = $('#passWeek');
+  els.passWeekValue = $('#passWeekValue');
+  els.passWeekDetail = $('#passWeekDetail');
+  els.passWeekDays = $('#passWeekDays');
   els.copyReceipt = $('#copyReceipt');
   els.quickCard = $('#quickCard');
   els.quickStatus = $('#quickStatus');
@@ -1246,6 +1251,108 @@ function renderReceipt(model) {
   if (els.copyReceipt) els.copyReceipt.disabled = !data.text;
 }
 
+// One cleanup result answers "what did this pass free?". The next question is
+// "is that normal for this PC?", so the card adds the seven local days that
+// end today. Old rows have no freed number; they count as passes but they are
+// not added as zero, because a missing number is not a measurement.
+function passDayKey(value) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function weeklyPasses(history, now = new Date()) {
+  const WEEK_DAYS = 7;
+  const list = Array.isArray(history) ? history : [];
+  const today = now instanceof Date ? now : new Date(now);
+  const base = Number.isNaN(today.getTime()) ? new Date() : today;
+  const days = [];
+  for (let back = WEEK_DAYS - 1; back >= 0; back -= 1) {
+    const date = new Date(base.getFullYear(), base.getMonth(), base.getDate() - back);
+    days.push({ date: passDayKey(date), passes: 0, measured: 0, bytes: null });
+  }
+  const byDate = new Map(days.map((day) => [day.date, day]));
+  let passes = 0;
+  let measured = 0;
+  let unmeasured = 0;
+  let bytes = 0;
+  for (const entry of list) {
+    if (!entry || typeof entry !== 'object') continue;
+    const key = passDayKey(entry.date);
+    const day = key ? byDate.get(key) : null;
+    if (!day) continue;
+    passes += 1;
+    day.passes += 1;
+    const freed = entry.freedBytes;
+    if (typeof freed === 'number' && Number.isFinite(freed) && freed >= 0) {
+      measured += 1;
+      bytes += freed;
+      day.measured += 1;
+      day.bytes = (day.bytes || 0) + freed;
+    } else {
+      unmeasured += 1;
+    }
+  }
+  const activeDays = days.filter((day) => day.passes > 0).length;
+  const noun = (count) => (count === 1 ? 'pass' : 'passes');
+  const dayNoun = (count) => (count === 1 ? 'day' : 'days');
+  if (!passes) {
+    return {
+      state: 'empty', days, passes, measured, unmeasured, bytes, activeDays,
+      value: 'No passes in the last 7 days',
+      detail: 'The next pass starts this line.',
+      doctor: 'No passes in the last 7 days.',
+      text: '',
+    };
+  }
+  if (!measured) {
+    return {
+      state: 'unmeasured', days, passes, measured, unmeasured, bytes, activeDays,
+      value: `${passes} ${noun(passes)} in the last 7 days`,
+      detail: 'These saved passes have no freed number.',
+      doctor: `${passes} ${noun(passes)} in the last 7 days, no freed number saved.`,
+      text: `Last 7 days: ${passes} ${noun(passes)}, no freed number saved`,
+    };
+  }
+  const size = formatBytes(bytes);
+  const detail = `${activeDays} active ${dayNoun(activeDays)}${unmeasured ? ` · ${unmeasured} without a number` : ''}`;
+  return {
+    state: 'ok', days, passes, measured, unmeasured, bytes, activeDays,
+    value: `${size} in ${passes} ${noun(passes)}`,
+    detail,
+    doctor: `${size} freed in ${passes} ${noun(passes)} over ${activeDays} ${dayNoun(activeDays)}${unmeasured ? `, ${unmeasured} without a number` : ''}.`,
+    text: `Last 7 days: ${size} in ${passes} ${noun(passes)}`,
+  };
+}
+
+function renderWeekly(model) {
+  const data = model || weeklyPasses([]);
+  state.week = data;
+  if (!els.passWeek) return;
+  els.passWeek.dataset.state = data.state;
+  if (els.passWeekValue) els.passWeekValue.textContent = data.value;
+  if (els.passWeekDetail) els.passWeekDetail.textContent = data.detail;
+  if (!els.passWeekDays) return;
+  els.passWeekDays.replaceChildren();
+  els.passWeekDays.setAttribute('aria-label', data.passes
+    ? `${data.value}. ${data.detail}.`
+    : 'No passes in the last seven days.');
+  for (const day of data.days) {
+    const mark = document.createElement('span');
+    mark.className = 'pass-week-day';
+    mark.dataset.state = day.passes ? 'ran' : 'empty';
+    mark.setAttribute('aria-hidden', 'true');
+    const count = day.passes === 1 ? '1 pass' : `${day.passes} passes`;
+    mark.title = day.passes ? `${day.date}: ${count}` : `${day.date}: no pass`;
+    const label = document.createElement('b');
+    label.textContent = day.date.slice(8);
+    mark.append(label);
+    els.passWeekDays.append(mark);
+  }
+}
+
 function doctorReport(input) {
   const data = input || {};
   const version = data.version || 'Unknown';
@@ -1275,6 +1382,11 @@ function doctorReport(input) {
       if (!receipt || !receipt.title || ['idle', 'running'].includes(receipt.state)) return 'No pass yet. Run Optimize PC.';
       return `${receipt.title}. ${receipt.big}. ${receipt.detail}`;
     })(),
+    passWeek: (() => {
+      const week = data.passWeek;
+      if (!week || !week.passes) return 'No passes in the last 7 days.';
+      return String(week.doctor || week.value || 'No passes in the last 7 days.');
+    })(),
   };
 }
 
@@ -1284,6 +1396,7 @@ function doctorRows(report) {
   const battery = String(data.battery || 'Unknown');
   const storageTrend = String(data.storageTrend || 'Not read yet. Open Storage headroom.');
   const lastPass = String(data.lastPass || 'No pass yet. Run Optimize PC.');
+  const passWeek = String(data.passWeek || 'No passes in the last 7 days.');
   const missing = String(data.missing || 'Unknown');
   const rawError = String(data.error || 'Unknown');
   const error = /^No error recorded\.?$/i.test(rawError)
@@ -1297,6 +1410,7 @@ function doctorRows(report) {
     { term: 'Battery chart', value: battery, state: /daily readings/i.test(battery) ? 'pass' : /not read yet|one capacity reading/i.test(battery) ? 'warn' : 'fail' },
     { term: 'Storage trend', value: storageTrend, state: /full in about|trend is old/i.test(storageTrend) ? 'warn' : /need two|not read yet/i.test(storageTrend) ? 'info' : 'pass' },
     { term: 'Last pass', value: lastPass, state: /clean pass/i.test(lastPass) ? 'pass' : /no pass yet|running/i.test(lastPass) ? 'info' : 'warn' },
+    { term: 'Pass week', value: passWeek, state: /freed in/i.test(passWeek) ? 'pass' : 'info' },
     { term: 'Missing data', value: missing, state: /no required data/i.test(missing) ? 'pass' : 'fail' },
     { term: 'Last error', value: error, state: /no error recorded/i.test(error) ? 'pass' : 'fail' },
   ];
@@ -1326,7 +1440,7 @@ function doctorText(report) {
 
 function nextSetupStep(rows) {
   const list = Array.isArray(rows) ? rows : [];
-  const actionable = list.filter((item) => item.term !== 'Last pass');
+  const actionable = list.filter((item) => !['Last pass', 'Pass week'].includes(item.term));
   const row = actionable.find((item) => item.state === 'fail')
     || actionable.find((item) => item.state === 'warn');
   if (!row) {
@@ -2682,6 +2796,7 @@ async function loadHistory() {
   try {
     state.history = await invoke(api.getHistory);
     renderHistory();
+    renderWeekly(weeklyPasses(state.history));
   } catch (error) {
     console.warn('Could not read history:', error);
   }
@@ -2698,6 +2813,7 @@ async function clearHistory() {
     await invoke(api.clearHistory);
     state.history = [];
     renderHistory();
+    renderWeekly(weeklyPasses([]));
     showToast('History cleared.');
   } catch (error) {
     showToast(error.message, 'error');
@@ -2876,8 +2992,11 @@ async function copyReceipt() {
     showToast('There is no receipt to copy yet.', 'warn');
     return;
   }
+  const text = [model.text, state.week && state.week.passes ? state.week.text : '']
+    .filter(Boolean)
+    .join('\n');
   try {
-    await invoke(api.copyText, model.text);
+    await invoke(api.copyText, text);
     els.copyReceipt.textContent = 'Copied';
     setTimeout(() => { if (els.copyReceipt) els.copyReceipt.textContent = 'Copy receipt'; }, 1500);
   } catch {
@@ -3221,6 +3340,7 @@ function start() {
     void loadBuildSignature();
     void loadReleaseHistory();
     void loadStorage();
+    void loadHistory();
     void loadGpuInfo();
 
     startLivePolling();
@@ -3268,6 +3388,7 @@ async function openDoctor({ refresh = false } = {}) {
     battery: batteryReportSummary(state.batteryReport),
     storageTrend: state.storageTrend,
     lastPass: state.lastReceipt,
+    passWeek: state.week,
   });
   renderDoctor(state.doctor);
   els.doctorClose?.focus();
