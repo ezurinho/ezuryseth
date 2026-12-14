@@ -385,6 +385,85 @@ test('restores an HKLM value when elevated and passes the exact command', async 
   ));
 });
 
+test('an HKLM write Windows refuses is an error, not a restored value', async () => {
+  // Elevated is not the same as allowed: a policy can still deny the write.
+  const policy = REGISTRY_TWEAKS.find((tweak) => tweak.id === 'game-dvr-policy');
+  const snapshot = {
+    version: 1,
+    createdAt: '2026-11-08T00:00:00.000Z',
+    powerPlan: null,
+    registry: [{
+      id: policy.id,
+      key: policy.key,
+      name: policy.name,
+      exists: true,
+      type: 'REG_DWORD',
+      data: '0x0',
+    }],
+  };
+  const commands = [];
+  const result = await restoreSystemSnapshot(snapshot, {
+    isAdmin: true,
+    runner: async (command, args) => {
+      commands.push([command, ...args].join(' '));
+      return { ok: false, stdout: '', stderr: 'Access is denied.' };
+    },
+  });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.registryRestored, 0);
+  assert.equal(result.registrySkipped, 1);
+  assert.match(result.errors[0], /Could not restore/);
+  assert.equal(commands.length, 1, 'the refused write is not retried or followed');
+});
+
+test('an HKLM delete Windows refuses keeps the restore red', async () => {
+  const policy = REGISTRY_TWEAKS.find((tweak) => tweak.id === 'game-dvr-policy');
+  const snapshot = {
+    version: 1,
+    createdAt: '2026-11-08T00:00:00.000Z',
+    powerPlan: null,
+    registry: [{
+      id: policy.id,
+      key: policy.key,
+      name: policy.name,
+      exists: false,
+      type: 'REG_DWORD',
+      data: null,
+    }],
+  };
+  const result = await restoreSystemSnapshot(snapshot, {
+    isAdmin: true,
+    runner: async () => ({ ok: false, stdout: '', stderr: 'Access is denied.' }),
+  });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.registryRemoved, 0);
+  assert.equal(result.registrySkipped, 1);
+  assert.match(result.errors[0], /Could not remove/);
+});
+
+test('a saved power plan that is not a GUID is named and never run', async () => {
+  const snapshot = {
+    version: 1,
+    createdAt: '2026-11-08T00:00:00.000Z',
+    powerPlan: 'balanced',
+    registry: [],
+  };
+  const commands = [];
+  const result = await restoreSystemSnapshot(snapshot, {
+    runner: async (command, args) => {
+      commands.push([command, ...args].join(' '));
+      return { ok: true, stdout: '', stderr: '' };
+    },
+  });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.powerPlanRestored, false);
+  assert.match(result.errors[0], /power plan is invalid/);
+  assert.deepEqual(commands, []);
+});
+
 test('a system-wide snapshot is refused without elevation before any change', async () => {
   const policy = REGISTRY_TWEAKS.find((tweak) => tweak.id === 'game-dvr-policy');
   const snapshot = {

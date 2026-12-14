@@ -9,6 +9,9 @@ read as proof of more than it covers.
 - the exact `reg add`, `reg delete`, `reg import` and `powercfg /setactive`
   command lines, compared as strings
 - an HKLM snapshot refused before any command when the app is not elevated
+- an elevated HKLM write or delete that Windows still refuses: each is named,
+  `ok` stays false and the snapshot is not deleted
+- an invalid saved power plan: named before `powercfg` runs
 - a refused `reg delete`, a refused power-plan restore and a failed taskbar
   import: each is reported and no later step pretends to have run
 - the taskbar rollback: the undo `.reg` and the old `.lnk` files go back when
