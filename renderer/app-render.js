@@ -175,9 +175,12 @@ function runHistoryCsv(history) {
 }
 
 function downloadHistory() {
-  const history = Array.isArray(state.history) ? state.history : [];
+  const history = visibleHistory();
+  const all = Array.isArray(state.history) ? state.history.length : 0;
   saveCsv('ezuryseth-history.csv', runHistoryCsv(history));
-  showToast(`history saved · ${history.length} ${history.length === 1 ? 'run' : 'runs'}`);
+  const count = `${history.length} ${history.length === 1 ? 'run' : 'runs'}`;
+  const range = history.length === all ? '' : ` of ${all}`;
+  showToast(`history saved · ${count}${range}`);
 }
 
 function relativeAge(at, now = Date.now()) {

@@ -1675,9 +1675,43 @@ button:disabled {
   font-family: var(--display);
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
   color: #cbd5e1;
+}
+
+.history-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 10px;
+}
+
+.history-filter input {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 6px;
+  background: rgba(7, 11, 18, 0.55);
+  color: #d8e1ef;
+  font-size: 10px;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.history-filter input::placeholder {
+  color: #5d687a;
+}
+
+.history-filter input:focus-visible {
+  outline: 2px solid rgba(34, 211, 238, 0.55);
+  outline-offset: 1px;
+}
+
+.history-filter-count {
+  flex: 0 0 auto;
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--faint);
 }
 
 .history-total {
@@ -1757,8 +1791,7 @@ button:disabled {
   border-radius: 4px;
   font-size: 7.5px;
   font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
 }
 
 .history-status[data-status="warn"] {
@@ -1791,6 +1824,22 @@ button:disabled {
 
   .history-list {
     max-height: 220px;
+  }
+}
+
+@media (max-width: 560px) {
+  .history-head {
+    flex-wrap: wrap;
+  }
+
+  .history-filter {
+    padding: 0 12px 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .history-filter input {
+    transition: none;
   }
 }
 

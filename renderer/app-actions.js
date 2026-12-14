@@ -349,18 +349,56 @@ function historyMetricsText(entry) {
   return `${size} · ${count}${duration ? ` · ${duration}` : ''}`;
 }
 
+function historyFilterText() {
+  return String((els.historyFilter && els.historyFilter.value) || '')
+    .trim()
+    .toLowerCase();
+}
+
+function historyMatches(entry, query) {
+  const needle = String(query || '').trim().toLowerCase();
+  if (!needle) return true;
+  const status = entry.status === 'warn' ? 'warning'
+    : entry.status === 'error' ? 'error' : 'ok';
+  const text = [
+    entry.profileName || 'Optimization',
+    status,
+    entry.date || '',
+    formatHistoryDate(entry.date),
+    historyMetricsText(entry),
+  ].join(' ').toLowerCase();
+  return text.includes(needle);
+}
+
+function visibleHistory() {
+  const query = historyFilterText();
+  return (Array.isArray(state.history) ? state.history : [])
+    .filter((entry) => historyMatches(entry, query));
+}
+
 function renderHistory() {
   if (!els.historyList) return;
+  const query = historyFilterText();
+  const entries = visibleHistory();
   $$('.history-item', els.historyList).forEach((item) => item.remove());
-  els.historyEmpty.hidden = state.history.length > 0;
+  els.historyEmpty.hidden = entries.length > 0;
+  els.historyEmpty.textContent = !entries.length && state.history.length
+    ? 'No runs match this filter.'
+    : 'No saved runs yet. Every optimization will show up here.';
   if (els.historyTotal) {
     els.historyTotal.textContent = historyTotalText(state.history);
     els.historyTotal.hidden = !state.history.length;
   }
+  if (els.historyFilterCount) {
+    els.historyFilterCount.textContent = query
+      ? `${entries.length}/${state.history.length}`
+      : '';
+    els.historyFilterCount.hidden = !query;
+  }
   els.clearHistory.disabled = !state.history.length;
-  if (els.exportHistory) els.exportHistory.disabled = !state.history.length;
+  if (els.exportHistory) els.exportHistory.disabled = !entries.length;
 
-  for (const entry of state.history) {
+  for (const entry of entries) {
     const item = document.createElement('article');
     item.className = 'history-item';
     item.style.setProperty('--accent', entry.accent || '#22d3ee');
@@ -381,7 +419,7 @@ function renderHistory() {
       const badge = document.createElement('span');
       badge.className = 'history-status';
       badge.dataset.status = entry.status;
-      badge.textContent = entry.status === 'error' ? 'Error' : 'Warning';
+      badge.textContent = entry.status === 'error' ? 'error' : 'warning';
       line.append(badge);
     }
 

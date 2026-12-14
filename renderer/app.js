@@ -302,6 +302,8 @@ function cacheElements() {
   els.historyList = $('#historyList');
   els.historyEmpty = $('#historyEmpty');
   els.historyTotal = $('#historyTotal');
+  els.historyFilter = $('#historyFilter');
+  els.historyFilterCount = $('#historyFilterCount');
   els.clearHistory = $('#clearHistory');
   els.exportHistory = $('#exportHistory');
   els.copyReport = $('#copyReport');

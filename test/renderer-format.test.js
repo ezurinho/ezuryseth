@@ -25,13 +25,13 @@ function functionSource(name) {
   throw new Error(`could not read ${name}`);
 }
 
-const names = ['formatBytes', 'formatDuration', 'formatBatteryMinutes', 'sizeText', 'relativeAge', 'liveStampText', 'historyTime', 'elevationHistorySummary', 'storageFill', 'storageFreeText', 'checkedNote', 'formatHistoryDate', 'savedFreedBytes', 'historyTotalText', 'historyMetricsText'];
+const names = ['formatBytes', 'formatDuration', 'formatBatteryMinutes', 'sizeText', 'relativeAge', 'liveStampText', 'historyTime', 'elevationHistorySummary', 'storageFill', 'storageFreeText', 'checkedNote', 'formatHistoryDate', 'savedFreedBytes', 'historyTotalText', 'historyMetricsText', 'historyMatches'];
 const sandbox = {};
 vm.runInNewContext(
   `${names.map(functionSource).join('\n')}\nthis.api = { ${names.join(', ')} };`,
   sandbox
 );
-const { formatBytes, formatDuration, formatBatteryMinutes, sizeText, relativeAge, liveStampText, elevationHistorySummary, storageFill, storageFreeText, checkedNote, formatHistoryDate, historyTotalText, historyMetricsText } = sandbox.api;
+const { formatBytes, formatDuration, formatBatteryMinutes, sizeText, relativeAge, liveStampText, elevationHistorySummary, storageFill, storageFreeText, checkedNote, formatHistoryDate, historyTotalText, historyMetricsText, historyMatches } = sandbox.api;
 
 // A size that rounds to 1024 at one unit has to step up: 1,048,575 bytes is
 // 1 MB. The old formatter printed "1,024 KB", and the build card printed
@@ -206,6 +206,20 @@ assert.equal(historyMetricsText({ freedBytes: null }), 'freed unknown · files u
 assert.equal(
   historyMetricsText({ freedBytes: 0, deletedFiles: 0, durationMs: 1200 }),
   '0 B freed · 0 files · 1 s'
+);
+
+// The filter reads the same rows the card paints. An empty query leaves the
+// list alone; a query matches the profile, status, date or metrics text.
+assert.equal(historyMatches({ profileName: 'Weekly pass' }, ''), true);
+assert.equal(historyMatches({ profileName: 'Weekly pass' }, 'weekly'), true);
+assert.equal(historyMatches({ profileName: 'Weekly pass' }, 'WEEKLY'), true);
+assert.equal(historyMatches({ profileName: 'Weekly pass' }, 'nightly'), false);
+assert.equal(historyMatches({ profileName: 'Weekly pass', status: 'warn' }, 'warning'), true);
+assert.equal(historyMatches({ profileName: 'Weekly pass', status: 'warn' }, 'warn'), true);
+assert.equal(
+  historyMatches({ profileName: 'Weekly pass', freedBytes: 2048 }, '2 kb'),
+  true,
+  'the metrics line is searchable'
 );
 
 console.log('renderer-format ok');

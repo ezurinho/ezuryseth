@@ -89,6 +89,13 @@ test('the run history exports from the real page', { timeout: 60000 }, async () 
     // and press the button, so the test presses it the same way.
     assert.equal(await page.locator('#exportHistory').isVisible(), true);
 
+    // The filter is part of the card: it narrows the visible rows and the
+    // export follows them, so a user never downloads rows they cannot see.
+    await page.locator('#historyFilter').fill('weekly');
+    assert.equal(await page.locator('#historyList .history-item').count(), 1);
+    assert.equal(await page.locator('#historyFilterCount').textContent(), '1/2');
+    assert.equal(await page.locator('#exportHistory').isEnabled(), true);
+
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.locator('#exportHistory').click(),
@@ -96,11 +103,26 @@ test('the run history exports from the real page', { timeout: 60000 }, async () 
     const text = fs.readFileSync(await download.path(), 'utf8');
     assert.equal(download.suggestedFilename(), 'ezuryseth-history.csv');
     assert.match(text, /^"when","summary","freed_bytes","deleted_files","duration_ms","status"/);
-    assert.match(text, /"2026-12-12T10:00:00.000Z","'=SUM\(A1\)","2048","3","1500","warn"/);
     assert.match(text, /"2026-12-11T09:00:00.000Z","Weekly pass","4096","7","2200","ok"/);
+    assert.doesNotMatch(text, /SUM\(A1\)/);
 
     await page.waitForSelector('#toast.is-visible');
-    assert.match(await page.locator('#toast').textContent(), /history saved · 2 runs/);
+    assert.match(await page.locator('#toast').textContent(), /history saved · 1 run of 2/);
+
+    await page.locator('#historyFilter').fill('no such run');
+    assert.equal(await page.locator('#historyList .history-item').count(), 0);
+    assert.equal(await page.locator('#historyEmpty').textContent(), 'No runs match this filter.');
+    assert.equal(await page.locator('#exportHistory').isDisabled(), true);
+
+    // The filter must not push the header or the card outside a small window.
+    for (const width of [1024, 1600]) {
+      await page.setViewportSize({ width, height: 800 });
+      const head = await page.locator('.history-head').boundingBox();
+      const filter = await page.locator('.history-filter').boundingBox();
+      assert.ok(head && filter, `the history card is laid out at ${width}px`);
+      assert.ok(filter.y >= head.y + head.height - 1, `the filter sits under the head at ${width}px`);
+      assert.ok(filter.x + filter.width <= width, `the filter fits at ${width}px`);
+    }
   } finally {
     if (browser) await browser.close();
     server.close();

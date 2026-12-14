@@ -91,6 +91,7 @@ function wireStaticEvents() {
   els.copyReport.addEventListener('click', copyReport);
   els.clearHistory.addEventListener('click', clearHistory);
   els.exportHistory?.addEventListener('click', downloadHistory);
+  els.historyFilter?.addEventListener('input', renderHistory);
   els.clearLog.addEventListener('click', () => {
     $$('.log-line', els.console).forEach((line) => line.remove());
     if (els.consoleEmpty) els.consoleEmpty.hidden = false;

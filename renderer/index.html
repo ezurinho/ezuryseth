@@ -608,11 +608,15 @@
             </div>
             <aside class="history-card">
               <div class="history-head">
-                <div class="history-title"><span class="history-dot"></span><h2>History</h2><span class="history-total" id="historyTotal" hidden></span></div>
+                <div class="history-title"><span class="history-dot"></span><h2>history</h2><span class="history-total" id="historyTotal" hidden></span></div>
                 <div class="history-actions">
                   <button class="mini-btn" id="exportHistory" type="button" disabled>export csv</button>
                   <button class="mini-btn" id="clearHistory" type="button" disabled>clear</button>
                 </div>
+              </div>
+              <div class="history-filter">
+                <input id="historyFilter" type="search" placeholder="filter runs" aria-label="filter runs" autocomplete="off" spellcheck="false">
+                <span class="history-filter-count" id="historyFilterCount" hidden></span>
               </div>
               <div class="history-list" id="historyList" aria-live="polite">
                 <p class="history-empty" id="historyEmpty">No saved runs yet. Every optimization will show up here.</p>
