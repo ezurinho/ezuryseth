@@ -17,7 +17,7 @@ Open Ezuryseth. The title bar shows the installed build.
 ## Check my setup
 
 1. Press **Check my setup**.
-2. Read the state line and the seven rows. Each row has a PASS, WARN or FAIL
+2. Read the state line and the nine rows. Each row has a PASS, WARN or FAIL
    badge.
 3. The account row says it is not needed. The battery row says `Not read yet`
    until you read a capacity report.
@@ -85,7 +85,7 @@ The samples stay in local storage on this PC. The card makes no network call.
    not a measurement of a single bar.
 6. Open **Check my setup**. The **Storage trend** row repeats the runway. A
    row with no trend is `INFO`, not a failure, so the next step stays on a real
-   warning. The panel also names the pass count, for example `6 of 8 pass`.
+   warning. The panel also names the pass count, for example `7 of 9 pass`.
 7. Set the window to 360 px. The Today strip, the next-step block and the
    setup panel must not overlap. The page must not scroll sideways.
 
@@ -204,6 +204,25 @@ Install the setup, launch the app and confirm the title bar shows the same build
 as the setup file name. If it does not, send the build number from the title bar
 and the name of the setup file.
 
+## Cleanup receipt (1.40.2)
+
+1. Press **Optimize PC** and confirm. While the pass runs, **Last pass** says
+   `Pass running` and the big number is `…`.
+2. After a clean pass, the card says `Clean pass` and the big number is the
+   measured space freed. The line below names the files deleted, the Windows
+   values, the files in use and the seconds.
+3. Press **Copy receipt**. The text starts with `Ezuryseth cleanup receipt`, and
+   the lines `Result:`, `Freed:`, `Files deleted:` and `Duration:` follow. It has
+   no file paths and no account data.
+4. Make a pass fail. The card says `Pass did not finish`, the big number is
+   `No receipt`, and the line names the reason.
+5. Open **Check my setup**. The **Last pass** row repeats the result: PASS for a
+   clean pass, WARN for a failed pass, INFO when no pass ran. The row never
+   becomes the **Next step**.
+6. Set the window to 360 px. The receipt stacks, the big number stays readable
+   and the page does not scroll sideways. `test/brief.browser.test.js` renders
+   the receipt at 360x800 and fails on a sideways scroll or a wide card.
+
 ## This round
 
 Commands run on Linux on 14 December 2026:
@@ -216,14 +235,15 @@ npx electron-builder --dir
 
 Results:
 
-- `npm run check`: pass. The unit suite ran 221 tests: 217 pass and 4 skip.
-  `check:e2e` ran 4 packaged tests: 2 pass and 2 skip (Windows-only). The Linux
-  packaged window opens and the smoke test passes.
-- `npm run test:ui`: 15 browser tests pass at 1280, 390 and 360 px. The 360 px
-  test covers the next-step target and horizontal overflow.
-- Lint and the English gate are clean.
-- `npx electron-builder --dir`: built `dist/linux-unpacked` at 1.40.0. The
-  archive is 1,485,637 bytes. The Windows workflow builds both `.exe` files.
+- `npm test`: pass. The suite ran 222 tests: 218 pass and 4 skip. The four
+  skips are the Windows-only checks on this Linux machine.
+- `node --test test/brief.browser.test.js` with `CHROMIUM_PATH`: 3 browser tests
+  pass at 390 and 360 px. The 360 test renders the receipt, checks that it is no
+  wider than the window, and writes `ezuryseth-360x800.png` and
+  `ezuryseth-receipt-360x800.png`.
+- Lint and the English gate are clean (64 files).
+- `npx electron-builder --dir`: built `dist/linux-unpacked` at 1.40.2. The
+  Windows workflow builds both `.exe` files.
 
 Not tested in this round: a real Windows setup install, the Windows portable
 file on a Windows desktop and a real battery report. The running Linux package

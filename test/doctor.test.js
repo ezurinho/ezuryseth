@@ -41,8 +41,8 @@ assert.equal(report.missing, 'No required data is missing.');
 assert.equal(report.error, 'No error recorded.');
 
 const reportRows = sandbox.doctorRows(report);
-assert.equal(reportRows.length, 8);
-assert.equal(reportRows.map((row) => row.state).join(','), 'pass,pass,pass,pass,warn,info,pass,pass');
+assert.equal(reportRows.length, 9);
+assert.equal(reportRows.map((row) => row.state).join(','), 'pass,pass,pass,pass,warn,info,info,pass,pass');
 assert.equal(reportRows[5].term, 'Storage trend');
 assert.match(reportRows[5].value, /Not read yet/);
 assert.equal(sandbox.doctorOverall(reportRows).state, 'attention');
@@ -139,5 +139,22 @@ assert.equal(sandbox.doctorRows(steadyTrend).find((row) => row.term === 'Storage
 assert.match(sandbox.doctorText(withBattery), /Battery chart: 3 daily readings/);
 assert.equal(sandbox.doctorRows(withBattery).find((row) => row.term === 'Battery chart').state, 'pass');
 assert.equal(sandbox.doctorOverall(sandbox.doctorRows(withBattery)).state, 'ready');
+
+const cleanPass = sandbox.doctorReport({
+  version: '1.40.2',
+  releases: [{ version: '1.40.2' }],
+  lastPass: { state: 'ok', title: 'Clean pass', big: '700 MB', detail: '12 files deleted. 8 s.' },
+});
+const cleanPassRow = sandbox.doctorRows(cleanPass).find((row) => row.term === 'Last pass');
+assert.equal(cleanPassRow.state, 'pass');
+assert.match(cleanPassRow.value, /^Clean pass\. 700 MB/);
+
+const failedPass = sandbox.doctorReport({
+  version: '1.40.2',
+  releases: [{ version: '1.40.2' }],
+  lastPass: { state: 'error', title: 'Pass did not finish', big: 'No receipt', detail: 'Access denied.' },
+});
+assert.equal(sandbox.doctorRows(failedPass).find((row) => row.term === 'Last pass').state, 'warn');
+assert.match(sandbox.doctorText(failedPass), /^\[WARN\] Last pass: Pass did not finish/m);
 
 console.log('doctor and setup size ok');

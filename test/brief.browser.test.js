@@ -32,7 +32,7 @@ function stubBridge() {
     window.fps = new Proxy({
       getInfo: () => Promise.resolve({
         ok: true,
-        data: { isAdmin: true, version: '1.40.1' },
+        data: { isAdmin: true, version: '1.40.2' },
       }),
       getSmokeTweak: () => Promise.resolve(null),
       getBattery: () => Promise.resolve({
@@ -81,7 +81,7 @@ function stubBridge() {
       }),
       getReleaseHistory: () => Promise.resolve({
         ok: true,
-        data: { releases: [{ version: '1.40.1', publishedAt: '2026-12-14T10:00:00Z', setup: null }] },
+        data: { releases: [{ version: '1.40.2', publishedAt: '2026-12-14T10:00:00Z', setup: null }] },
       }),
       getHistory: () => Promise.resolve([]),
       copyText: (text) => { window.__copied = text; return Promise.resolve({ ok: true }); },
@@ -128,15 +128,16 @@ test('the today brief shows the card values and copies plain text at 390 px', { 
 
     const copied = await page.evaluate(() => window.__copied);
     assert.match(copied, /^Ezuryseth system brief$/m);
-    assert.match(copied, /^Version: 1\.40\.1$/m);
+    assert.match(copied, /^Version: 1\.40\.2$/m);
     assert.match(copied, /^PC health: 82\/100 \(Good\)$/m);
     assert.match(copied, /^Free space: 120 GB of 500 GB \(24%\)$/m);
     assert.match(copied, /^Battery: 82%$/m);
 
     await page.locator('#doctorOpen').click();
     await page.waitForSelector('#doctorPanel:not([hidden])');
-    assert.equal(await page.locator('#doctorRows dt').count(), 8);
-    assert.match(await page.locator('#doctorRows').textContent(), /1\.40\.1/);
+    assert.equal(await page.locator('#doctorRows dt').count(), 9);
+    assert.match(await page.locator('#doctorRows').textContent(), /1\.40\.2/);
+    assert.match(await page.locator('#doctorRows').textContent(), /Last pass/);
     await page.waitForFunction(() => document.querySelector('#nextStepTitle')?.textContent === 'Read the battery report');
     assert.equal(await page.locator('#nextStepAction').textContent(), 'Open battery report');
     assert.equal(await page.locator('#briefBar').getAttribute('data-state'), 'attention');
@@ -168,6 +169,21 @@ test('the next step stays inside 360 px and has a large target', { timeout: 6000
     await page.locator('#doctorOpen').click();
     await page.waitForSelector('#doctorPanel:not([hidden])');
     await page.waitForFunction(() => document.querySelector('#nextStepTitle')?.textContent === 'Read the battery report');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#doctorPanel[hidden]', { state: 'attached' });
+
+    await page.evaluate(() => {
+      window.renderReceipt(window.receiptModel({
+        durationMs: 8400,
+        steps: [{ status: 'ok' }],
+        summary: { freedBytes: 734003200, deletedFiles: 1240, failedFiles: 2, systemTweaks: { count: 7 } },
+      }));
+    });
+    assert.equal(await page.locator('#passReceiptBig').textContent(), '700 MB');
+    assert.match(await page.locator('#passReceiptDetail').textContent(), /1,240 files deleted/);
+    assert.equal(await page.locator('#copyReceipt').isDisabled(), false);
+    const receipt = await page.locator('#passReceipt').boundingBox();
+    assert.ok(receipt && receipt.width <= 360, `receipt is wider than the window: ${receipt && receipt.width}`);
 
     const action = await page.locator('#nextStepAction').boundingBox();
     const brief = await page.locator('#briefBar').boundingBox();
@@ -183,6 +199,8 @@ test('the next step stays inside 360 px and has a large target', { timeout: 6000
     assert.equal(await page.locator('#storageRunway').count(), 1);
     if (process.env.EZURYSETH_CAPTURE) {
       await page.screenshot({ path: path.join(ROOT, 'docs', 'screenshots', 'ezuryseth-360x800.png') });
+      await page.locator('#passReceipt').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(ROOT, 'docs', 'screenshots', 'ezuryseth-receipt-360x800.png') });
     }
   } finally {
     await browser.close();

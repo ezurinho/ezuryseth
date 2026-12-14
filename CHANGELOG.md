@@ -1,3 +1,10 @@
+## 1.40.2 - 2026-12-14
+
+- Add a flat **Last pass** receipt under the quick card: the measured space freed, files deleted, Windows values, files in use and duration. **Copy receipt** writes plain text with no file paths. A failed pass shows `No receipt` and the reason.
+- Add a **Last pass** row to **Check my setup**: PASS for a clean pass, WARN for a failed pass, INFO when no pass ran. The row never becomes the next step, so a failed pass cannot hide a setup warning.
+- The receipt keeps the flat rules: solid lines, tabular numbers, and a stacked layout at 360 px.
+- test: add `test/receipt.test.js`, extend the doctor test to nine rows, and render the receipt at 360x800 in the browser suite.
+
 ## 1.40.1 - 2026-12-14
 
 - Add **Fill runway** to Storage headroom. The saved days become one number: about how many days remain before the drive is full, with the date and the saved rate. One reading says `Need two days`; a trend older than a week says `Trend is old`; a flat or rising drive says `No fill trend`.

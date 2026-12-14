@@ -273,7 +273,7 @@ test('build history offers a retry after a failed feed and then shows the builds
   }
 });
 
-test('check my setup shows seven rows and the feed error with a cause', { timeout: 60000 }, async () => {
+test('check my setup shows nine rows and the feed error with a cause', { timeout: 60000 }, async () => {
   const server = await serve();
   const browser = await chromium.launch({
     timeout: 30000,
@@ -295,8 +295,8 @@ test('check my setup shows seven rows and the feed error with a cause', { timeou
     await page.locator('#doctorOpen').click();
     await page.waitForSelector('#doctorPanel:not([hidden])');
 
-    assert.equal(await page.locator('#doctorRows dt').count(), 7);
-    assert.equal(await page.locator('#doctorRows dd').count(), 7);
+    assert.equal(await page.locator('#doctorRows dt').count(), 9);
+    assert.equal(await page.locator('#doctorRows dd').count(), 9);
     const text = await page.locator('#doctorRows').textContent();
     assert.match(text, /1\.38\.47/);
     assert.match(text, /Build feed: feed down/);

@@ -1790,6 +1790,70 @@ body {
   }
 }
 
+/* Round 57: the last pass receipt. Solid rules only. */
+.pass-receipt {
+  margin-top: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.pass-receipt-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.pass-receipt-kicker {
+  font: 600 10px/1.2 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.pass-receipt-head strong {
+  font: 600 12px/1.2 var(--mono);
+  color: var(--text);
+}
+
+.pass-receipt-big {
+  margin: 6px 0 4px;
+  font: 700 clamp(26px, 4vw, 38px)/1 var(--display);
+  letter-spacing: -0.02em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.pass-receipt[data-state="error"] .pass-receipt-big {
+  color: #ff9aa4;
+}
+
+.pass-receipt-detail {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.pass-receipt-actions {
+  margin-top: 10px;
+}
+
+@media (max-width: 380px) {
+  .pass-receipt {
+    padding: 12px;
+  }
+
+  .pass-receipt-head {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .pass-receipt-big {
+    font-size: 28px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -33,6 +33,7 @@ const state = {
   busy: false,
   history: [],
   lastReportText: '',
+  lastReceipt: null,
   update: null,
   releaseHistory: null,
   releaseError: null,
@@ -211,6 +212,11 @@ function cacheElements() {
   els.latencyQuality = $('#latencyQuality');
   els.latencyHint = $('#latencyHint');
   els.optimizeBtn = $('#optimizeBtn');
+  els.passReceipt = $('#passReceipt');
+  els.passReceiptTitle = $('#passReceiptTitle');
+  els.passReceiptBig = $('#passReceiptBig');
+  els.passReceiptDetail = $('#passReceiptDetail');
+  els.copyReceipt = $('#copyReceipt');
   els.quickCard = $('#quickCard');
   els.quickStatus = $('#quickStatus');
   els.quickSystemState = $('#quickSystemState');
@@ -1133,6 +1139,60 @@ function releaseSizeSummary(rows) {
   return { average, delta };
 }
 
+function receiptModel(report) {
+  const data = report || {};
+  if (data.error) {
+    const reason = String(data.error);
+    return {
+      state: 'error',
+      title: 'Pass did not finish',
+      big: 'No receipt',
+      detail: reason,
+      text: ['Ezuryseth cleanup receipt', 'Result: did not finish', `Reason: ${reason}`].join('\n'),
+    };
+  }
+  if (!data.summary) {
+    return { state: 'idle', title: 'No pass yet', big: '—', detail: 'Run Optimize PC to see what it freed.', text: '' };
+  }
+  const summary = data.summary || {};
+  const freed = Math.max(0, Number(summary.freedBytes) || 0);
+  const files = Math.max(0, Number(summary.deletedFiles) || 0);
+  const failed = Math.max(0, Number(summary.failedFiles) || 0);
+  const tweaks = Math.max(0, Number(summary.systemTweaks && summary.systemTweaks.count) || 0);
+  const seconds = Math.max(0, Math.round((Number(data.durationMs) || 0) / 1000));
+  const steps = Array.isArray(data.steps) ? data.steps : [];
+  const statuses = steps.map((step) => String((step && step.status) || ''));
+  const state = statuses.includes('error') ? 'error' : statuses.includes('warn') ? 'warn' : 'ok';
+  const title = state === 'error' ? 'Finished with errors' : state === 'warn' ? 'Finished with warnings' : 'Clean pass';
+  const big = freed > 0 ? formatBytes(freed) : 'Nothing to free';
+  const facts = [files ? `${files.toLocaleString('en-US')} files deleted` : 'No files deleted'];
+  if (tweaks) facts.push(`${tweaks} Windows values`);
+  if (failed) facts.push(`${failed} files in use`);
+  if (seconds) facts.push(`${seconds} s`);
+  const detail = `${facts.join(' · ')}.`;
+  const text = [
+    'Ezuryseth cleanup receipt',
+    `Result: ${title}`,
+    `Freed: ${big}`,
+    `Files deleted: ${files}`,
+    tweaks ? `Windows values: ${tweaks}` : '',
+    failed ? `Files in use: ${failed}` : '',
+    `Duration: ${seconds} s`,
+  ].filter(Boolean).join('\n');
+  return { state, title, big, detail, text };
+}
+
+function renderReceipt(model) {
+  const data = model || receiptModel(null);
+  state.lastReceipt = data;
+  if (!els.passReceipt) return;
+  els.passReceipt.dataset.state = data.state;
+  if (els.passReceiptTitle) els.passReceiptTitle.textContent = data.title;
+  if (els.passReceiptBig) els.passReceiptBig.textContent = data.big;
+  if (els.passReceiptDetail) els.passReceiptDetail.textContent = data.detail;
+  if (els.copyReceipt) els.copyReceipt.disabled = !data.text;
+}
+
 function doctorReport(input) {
   const data = input || {};
   const version = data.version || 'Unknown';
@@ -1157,6 +1217,11 @@ function doctorReport(input) {
       if (!trend || !trend.value) return 'Not read yet. Open Storage headroom.';
       return trend.detail ? `${trend.value}. ${trend.detail}` : String(trend.value);
     })(),
+    lastPass: (() => {
+      const receipt = data.lastPass;
+      if (!receipt || !receipt.title || ['idle', 'running'].includes(receipt.state)) return 'No pass yet. Run Optimize PC.';
+      return `${receipt.title}. ${receipt.big}. ${receipt.detail}`;
+    })(),
   };
 }
 
@@ -1165,6 +1230,7 @@ function doctorRows(report) {
   const update = String(data.update || 'Could not check for a newer build.');
   const battery = String(data.battery || 'Unknown');
   const storageTrend = String(data.storageTrend || 'Not read yet. Open Storage headroom.');
+  const lastPass = String(data.lastPass || 'No pass yet. Run Optimize PC.');
   const missing = String(data.missing || 'Unknown');
   const rawError = String(data.error || 'Unknown');
   const error = /^No error recorded\.?$/i.test(rawError)
@@ -1177,6 +1243,7 @@ function doctorRows(report) {
     { term: 'Account', value: data.account || 'Unknown', state: /not needed/i.test(String(data.account || '')) ? 'pass' : 'warn' },
     { term: 'Battery chart', value: battery, state: /daily readings/i.test(battery) ? 'pass' : /not read yet|one capacity reading/i.test(battery) ? 'warn' : 'fail' },
     { term: 'Storage trend', value: storageTrend, state: /full in about|trend is old/i.test(storageTrend) ? 'warn' : /need two|not read yet/i.test(storageTrend) ? 'info' : 'pass' },
+    { term: 'Last pass', value: lastPass, state: /clean pass/i.test(lastPass) ? 'pass' : /no pass yet|running/i.test(lastPass) ? 'info' : 'warn' },
     { term: 'Missing data', value: missing, state: /no required data/i.test(missing) ? 'pass' : 'fail' },
     { term: 'Last error', value: error, state: /no error recorded/i.test(error) ? 'pass' : 'fail' },
   ];
@@ -1206,8 +1273,9 @@ function doctorText(report) {
 
 function nextSetupStep(rows) {
   const list = Array.isArray(rows) ? rows : [];
-  const row = list.find((item) => item.state === 'fail')
-    || list.find((item) => item.state === 'warn');
+  const actionable = list.filter((item) => item.term !== 'Last pass');
+  const row = actionable.find((item) => item.state === 'fail')
+    || actionable.find((item) => item.state === 'warn');
   if (!row) {
     return {
       state: 'ready',
@@ -2229,6 +2297,7 @@ async function runOptimization({ quick = false } = {}) {
 
   setBusy(true);
   setLogState('Running', 'busy');
+  renderReceipt({ state: 'running', title: 'Pass running', big: '…', detail: 'Windows, privacy, cleanup and network.', text: '' });
   addLog({
     status: 'info',
     title: quick ? 'Standard optimization started' : 'Optimization started',
@@ -2255,6 +2324,7 @@ async function runOptimization({ quick = false } = {}) {
     }
     if (summary.failedFiles) parts.push(`${summary.failedFiles} files in use`);
     addLog({ status: 'ok', title: 'Summary', detail: `${parts.join(' · ')}.` });
+    renderReceipt(receiptModel(report));
 
     state.lastReportText = buildReportText(report);
     els.copyReport.disabled = false;
@@ -2275,6 +2345,7 @@ async function runOptimization({ quick = false } = {}) {
     await Promise.all([loadHistory(), loadAudit(), refreshAdvanced('rollback')]);
   } catch (error) {
     addLog({ status: 'error', title: 'Optimization not completed', detail: error.message });
+    renderReceipt(receiptModel({ error: error.message }));
     setLogState('Error', 'error');
     showToast(error.message, 'error');
   } finally {
@@ -2705,6 +2776,21 @@ async function runUpdateAction() {
   }
 }
 
+async function copyReceipt() {
+  const model = state.lastReceipt;
+  if (!model || !model.text) {
+    showToast('There is no receipt to copy yet.', 'warn');
+    return;
+  }
+  try {
+    await invoke(api.copyText, model.text);
+    els.copyReceipt.textContent = 'Copied';
+    setTimeout(() => { if (els.copyReceipt) els.copyReceipt.textContent = 'Copy receipt'; }, 1500);
+  } catch {
+    showToast('Could not copy the receipt.', 'error');
+  }
+}
+
 function buildReportText(report) {
   const summary = report.summary || {};
   const lines = [
@@ -2802,6 +2888,7 @@ function wireStaticEvents() {
   els.batteryHistoryLoad?.addEventListener('click', loadBatteryReport);
   els.updateAction.addEventListener('click', runUpdateAction);
   els.copyReport.addEventListener('click', copyReport);
+  if (els.copyReceipt) els.copyReceipt.addEventListener('click', copyReceipt);
   els.clearHistory.addEventListener('click', clearHistory);
   els.clearLog.addEventListener('click', () => {
     $$('.log-line', els.console).forEach((line) => line.remove());
@@ -3085,6 +3172,7 @@ async function openDoctor({ refresh = false } = {}) {
       : '',
     battery: batteryReportSummary(state.batteryReport),
     storageTrend: state.storageTrend,
+    lastPass: state.lastReceipt,
   });
   renderDoctor(state.doctor);
   els.doctorClose?.focus();
