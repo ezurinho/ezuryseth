@@ -4,11 +4,10 @@
 // Run the real function body in a small VM so the test does not copy it.
 
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
+const { rendererSource } = require('../tools/renderer-source');
 
-const source = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'app.js'), 'utf8');
+const source = rendererSource();
 const start = source.indexOf('function buildAgeDays(');
 assert.ok(start >= 0, 'buildAgeDays exists');
 const bodyStart = source.indexOf('{', start);

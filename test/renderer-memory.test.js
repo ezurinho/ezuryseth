@@ -5,14 +5,13 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
+const { rendererSource } = require('../tools/renderer-source');
 
 const GB = 1024 ** 3;
 
 function loadRenderer() {
-  const source = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'app.js'), 'utf8');
+  const source = rendererSource();
   const sandbox = {
     window: { fps: null, addEventListener: () => {} },
     document: {

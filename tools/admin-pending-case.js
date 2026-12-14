@@ -1,11 +1,8 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
-
-const APP = path.join(__dirname, '..', 'renderer', 'app.js');
+const { rendererSource } = require('./renderer-source');
 
 function loadApp() {
   let resolveRelaunch;
@@ -49,7 +46,7 @@ function loadApp() {
     performance: { now: () => 0 },
   };
   vm.createContext(context);
-  let source = fs.readFileSync(APP, 'utf8');
+  let source = rendererSource();
   source += `
     ;globalThis.__adminTest = {
       els, renderAdmin, relaunchAdmin, readElevationHistory,

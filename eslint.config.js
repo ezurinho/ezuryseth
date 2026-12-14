@@ -43,4 +43,14 @@ module.exports = [
       sourceType: 'script',
     },
   },
+  {
+    // The renderer is one program split across classic scripts that share the
+    // global scope. no-undef cannot see the names declared in the script that
+    // loaded before this one, so it would flag every shared helper as missing.
+    // The node tests and the Electron browser tests execute the real files.
+    files: ['renderer/app*.js'],
+    rules: {
+      'no-undef': 'off',
+    },
+  }
 ];
