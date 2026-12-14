@@ -1692,6 +1692,15 @@ body {
   }
 }
 
+@media (max-width: 380px) {
+  /* At 360 px the row holds the controls, the administrator state and the
+     window buttons. The name gives way to the mark; the window title and the
+     footer still name the app. */
+  .brand-title {
+    display: none;
+  }
+}
+
 @media (max-width: 520px) {
   .app {
     padding: 0 12px;
@@ -1734,6 +1743,17 @@ body {
     padding: 6px 7px;
     font-size: 9px;
     white-space: nowrap;
+  }
+
+  /* The titlebar has one row at 360 px. The update pill keeps its dot and
+     its title, and the label returns above 520 px. Without this the pill
+     overlaps the app name. */
+  #updatePill {
+    padding: 0 7px;
+  }
+
+  #updatePillLabel {
+    display: none;
   }
 
   .doctor-long {

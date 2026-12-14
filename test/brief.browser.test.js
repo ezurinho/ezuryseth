@@ -228,6 +228,23 @@ test('the next step stays inside 360 px and has a large target', { timeout: 6000
     assert.ok(step.x >= brief.x && step.x + step.width <= brief.x + brief.width + 1, `the next step must not lean out of the brief: ${step.x}+${step.width} vs ${brief.x}+${brief.width}`);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     assert.equal(await page.locator('#storageRunway').count(), 1);
+    // The title bar has one row. The update pill loses its label here, so the
+    // app name must not run under it, and the pill must keep a name.
+    const bar = await page.evaluate(() => {
+      const name = document.querySelector('.brand-title').getBoundingClientRect();
+      const right = document.querySelector('.titlebar-right').getBoundingClientRect();
+      const pill = document.querySelector('#updatePill');
+      return {
+        nameRight: name.right,
+        rightLeft: right.left,
+        label: pill.getAttribute('aria-label') || '',
+        pillWidth: pill.getBoundingClientRect().width,
+      };
+    });
+    assert.ok(bar.nameRight <= bar.rightLeft + 1,
+      `the app name overlaps the titlebar controls: ${bar.nameRight} vs ${bar.rightLeft}`);
+    assert.equal(bar.label, 'Check for updates');
+    assert.ok(bar.pillWidth >= 22, `the update pill is too small: ${bar.pillWidth}`);
     if (process.env.EZURYSETH_CAPTURE) {
       await page.screenshot({ path: path.join(ROOT, 'docs', 'screenshots', 'ezuryseth-360x800.png') });
       await page.locator('#passReceipt').scrollIntoViewIfNeeded();
