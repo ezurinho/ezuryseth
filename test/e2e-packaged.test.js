@@ -414,8 +414,8 @@ test('the packaged app shows the general optimizer without game profiles',
         ramHidden: Boolean(document.querySelector('#quickDialogRamRow')?.hidden),
         disabled: Boolean(document.querySelector('#quickDialogConfirm')?.disabled)
       }))()`);
-      assert.equal(fullDialog.title, 'Full PC optimization');
-      assert.equal(fullDialog.confirm, 'Apply full optimization');
+      assert.equal(fullDialog.title, 'full PC optimization');
+      assert.equal(fullDialog.confirm, 'apply full optimization');
       assert.equal(fullDialog.profile, 'PC care · full');
       assert.equal(fullDialog.ramHidden, false, 'the RAM row is hidden in the full pass');
       assert.equal(fullDialog.disabled, false, 'the full pass confirmation is disabled');
@@ -497,7 +497,7 @@ test('the packaged app shows the general optimizer without game profiles',
         profile: document.querySelector('#quickDialogProfileValue')?.textContent?.trim() || '',
         ramHidden: Boolean(document.querySelector('#quickDialogRamRow')?.hidden)
       }))()`);
-      assert.equal(standardDialog.title, 'Standard PC optimization');
+      assert.equal(standardDialog.title, 'standard PC optimization');
       assert.equal(standardDialog.profile, 'PC care · standard');
       assert.equal(standardDialog.ramHidden, true, 'the RAM row is visible in the standard pass');
       await client.evaluate(`document.querySelector('#quickDialogCancel').click(); true`);

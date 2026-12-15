@@ -4,8 +4,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'the last pass card adds a saved passes strip',
-  'recent passes under the strip lists up to three saved passes',
+  'keep list in the confirmation dialog',
+  'large files card in storage headroom',
+  'create a restore point first',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);

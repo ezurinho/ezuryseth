@@ -53,7 +53,7 @@ assert.equal(
 );
 
 assert.equal(sandbox.briefSentence({ free: '120 GB' }), '120 GB free on this PC.');
-assert.equal(sandbox.briefSentence({}), 'Reading this PC…');
+assert.equal(sandbox.briefSentence({}), 'reading this PC…');
 assert.equal(sandbox.briefSentence({ score: 72 }), 'Fair condition.');
 assert.equal(sandbox.briefSentence({ score: 41 }), 'Weak condition.');
 assert.equal(sandbox.briefText({ version: '1.39.0' }), 'Ezuryseth system brief\nVersion: 1.39.0');
