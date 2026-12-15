@@ -79,7 +79,7 @@ function browserCacheTargets(local) {
   return targets;
 }
 
-function getCleanTargetGroups({ includeShaderCaches = false, cachePicks = null } = {}) {
+function getCleanTargetGroups({ includeShaderCaches = false, cachePicks = null, tempPick = true } = {}) {
   const local = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
   const windowsTemp = path.join(process.env.SystemRoot || process.env.WINDIR || 'C:\\Windows', 'Temp');
 
@@ -98,6 +98,11 @@ function getCleanTargetGroups({ includeShaderCaches = false, cachePicks = null }
       targets: applyCachePicks(browserCacheTargets(local), cachePicks),
     },
   ];
+
+  if (tempPick === false) {
+    const tempIndex = groups.findIndex((group) => group.id === 'temp');
+    if (tempIndex >= 0) groups.splice(tempIndex, 1);
+  }
 
   if (includeShaderCaches) {
     groups.splice(1, 0, {
@@ -272,6 +277,7 @@ async function runOptimization({
   networkRunner,
   cleanGroups = null,
   cachePicks = null,
+  tempPick = true,
 }) {
   const startedAt = Date.now();
   const steps = [];
@@ -320,7 +326,7 @@ async function runOptimization({
 
   const deadline = Date.now() + CLEAN_TIME_BUDGET_MS;
   const totals = { deleted: 0, bytes: 0, failed: 0, folders: 0, timedOut: false };
-  const groups = Array.isArray(cleanGroups) ? cleanGroups : getCleanTargetGroups({ cachePicks });
+  const groups = Array.isArray(cleanGroups) ? cleanGroups : getCleanTargetGroups({ cachePicks, tempPick });
 
   for (const group of groups) {
     let groupDeleted = 0;

@@ -30,10 +30,12 @@ The pass saves the registry values and the active power plan before the first ch
 - One confirmed cleanup pass: documented Windows privacy and responsiveness values, temporary and browser cache, memory pressure and network maintenance.
 - Read-only CPU, GPU, RAM, disk, Windows readiness and network facts. The score is a readiness signal, not an FPS test.
 - Battery charge, health, cycles and time left; the battery runway estimates the cycles before the 80% line.
+- **Save report** on the battery history card writes one plain-text battery report (charge, health, cycles, runway and capacity history, no paths) to Downloads.
 - Storage history: one real reading per local day, 14 flat bars and a fill runway with the date the drive is full at the saved rate.
 - Authenticode status and SHA-256 of the running build, the last elevation attempts and the last four GitHub builds.
 - Startup entries per user and per machine; folder entries move to an app-owned backup and can be restored.
 - Browser cache picks in the confirmation dialog: chrome, edge, brave and firefox each switch whether the pass clears that browser cache; the choice is saved on this PC.
+- **System temp files** chip in the confirmation dialog: uncheck it to keep user and Windows temp files in place during the pass; the choice is saved on this PC.
 - **Save report** writes one plain-text report of the last pass, the week, the score, the setup rows and the saved runs to Downloads.
 - Three skins from one theme button: dark (default), rgb (dark with a slow moving hue) and light; reduced motion freezes the rgb hue.
 

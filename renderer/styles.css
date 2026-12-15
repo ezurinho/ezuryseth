@@ -2167,6 +2167,17 @@ button:disabled {
   grid-template-columns: minmax(0, 1fr) minmax(220px, 320px);
 }
 
+.battery-report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.battery-report-actions .battery-report-button {
+  margin-top: 0;
+}
+
 .battery-report-button {
   margin-top: 9px;
   padding: 6px 9px;

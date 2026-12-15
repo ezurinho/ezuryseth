@@ -4,9 +4,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
+  'the confirmation dialog shows system temp files next to the browser cache picks',
+  'save report on the battery history card writes ezuryseth-battery-yyyy-mm-dd.txt to downloads',
   'the theme button now walks three skins',
-  'the update pill opens a popover with the state',
-  'save report writes ezuryseth-report-yyyy-mm-dd.txt to downloads',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -54,6 +54,7 @@ const state = {
   briefCopyTimer: null,
   batteryReport: null,
   batteryReportBusy: false,
+  battery: null,
   quick: null,
   ramBusy: false,
   auto: null,
@@ -141,6 +142,7 @@ function cacheElements() {
   els.batteryHistoryState = $('#batteryHistoryState');
   els.batteryHistoryDetail = $('#batteryHistoryDetail');
   els.batteryHistoryLoad = $('#batteryHistoryLoad');
+  els.batteryHistorySave = $('#batteryHistorySave');
   els.batteryHistoryChart = $('#batteryHistoryChart');
   els.batteryHistoryLine = $('#batteryHistoryLine');
   els.batteryHistoryFirst = $('#batteryHistoryFirst');
@@ -219,6 +221,8 @@ function cacheElements() {
   els.autoOptimizeStatus = $('#autoOptimizeStatus');
   els.cachePicks = $('#cachePicks');
   els.cachePicksNote = $('#cachePicksNote');
+  els.tempPick = $('#tempPick');
+  els.tempPickNote = $('#tempPickNote');
   els.networkOptimizeBtn = $('#networkOptimizeBtn');
   els.networkStatus = $('#networkStatus');
   els.latencyProbe = $('#latencyProbe');
@@ -833,6 +837,8 @@ function renderBatteryHealth(battery) {
   const percent = readNumber(data.percent);
   const health = readNumber(data.health);
   const cycles = readNumber(data.cycles);
+  state.battery = data;
+  if (els.batteryHistorySave) els.batteryHistorySave.disabled = !available;
 
   els.batteryCard.dataset.state = available ? 'ready' : 'unavailable';
   els.batteryState.textContent = data.state || (available ? 'Battery present' : 'AC power');
@@ -1003,6 +1009,7 @@ function renderBatteryReport(report) {
   const available = data.available === true;
   const model = batteryHistoryModel(data.history);
   state.batteryReport = data;
+  if (els.batteryHistorySave && available) els.batteryHistorySave.disabled = false;
   els.batteryHistoryCard.dataset.state = available ? 'ready' : data.error ? 'unavailable' : 'idle';
   els.batteryHistoryLoad.disabled = false;
   els.batteryHistoryLoad.textContent = available ? 'Read again' : 'Try again';
@@ -3171,6 +3178,79 @@ function downloadCleanupReport() {
   showToast('Report saved to Downloads.');
 }
 
+// One plain-text battery report for a support message or a warranty claim:
+// charge, health, cycles, runway estimate and the capacity history summary.
+// No file paths and no machine names leave the app.
+function batteryReportText(input) {
+  const data = input || {};
+  const battery = data.battery && typeof data.battery === 'object' ? data.battery : {};
+  const lines = [];
+  lines.push('Ezuryseth battery report');
+  lines.push(`Version: ${data.version || 'unknown'}`);
+  lines.push(`Generated: ${data.generatedAt || ''}`);
+  lines.push('');
+  lines.push('Battery');
+  if (battery.available !== true) {
+    lines.push(`State: ${battery.state || 'Battery data unavailable'}`);
+    lines.push(`Detail: ${battery.detail || 'Windows did not return battery data.'}`);
+  } else {
+    const percent = Number(battery.percent);
+    const health = Number(battery.health);
+    const cycles = Number(battery.cycles);
+    const time = formatBatteryMinutes(battery.minutes);
+    lines.push(`State: ${battery.state || 'Battery present'}`);
+    lines.push(`Charge: ${Number.isFinite(percent) ? `${percent}%` : 'not reported'}`);
+    lines.push(`Health: ${Number.isFinite(health) ? `${health}%` : 'not reported'}`);
+    lines.push(`Cycles: ${Number.isFinite(cycles) ? String(cycles) : 'not reported'}`);
+    lines.push(`Time left: ${time === '—' ? 'not reported' : time}`);
+    const runway = batteryRunway(battery.health, battery.cycles);
+    if (runway.state === 'ready') {
+      lines.push(`Runway: about ${runway.left} cycles to 80% (${runway.health}% health, ${runway.wear}% wear, ${runway.cycles} cycles)`);
+    } else if (runway.state === 'fresh') {
+      lines.push('Runway: fresh, no wear measured yet');
+    } else if (runway.state === 'replace') {
+      lines.push(`Runway: at the 80% line (${runway.health}% health)`);
+    } else if (runway.state === 'unknown') {
+      lines.push(`Runway: cycle count not reported (${runway.health}% health)`);
+    } else {
+      lines.push('Runway: not available');
+    }
+  }
+  lines.push('');
+  lines.push('Capacity history');
+  const report = data.capacity && typeof data.capacity === 'object' ? data.capacity : null;
+  if (!report) {
+    lines.push('No Windows battery report read yet. Open Capacity history and press Read report.');
+  } else if (report.available !== true) {
+    lines.push(report.detail || report.state || 'The battery report is not available.');
+  } else {
+    const model = batteryHistoryModel(report.history);
+    if (model.ready) {
+      const change = model.delta === 0
+        ? 'steady'
+        : `${model.delta < 0 ? 'down' : 'up'} ${Math.abs(model.delta)} points`;
+      lines.push(`${model.count} daily readings from ${model.first.date} to ${model.last.date}. Health ${model.first.health}% to ${model.last.health}% (${change}).`);
+    } else if (Number.isFinite(Number(report.health))) {
+      lines.push(`One capacity reading at ${report.health}% health.`);
+    } else {
+      lines.push('Windows returned the battery, but no capacity history.');
+    }
+  }
+  return lines.join('\n');
+}
+
+function downloadBatteryReport() {
+  const now = new Date();
+  const snapshot = {
+    version: state.info?.version || '',
+    generatedAt: now.toISOString(),
+    battery: state.battery,
+    capacity: state.batteryReport,
+  };
+  saveTextFile(`ezuryseth-battery-${now.toISOString().slice(0, 10)}.txt`, batteryReportText(snapshot));
+  showToast('Battery report saved to Downloads.');
+}
+
 function buildReportText(report) {
   const summary = report.summary || {};
   const lines = [
@@ -3252,6 +3332,20 @@ function applyCachePicksUi(picks) {
   }
 }
 
+function readTempPick() {
+  return !els.tempPick || els.tempPick.checked !== false;
+}
+
+function applyTempPickUi(value) {
+  if (!els.tempPick) return;
+  els.tempPick.checked = value !== false;
+  if (els.tempPickNote) {
+    els.tempPickNote.textContent = els.tempPick.checked
+      ? 'User and Windows temp files are cleared in the pass. Windows Temp needs admin.'
+      : 'System temp files stay in place during the pass.';
+  }
+}
+
 function wireCachePicks() {
   if (!els.cachePicks) return;
   applyCachePicksUi(readCachePicks());
@@ -3262,6 +3356,16 @@ function wireCachePicks() {
       void Promise.resolve(api.savePrefs({ cachePicks: picks })).catch(() => {});
     }
   });
+  if (els.tempPick) {
+    applyTempPickUi(readTempPick());
+    els.tempPick.addEventListener('change', () => {
+      const tempPick = readTempPick();
+      applyTempPickUi(tempPick);
+      if (api && api.savePrefs) {
+        void Promise.resolve(api.savePrefs({ tempPick })).catch(() => {});
+      }
+    });
+  }
 }
 
 function wireStaticEvents() {
@@ -3305,6 +3409,7 @@ function wireStaticEvents() {
   els.briefCopy?.addEventListener('click', copyBrief);
   els.nextStepAction?.addEventListener('click', followNextStep);
   els.batteryHistoryLoad?.addEventListener('click', loadBatteryReport);
+  els.batteryHistorySave?.addEventListener('click', downloadBatteryReport);
   els.updateAction.addEventListener('click', runUpdateAction);
   els.updatePill?.addEventListener('click', toggleUpdatePop);
   els.updatePopClose?.addEventListener('click', () => closeUpdatePop(true));
@@ -3521,11 +3626,12 @@ function start() {
     startLivePolling();
   });
 
-  if (api.getPrefs && els.cachePicks) {
+  if (api.getPrefs && (els.cachePicks || els.tempPick)) {
     void Promise.resolve(api.getPrefs())
       .then((result) => {
         const prefs = unwrap(result);
         if (prefs && prefs.cachePicks) applyCachePicksUi(prefs.cachePicks);
+        if (prefs && typeof prefs.tempPick === 'boolean') applyTempPickUi(prefs.tempPick);
       })
       .catch(() => {});
   }

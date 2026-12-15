@@ -22,6 +22,12 @@ function normalizeCachePicks(value) {
   return picks;
 }
 
+// The system temp group follows the same rule: on unless a real `false`
+// switches it off, so a hand-edited settings file keeps temp cleanup on.
+function normalizeTempPick(value) {
+  return value !== false;
+}
+
 function targetBrowser(label) {
   const text = String(label || '');
   for (const name of BROWSERS) {
@@ -45,4 +51,5 @@ module.exports = {
   normalizeCachePicks,
   targetBrowser,
   applyCachePicks,
+  normalizeTempPick,
 };

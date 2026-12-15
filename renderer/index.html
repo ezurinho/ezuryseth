@@ -356,7 +356,10 @@
               <span class="battery-kicker">Capacity history</span>
               <strong id="batteryHistoryState">Not read yet</strong>
               <small id="batteryHistoryDetail">Reads the Windows battery report. It can take a few seconds and stays off the boot path.</small>
-              <button class="battery-report-button" id="batteryHistoryLoad" type="button">Read report</button>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="batteryHistoryLoad" type="button">Read report</button>
+                <button class="battery-report-button" id="batteryHistorySave" type="button" disabled>Save report</button>
+              </div>
             </div>
             <div class="battery-history-chart" id="batteryHistoryChart" role="img" aria-label="Battery capacity history is not loaded.">
               <svg viewBox="0 0 240 84" preserveAspectRatio="none" aria-hidden="true" focusable="false">
@@ -870,6 +873,11 @@
       <label><input type="checkbox" data-cache-pick="Brave" checked><span>brave</span></label>
       <label><input type="checkbox" data-cache-pick="Firefox" checked><span>firefox</span></label>
       <small id="cachePicksNote">Unchecked browsers keep their caches in the pass.</small>
+    </fieldset>
+    <fieldset class="cache-picks temp-pick" id="tempPickGroup" aria-label="System temp files">
+      <legend>system temp files</legend>
+      <label><input type="checkbox" id="tempPick" data-temp-pick checked><span>system temp</span></label>
+      <small id="tempPickNote">User and Windows temp files are cleared in the pass. Windows Temp needs admin.</small>
     </fieldset>
     <p class="quick-dialog-warning" id="quickDialogWarning" hidden></p>
     <div class="quick-dialog-actions">
