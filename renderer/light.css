@@ -18,8 +18,8 @@ html[data-theme="light"] {
   --faint: #7a8aa1;
   --cyan: #067f96;
   --blue: #0b74c4;
-  --indigo: #4f46e5;
-  --violet: #6d4bd8;
+  --indigo: #0b74c4;
+  --violet: #067f96;
   --green: #0f7a54;
   --amber: #9a6400;
   --red: #c22a45;
@@ -132,5 +132,15 @@ html[data-theme="light"] .brief-kicker,
 html[data-theme="light"] .score-kicker,
 html[data-theme="light"] .battery-kicker,
 html[data-theme="light"] .bottleneck-kicker {
+  color: #4a7600;
+}
+
+html[data-theme="light"] .update-pop {
+  background: #ffffff;
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+html[data-theme="light"] .update-pop-title {
   color: #4a7600;
 }

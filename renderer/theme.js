@@ -2,17 +2,19 @@
 
 /* The theme is chosen before the first paint, so the light layer never
    flashes over the dark app. Dark is the default; a stored choice wins.
-   The system preference is only read when the user has never chosen. */
+   One button walks the three skins: dark, rgb (dark with a hue that moves
+   the accents), then light. Reduced motion freezes rgb on one hue. */
 (function () {
   const KEY = 'ezuryseth-theme';
   const DARK = 'dark';
+  const RGB = 'rgb';
   const LIGHT = 'light';
   const root = document.documentElement;
 
   function stored() {
     try {
       const value = localStorage.getItem(KEY);
-      if (value === LIGHT || value === DARK) return value;
+      if (value === LIGHT || value === RGB || value === DARK) return value;
     } catch {
       // A blocked storage keeps the default.
     }
@@ -29,15 +31,28 @@
 
   function apply(theme) {
     root.dataset.theme = theme;
-    root.style.colorScheme = theme;
+    root.style.colorScheme = theme === LIGHT ? LIGHT : DARK;
   }
 
   function current() {
-    return root.dataset.theme === LIGHT ? LIGHT : DARK;
+    const value = root.dataset.theme;
+    return value === LIGHT || value === RGB ? value : DARK;
+  }
+
+  function nextOf(theme) {
+    if (theme === DARK) return RGB;
+    if (theme === RGB) return LIGHT;
+    return DARK;
+  }
+
+  function labelFor(theme) {
+    if (theme === DARK) return 'switch to rgb accents';
+    if (theme === RGB) return 'switch to light theme';
+    return 'switch to dark theme';
   }
 
   function toggle() {
-    const next = current() === DARK ? LIGHT : DARK;
+    const next = nextOf(current());
     apply(next);
     try {
       localStorage.setItem(KEY, next);
@@ -51,11 +66,12 @@
   function paintButton() {
     const button = document.getElementById('themeToggle');
     if (!button) return;
-    const light = current() === LIGHT;
-    button.dataset.theme = light ? LIGHT : DARK;
-    button.setAttribute('aria-pressed', String(light));
-    button.setAttribute('aria-label', light ? 'switch to dark theme' : 'switch to light theme');
-    button.title = light ? 'switch to dark theme' : 'switch to light theme';
+    const theme = current();
+    const label = labelFor(theme);
+    button.dataset.theme = theme;
+    button.setAttribute('aria-pressed', String(theme === LIGHT));
+    button.setAttribute('aria-label', label);
+    button.title = label;
   }
 
   // Dark wins until the user picks a theme; only then does the system hint
@@ -78,5 +94,7 @@
     wire();
   }
 
-  window.ezurysethTheme = { key: KEY, dark: DARK, light: LIGHT, current, toggle, system };
+  window.ezurysethTheme = {
+    key: KEY, dark: DARK, rgb: RGB, light: LIGHT, current, toggle, next: nextOf, system,
+  };
 }());

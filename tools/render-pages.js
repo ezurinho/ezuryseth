@@ -39,6 +39,14 @@ function stubBridge(version) {
     const empty = () => Promise.resolve({});
     window.fps = new Proxy({
       getInfo: () => Promise.resolve({ ok: true, data: { isAdmin: true, version: appVersion } }),
+      getUpdateState: () => Promise.resolve({
+        ok: true,
+        data: {
+          state: 'up-to-date', currentVersion: appVersion, version: appVersion,
+          percent: 0, message: 'This build is current.', notes: '', notesList: [],
+          canCheck: true, canDownload: false, canInstall: false,
+        },
+      }),
       getSmokeTweak: () => Promise.resolve(null),
       getBattery: () => Promise.resolve({
         ok: true,
@@ -173,6 +181,61 @@ async function main() {
     await dialogPage.screenshot({ path: path.join(OUT, 'ezuryseth-dialog-1366x768.png') });
     console.log('render: ezuryseth-dialog-1366x768.png · dialog with the browser cache picks inside the viewport');
     await dialogPage.close();
+
+    // The update popover opens over the page from the header pill: it must
+    // stay inside the viewport at 1366 and show the short changelog.
+    const popPage = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+    const popErrors = [];
+    popPage.on('pageerror', (error) => popErrors.push(error.message));
+    await popPage.addInitScript(stubBridge(version), version);
+    await popPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+    await popPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+    await popPage.click('#updatePill');
+    await popPage.waitForSelector('#updatePop', { state: 'visible' });
+    await popPage.waitForTimeout(220);
+    const popBox = await popPage.evaluate(() => {
+      const r = document.querySelector('#updatePop').getBoundingClientRect();
+      return {
+        box: { left: r.left, top: r.top, right: r.right, bottom: r.bottom },
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        bullets: document.querySelectorAll('#updatePopNotes li').length,
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    assert.equal(popErrors.length, 0, `popover render: page errors: ${popErrors.join('; ')}`);
+    assert.ok(popBox.bullets >= 1, 'popover render: the short changelog is visible');
+    assert.ok(popBox.box.left >= 0 && popBox.box.right <= popBox.viewport.width
+      && popBox.box.top >= 0 && popBox.box.bottom <= popBox.viewport.height,
+    `popover render: the popover leaves the viewport: ${JSON.stringify(popBox.box)}`);
+    assert.equal(popBox.overflow, 0, 'popover render: no sideways scroll');
+    await popPage.screenshot({ path: path.join(OUT, 'ezuryseth-update-pop-1366x768.png') });
+    console.log('render: ezuryseth-update-pop-1366x768.png · update popover inside the viewport with the short changelog');
+    await popPage.close();
+
+    // The RGB skin keeps the dark surfaces and moves the accent hue: the
+    // render documents the skin and checks the hue animation is alive.
+    const rgbPage = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+    const rgbErrors = [];
+    rgbPage.on('pageerror', (error) => rgbErrors.push(error.message));
+    await rgbPage.addInitScript(stubBridge(version), version);
+    await rgbPage.emulateMedia({ reducedMotion: 'no-preference' });
+    await rgbPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+    await rgbPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+    await rgbPage.click('#themeToggle');
+    const rgbState = await rgbPage.evaluate(async () => {
+      const style = getComputedStyle(document.documentElement);
+      const first = style.getPropertyValue('--lime').trim();
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      const second = getComputedStyle(document.documentElement).getPropertyValue('--lime').trim();
+      return { theme: document.documentElement.dataset.theme, animation: style.animationName, first, second };
+    });
+    assert.equal(rgbErrors.length, 0, `rgb render: page errors: ${rgbErrors.join('; ')}`);
+    assert.equal(rgbState.theme, 'rgb');
+    assert.ok(rgbState.animation.includes('ez-rgb-hue'), `rgb render: hue animation is not running (${rgbState.animation})`);
+    assert.notEqual(rgbState.first, rgbState.second, 'rgb render: hue did not move');
+    await rgbPage.screenshot({ path: path.join(OUT, 'ezuryseth-rgb-1366x768.png') });
+    console.log('render: ezuryseth-rgb-1366x768.png · rgb skin with a moving hue');
+    await rgbPage.close();
   } finally {
     await browser.close();
     server.close();

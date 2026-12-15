@@ -1,6 +1,14 @@
 'use strict';
 
 const api = window.fps || null;
+// Short changelog of this build for the update popover when GitHub has no
+// release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
+const CURRENT_CHANGELOG = [
+  'the theme button now walks three skins',
+  'the update pill opens a popover with the state',
+  'save report writes ezuryseth-report-yyyy-mm-dd.txt to downloads',
+];
+window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 const GB = 1024 * 1024 * 1024;
@@ -228,6 +236,7 @@ function cacheElements() {
   els.passWeekDetail = $('#passWeekDetail');
   els.passWeekDays = $('#passWeekDays');
   els.copyReceipt = $('#copyReceipt');
+  els.saveReport = $('#saveReport');
   els.quickCard = $('#quickCard');
   els.quickStatus = $('#quickStatus');
   els.quickSystemState = $('#quickSystemState');
@@ -377,6 +386,11 @@ function cacheElements() {
   els.updateProgress = $('#updateProgress');
   els.updateProgressBar = $('#updateProgressBar');
   els.updateAction = $('#updateAction');
+  els.updatePop = $('#updatePop');
+  els.updatePopStatus = $('#updatePopStatus');
+  els.updatePopNotes = $('#updatePopNotes');
+  els.updatePopAction = $('#updatePopAction');
+  els.updatePopClose = $('#updatePopClose');
   els.console = $('#console');
   els.consoleEmpty = $('#consoleEmpty');
   els.logState = $('#logState');
@@ -2922,27 +2936,50 @@ function renderUpdate(status) {
   if (els.updateNotes) {
     // The card lists up to three changes. A release body without list items
     // keeps the one-line changelog, so the row is never empty.
-    const bullets = Array.isArray(status.notesList) ? status.notesList.filter(Boolean) : [];
-    let hasNote = false;
-    els.updateNotes.textContent = '';
-    if (bullets.length) {
-      const title = document.createElement('b');
-      title.className = 'update-notes-title';
-      title.textContent = "what's new";
-      const list = document.createElement('ul');
-      for (const line of bullets) {
-        const item = document.createElement('li');
-        item.textContent = line;
-        list.appendChild(item);
-      }
-      els.updateNotes.append(title, list);
-      hasNote = true;
-    } else if (status.notes) {
-      els.updateNotes.textContent = status.notes;
-      hasNote = true;
-    }
+    const hasNote = paintUpdateNotes(els.updateNotes, status, false);
     els.updateNotes.hidden = !hasNote;
   }
+  if (els.updatePopStatus) els.updatePopStatus.textContent = status.message || 'Check for a new version.';
+  if (els.updatePopAction) {
+    els.updatePopAction.textContent = updateActionLabel(status);
+    els.updatePopAction.disabled = disabled;
+  }
+  if (els.updatePopNotes) {
+    // The popover opens from the pill at any time. When GitHub has no release
+    // body yet it still shows the short changelog of this build.
+    const hasNote = paintUpdateNotes(els.updatePopNotes, status, true);
+    els.updatePopNotes.hidden = !hasNote;
+  }
+}
+
+function currentChangelogNotes() {
+  const source = typeof window !== 'undefined' ? window.ezurysethChangelog : null;
+  return source && Array.isArray(source.notes) ? source.notes.filter(Boolean).slice(0, 3) : [];
+}
+
+function paintUpdateNotes(container, status, useFallback) {
+  const bullets = Array.isArray(status.notesList) ? status.notesList.filter(Boolean).slice(0, 3) : [];
+  const fallback = !bullets.length && !status.notes && useFallback ? currentChangelogNotes() : [];
+  const lines = bullets.length ? bullets : fallback;
+  container.textContent = '';
+  if (lines.length) {
+    const title = document.createElement('b');
+    title.className = 'update-notes-title';
+    title.textContent = "what's new";
+    const list = document.createElement('ul');
+    for (const line of lines) {
+      const item = document.createElement('li');
+      item.textContent = line;
+      list.appendChild(item);
+    }
+    container.append(title, list);
+    return true;
+  }
+  if (status.notes) {
+    container.textContent = status.notes;
+    return true;
+  }
+  return false;
 }
 
 function handleUpdateStatus(status) {
@@ -3011,6 +3048,35 @@ async function runUpdateAction() {
   }
 }
 
+function updatePopOpen() {
+  return !!(els.updatePop && !els.updatePop.hidden);
+}
+
+function openUpdatePop() {
+  if (!els.updatePop) return;
+  els.updatePop.hidden = false;
+  els.updatePill?.setAttribute('aria-expanded', 'true');
+  if (els.updatePopAction && !els.updatePopAction.disabled) els.updatePopAction.focus();
+  else els.updatePopClose?.focus();
+}
+
+function closeUpdatePop(returnFocus = false) {
+  if (!els.updatePop || els.updatePop.hidden) return;
+  els.updatePop.hidden = true;
+  els.updatePill?.setAttribute('aria-expanded', 'false');
+  if (returnFocus) els.updatePill?.focus();
+}
+
+function toggleUpdatePop() {
+  if (updatePopOpen()) closeUpdatePop(true);
+  else openUpdatePop();
+}
+
+async function runUpdateActionFromPop() {
+  await runUpdateAction();
+  renderUpdate(state.update);
+}
+
 async function copyReceipt() {
   const model = state.lastReceipt;
   if (!model || !model.text) {
@@ -3027,6 +3093,82 @@ async function copyReceipt() {
   } catch {
     showToast('Could not copy the receipt.', 'error');
   }
+}
+
+function saveTextFile(filename, text) {
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  (document.body || document.documentElement).appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// One plain-text report for a support message: the last pass, the week, the
+// health score, the setup rows and the saved runs. No file paths and no
+// machine names leave the app.
+function cleanupReportText(input) {
+  const data = input || {};
+  const lines = [];
+  lines.push('Ezuryseth report');
+  lines.push(`Version: ${data.version || 'unknown'}`);
+  lines.push(`Generated: ${data.generatedAt || ''}`);
+  lines.push('');
+  lines.push('Last pass');
+  lines.push(data.receipt || 'No pass yet. Run Optimize PC.');
+  if (data.week) {
+    lines.push('');
+    lines.push('Last 7 days');
+    lines.push(data.week);
+  }
+  if (data.score) {
+    lines.push('');
+    lines.push('PC health');
+    lines.push(`Score: ${data.score}${data.grade ? ` (${data.grade})` : ''}`);
+  }
+  lines.push('');
+  lines.push('Setup check');
+  const rows = Array.isArray(data.doctor) ? data.doctor : [];
+  if (rows.length) {
+    for (const row of rows) {
+      lines.push(`[${String(row.state || 'info').toUpperCase()}] ${row.term || 'Check'}: ${row.value || ''}`);
+    }
+  } else {
+    lines.push('No setup check run yet. Open Check my setup.');
+  }
+  lines.push('');
+  lines.push('Saved runs');
+  const history = Array.isArray(data.history) ? data.history : [];
+  if (history.length) {
+    for (const entry of history.slice(0, 20)) {
+      const freed = Number.isFinite(Number(entry.freedBytes)) ? formatBytes(Number(entry.freedBytes)) : 'unmeasured';
+      lines.push(`${entry.date || 'unknown date'} · ${entry.profileName || 'Optimization'} · ${freed} freed · ${Number(entry.deletedFiles) || 0} files · ${entry.status || 'ok'}`);
+    }
+  } else {
+    lines.push('No saved runs yet.');
+  }
+  return lines.join('\n');
+}
+
+function downloadCleanupReport() {
+  const brief = briefSnapshot();
+  const now = new Date();
+  const snapshot = {
+    version: state.info?.version || '',
+    generatedAt: now.toISOString(),
+    receipt: state.lastReceipt?.text || '',
+    week: state.week && state.week.passes ? state.week.text : '',
+    score: brief.score,
+    grade: brief.grade,
+    doctor: state.doctor ? doctorRows(state.doctor) : [],
+    history: state.history,
+  };
+  const text = cleanupReportText(snapshot);
+  saveTextFile(`ezuryseth-report-${now.toISOString().slice(0, 10)}.txt`, text);
+  showToast('Report saved to Downloads.');
 }
 
 function buildReportText(report) {
@@ -3164,9 +3306,21 @@ function wireStaticEvents() {
   els.nextStepAction?.addEventListener('click', followNextStep);
   els.batteryHistoryLoad?.addEventListener('click', loadBatteryReport);
   els.updateAction.addEventListener('click', runUpdateAction);
-  els.updatePill?.addEventListener('click', runUpdateAction);
+  els.updatePill?.addEventListener('click', toggleUpdatePop);
+  els.updatePopClose?.addEventListener('click', () => closeUpdatePop(true));
+  els.updatePopAction?.addEventListener('click', runUpdateActionFromPop);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && updatePopOpen()) closeUpdatePop(true);
+  });
+  document.addEventListener('click', (event) => {
+    if (!updatePopOpen()) return;
+    const target = event.target;
+    if (els.updatePop?.contains(target) || els.updatePill?.contains(target)) return;
+    closeUpdatePop();
+  });
   els.copyReport.addEventListener('click', copyReport);
   if (els.copyReceipt) els.copyReceipt.addEventListener('click', copyReceipt);
+  if (els.saveReport) els.saveReport.addEventListener('click', downloadCleanupReport);
   els.clearHistory.addEventListener('click', clearHistory);
   els.clearLog.addEventListener('click', () => {
     $$('.log-line', els.console).forEach((line) => line.remove());
@@ -3407,6 +3561,9 @@ function start() {
     const auditLoad = loadAudit();
     if (api.onAutoStatus) state.unsubscribeAuto = api.onAutoStatus(applyAutoStatus);
     loadAutoState();
+    // The card and the pill read the update state at startup, not only after
+    // the Advanced panel opens.
+    void loadUpdateState();
 
     const staticLoad = loadStaticInfo();
     void loadBatteryHealth();

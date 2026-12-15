@@ -1,0 +1,81 @@
+/* RGB accent theme for the dark app. The hue is a registered property, so the
+   browser animates it on the root and every accent token inherits the moving
+   value. No gradients, no glow: solid colours only. Reduced motion stops the
+   hue on one fixed value. */
+
+@property --ez-hue {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+@keyframes ez-rgb-hue {
+  from { --ez-hue: 0; }
+  to { --ez-hue: 360; }
+}
+
+html[data-theme="rgb"] {
+  color-scheme: dark;
+  animation: ez-rgb-hue 12s linear infinite;
+  --lime: hsl(calc(var(--ez-hue) + 85) 88% 66%);
+  --cyan: hsl(calc(var(--ez-hue) + 180) 88% 68%);
+  --blue: hsl(calc(var(--ez-hue) + 200) 85% 72%);
+  --indigo: hsl(calc(var(--ez-hue) + 120) 85% 72%);
+  --violet: hsl(calc(var(--ez-hue) + 60) 88% 72%);
+}
+
+/* The RGB skin is a dark skin: it keeps the dark surfaces and paints the
+   identity marks with the moving hue. Text that sits on --lime stays near
+   black so contrast does not depend on the hue. */
+html[data-theme="rgb"] .brand-title {
+  color: var(--lime);
+}
+
+html[data-theme="rgb"] .titlebar {
+  border-bottom-color: var(--lime);
+}
+
+html[data-theme="rgb"] .quick-card {
+  border-top: 2px solid var(--lime);
+}
+
+html[data-theme="rgb"] .pass-receipt {
+  border-left: 3px solid var(--lime);
+}
+
+html[data-theme="rgb"] .update-pill[data-state="available"],
+html[data-theme="rgb"] .update-pill[data-state="downloaded"] {
+  color: var(--lime);
+  border-color: var(--lime);
+  background: transparent;
+}
+
+html[data-theme="rgb"] .update-pill[data-state="available"] .update-dot,
+html[data-theme="rgb"] .update-pill[data-state="downloaded"] .update-dot {
+  background: var(--lime);
+}
+
+html[data-theme="rgb"] .update-notes li::marker {
+  color: var(--lime);
+}
+
+/* One icon per skin: the rgb ring replaces the moon and the sun. */
+.theme-icon-rgb {
+  display: none;
+}
+
+html[data-theme="rgb"] .theme-icon {
+  display: none;
+}
+
+html[data-theme="rgb"] .theme-icon-rgb {
+  display: block;
+  color: var(--lime);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="rgb"] {
+    animation: none;
+    --ez-hue: 95;
+  }
+}

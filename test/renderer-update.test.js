@@ -31,8 +31,10 @@ function functionSource(name) {
 function loadUpdate() {
   const el = () => ({ textContent: '', style: {}, dataset: {}, hidden: false, disabled: false });
   const node = () => ({
-    textContent: '',
+    _text: '',
     children: [],
+    get textContent() { return this._text; },
+    set textContent(value) { this._text = value; this.children = []; },
     append(...items) {
       this.children.push(...items);
     },
@@ -51,6 +53,9 @@ function loadUpdate() {
     updateProgress: el(),
     updateProgressBar: el(),
     updateAction: el(),
+    updatePopStatus: el(),
+    updatePopAction: el(),
+    updatePopNotes: node(),
   };
   const toasts = [];
   const state = {
@@ -74,12 +79,17 @@ function loadUpdate() {
     },
     invoke: async (method) => method(),
     showToast: (message, type) => toasts.push({ message, type }),
-    window: { confirm: () => true },
+    window: {
+      confirm: () => true,
+      ezurysethChangelog: { notes: ['cache picks for the cleanup pass', 'failed pass restores the snapshot'] },
+    },
   };
   vm.runInNewContext(
     `
       ${functionSource('updateActionLabel')}
       ${functionSource('updatePillText')}
+      ${functionSource('currentChangelogNotes')}
+      ${functionSource('paintUpdateNotes')}
       ${functionSource('renderUpdate')}
       ${functionSource('runUpdateAction')}
       this.hooks = { renderUpdate, runUpdateAction };
@@ -147,4 +157,125 @@ test('a release without bullets keeps the one-line changelog', () => {
   app.renderUpdate({ ...app.state.update, state: 'available', notes: 'one line only' });
   assert.equal(app.els.updateNotes.hidden, false);
   assert.equal(app.els.updateNotes.textContent, 'one line only');
+});
+
+test('the update popover carries the short changelog and its own action', () => {
+  const app = loadUpdate();
+  app.renderUpdate(app.state.update);
+  assert.equal(app.els.updatePopAction.textContent, 'download');
+  assert.equal(app.els.updatePopAction.disabled, false);
+  assert.equal(app.els.updatePopStatus.textContent, app.state.update.message || 'Check for a new version.');
+  // No release body yet: the popover shows the changelog of this build.
+  assert.equal(app.els.updatePopNotes.hidden, false);
+  const [title, list] = app.els.updatePopNotes.children;
+  assert.equal(title.textContent, "what's new");
+  assert.deepEqual(list.children.map((item) => item.textContent), [
+    'cache picks for the cleanup pass',
+    'failed pass restores the snapshot',
+  ]);
+
+  // A GitHub release body wins over the local fallback, up to three bullets.
+  app.renderUpdate({
+    ...app.state.update,
+    notesList: ['Panel opens dark', 'Faster start', 'Smaller installer', 'Fourth line'],
+  });
+  const [, list2] = app.els.updatePopNotes.children;
+  assert.deepEqual(list2.children.map((item) => item.textContent), [
+    'Panel opens dark', 'Faster start', 'Smaller installer',
+  ]);
+});
+
+function loadPopover() {
+  const attrs = {};
+  const focused = [];
+  const pill = {
+    attrs,
+    setAttribute(name, value) { attrs[name] = String(value); },
+    focus() { focused.push('pill'); },
+  };
+  const close = { focus() { focused.push('close'); } };
+  const action = { disabled: false, focus() { focused.push('action'); } };
+  const pop = { hidden: true };
+  const sandbox = {
+    els: { updatePop: pop, updatePill: pill, updatePopAction: action, updatePopClose: close },
+    window: {},
+  };
+  vm.runInNewContext(
+    `
+      ${functionSource('updatePopOpen')}
+      ${functionSource('openUpdatePop')}
+      ${functionSource('closeUpdatePop')}
+      ${functionSource('toggleUpdatePop')}
+      this.hooks = { updatePopOpen, openUpdatePop, closeUpdatePop, toggleUpdatePop };
+    `,
+    sandbox
+  );
+  return { ...sandbox.hooks, els: sandbox.els, attrs, focused };
+}
+
+test('the update popover opens, traps focus on its first action and closes back to the pill', () => {
+  const app = loadPopover();
+  assert.equal(app.updatePopOpen(), false);
+  app.closeUpdatePop(true);
+  assert.equal(app.els.updatePop.hidden, true, 'closing a closed popover is a no-op');
+  assert.deepEqual(app.focused, []);
+
+  app.openUpdatePop();
+  assert.equal(app.els.updatePop.hidden, false);
+  assert.equal(app.attrs['aria-expanded'], 'true');
+  assert.deepEqual(app.focused, ['action'], 'the action takes focus when it is usable');
+  assert.equal(app.updatePopOpen(), true);
+
+  app.toggleUpdatePop();
+  assert.equal(app.els.updatePop.hidden, true);
+  assert.equal(app.attrs['aria-expanded'], 'false');
+  assert.deepEqual(app.focused, ['action', 'pill'], 'closing with toggle returns focus to the pill');
+
+  app.toggleUpdatePop();
+  assert.equal(app.els.updatePop.hidden, false);
+  app.els.updatePopAction.disabled = true;
+  app.closeUpdatePop(false);
+  app.els.updatePopAction.disabled = true;
+  app.openUpdatePop();
+  assert.deepEqual(app.focused.slice(-1), ['close'], 'a disabled action leaves focus on close');
+});
+
+test('currentChangelogNotes reads at most three real lines and survives a missing source', () => {
+  const sandbox = { window: {} };
+  vm.runInNewContext(`${functionSource('currentChangelogNotes')}\nthis.read = currentChangelogNotes;`, sandbox);
+  assert.deepEqual(Array.from(sandbox.read()), []);
+  sandbox.window.ezurysethChangelog = { notes: 'not a list' };
+  assert.deepEqual(Array.from(sandbox.read()), []);
+  sandbox.window.ezurysethChangelog = { notes: ['a', '', null, 'b', 'c', 'd'] };
+  assert.deepEqual(Array.from(sandbox.read()), ['a', 'b', 'c']);
+});
+
+test('paintUpdateNotes keeps a plain line and reports when there is nothing to show', () => {
+  const container = {
+    _text: '',
+    children: [],
+    get textContent() { return this._text; },
+    set textContent(value) { this._text = value; this.children = []; },
+    append(...items) { this.children.push(...items); },
+  };
+  const sandbox = {
+    document: {
+      createElement: () => ({
+        textContent: '',
+        children: [],
+        appendChild(item) { this.children.push(item); return item; },
+      }),
+    },
+    window: {},
+  };
+  vm.runInNewContext(
+    `${functionSource('currentChangelogNotes')}\n${functionSource('paintUpdateNotes')}\nthis.paint = paintUpdateNotes;`,
+    sandbox
+  );
+  assert.equal(sandbox.paint(container, {}, false), false, 'no notes and no fallback');
+  assert.equal(sandbox.paint(container, { notesList: [''] }, true), false, 'empty bullets do not count');
+  assert.equal(sandbox.paint(container, { notes: 'one line' }, true), true);
+  assert.equal(container.textContent, 'one line');
+  assert.equal(sandbox.paint(container, { notesList: ['first'] }, false), true);
+  assert.equal(container.children[0].textContent, "what's new");
 });

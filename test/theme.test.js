@@ -64,19 +64,47 @@ test('a stored light choice is applied before the first paint', () => {
   assert.equal(api.current(), 'light');
 });
 
-test('one click flips the theme and keeps it for the next start', () => {
+test('a stored rgb choice is applied before the first paint and stays dark', () => {
+  const { root, api } = boot({ stored: 'rgb' });
+  assert.equal(root.dataset.theme, 'rgb');
+  assert.equal(root.style.colorScheme, 'dark');
+  assert.equal(api.current(), 'rgb');
+});
+
+test('one click walks dark, rgb, light and keeps each choice for the next start', () => {
   const { root, button, storage, finishLoading } = boot();
   finishLoading();
+  assert.equal(button.attrs['aria-pressed'], 'false');
+  assert.equal(button.attrs['aria-label'], 'switch to rgb accents');
+  button.click();
+  assert.equal(root.dataset.theme, 'rgb');
+  assert.equal(root.style.colorScheme, 'dark');
+  assert.equal(storage.get('ezuryseth-theme'), 'rgb');
   assert.equal(button.attrs['aria-pressed'], 'false');
   assert.equal(button.attrs['aria-label'], 'switch to light theme');
   button.click();
   assert.equal(root.dataset.theme, 'light');
+  assert.equal(root.style.colorScheme, 'light');
   assert.equal(storage.get('ezuryseth-theme'), 'light');
   assert.equal(button.attrs['aria-pressed'], 'true');
   assert.equal(button.attrs['aria-label'], 'switch to dark theme');
   button.click();
   assert.equal(root.dataset.theme, 'dark');
+  assert.equal(root.style.colorScheme, 'dark');
   assert.equal(storage.get('ezuryseth-theme'), 'dark');
+  assert.equal(button.attrs['aria-label'], 'switch to rgb accents');
+});
+
+test('the rgb skin animates a hue token and stops it under reduced motion', () => {
+  assert.ok(INDEX.includes('href="rgb.css"'), 'rgb.css is not linked');
+  const rgb = fs.readFileSync(path.join(ROOT, 'renderer', 'rgb.css'), 'utf8');
+  assert.match(rgb, /@property --ez-hue/);
+  assert.match(rgb, /@keyframes ez-rgb-hue/);
+  assert.match(rgb, /html\[data-theme="rgb"\][^}]*animation: ez-rgb-hue/);
+  assert.match(rgb, /--lime: hsl\(calc\(var\(--ez-hue\)/);
+  assert.match(rgb, /prefers-reduced-motion: reduce[\s\S]*animation: none/);
+  assert.doesNotMatch(rgb, /gradient\(/);
+  assert.ok(INDEX.includes('class="theme-icon theme-icon-rgb"'), 'rgb icon is missing');
 });
 
 test('the page loads the theme before any stylesheet and shows one toggle', () => {

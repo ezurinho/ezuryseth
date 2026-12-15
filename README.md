@@ -34,6 +34,8 @@ The pass saves the registry values and the active power plan before the first ch
 - Authenticode status and SHA-256 of the running build, the last elevation attempts and the last four GitHub builds.
 - Startup entries per user and per machine; folder entries move to an app-owned backup and can be restored.
 - Browser cache picks in the confirmation dialog: chrome, edge, brave and firefox each switch whether the pass clears that browser cache; the choice is saved on this PC.
+- **Save report** writes one plain-text report of the last pass, the week, the score, the setup rows and the saved runs to Downloads.
+- Three skins from one theme button: dark (default), rgb (dark with a slow moving hue) and light; reduced motion freezes the rgb hue.
 
 ## Command line
 
@@ -41,7 +43,7 @@ The app answers `--help` and `--version` without opening a window. The checks us
 
 ## Updates
 
-The app checks the latest GitHub release. It downloads the setup or portable exe, checks the SHA-256 digest from the release asset and restarts. A portable build keeps the old exe as `.old` until the next start. The header pill shows `updates`, `v1.40.3 ready` or `restart to update`. The updates card lists up to three changes from the release under **what's new**, one line each; a release without a list keeps the one-line changelog. The pill tooltip shows the first change.
+The app checks the latest GitHub release. It downloads the setup or portable exe, checks the SHA-256 digest from the release asset and restarts. A portable build keeps the old exe as `.old` until the next start. The header pill shows `updates`, `v1.40.3 ready` or `restart to update`. The updates card lists up to three changes from the release under **what's new**, one line each; a release without a list keeps the one-line changelog. Clicking the pill opens a popover with the state, the short changelog and the same action as the card; Escape, close or a click outside closes it.
 
 ## What it does not do
 

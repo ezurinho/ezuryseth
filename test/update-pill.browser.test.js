@@ -43,7 +43,15 @@ test('the update pill fits the title bar at four widths', async () => {
             canCheck: false, canDownload: true, canInstall: false,
           },
         }),
-        onUpdateStatus: () => () => {},
+        onUpdateStatus: (callback) => {
+          setTimeout(() => callback({
+            state: 'available', version: '1.39.0', currentVersion: '1.38.45',
+            percent: 0, message: 'Version 1.39.0 is available.',
+            notes: 'faster startup · new startup filter',
+            canCheck: false, canDownload: true, canInstall: false,
+          }), 0);
+          return () => {};
+        },
         getHistory: () => Promise.resolve([]),
         getSmokeTweak: () => Promise.resolve(null),
         window: { minimize() {}, toggleMaximize() {}, close() {}, onState: () => () => {} },

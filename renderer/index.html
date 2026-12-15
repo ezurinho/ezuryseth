@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="flat.css">
   <link rel="stylesheet" href="light.css">
+  <link rel="stylesheet" href="rgb.css">
 </head>
 <body>
   <div class="boot-strip" id="bootStatus" data-state="starting" role="status" aria-live="polite">
@@ -31,8 +32,9 @@
         <button class="theme-toggle" id="themeToggle" type="button" aria-pressed="false" aria-label="switch to light theme" title="switch to light theme">
           <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
           <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <svg class="theme-icon theme-icon-rgb" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.3" fill="currentColor"/><circle cx="15" cy="10" r="1.3" fill="currentColor"/><circle cx="12" cy="15" r="1.3" fill="currentColor"/></svg>
         </button>
-        <button class="update-pill" id="updatePill" type="button" data-state="idle" title="check for updates" aria-label="Check for updates">
+        <button class="update-pill" id="updatePill" type="button" data-state="idle" title="check for updates" aria-label="Check for updates" aria-haspopup="dialog" aria-controls="updatePop" aria-expanded="false">
           <span class="update-dot" aria-hidden="true"></span>
           <span id="updatePillLabel">updates</span>
         </button>
@@ -58,6 +60,17 @@
           <button class="win-btn win-close" id="winClose" type="button" title="Close" aria-label="Close">
             <svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2.8 2.8 6.4 6.4M9.2 2.8 2.8 9.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
           </button>
+        </div>
+      </div>
+      <div class="update-pop" id="updatePop" role="dialog" aria-label="Update details" hidden>
+        <div class="update-pop-head">
+          <strong class="update-pop-title">updates</strong>
+          <button class="update-pop-close" id="updatePopClose" type="button" aria-label="Close update details">close</button>
+        </div>
+        <p class="update-pop-status" id="updatePopStatus" role="status">Check for a new version.</p>
+        <div class="update-pop-notes" id="updatePopNotes" hidden></div>
+        <div class="update-pop-actions">
+          <button class="btn btn-ghost update-pop-action" id="updatePopAction" type="button">check now</button>
         </div>
       </div>
     </header>
@@ -252,6 +265,7 @@
           </div>
           <div class="pass-receipt-actions">
             <button class="btn btn-ghost" id="copyReceipt" type="button" disabled>Copy receipt</button>
+            <button class="btn btn-ghost" id="saveReport" type="button">Save report</button>
           </div>
         </article>
         <article class="elevation-history" id="elevationHistory" aria-labelledby="elevationHistoryTitle">
