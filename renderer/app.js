@@ -4,8 +4,8 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'the last pass card now has a cleanup reminder',
-  'export csv next to save report downloads',
+  'the last pass card adds a saved passes strip',
+  'recent passes under the strip lists up to three saved passes',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -25,6 +25,7 @@ let advancedLoad = null;
 let storageLoad = null;
 let toastTimer = null;
 let bootHideTimer = null;
+let passDetailReturn = null;
 const LIVE_POLL_MS = 5000;
 const BOOT_STARTED_AT = performance.now();
 const bootMarks = {};
@@ -42,6 +43,7 @@ const state = {
   remindDays: 7,
   lastReportText: '',
   lastReceipt: null,
+  passDetail: null,
   week: null,
   update: null,
   releaseHistory: null,
@@ -243,6 +245,20 @@ function cacheElements() {
   els.passRemind = $('#passRemind');
   els.remindDays = $('#remindDays');
   els.passRemindNote = $('#passRemindNote');
+  els.passAverages = $('#passAverages');
+  els.passAvgCount = $('#passAvgCount');
+  els.passAvgTotal = $('#passAvgTotal');
+  els.passAvgValue = $('#passAvgValue');
+  els.passAvgDelta = $('#passAvgDelta');
+  els.passRecent = $('#passRecent');
+  els.passRecentList = $('#passRecentList');
+  els.passDetail = $('#passDetail');
+  els.passDetailTitle = $('#passDetailTitle');
+  els.passDetailFacts = $('#passDetailFacts');
+  els.passDetailLine = $('#passDetailLine');
+  els.passDetailClose = $('#passDetailClose');
+  els.passDetailCopy = $('#passDetailCopy');
+  els.passDetailDone = $('#passDetailDone');
   els.copyReceipt = $('#copyReceipt');
   els.saveReport = $('#saveReport');
   els.quickCard = $('#quickCard');
@@ -2837,6 +2853,192 @@ function applyRemindUi(remindDays) {
   renderReminder();
 }
 
+// Every saved run at a glance: the pass count, the all-time freed bytes, the
+// average of the measured passes and how the newest pass compares with that
+// average. A row without a freed number counts as a pass but is never added
+// as zero.
+function historySummary(history) {
+  const list = (Array.isArray(history) ? history : []).filter((entry) => entry && typeof entry === 'object');
+  const count = list.length;
+  if (!count) return null;
+  let measured = 0;
+  let bytes = 0;
+  let files = 0;
+  let failed = 0;
+  let timed = 0;
+  let ms = 0;
+  let newest = null;
+  let newestTime = -Infinity;
+  for (const entry of list) {
+    const freed = entry.freedBytes;
+    const hasFreed = typeof freed === 'number' && Number.isFinite(freed) && freed >= 0;
+    if (hasFreed) {
+      measured += 1;
+      bytes += freed;
+    }
+    files += Math.max(0, Number(entry.deletedFiles) || 0);
+    failed += Math.max(0, Number(entry.failedFiles) || 0);
+    const duration = Number(entry.durationMs);
+    if (Number.isFinite(duration) && duration > 0) {
+      timed += 1;
+      ms += duration;
+    }
+    const time = Date.parse(entry.date);
+    if (Number.isFinite(time) && time > newestTime) {
+      newestTime = time;
+      newest = entry;
+    }
+  }
+  const avgBytes = measured ? Math.round(bytes / measured) : null;
+  const avgMs = timed ? Math.round(ms / timed) : null;
+  const newestFreed = newest && typeof newest.freedBytes === 'number'
+    && Number.isFinite(newest.freedBytes) && newest.freedBytes >= 0 ? newest.freedBytes : null;
+  let deltaPct = null;
+  if (newestFreed !== null && avgBytes && avgBytes > 0) {
+    deltaPct = Math.round(((newestFreed - avgBytes) / avgBytes) * 100);
+  }
+  return { count, measured, bytes, files, failed, avgBytes, avgMs, deltaPct, newestFreed };
+}
+
+function historyDeltaText(deltaPct) {
+  if (deltaPct === null || deltaPct === undefined || !Number.isFinite(Number(deltaPct))) return 'no average yet';
+  const value = Math.round(Number(deltaPct));
+  if (value === 0) return 'same as average';
+  return value > 0 ? `${value}% above average` : `${Math.abs(value)}% below average`;
+}
+
+// One line for the plain-text report, built from the same summary numbers.
+function historySummaryLine(history) {
+  const summary = historySummary(history);
+  if (!summary) return '';
+  const parts = [`${summary.count} ${summary.count === 1 ? 'pass' : 'passes'}`];
+  parts.push(summary.measured ? `${formatBytes(summary.bytes)} freed all-time` : 'no freed number saved');
+  if (summary.avgBytes !== null) parts.push(`${formatBytes(summary.avgBytes)} average`);
+  if (summary.avgMs !== null) parts.push(`${Math.round(summary.avgMs / 100) / 10} s average`);
+  if (summary.deltaPct !== null) parts.push(`last pass ${historyDeltaText(summary.deltaPct)}`);
+  return parts.join(' · ');
+}
+
+// One saved pass as facts for the detail dialog plus one copyable line.
+function historyDetailModel(entry) {
+  const data = entry && typeof entry === 'object' ? entry : {};
+  const status = String(data.status || 'ok');
+  const title = status === 'error' ? 'Finished with errors' : status === 'warn' ? 'Finished with warnings' : 'Clean pass';
+  const rawFreed = data.freedBytes;
+  const hasFreed = rawFreed !== null && rawFreed !== '' && rawFreed !== undefined
+    && Number.isFinite(Number(rawFreed)) && Number(rawFreed) >= 0;
+  const freed = hasFreed ? Math.max(0, Number(rawFreed)) : null;
+  const files = Math.max(0, Number(data.deletedFiles) || 0);
+  const failed = Math.max(0, Number(data.failedFiles) || 0);
+  const ms = Number(data.durationMs);
+  const duration = Number.isFinite(ms) && ms > 0 ? `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s` : '—';
+  const when = formatHistoryDate(data.date);
+  const freedText = freed !== null ? formatBytes(freed) : 'not saved';
+  const profile = String(data.profileName || 'Optimization');
+  const filesText = files.toLocaleString('en-US');
+  const failedText = failed.toLocaleString('en-US');
+  const facts = [
+    { label: 'when', value: when },
+    { label: 'profile', value: profile },
+    { label: 'status', value: status },
+    { label: 'freed', value: freedText },
+    { label: 'files deleted', value: filesText },
+    { label: 'files in use', value: failedText },
+    { label: 'duration', value: duration },
+  ];
+  const lineParts = [`Saved pass ${when}`, profile, `${freedText} freed`, `${filesText} files`];
+  if (failed) lineParts.push(`${failedText} in use`);
+  lineParts.push(status);
+  return { title, status, freed, facts, line: lineParts.join(' · ') };
+}
+
+function renderHistorySummary() {
+  const summary = historySummary(state.history);
+  if (els.passAverages) {
+    els.passAverages.hidden = !summary;
+    if (summary) {
+      if (els.passAvgCount) els.passAvgCount.textContent = String(summary.count);
+      if (els.passAvgTotal) els.passAvgTotal.textContent = summary.measured ? formatBytes(summary.bytes) : '—';
+      if (els.passAvgValue) els.passAvgValue.textContent = summary.avgBytes !== null ? formatBytes(summary.avgBytes) : '—';
+      if (els.passAvgDelta) els.passAvgDelta.textContent = historyDeltaText(summary.deltaPct);
+    }
+  }
+  if (!els.passRecent) return;
+  const recent = (Array.isArray(state.history) ? state.history : [])
+    .filter((entry) => entry && typeof entry === 'object')
+    .slice(0, 3);
+  els.passRecent.hidden = !recent.length;
+  if (!els.passRecentList) return;
+  els.passRecentList.replaceChildren();
+  for (const entry of recent) {
+    const model = historyDetailModel(entry);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'pass-recent-row';
+    button.dataset.status = model.status;
+    const when = document.createElement('span');
+    when.textContent = formatHistoryDate(entry.date);
+    const size = document.createElement('strong');
+    size.textContent = model.facts[3].value;
+    const mark = document.createElement('small');
+    mark.textContent = model.status;
+    button.append(when, size, mark);
+    button.addEventListener('click', () => openPassDetail(entry, button));
+    els.passRecentList.append(button);
+  }
+}
+
+function openPassDetail(entry, opener) {
+  if (!els.passDetail) return;
+  const model = historyDetailModel(entry);
+  state.passDetail = model;
+  passDetailReturn = opener || null;
+  if (els.passDetailTitle) els.passDetailTitle.textContent = model.title;
+  if (els.passDetailLine) els.passDetailLine.textContent = model.line;
+  if (els.passDetailFacts) {
+    els.passDetailFacts.replaceChildren();
+    for (const fact of model.facts) {
+      const row = document.createElement('div');
+      const term = document.createElement('dt');
+      term.textContent = fact.label;
+      const value = document.createElement('dd');
+      value.textContent = fact.value;
+      row.append(term, value);
+      els.passDetailFacts.append(row);
+    }
+  }
+  if (els.passDetailCopy) els.passDetailCopy.textContent = 'copy line';
+  if (typeof els.passDetail.showModal === 'function') {
+    if (!els.passDetail.open) els.passDetail.showModal();
+  } else {
+    els.passDetail.setAttribute('open', '');
+  }
+  els.passDetailClose?.focus();
+}
+
+function closePassDetail(returnFocus = true) {
+  if (!els.passDetail || !els.passDetail.open) return;
+  if (typeof els.passDetail.close === 'function') els.passDetail.close();
+  else els.passDetail.removeAttribute('open');
+  if (returnFocus && passDetailReturn && typeof passDetailReturn.focus === 'function') passDetailReturn.focus();
+  passDetailReturn = null;
+}
+
+async function copyPassDetail() {
+  const model = state.passDetail;
+  if (!model || !model.line) return;
+  try {
+    await invoke(api.copyText, model.line);
+    if (els.passDetailCopy) {
+      els.passDetailCopy.textContent = 'copied';
+      setTimeout(() => { if (els.passDetailCopy) els.passDetailCopy.textContent = 'copy line'; }, 1500);
+    }
+    showToast('Saved pass line copied.');
+  } catch {
+    showToast('Could not copy the saved pass line.', 'error');
+  }
+}
+
 function renderHistory() {
   if (!els.historyList) return;
   $$('.history-item', els.historyList).forEach((item) => item.remove());
@@ -2844,6 +3046,7 @@ function renderHistory() {
   els.clearHistory.disabled = !state.history.length;
   if (els.exportHistory) els.exportHistory.disabled = !state.history.length;
   renderReminder();
+  renderHistorySummary();
 
   for (const entry of state.history) {
     const item = document.createElement('article');
@@ -3209,6 +3412,11 @@ function cleanupReportText(input) {
     lines.push('Last 7 days');
     lines.push(data.week);
   }
+  if (data.historySummary) {
+    lines.push('');
+    lines.push('History summary');
+    lines.push(data.historySummary);
+  }
   if (data.score) {
     lines.push('');
     lines.push('PC health');
@@ -3246,6 +3454,7 @@ function downloadCleanupReport() {
     generatedAt: now.toISOString(),
     receipt: state.lastReceipt?.text || '',
     week: state.week && state.week.passes ? state.week.text : '',
+    historySummary: historySummaryLine(state.history),
     score: brief.score,
     grade: brief.grade,
     doctor: state.doctor ? doctorRows(state.doctor) : [],
@@ -3513,6 +3722,18 @@ function wireStaticEvents() {
         void Promise.resolve(api.savePrefs({ remindDays })).catch(() => {});
       }
       showToast(remindDays ? `Reminder set to every ${remindDays} days.` : 'Cleanup reminder is off.');
+    });
+  }
+  if (els.passDetailClose) els.passDetailClose.addEventListener('click', () => closePassDetail(true));
+  if (els.passDetailDone) els.passDetailDone.addEventListener('click', () => closePassDetail(true));
+  if (els.passDetailCopy) els.passDetailCopy.addEventListener('click', copyPassDetail);
+  if (els.passDetail) {
+    els.passDetail.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      closePassDetail(true);
+    });
+    els.passDetail.addEventListener('click', (event) => {
+      if (event.target === els.passDetail) closePassDetail(true);
     });
   }
   els.clearHistory.addEventListener('click', clearHistory);

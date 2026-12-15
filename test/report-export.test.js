@@ -71,6 +71,22 @@ test('cleanupReportText says what is missing instead of inventing data', () => {
   assert.doesNotMatch(text, /PC health/);
 });
 
+test('cleanupReportText adds the saved passes summary when the snapshot carries one', () => {
+  const sandbox = {};
+  vm.runInNewContext(
+    `${functionSource('formatBytes')}\n${functionSource('cleanupReportText')}\nthis.cleanupReportText = cleanupReportText;`,
+    sandbox
+  );
+  const text = sandbox.cleanupReportText({
+    version: '1.40.3',
+    week: 'Last 7 days: 700 MB in 1 pass',
+    historySummary: '2 passes · 820 MB freed all-time · 410 MB average · 7 s average · last pass 71% above average',
+  });
+  assert.match(text, /Last 7 days\nLast 7 days: 700 MB in 1 pass\n\nHistory summary\n2 passes · 820 MB freed all-time · 410 MB average · 7 s average · last pass 71% above average/);
+  const empty = sandbox.cleanupReportText({ version: '1.40.3' });
+  assert.doesNotMatch(empty, /History summary/);
+});
+
 test('saveTextFile clicks an attached link and frees the blob later', () => {
   const events = [];
   const children = [];
@@ -145,7 +161,7 @@ test('downloadCleanupReport builds the snapshot, names the file by date and toas
     setTimeout(callback) { timers.push(callback); },
   };
   vm.runInNewContext(
-    `${functionSource('formatBytes')}\n${functionSource('cleanupReportText')}\n${functionSource('saveTextFile')}\n${functionSource('downloadCleanupReport')}\nthis.run = downloadCleanupReport;`,
+    `${functionSource('formatBytes')}\n${functionSource('historySummary')}\n${functionSource('historyDeltaText')}\n${functionSource('historySummaryLine')}\n${functionSource('cleanupReportText')}\n${functionSource('saveTextFile')}\n${functionSource('downloadCleanupReport')}\nthis.run = downloadCleanupReport;`,
     sandbox
   );
   sandbox.run();
@@ -173,7 +189,7 @@ test('downloadCleanupReport handles no pass, no week, no score and no doctor yet
     setTimeout() {},
   };
   vm.runInNewContext(
-    `${functionSource('formatBytes')}\n${functionSource('cleanupReportText')}\n${functionSource('saveTextFile')}\n${functionSource('downloadCleanupReport')}\nthis.run = downloadCleanupReport;`,
+    `${functionSource('formatBytes')}\n${functionSource('historySummary')}\n${functionSource('historyDeltaText')}\n${functionSource('historySummaryLine')}\n${functionSource('cleanupReportText')}\n${functionSource('saveTextFile')}\n${functionSource('downloadCleanupReport')}\nthis.run = downloadCleanupReport;`,
     sandbox
   );
   sandbox.run();

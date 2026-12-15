@@ -2211,3 +2211,91 @@ body {
   .pass-remind-pick select:hover,
   .pass-remind-pick select:active { transform: none; }
 }
+
+/* All saved runs at a glance and the recent pass rows that open the saved
+   pass dialog. Solid rules only, lowercase labels, tabular figures. */
+.pass-averages {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 12px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.pass-average-cell {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.pass-average-cell span {
+  color: var(--muted);
+  font: 600 10px/1.2 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: lowercase;
+}
+.pass-average-cell strong {
+  color: var(--text);
+  font: 600 13px/1.25 var(--mono);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.pass-recent {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.pass-recent-kicker {
+  color: var(--muted);
+  font: 600 10px/1.2 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: lowercase;
+}
+.pass-recent-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pass-recent-row {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2, var(--surface));
+  color: var(--text);
+  font: 600 11px/1.2 var(--mono);
+  font-variant-numeric: tabular-nums;
+  text-transform: lowercase;
+  cursor: pointer;
+  transition: border-color 160ms ease, transform 160ms ease, opacity 160ms ease;
+}
+.pass-recent-row:hover { border-color: var(--line-strong); transform: translateY(-1px); }
+.pass-recent-row:active { transform: translateY(0) scale(0.985); }
+.pass-recent-row:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.pass-recent-row strong { font-weight: 700; }
+.pass-recent-row small { color: var(--muted); font-size: 10px; }
+.pass-recent-row[data-status="warn"] small { color: var(--amber); }
+.pass-recent-row[data-status="error"] small { color: #ff9aa4; }
+.pass-detail-dialog .quick-dialog-head h2 { margin-top: 4px; }
+.pass-detail-facts { margin: 14px 0 10px; }
+.pass-detail-line {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font: 500 11px/1.45 var(--mono);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.pass-detail-actions { margin-top: 0; }
+@media (max-width: 640px) {
+  .pass-averages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pass-recent-row { transition: none; }
+  .pass-recent-row:hover,
+  .pass-recent-row:active { transform: none; }
+}

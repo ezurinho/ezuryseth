@@ -276,6 +276,16 @@
             </label>
             <span class="pass-remind-note" id="passRemindNote" aria-live="polite">Run one pass to start the reminder.</span>
           </div>
+          <div class="pass-averages" id="passAverages" hidden>
+            <div class="pass-average-cell"><span>saved passes</span><strong id="passAvgCount">0</strong></div>
+            <div class="pass-average-cell"><span>all-time freed</span><strong id="passAvgTotal">—</strong></div>
+            <div class="pass-average-cell"><span>average pass</span><strong id="passAvgValue">—</strong></div>
+            <div class="pass-average-cell"><span>last vs average</span><strong id="passAvgDelta">—</strong></div>
+          </div>
+          <div class="pass-recent" id="passRecent" hidden>
+            <span class="pass-recent-kicker">recent passes</span>
+            <div class="pass-recent-list" id="passRecentList" role="list"></div>
+          </div>
           <div class="pass-receipt-actions">
             <button class="btn btn-ghost" id="exportHistory" type="button" disabled>export csv</button>
             <button class="btn btn-ghost" id="copyReceipt" type="button" disabled>Copy receipt</button>
@@ -897,6 +907,22 @@
     <div class="quick-dialog-actions">
       <button class="btn btn-ghost" id="quickDialogCancel" type="button">Cancel</button>
       <button class="quick-dialog-confirm" id="quickDialogConfirm" type="button">Apply &amp; optimize</button>
+    </div>
+  </dialog>
+
+  <dialog class="quick-dialog pass-detail-dialog" id="passDetail" aria-labelledby="passDetailTitle" aria-describedby="passDetailLine" aria-modal="true">
+    <div class="quick-dialog-head">
+      <div>
+        <span class="quick-dialog-kicker">saved pass</span>
+        <h2 id="passDetailTitle">Clean pass</h2>
+      </div>
+      <button class="quick-dialog-close" id="passDetailClose" type="button" aria-label="Close saved pass">×</button>
+    </div>
+    <dl class="quick-dialog-details pass-detail-facts" id="passDetailFacts"></dl>
+    <p class="pass-detail-line" id="passDetailLine"></p>
+    <div class="quick-dialog-actions pass-detail-actions">
+      <button class="btn btn-ghost" id="passDetailCopy" type="button">copy line</button>
+      <button class="btn btn-ghost" id="passDetailDone" type="button">close</button>
     </div>
   </dialog>
 

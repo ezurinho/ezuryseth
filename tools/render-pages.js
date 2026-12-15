@@ -182,6 +182,42 @@ async function main() {
     console.log('render: ezuryseth-dialog-1366x768.png · dialog with the browser cache picks inside the viewport');
     await dialogPage.close();
 
+    // The saved pass dialog opens from a recent pass row: one shot shows the
+    // facts, the copyable line and the buttons inside the frame.
+    const passPage = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+    const passErrors = [];
+    passPage.on('pageerror', (error) => passErrors.push(error.message));
+    await passPage.addInitScript(stubBridge(version), version);
+    await passPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+    await passPage.waitForSelector('#passRecentList .pass-recent-row');
+    await passPage.locator('#passRecentList .pass-recent-row').first().click();
+    await passPage.waitForSelector('#passDetail[open]');
+    await passPage.waitForTimeout(220);
+    const passBox = await passPage.evaluate(() => {
+      const box = (sel) => {
+        const r = document.querySelector(sel).getBoundingClientRect();
+        return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+      };
+      return {
+        dialog: box('#passDetail'), line: box('#passDetailLine'),
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        facts: document.querySelectorAll('#passDetailFacts > div').length,
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    assert.equal(passErrors.length, 0, `pass dialog render: page errors: ${passErrors.join('; ')}`);
+    assert.equal(passBox.facts, 7, 'pass dialog render: seven fact rows');
+    assert.ok(passBox.dialog.left >= 0 && passBox.dialog.right <= passBox.viewport.width
+      && passBox.dialog.top >= 0 && passBox.dialog.bottom <= passBox.viewport.height,
+    `pass dialog render: the dialog leaves the viewport: ${JSON.stringify(passBox.dialog)}`);
+    assert.ok(passBox.line.left >= passBox.dialog.left && passBox.line.right <= passBox.dialog.right
+      && passBox.line.bottom <= passBox.dialog.bottom,
+    'pass dialog render: the copyable line leaves the dialog');
+    assert.equal(passBox.overflow, 0, 'pass dialog render: no sideways scroll');
+    await passPage.screenshot({ path: path.join(OUT, 'ezuryseth-pass-detail-1366x768.png') });
+    console.log('render: ezuryseth-pass-detail-1366x768.png · saved pass dialog inside the viewport');
+    await passPage.close();
+
     // The update popover opens over the page from the header pill: it must
     // stay inside the viewport at 1366 and show the short changelog.
     const popPage = await browser.newPage({ viewport: { width: 1366, height: 768 } });
