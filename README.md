@@ -37,6 +37,8 @@ The pass saves the registry values and the active power plan before the first ch
 - Browser cache picks in the confirmation dialog: chrome, edge, brave and firefox each switch whether the pass clears that browser cache; the choice is saved on this PC.
 - **System temp files** chip in the confirmation dialog: uncheck it to keep user and Windows temp files in place during the pass; the choice is saved on this PC.
 - **Save report** writes one plain-text report of the last pass, the week, the score, the setup rows and the saved runs to Downloads.
+- **export csv** downloads the saved runs as `ezuryseth-runs-YYYY-MM-DD.csv` (when, profile, status, freed bytes, files, duration).
+- **Cleanup reminder** under Last 7 days: pick off, every 3, 7, 14 or 30 days; the line names the next due pass or says the pass is due. The choice is saved in the settings file.
 - Three skins from one theme button: dark (default), rgb (dark with a slow moving hue) and light; reduced motion freezes the rgb hue.
 
 ## Command line

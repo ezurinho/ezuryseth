@@ -263,7 +263,21 @@
             </div>
             <div class="pass-week-days" id="passWeekDays" role="img" aria-label="No passes in the last seven days"></div>
           </div>
+          <div class="pass-remind" id="passRemind" data-state="never">
+            <label class="pass-remind-pick" for="remindDays">
+              <span>remind</span>
+              <select id="remindDays" aria-label="Cleanup reminder interval">
+                <option value="0">off</option>
+                <option value="3">every 3 days</option>
+                <option value="7" selected>every 7 days</option>
+                <option value="14">every 14 days</option>
+                <option value="30">every 30 days</option>
+              </select>
+            </label>
+            <span class="pass-remind-note" id="passRemindNote" aria-live="polite">Run one pass to start the reminder.</span>
+          </div>
           <div class="pass-receipt-actions">
+            <button class="btn btn-ghost" id="exportHistory" type="button" disabled>export csv</button>
             <button class="btn btn-ghost" id="copyReceipt" type="button" disabled>Copy receipt</button>
             <button class="btn btn-ghost" id="saveReport" type="button">Save report</button>
           </div>

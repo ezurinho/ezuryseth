@@ -25,6 +25,7 @@ const { sanitizeWindowState } = require('./src/window-state');
 
 const { runOptimization, clearShaderCaches } = require('./src/optimizer');
 const { normalizeCachePicks, normalizeTempPick } = require('./src/cache-picks');
+const { normalizeRemindDays } = require('./src/reminder');
 const {
   REGISTRY_TWEAKS,
   buildRegistryArguments,
@@ -1369,6 +1370,9 @@ function sanitizePreferences(input) {
   }
   if (Object.prototype.hasOwnProperty.call(input, 'tempPick')) {
     safe.tempPick = normalizeTempPick(input.tempPick);
+  }
+  if (Object.prototype.hasOwnProperty.call(input, 'remindDays')) {
+    safe.remindDays = normalizeRemindDays(input.remindDays);
   }
   return safe;
 }

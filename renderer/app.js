@@ -4,9 +4,8 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'the confirmation dialog shows system temp files next to the browser cache picks',
-  'save report on the battery history card writes ezuryseth-battery-yyyy-mm-dd.txt to downloads',
-  'the theme button now walks three skins',
+  'the last pass card now has a cleanup reminder',
+  'export csv next to save report downloads',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -40,6 +39,7 @@ const state = {
   info: null,
   busy: false,
   history: [],
+  remindDays: 7,
   lastReportText: '',
   lastReceipt: null,
   week: null,
@@ -239,6 +239,10 @@ function cacheElements() {
   els.passWeekValue = $('#passWeekValue');
   els.passWeekDetail = $('#passWeekDetail');
   els.passWeekDays = $('#passWeekDays');
+  els.exportHistory = $('#exportHistory');
+  els.passRemind = $('#passRemind');
+  els.remindDays = $('#remindDays');
+  els.passRemindNote = $('#passRemindNote');
   els.copyReceipt = $('#copyReceipt');
   els.saveReport = $('#saveReport');
   els.quickCard = $('#quickCard');
@@ -2761,11 +2765,85 @@ function formatHistoryDate(iso, now = Date.now()) {
   }).format(date);
 }
 
+// One CSV row per saved pass: raw numbers so a spreadsheet can sum them and
+// no date is guessed. Quoting mirrors the elevation history export.
+function historyCsv(history) {
+  const cell = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+  const rows = [['when', 'profile', 'status', 'freed_bytes', 'deleted_files', 'failed_files', 'duration_ms']];
+  for (const entry of Array.isArray(history) ? history : []) {
+    if (!entry || typeof entry !== 'object') continue;
+    rows.push([
+      entry.date || '',
+      entry.profileName || 'Optimization',
+      entry.status || 'ok',
+      Number(entry.freedBytes) || 0,
+      Number(entry.deletedFiles) || 0,
+      Number(entry.failedFiles) || 0,
+      Number(entry.durationMs) || 0,
+    ]);
+  }
+  return rows.map((row) => row.map(cell).join(',')).join('\r\n');
+}
+
+function downloadHistoryCsv() {
+  if (!state.history.length) return;
+  saveCsv(`ezuryseth-runs-${new Date().toISOString().slice(0, 10)}.csv`, historyCsv(state.history));
+  showToast(`Exported ${state.history.length} saved run${state.history.length === 1 ? '' : 's'}.`);
+}
+
+// The reminder reads the newest saved pass and the saved interval. It never
+// schedules a pass on its own: it only names when the next one is due.
+const REMIND_CHOICES = [0, 3, 7, 14, 30];
+
+function normalizeRemindDays(value) {
+  const number = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+  return REMIND_CHOICES.includes(number) ? number : 7;
+}
+
+function reminderText(history, remindDays, now = new Date()) {
+  const days = normalizeRemindDays(remindDays);
+  if (!days) return { state: 'off', text: 'Reminder is off.' };
+  const list = Array.isArray(history) ? history : [];
+  let latest = null;
+  for (const entry of list) {
+    const time = Date.parse(entry && entry.date);
+    if (Number.isFinite(time) && (latest === null || time > latest)) latest = time;
+  }
+  if (latest === null) return { state: 'never', text: 'Run one pass to start the reminder.' };
+  const base = now instanceof Date ? now : new Date(now);
+  const nowMs = Number.isNaN(base.getTime()) ? Date.now() : base.getTime();
+  const since = Math.max(0, Math.floor((nowMs - latest) / 86400000));
+  if (since >= days) {
+    return {
+      state: 'due',
+      text: since === 1 ? 'Cleanup is due · last pass 1 day ago.' : `Cleanup is due · last pass ${since} days ago.`,
+    };
+  }
+  const left = days - since;
+  return { state: 'idle', text: `Next reminder in ${left} ${left === 1 ? 'day' : 'days'} · every ${days} days.` };
+}
+
+function renderReminder() {
+  if (!els.passRemind) return;
+  const model = reminderText(state.history, state.remindDays);
+  els.passRemind.dataset.state = model.state;
+  if (els.passRemindNote) els.passRemindNote.textContent = model.text;
+}
+
+function applyRemindUi(remindDays) {
+  const value = normalizeRemindDays(remindDays);
+  state.remindDays = value;
+  if (els.remindDays) els.remindDays.value = String(value);
+  renderReminder();
+}
+
 function renderHistory() {
   if (!els.historyList) return;
   $$('.history-item', els.historyList).forEach((item) => item.remove());
   els.historyEmpty.hidden = state.history.length > 0;
   els.clearHistory.disabled = !state.history.length;
+  if (els.exportHistory) els.exportHistory.disabled = !state.history.length;
+  renderReminder();
 
   for (const entry of state.history) {
     const item = document.createElement('article');
@@ -3426,6 +3504,17 @@ function wireStaticEvents() {
   els.copyReport.addEventListener('click', copyReport);
   if (els.copyReceipt) els.copyReceipt.addEventListener('click', copyReceipt);
   if (els.saveReport) els.saveReport.addEventListener('click', downloadCleanupReport);
+  if (els.exportHistory) els.exportHistory.addEventListener('click', downloadHistoryCsv);
+  if (els.remindDays) {
+    els.remindDays.addEventListener('change', () => {
+      const remindDays = normalizeRemindDays(els.remindDays.value);
+      applyRemindUi(remindDays);
+      if (api && api.savePrefs) {
+        void Promise.resolve(api.savePrefs({ remindDays })).catch(() => {});
+      }
+      showToast(remindDays ? `Reminder set to every ${remindDays} days.` : 'Cleanup reminder is off.');
+    });
+  }
   els.clearHistory.addEventListener('click', clearHistory);
   els.clearLog.addEventListener('click', () => {
     $$('.log-line', els.console).forEach((line) => line.remove());
@@ -3626,12 +3715,13 @@ function start() {
     startLivePolling();
   });
 
-  if (api.getPrefs && (els.cachePicks || els.tempPick)) {
+  if (api.getPrefs && (els.cachePicks || els.tempPick || els.remindDays)) {
     void Promise.resolve(api.getPrefs())
       .then((result) => {
         const prefs = unwrap(result);
         if (prefs && prefs.cachePicks) applyCachePicksUi(prefs.cachePicks);
         if (prefs && typeof prefs.tempPick === 'boolean') applyTempPickUi(prefs.tempPick);
+        if (prefs && Object.prototype.hasOwnProperty.call(prefs, 'remindDays')) applyRemindUi(prefs.remindDays);
       })
       .catch(() => {});
   }

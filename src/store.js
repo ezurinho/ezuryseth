@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { defaultCachePicks, normalizeCachePicks, normalizeTempPick } = require('./cache-picks');
+const { DEFAULT_REMIND_DAYS, normalizeRemindDays } = require('./reminder');
 
 const MAX_HISTORY = 12;
 
@@ -59,6 +60,7 @@ class Store {
       history: [],
       cachePicks: defaultCachePicks(),
       tempPick: true,
+      remindDays: DEFAULT_REMIND_DAYS,
     };
   }
 
@@ -97,6 +99,7 @@ class Store {
         if (typeof merged.autoOptimize !== 'boolean') merged.autoOptimize = false;
         merged.cachePicks = normalizeCachePicks(merged.cachePicks);
         merged.tempPick = normalizeTempPick(merged.tempPick);
+        merged.remindDays = normalizeRemindDays(merged.remindDays);
         merged.history = sanitizeHistory(merged.history);
         return merged;
       }

@@ -2162,3 +2162,52 @@ body {
   .cache-picks label { transition: none; }
   .cache-picks label:hover, .cache-picks label:active { transform: none; }
 }
+
+/* Cleanup reminder: one line under the seven-day marks, saved on this PC.
+   Solid rule, lowercase labels, tabular figures, 160 ms transform only. */
+.pass-remind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.pass-remind-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: lowercase;
+}
+.pass-remind-pick select {
+  min-height: 28px;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-2, var(--surface));
+  color: var(--text);
+  font: 600 11px/1.2 var(--mono);
+  font-variant-numeric: tabular-nums;
+  text-transform: lowercase;
+  cursor: pointer;
+  transition: border-color 160ms ease, transform 160ms ease, opacity 160ms ease;
+}
+.pass-remind-pick select:hover { border-color: var(--line-strong); transform: translateY(-1px); }
+.pass-remind-pick select:active { transform: translateY(0) scale(0.985); }
+.pass-remind-pick select:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.pass-remind-note {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.pass-remind[data-state="due"] .pass-remind-note { color: var(--amber); }
+@media (prefers-reduced-motion: reduce) {
+  .pass-remind-pick select { transition: none; }
+  .pass-remind-pick select:hover,
+  .pass-remind-pick select:active { transform: none; }
+}
