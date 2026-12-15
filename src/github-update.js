@@ -67,6 +67,28 @@ function digestOf(asset) {
   return match ? match[1] : null;
 }
 
+// One line per change, for the card list. Headings label a block, not an
+// item, so they are dropped; links keep their text and the markers go.
+function releaseBullets(release, limit = 3, width = 96) {
+  const body = String((release && release.body) || '').replace(/\r\n/g, '\n');
+  const lines = body
+    .split('\n')
+    .filter((line) => !/^\s*#{1,6}\s+/.test(line))
+    .map((line) => line
+      .replace(/^\s*[-*+]\s+/, '')
+      .replace(/^\s*\d+\.\s+/, '')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/[*_`>]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim())
+    .filter(Boolean)
+    .filter((line) => !/^(what'?s changed|changes|what'?s new|changelog|full changelog)$/i.test(line));
+  const count = Math.max(0, Number(limit) || 0);
+  return lines.slice(0, count).map((line) => (
+    line.length > width ? `${line.slice(0, width - 1).trimEnd()}…` : line
+  ));
+}
+
 function releaseNotes(release, limit = 240) {
   const body = String((release && release.body) || '').replace(/\r\n/g, '\n');
   const plain = body
@@ -242,6 +264,7 @@ module.exports = {
   parseVersion,
   readRelease,
   releaseAsset,
+  releaseBullets,
   releaseNotes,
   removeOldApp,
   sha256File,

@@ -40,7 +40,7 @@ The app answers `--help` and `--version` without opening a window. The checks us
 
 ## Updates
 
-The app checks the latest GitHub release. It downloads the setup or portable exe, checks the SHA-256 digest from the release asset and restarts. A portable build keeps the old exe as `.old` until the next start. The header pill shows `updates`, `v1.40.3 ready` or `restart to update`, and the updates card carries a short changelog.
+The app checks the latest GitHub release. It downloads the setup or portable exe, checks the SHA-256 digest from the release asset and restarts. A portable build keeps the old exe as `.old` until the next start. The header pill shows `updates`, `v1.40.3 ready` or `restart to update`. The updates card lists up to three changes from the release under **what's new**, one line each; a release without a list keeps the one-line changelog. The pill tooltip shows the first change.
 
 ## What it does not do
 

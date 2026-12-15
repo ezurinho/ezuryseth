@@ -2911,12 +2911,35 @@ function renderUpdate(status) {
   if (els.updatePill) {
     els.updatePill.dataset.state = status.state || 'idle';
     els.updatePill.disabled = status.state === 'checking' || status.state === 'downloading';
-    els.updatePill.title = status.notes || status.message || 'check for updates';
+    const firstNote = Array.isArray(status.notesList) && status.notesList.length
+      ? status.notesList[0]
+      : status.notes;
+    els.updatePill.title = firstNote || status.message || 'check for updates';
     if (els.updatePillLabel) els.updatePillLabel.textContent = updatePillText(status);
   }
   if (els.updateNotes) {
-    els.updateNotes.textContent = status.notes || '';
-    els.updateNotes.hidden = !status.notes;
+    // The card lists up to three changes. A release body without list items
+    // keeps the one-line changelog, so the row is never empty.
+    const bullets = Array.isArray(status.notesList) ? status.notesList.filter(Boolean) : [];
+    let hasNote = false;
+    els.updateNotes.textContent = '';
+    if (bullets.length) {
+      const title = document.createElement('b');
+      title.className = 'update-notes-title';
+      title.textContent = "what's new";
+      const list = document.createElement('ul');
+      for (const line of bullets) {
+        const item = document.createElement('li');
+        item.textContent = line;
+        list.appendChild(item);
+      }
+      els.updateNotes.append(title, list);
+      hasNote = true;
+    } else if (status.notes) {
+      els.updateNotes.textContent = status.notes;
+      hasNote = true;
+    }
+    els.updateNotes.hidden = !hasNote;
   }
 }
 

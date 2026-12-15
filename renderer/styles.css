@@ -204,10 +204,42 @@ button:disabled {
   font-size: 11px;
   line-height: 1.45;
 }
+.update-notes-title {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: lowercase;
+}
+.update-notes ul {
+  margin: 0;
+  padding-left: 15px;
+  list-style: disc;
+}
+.update-notes li {
+  margin: 1px 0;
+  overflow-wrap: anywhere;
+}
+.update-notes li::marker {
+  color: var(--violet);
+}
+.update-action {
+  transition: transform 160ms ease, opacity 160ms ease, border-color 160ms ease;
+}
+.update-action:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .update-pill {
+  .update-pill,
+  .update-action {
     transition: none;
+  }
+  .update-pill:hover:not(:disabled),
+  .update-action:active:not(:disabled) {
+    transform: none;
   }
 }
 

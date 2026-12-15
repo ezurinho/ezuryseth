@@ -30,10 +30,21 @@ function functionSource(name) {
 
 function loadUpdate() {
   const el = () => ({ textContent: '', style: {}, dataset: {}, hidden: false, disabled: false });
+  const node = () => ({
+    textContent: '',
+    children: [],
+    append(...items) {
+      this.children.push(...items);
+    },
+    appendChild(item) {
+      this.children.push(item);
+      return item;
+    },
+  });
   const els = {
     updatePill: el(),
     updatePillLabel: el(),
-    updateNotes: el(),
+    updateNotes: node(),
     updateCard: el(),
     updateVersion: el(),
     updateStatus: el(),
@@ -55,6 +66,7 @@ function loadUpdate() {
   const sandbox = {
     state,
     els,
+    document: { createElement: () => node() },
     api: {
       downloadUpdate: async () => {
         throw new Error('the download could not start');
@@ -108,4 +120,31 @@ test('a downloaded update carries its short changelog to the pill and card', () 
   assert.equal(app.els.updateNotes.textContent, 'faster startup · new startup filter');
   assert.equal(app.els.updateNotes.hidden, false);
   assert.equal(app.els.updateAction.textContent, 'restart & install');
+});
+
+test('the update card lists the changelog bullets under a short title', () => {
+  const app = loadUpdate();
+  app.renderUpdate({
+    ...app.state.update,
+    state: 'available',
+    version: '1.41.0',
+    notes: 'Panel opens dark · Faster start',
+    notesList: ['Panel opens dark', 'Faster start', 'Smaller installer'],
+  });
+  assert.equal(app.els.updateNotes.hidden, false);
+  assert.equal(app.els.updatePill.title, 'Panel opens dark');
+  const [title, list] = app.els.updateNotes.children;
+  assert.equal(title.textContent, "what's new");
+  assert.deepEqual(list.children.map((item) => item.textContent), [
+    'Panel opens dark',
+    'Faster start',
+    'Smaller installer',
+  ]);
+});
+
+test('a release without bullets keeps the one-line changelog', () => {
+  const app = loadUpdate();
+  app.renderUpdate({ ...app.state.update, state: 'available', notes: 'one line only' });
+  assert.equal(app.els.updateNotes.hidden, false);
+  assert.equal(app.els.updateNotes.textContent, 'one line only');
 });
