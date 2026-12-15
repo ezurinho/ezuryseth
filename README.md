@@ -2,7 +2,7 @@
 
 Ezuryseth is a local Windows 10/11 maintenance tool. It runs one reversible cleanup pass, shows read-only system facts and keeps the history on this PC.
 
-Release [1.40.3](https://github.com/ezurinho/ezuryseth/releases/tag/v1.40.3) (2026-12-14) carries `Ezuryseth-Setup-1.40.3.exe`, `Ezuryseth-Portable-1.40.3.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `docs/RELEASE.md`. Both builds are unsigned, so SmartScreen may warn. The portable file is a self-extracting executable, not a raw binary.
+Release [1.40.3](https://github.com/ezurinho/ezuryseth/releases/tag/v1.40.3) (2026-12-14) carries `Ezuryseth-Setup-1.40.3.exe`, `Ezuryseth-Portable-1.40.3.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `docs/RELEASE.md`. Both builds are unsigned, so SmartScreen may warn. The release workflow signs them when the `CSC_LINK` and `CSC_KEY_PASSWORD` secrets are set, and verifies the signature before it uploads the assets; `docs/RELEASE.md` has the certificate steps. The portable file is a self-extracting executable, not a raw binary.
 
 ## Install
 
@@ -52,4 +52,4 @@ Administrator rights are optional. Entries that need elevation are skipped witho
 
 Use Settings > Apps > Ezuryseth > Uninstall. `%APPDATA%\Ezuryseth` keeps the settings and the restore snapshots; delete it only when the restore data is no longer needed.
 
-The setup steps and the expected values are in [docs/VERIFY.md](docs/VERIFY.md). Releases before round 47 were published by GitHub Actions; from round 47, ezurinho publishes each release.
+The setup steps and the expected values are in [docs/VERIFY.md](docs/VERIFY.md). Full-page renders at 1920x1080 and 1366x768 live in `docs/renders/` and come from `npm run renders`. Releases before round 47 were published by GitHub Actions; from round 47, ezurinho publishes each release.

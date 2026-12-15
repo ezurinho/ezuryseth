@@ -1,0 +1,151 @@
+'use strict';
+
+// Full-page renders of the real renderer for docs/renders: 1920x1080 and
+// 1366x768. The Electron bridge is stubbed with the same values the browser
+// tests use, so the page paints without the app. Headless Chromium, no window
+// on screen. Fails when the page scrolls sideways or a card leaves the frame.
+//
+//   node tools/render-pages.js
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const ROOT = path.resolve(__dirname, '..');
+const OUT = path.join(ROOT, 'docs', 'renders');
+const GB = 1024 * 1024 * 1024;
+const SIZES = [
+  { width: 1920, height: 1080, file: 'ezuryseth-1920x1080.png' },
+  { width: 1366, height: 768, file: 'ezuryseth-1366x768.png' },
+];
+
+function serve() {
+  const server = http.createServer((req, res) => {
+    const file = path.join(ROOT, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+    if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+      res.writeHead(404); res.end('not found'); return;
+    }
+    const type = file.endsWith('.js') ? 'text/javascript'
+      : file.endsWith('.css') ? 'text/css'
+        : file.endsWith('.html') ? 'text/html' : 'application/octet-stream';
+    res.writeHead(200, { 'content-type': type }); res.end(fs.readFileSync(file));
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
+}
+
+function stubBridge(version) {
+  return (appVersion) => {
+    const empty = () => Promise.resolve({});
+    window.fps = new Proxy({
+      getInfo: () => Promise.resolve({ ok: true, data: { isAdmin: true, version: appVersion } }),
+      getSmokeTweak: () => Promise.resolve(null),
+      getBattery: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true, error: false, state: 'On battery',
+          detail: 'Full charge is 90% of the design capacity.',
+          percent: 82, health: 90, cycles: 120, minutes: 130,
+        },
+      }),
+      getDiskInfo: () => Promise.resolve({
+        ok: true,
+        data: { root: 'C:\\', total: 500 * GB, free: 120 * GB, freePercent: 24 },
+      }),
+      getSystemAudit: () => Promise.resolve({
+        ok: true,
+        data: {
+          checkedAt: '2026-12-14T10:00:00Z',
+          items: [
+            { state: 'ok', title: 'Hardware graphics scheduling', value: 'On', detail: 'Windows manages the GPU queue.' },
+            { state: 'ok', title: 'Memory integrity', value: 'On', detail: 'Core isolation is on.' },
+            { state: 'ok', title: 'Power plan', value: 'Balanced', detail: 'The active plan is balanced.' },
+          ],
+        },
+      }),
+      getPerformanceScore: () => Promise.resolve({
+        ok: true,
+        data: {
+          score: 82, grade: 'Good', summary: 'The main parts answer quickly.',
+          categories: [{ id: 'cpu', label: 'CPU', available: true, score: 82, detail: 'Ready.' }],
+          checkedAt: '2026-12-14T10:00:00Z',
+        },
+      }),
+      getBuildSignature: () => Promise.resolve({
+        ok: true,
+        data: { available: false, state: 'Signature unavailable', detail: 'Build signatures are read on Windows.' },
+      }),
+      getReleaseHistory: () => Promise.resolve({
+        ok: true,
+        data: { releases: [{ version: appVersion, publishedAt: '2026-12-14T10:00:00Z', setup: null }] },
+      }),
+      getHistory: () => Promise.resolve({
+        ok: true,
+        data: [
+          { id: 'a', date: new Date().toISOString(), profileName: 'Standard optimization', freedBytes: 734003200, deletedFiles: 1240, failedFiles: 2, durationMs: 8400, status: 'ok' },
+          { id: 'b', date: new Date(Date.now() - 86400000).toISOString(), profileName: 'Standard optimization', freedBytes: 125829120, deletedFiles: 300, failedFiles: 0, durationMs: 5000, status: 'ok' },
+        ],
+      }),
+      copyText: (text) => { window.__copied = text; return Promise.resolve({ ok: true }); },
+      onAutoStatus: () => () => {},
+      onUpdateStatus: () => () => {},
+      window: { minimize() {}, toggleMaximize() {}, close() {}, onState: () => () => {} },
+    }, {
+      get(target, key) {
+        if (key in target) return target[key];
+        return empty;
+      },
+    });
+  };
+}
+
+async function main() {
+  const version = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
+  fs.mkdirSync(OUT, { recursive: true });
+  const server = await serve();
+  const browser = await chromium.launch({
+    headless: true,
+    windowsHide: true,
+    ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+  });
+  try {
+    for (const size of SIZES) {
+      const page = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const errors = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      await page.addInitScript(stubBridge(version), version);
+      await page.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      // The app scrolls inside .main; a full-page photo needs the column to
+      // flow, or the shot stops at the first viewport.
+      await page.addStyleTag({
+        content: '.main{overflow:visible!important;height:auto!important;flex:none!important;max-height:none!important}'
+          + 'body{height:auto!important;overflow:visible!important}',
+      });
+      await page.waitForTimeout(250);
+      const layout = await page.evaluate(() => {
+        const doc = document.documentElement;
+        const over = [];
+        for (const el of document.querySelectorAll('main, section, .card, header, .titlebar')) {
+          const r = el.getBoundingClientRect();
+          if (r.right > window.innerWidth + 1) over.push(`${el.tagName}.${el.className}:${Math.round(r.right)}`);
+        }
+        return { scrollWidth: doc.scrollWidth, height: doc.scrollHeight, over };
+      });
+      assert.equal(errors.length, 0, `${size.file}: page errors: ${errors.join('; ')}`);
+      assert.ok(layout.scrollWidth <= size.width, `${size.file}: sideways scroll ${layout.scrollWidth} > ${size.width}`);
+      assert.deepEqual(layout.over, [], `${size.file}: elements leave the viewport: ${layout.over.join(', ')}`);
+      await page.screenshot({ path: path.join(OUT, size.file), fullPage: true });
+      console.log(`render: ${size.file} · ${size.width}x${size.height} · page ${layout.height} px tall · no sideways scroll`);
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+    server.close();
+  }
+}
+
+main().catch((error) => {
+  console.error(`render-pages: ${error.message}`);
+  process.exit(1);
+});

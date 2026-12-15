@@ -288,3 +288,70 @@ test('does not trim RAM if pressure is low', async () => {
   assert.equal(report.summary.ram.skipped, true);
   assert.ok(report.steps.some((step) => step.id === 'full-ram' && /No trim was needed/.test(step.detail)));
 });
+
+test('a failed Windows pass restores the snapshot automatically', async () => {
+  const root = sandbox('full-auto-rollback');
+  const events = [];
+  const failing = async (command, args = []) => {
+    events.push([command, ...args].join(' '));
+    if (command === 'reg' && args[0] === 'add') throw new Error('access denied');
+    return { ok: true, stdout: '', stderr: '' };
+  };
+  let restored = 0;
+
+  const report = await runFullOptimization({
+    isAdmin: true,
+    ensureSnapshot: async () => {
+      events.push('snapshot');
+    },
+    restoreSnapshot: async () => {
+      restored += 1;
+      return { ok: true, registryRestored: 3 };
+    },
+    networkStatePath: path.join(root, 'network-backup.json'),
+    serviceStatePath: path.join(root, 'service-backup.json'),
+    systemRunner: failing,
+    networkRunner: makeRunner(events),
+    serviceRunner: makeRunner(events),
+    tcpRunner: makeRunner(events),
+    tcpAudit: { available: true, adapter: { interfaceGuid: guid } },
+  });
+
+  assert.equal(restored, 1, 'the snapshot must be restored once');
+  const rollback = report.steps.find((step) => step.id === 'full-auto-rollback');
+  assert.ok(rollback, 'the report must name the automatic rollback');
+  assert.equal(rollback.status, 'ok');
+  assert.match(rollback.meta, /3 values restored/);
+  assert.ok(report.steps.some((step) => step.id === 'full-windows' && step.status === 'error'));
+});
+
+test('a failed rollback is reported and does not hide the Windows error', async () => {
+  const root = sandbox('full-auto-rollback-fail');
+  const events = [];
+  const failing = async (command, args = []) => {
+    events.push([command, ...args].join(' '));
+    if (command === 'reg' && args[0] === 'add') throw new Error('access denied');
+    return { ok: true, stdout: '', stderr: '' };
+  };
+
+  const report = await runFullOptimization({
+    isAdmin: true,
+    ensureSnapshot: async () => {},
+    restoreSnapshot: async () => {
+      throw new Error('snapshot is corrupt');
+    },
+    networkStatePath: path.join(root, 'network-backup.json'),
+    serviceStatePath: path.join(root, 'service-backup.json'),
+    systemRunner: failing,
+    networkRunner: makeRunner(events),
+    serviceRunner: makeRunner(events),
+    tcpRunner: makeRunner(events),
+    tcpAudit: { available: true, adapter: { interfaceGuid: guid } },
+  });
+
+  const rollback = report.steps.find((step) => step.id === 'full-auto-rollback');
+  assert.ok(rollback, 'the report must name the failed rollback');
+  assert.equal(rollback.status, 'error');
+  assert.match(rollback.detail, /snapshot is corrupt/);
+  assert.ok(report.steps.some((step) => step.id === 'full-windows' && step.status === 'error'));
+});

@@ -1733,6 +1733,20 @@ function registerIpc() {
       isAdmin,
       deviceProfile,
       ensureSnapshot: ensureWindowsSnapshot,
+      // A red Windows step restores the snapshot at once, so a half-applied
+      // pass never waits for the user to press Restore.
+      restoreSnapshot: async () => {
+        const filePath = rollbackFilePath();
+        const inspection = inspectSnapshot(filePath);
+        if (inspection.status !== 'ready') {
+          throw new Error('No Windows rollback snapshot is available.');
+        }
+        const result = await restoreSystemSnapshot(inspection.snapshot, {
+          isAdmin: await getAdminStatus(),
+        });
+        if (result.ok) clearSnapshot(filePath);
+        return result;
+      },
       networkStatePath: networkBackupPath(),
       serviceStatePath: serviceBackupPath(),
       optimizeMemory,

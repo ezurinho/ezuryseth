@@ -1,3 +1,9 @@
+## Unreleased
+
+- A failed Windows pass now restores the rollback snapshot by itself and names the result in the report; a failed restore is reported next to the Windows error. `test/full-optimization.test.js` covers both paths.
+- The release workflow signs the installer and the portable build when `CSC_LINK` and `CSC_KEY_PASSWORD` are set, and verifies the Authenticode signature before the assets are uploaded. Without the secrets the unsigned preview is built and the step says so.
+- Add `npm run renders`: full-page renders at 1920x1080 and 1366x768 in `docs/renders/`, with a sideways-scroll and overflow check.
+
 ## 1.40.3 - 2026-12-14
 
 - Add **Last 7 days** under the cleanup receipt: the freed total, the pass count and how many days ran a pass. A saved pass without a freed number counts as a pass and is named in the note; it is never added as zero.

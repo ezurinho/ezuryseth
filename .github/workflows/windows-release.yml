@@ -32,8 +32,27 @@ jobs:
       - name: Build installer and portable .exe
         shell: pwsh
         env:
-          CSC_IDENTITY_AUTO_DISCOVERY: "false"
-        run: npx electron-builder --win --publish never
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        run: |
+          # A certificate secret turns the preview into a signed build. Without
+          # it the build stays unsigned and the signature step below says so.
+          $signed = -not [string]::IsNullOrWhiteSpace($env:CSC_LINK)
+          $env:CSC_IDENTITY_AUTO_DISCOVERY = if ($signed) { "true" } else { "false" }
+          if (-not $signed) { Write-Host "No CSC_LINK secret: building the unsigned preview." }
+          npx electron-builder --win --publish never
+          if ($LASTEXITCODE -ne 0) { throw "electron-builder failed with $LASTEXITCODE" }
+      - name: Verify the Authenticode signature
+        shell: pwsh
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:CSC_LINK)) {
+            Write-Host "Unsigned preview build: no certificate configured, signature check skipped."
+            exit 0
+          }
+          npm run verify:signature -- --strict
+          if ($LASTEXITCODE -ne 0) { throw "The signed artifacts failed the Authenticode check" }
       - name: Prove the packaged application launches
         shell: pwsh
         env:

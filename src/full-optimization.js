@@ -74,6 +74,8 @@ function formatMegabytes(bytes) {
 async function runFullOptimization({
   isAdmin = false,
   ensureSnapshot,
+  // Optional: puts the snapshot back when the Windows pass fails halfway.
+  restoreSnapshot = null,
   networkStatePath = null,
   serviceStatePath = null,
   systemRunner,
@@ -120,6 +122,29 @@ async function runFullOptimization({
       title: 'Windows tweaks',
       detail: `The full optimization could not apply the Windows tweaks: ${error.message}`,
     });
+    // A failed pass can leave half the registry changed. When the caller can
+    // restore, put the snapshot back before the report returns, so the user
+    // does not have to press Restore after a red step.
+    if (typeof restoreSnapshot === 'function') {
+      try {
+        const restored = await restoreSnapshot();
+        const values = Number(restored && restored.registryRestored);
+        steps.push({
+          id: 'full-auto-rollback',
+          status: 'ok',
+          title: 'Automatic rollback',
+          detail: 'The Windows tweaks failed, so the saved snapshot was restored before the report.',
+          meta: Number.isFinite(values) && values > 0 ? `${values} values restored` : '',
+        });
+      } catch (restoreError) {
+        steps.push({
+          id: 'full-auto-rollback',
+          status: 'error',
+          title: 'Automatic rollback',
+          detail: `The Windows tweaks failed and the automatic rollback also failed: ${restoreError.message}. Use Restore in the app.`,
+        });
+      }
+    }
   }
 
   let networkResult = null;

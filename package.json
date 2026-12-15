@@ -45,7 +45,8 @@
     "test:e2e": "node --test test/e2e-packaged.test.js",
     "test:ui": "node --test test/elevation-history.browser.test.js test/battery-card.browser.test.js test/lazy-advanced.browser.test.js test/brief.browser.test.js",
     "check:e2e": "node scripts/run-e2e.mjs",
-    "test:coverage": "node scripts/run-tests.mjs --coverage"
+    "test:coverage": "node scripts/run-tests.mjs --coverage",
+    "renders": "node tools/render-pages.js"
   },
   "dependencies": {
     "systeminformation": "^5.33.19"
