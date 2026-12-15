@@ -849,6 +849,14 @@
       <div id="quickDialogRamRow"><dt>RAM</dt><dd id="quickDialogRam">Smart trim above 80%</dd></div>
       <div><dt>PC score</dt><dd id="quickDialogScore">—</dd></div>
     </dl>
+    <fieldset class="cache-picks" id="cachePicks" aria-label="Browser caches to clear">
+      <legend>browser caches to clear</legend>
+      <label><input type="checkbox" data-cache-pick="Chrome" checked><span>chrome</span></label>
+      <label><input type="checkbox" data-cache-pick="Edge" checked><span>edge</span></label>
+      <label><input type="checkbox" data-cache-pick="Brave" checked><span>brave</span></label>
+      <label><input type="checkbox" data-cache-pick="Firefox" checked><span>firefox</span></label>
+      <small id="cachePicksNote">Unchecked browsers keep their caches in the pass.</small>
+    </fieldset>
     <p class="quick-dialog-warning" id="quickDialogWarning" hidden></p>
     <div class="quick-dialog-actions">
       <button class="btn btn-ghost" id="quickDialogCancel" type="button">Cancel</button>

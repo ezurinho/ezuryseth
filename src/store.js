@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { defaultCachePicks, normalizeCachePicks } = require('./cache-picks');
 
 const MAX_HISTORY = 12;
 
@@ -56,6 +57,7 @@ class Store {
       autoOptimize: false,
       lastRunAt: null,
       history: [],
+      cachePicks: defaultCachePicks(),
     };
   }
 
@@ -92,6 +94,7 @@ class Store {
         delete merged.customArgs;
         delete merged.pauseBackgroundApps;
         if (typeof merged.autoOptimize !== 'boolean') merged.autoOptimize = false;
+        merged.cachePicks = normalizeCachePicks(merged.cachePicks);
         merged.history = sanitizeHistory(merged.history);
         return merged;
       }

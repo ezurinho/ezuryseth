@@ -24,6 +24,7 @@ const { readBuildSignature } = require('./src/build-signature');
 const { sanitizeWindowState } = require('./src/window-state');
 
 const { runOptimization, clearShaderCaches } = require('./src/optimizer');
+const { normalizeCachePicks } = require('./src/cache-picks');
 const {
   REGISTRY_TWEAKS,
   buildRegistryArguments,
@@ -1363,6 +1364,9 @@ function sanitizePreferences(input) {
   const safe = {};
   if (!input || typeof input !== 'object') return safe;
   if (typeof input.autoOptimize === 'boolean') safe.autoOptimize = input.autoOptimize;
+  if (input.cachePicks && typeof input.cachePicks === 'object') {
+    safe.cachePicks = normalizeCachePicks(input.cachePicks);
+  }
   return safe;
 }
 
@@ -1701,6 +1705,7 @@ function registerIpc() {
         runOptimization({
           isAdmin,
           deviceProfile,
+          cachePicks: store.get().cachePicks,
         }),
     });
 

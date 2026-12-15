@@ -19,7 +19,7 @@ npm start
 
 ## Use
 
-1. Press **Optimize PC** and confirm the pass.
+1. Press **Optimize PC**, choose which browser caches the pass clears and confirm the pass.
 2. Read **Check my setup** and the **Next step** strip.
 3. Open **Storage headroom**, **Capacity history** or **Build history** for detail.
 
@@ -33,6 +33,7 @@ The pass saves the registry values and the active power plan before the first ch
 - Storage history: one real reading per local day, 14 flat bars and a fill runway with the date the drive is full at the saved rate.
 - Authenticode status and SHA-256 of the running build, the last elevation attempts and the last four GitHub builds.
 - Startup entries per user and per machine; folder entries move to an app-owned backup and can be restored.
+- Browser cache picks in the confirmation dialog: chrome, edge, brave and firefox each switch whether the pass clears that browser cache; the choice is saved on this PC.
 
 ## Command line
 

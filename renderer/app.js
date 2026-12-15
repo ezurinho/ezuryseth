@@ -209,6 +209,8 @@ function cacheElements() {
   els.ramOptimizeBtn = $('#ramOptimizeBtn');
   els.autoOptimizeBtn = $('#autoOptimizeBtn');
   els.autoOptimizeStatus = $('#autoOptimizeStatus');
+  els.cachePicks = $('#cachePicks');
+  els.cachePicksNote = $('#cachePicksNote');
   els.networkOptimizeBtn = $('#networkOptimizeBtn');
   els.networkStatus = $('#networkStatus');
   els.latencyProbe = $('#latencyProbe');
@@ -3082,7 +3084,46 @@ function wireWindowControls() {
   });
 }
 
+function cachePickInputs() {
+  if (!els.cachePicks) return [];
+  return Array.from(els.cachePicks.querySelectorAll('[data-cache-pick]'));
+}
+
+function readCachePicks() {
+  const picks = {};
+  for (const input of cachePickInputs()) picks[input.dataset.cachePick] = input.checked !== false;
+  return picks;
+}
+
+function applyCachePicksUi(picks) {
+  const source = picks && typeof picks === 'object' ? picks : {};
+  let kept = 0;
+  for (const input of cachePickInputs()) {
+    const name = input.dataset.cachePick;
+    input.checked = source[name] !== false;
+    if (!input.checked) kept += 1;
+  }
+  if (els.cachePicksNote) {
+    els.cachePicksNote.textContent = kept
+      ? `${kept} ${kept === 1 ? 'browser keeps its cache' : 'browsers keep their cache'} in the pass.`
+      : 'Every browser cache is cleared in the pass.';
+  }
+}
+
+function wireCachePicks() {
+  if (!els.cachePicks) return;
+  applyCachePicksUi(readCachePicks());
+  els.cachePicks.addEventListener('change', () => {
+    const picks = readCachePicks();
+    applyCachePicksUi(picks);
+    if (api && api.savePrefs) {
+      void Promise.resolve(api.savePrefs({ cachePicks: picks })).catch(() => {});
+    }
+  });
+}
+
 function wireStaticEvents() {
+  wireCachePicks();
   els.optimizeBtn.addEventListener('click', () => runOptimization());
   els.copySignatureHash?.addEventListener('click', copyBuildHash);
   els.ramOptimizeBtn.addEventListener('click', freeMemory);
@@ -3325,6 +3366,15 @@ function start() {
   window.addEventListener('focus', () => {
     startLivePolling();
   });
+
+  if (api.getPrefs && els.cachePicks) {
+    void Promise.resolve(api.getPrefs())
+      .then((result) => {
+        const prefs = unwrap(result);
+        if (prefs && prefs.cachePicks) applyCachePicksUi(prefs.cachePicks);
+      })
+      .catch(() => {});
+  }
 
   if (api.getSmokeTweak) {
     void api

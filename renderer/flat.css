@@ -2018,3 +2018,48 @@ body {
     flex: none;
   }
 }
+
+
+/* Browser cache picks: which browsers the cleanup pass may clear. Each chip
+   lifts 1 px on hover and presses in 160 ms transform and opacity only. */
+.cache-picks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.cache-picks legend {
+  padding: 0;
+  margin-bottom: 2px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  text-transform: lowercase;
+}
+.cache-picks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2, var(--surface));
+  color: var(--text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: border-color 160ms ease, transform 160ms ease, opacity 160ms ease;
+}
+.cache-picks label:hover { border-color: var(--line-strong); transform: translateY(-1px); }
+.cache-picks label:active { transform: translateY(0) scale(0.985); }
+.cache-picks input { accent-color: var(--lime); margin: 0; width: 13px; height: 13px; }
+.cache-picks input:not(:checked) + span { color: var(--muted); }
+.cache-picks small { flex-basis: 100%; color: var(--faint); font-size: 11px; }
+@media (prefers-reduced-motion: reduce) {
+  .cache-picks label { transition: none; }
+  .cache-picks label:hover, .cache-picks label:active { transform: none; }
+}

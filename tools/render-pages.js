@@ -139,6 +139,40 @@ async function main() {
       console.log(`render: ${size.file} · ${size.width}x${size.height} · page ${layout.height} px tall · no sideways scroll`);
       await page.close();
     }
+
+    // The confirmation dialog carries the browser cache picks: one shot with
+    // the dialog open shows them inside the frame, not clipped by the modal.
+    const dialogPage = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+    const dialogErrors = [];
+    dialogPage.on('pageerror', (error) => dialogErrors.push(error.message));
+    await dialogPage.addInitScript(stubBridge(version), version);
+    await dialogPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+    await dialogPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+    await dialogPage.evaluate(() => document.querySelector('#quickDialog').showModal());
+    await dialogPage.waitForSelector('#cachePicks', { state: 'visible' });
+    await dialogPage.waitForTimeout(250);
+    const dialogBox = await dialogPage.evaluate(() => {
+      const box = (sel) => {
+        const r = document.querySelector(sel).getBoundingClientRect();
+        return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+      };
+      return {
+        dialog: box('#quickDialog'), picks: box('#cachePicks'),
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        chips: document.querySelectorAll('#cachePicks [data-cache-pick]').length,
+      };
+    });
+    assert.equal(dialogErrors.length, 0, `dialog render: page errors: ${dialogErrors.join('; ')}`);
+    assert.equal(dialogBox.chips, 4, 'dialog render: the four browser chips are in the dialog');
+    assert.ok(dialogBox.dialog.left >= 0 && dialogBox.dialog.right <= dialogBox.viewport.width
+      && dialogBox.dialog.top >= 0 && dialogBox.dialog.bottom <= dialogBox.viewport.height,
+    `dialog render: the dialog leaves the viewport: ${JSON.stringify(dialogBox.dialog)}`);
+    assert.ok(dialogBox.picks.left >= dialogBox.dialog.left && dialogBox.picks.right <= dialogBox.dialog.right
+      && dialogBox.picks.top >= dialogBox.dialog.top && dialogBox.picks.bottom <= dialogBox.dialog.bottom,
+    'dialog render: the cache picks leave the dialog');
+    await dialogPage.screenshot({ path: path.join(OUT, 'ezuryseth-dialog-1366x768.png') });
+    console.log('render: ezuryseth-dialog-1366x768.png · dialog with the browser cache picks inside the viewport');
+    await dialogPage.close();
   } finally {
     await browser.close();
     server.close();

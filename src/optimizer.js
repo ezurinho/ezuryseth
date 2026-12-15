@@ -6,6 +6,7 @@ const path = require('node:path');
 
 const { applySystemTweaks } = require('./system-tweaks');
 const { applyNetworkTweaks } = require('./network-tweaks');
+const { applyCachePicks } = require('./cache-picks');
 
 const CLEAN_TIME_BUDGET_MS = 120000;
 const PC_CARE_PROFILE = Object.freeze({ id: 'pc-care', name: 'PC care', accent: '#22d3ee' });
@@ -78,7 +79,7 @@ function browserCacheTargets(local) {
   return targets;
 }
 
-function getCleanTargetGroups({ includeShaderCaches = false } = {}) {
+function getCleanTargetGroups({ includeShaderCaches = false, cachePicks = null } = {}) {
   const local = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
   const windowsTemp = path.join(process.env.SystemRoot || process.env.WINDIR || 'C:\\Windows', 'Temp');
 
@@ -94,7 +95,7 @@ function getCleanTargetGroups({ includeShaderCaches = false } = {}) {
     {
       id: 'browsers',
       title: 'Browser caches',
-      targets: browserCacheTargets(local),
+      targets: applyCachePicks(browserCacheTargets(local), cachePicks),
     },
   ];
 
@@ -270,6 +271,7 @@ async function runOptimization({
   systemRunner,
   networkRunner,
   cleanGroups = null,
+  cachePicks = null,
 }) {
   const startedAt = Date.now();
   const steps = [];
@@ -318,7 +320,7 @@ async function runOptimization({
 
   const deadline = Date.now() + CLEAN_TIME_BUDGET_MS;
   const totals = { deleted: 0, bytes: 0, failed: 0, folders: 0, timedOut: false };
-  const groups = Array.isArray(cleanGroups) ? cleanGroups : getCleanTargetGroups();
+  const groups = Array.isArray(cleanGroups) ? cleanGroups : getCleanTargetGroups({ cachePicks });
 
   for (const group of groups) {
     let groupDeleted = 0;

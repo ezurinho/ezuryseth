@@ -1,5 +1,6 @@
 ## Unreleased
 
+- The confirmation dialog shows **browser caches to clear**: chrome, edge, brave and firefox each switch whether the pass clears that browser cache. The choice is saved and comes back on the next start; an older settings file with no picks clears every browser, like before. `src/cache-picks.js`, `test/cache-picks.test.js` and `test/cache-picks.browser.test.js` cover the filter, the store and the dialog; `docs/renders/ezuryseth-dialog-1366x768.png` shows it.
 - A failed Windows pass now restores the rollback snapshot by itself and names the result in the report; a failed restore is reported next to the Windows error. `test/full-optimization.test.js` covers both paths.
 - The release workflow signs the installer and the portable build when `CSC_LINK` and `CSC_KEY_PASSWORD` are set, and verifies the Authenticode signature before the assets are uploaded. Without the secrets the unsigned preview is built and the step says so.
 - Add `npm run renders`: full-page renders at 1920x1080 and 1366x768 in `docs/renders/`, with a sideways-scroll and overflow check.
