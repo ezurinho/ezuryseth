@@ -394,7 +394,7 @@ test('capacity history draws real daily readings and feeds the doctor', { timeou
     await page.goto(`${base}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#batteryCard[data-state="ready"]');
 
-    assert.equal(await page.locator('#batteryHistoryState').textContent(), 'Not read yet');
+    assert.equal(await page.locator('#batteryHistoryState').textContent(), 'not read yet');
     await page.locator('#batteryHistoryLoad').click();
     await page.waitForSelector('#batteryHistoryCard[data-state="ready"]');
 

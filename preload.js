@@ -55,6 +55,8 @@ contextBridge.exposeInMainWorld('fps', {
   restoreDns: () => invoke('dns:restore'),
   getStorageState: () => invoke('storage:state'),
   trimStorage: () => invoke('storage:trim'),
+  scanLargeFiles: () => invoke('storage:large-files'),
+  showLargeFile: (filePath) => invoke('storage:show-file', { path: filePath }),
   getPowerState: () => invoke('power:state'),
   applyPowerTweaks: () => invoke('power:apply'),
   restorePowerTweaks: () => invoke('power:restore'),

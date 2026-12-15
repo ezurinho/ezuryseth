@@ -198,6 +198,8 @@ function cacheElements() {
   els.storageChartMeta = $('#storageChartMeta');
   els.storageBars = $('#storageBars');
   els.storageNote = $('#storageNote');
+  els.largeFiles = $('#largeFiles');
+  els.largeFilesNote = $('#largeFilesNote');
   els.storageRunway = $('#storageRunway');
   els.storageRunwayValue = $('#storageRunwayValue');
   els.storageRunwayDetail = $('#storageRunwayDetail');
@@ -225,6 +227,16 @@ function cacheElements() {
   els.cachePicksNote = $('#cachePicksNote');
   els.tempPick = $('#tempPick');
   els.tempPickNote = $('#tempPickNote');
+  els.keepListChips = $('#keepListChips');
+  els.keepListInput = $('#keepListInput');
+  els.keepListAdd = $('#keepListAdd');
+  els.keepListNote = $('#keepListNote');
+  els.restorePointPick = $('#restorePointPick');
+  els.restorePointNote = $('#restorePointNote');
+  els.largeFilesScan = $('#largeFilesScan');
+  els.largeFilesList = $('#largeFilesList');
+  els.largeFilesEmpty = $('#largeFilesEmpty');
+  els.scoreWeek = $('#scoreWeek');
   els.networkOptimizeBtn = $('#networkOptimizeBtn');
   els.networkStatus = $('#networkStatus');
   els.latencyProbe = $('#latencyProbe');
@@ -1259,6 +1271,7 @@ function receiptModel(report) {
   const freed = Math.max(0, Number(summary.freedBytes) || 0);
   const files = Math.max(0, Number(summary.deletedFiles) || 0);
   const failed = Math.max(0, Number(summary.failedFiles) || 0);
+  const kept = Math.max(0, Number(summary.keptFiles) || 0);
   const tweaks = Math.max(0, Number(summary.systemTweaks && summary.systemTweaks.count) || 0);
   const seconds = Math.max(0, Math.round((Number(data.durationMs) || 0) / 1000));
   const steps = Array.isArray(data.steps) ? data.steps : [];
@@ -1269,6 +1282,7 @@ function receiptModel(report) {
   const facts = [files ? `${files.toLocaleString('en-US')} files deleted` : 'No files deleted'];
   if (tweaks) facts.push(`${tweaks} Windows values`);
   if (failed) facts.push(`${failed} files in use`);
+  if (kept) facts.push(`${kept.toLocaleString('en-US')} kept by keep list`);
   if (seconds) facts.push(`${seconds} s`);
   const detail = `${facts.join(' · ')}.`;
   const text = [
@@ -1278,6 +1292,7 @@ function receiptModel(report) {
     `Files deleted: ${files}`,
     tweaks ? `Windows values: ${tweaks}` : '',
     failed ? `Files in use: ${failed}` : '',
+    kept ? `Kept by keep list: ${kept}` : '',
     `Duration: ${seconds} s`,
   ].filter(Boolean).join('\n');
   return { state, title, big, detail, text };
@@ -1519,17 +1534,17 @@ function nextSetupStep(rows) {
     title: `${row.term} needs attention`,
     detail: row.value,
     action: 'doctor',
-    label: 'Review setup check',
+    label: 'review setup check',
   };
 }
 
 function renderNextStep(step) {
   const data = step || {
     state: 'idle',
-    title: 'Run Check my setup',
+    title: 'run check my setup',
     detail: 'The setup check finds the first thing worth fixing.',
     action: 'doctor',
-    label: 'Check setup',
+    label: 'check setup',
   };
   state.nextStep = data;
   if (els.briefBar) els.briefBar.dataset.state = data.state;
@@ -1537,7 +1552,7 @@ function renderNextStep(step) {
   if (els.nextStepTitle) els.nextStepTitle.textContent = data.title;
   if (els.nextStepDetail) els.nextStepDetail.textContent = data.detail;
   if (els.nextStepAction) {
-    els.nextStepAction.textContent = data.label || 'Check setup';
+    els.nextStepAction.textContent = data.label || 'check setup';
     els.nextStepAction.hidden = !data.action;
   }
 }
@@ -1785,6 +1800,79 @@ function scoreTone(score) {
 
 const SCORE_HISTORY_KEY = 'ezuryseth.performanceHistory.v1';
 const SCORE_HISTORY_LIMIT = 24;
+const HEALTH_DAYS_KEY = 'ezuryseth.healthDays.v1';
+const HEALTH_DAYS_LIMIT = 30;
+
+function healthDayKey(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function readHealthDays() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(HEALTH_DAYS_KEY) || '[]');
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((entry) => ({
+        day: typeof entry?.day === 'string' ? entry.day : '',
+        score: Math.max(0, Math.min(100, Math.round(Number(entry?.score)))),
+      }))
+      .filter((entry) => /^\d{4}-\d{2}-\d{2}$/.test(entry.day) && Number.isFinite(entry.score))
+      .sort((a, b) => a.day.localeCompare(b.day))
+      .slice(-HEALTH_DAYS_LIMIT);
+  } catch {
+    return [];
+  }
+}
+
+// One sample per local day: rechecking five times today must not flatten the
+// week line into five copies of the same point.
+function recordHealthDay(score, now = new Date()) {
+  const day = healthDayKey(now);
+  const value = Math.round(Number(score));
+  if (!day || !Number.isFinite(value)) return;
+  const list = readHealthDays().filter((entry) => entry.day !== day);
+  list.push({ day, score: Math.max(0, Math.min(100, value)) });
+  list.sort((a, b) => a.day.localeCompare(b.day));
+  try {
+    localStorage.setItem(HEALTH_DAYS_KEY, JSON.stringify(list.slice(-HEALTH_DAYS_LIMIT)));
+  } catch {
+    // The week line is optional; blocked storage must not break the score card.
+  }
+}
+
+function renderScoreWeek(currentScore, now = new Date()) {
+  if (!els.scoreWeek) return;
+  const samples = readHealthDays();
+  if (!samples.length) {
+    els.scoreWeek.hidden = true;
+    return;
+  }
+  const today = healthDayKey(now);
+  const value = Number.isFinite(Number(currentScore))
+    ? Math.max(0, Math.min(100, Math.round(Number(currentScore))))
+    : samples.find((entry) => entry.day === today)?.score;
+  const week = samples.filter((entry) => entry.day <= today).slice(-7);
+  const weekAgo = healthDayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7));
+  const prior = samples.filter((entry) => entry.day <= weekAgo).slice(-1)[0];
+  let compare = '';
+  if (!prior) {
+    compare = week.length > 1 ? `${week.length} days saved · week compare starts after 7 days` : 'first day saved · one score per day';
+  } else if (value === undefined) {
+    compare = 'no reading today';
+  } else {
+    const delta = value - prior.score;
+    compare = delta === 0 ? 'same as last week' : `${delta > 0 ? '+' : ''}${delta} since last week`;
+  }
+  const line = week.map((entry) => entry.score).join(' → ');
+  els.scoreWeek.dataset.prior = prior ? String(prior.score) : '';
+  els.scoreWeek.dataset.today = value === undefined ? '' : String(value);
+  els.scoreWeek.textContent = `week trend · ${compare}${week.length > 1 ? ` · ${line}` : ''}`;
+  els.scoreWeek.hidden = false;
+}
 
 function readScoreHistory() {
   try {
@@ -1997,7 +2085,11 @@ function renderPerformanceScore(score, { before = null, record = true } = {}) {
     els.scoreNote.textContent = `${confidence}${checked} · A readiness check, not a benchmark.`;
   }
 
-  if (record) recordScoreHistory(score);
+  if (record) {
+    recordScoreHistory(score);
+    recordHealthDay(value);
+  }
+  renderScoreWeek(value);
   paintBrief();
 }
 
@@ -2308,7 +2400,7 @@ async function loadAudit({ refresh = false } = {}) {
     markBoot('auditReady');
     if (els.auditRefresh) {
       els.auditRefresh.disabled = false;
-      els.auditRefresh.textContent = 'Check again';
+      els.auditRefresh.textContent = 'check again';
     }
   }
 }
@@ -2374,7 +2466,7 @@ function briefSentence(data) {
   const score = Number(data && data.score);
   const free = String((data && data.free) || '');
   if (!Number.isFinite(score) || score <= 0) {
-    return free ? `${free} free on this PC.` : 'Reading this PC…';
+    return free ? `${free} free on this PC.` : 'reading this PC…';
   }
   const grade = String((data && data.grade) || '').trim()
     || (score >= 85 ? 'Good' : score >= 70 ? 'Fair' : 'Weak');
@@ -2453,11 +2545,11 @@ async function copyBrief() {
     await invoke(api.copyText, briefText(briefSnapshot()));
     els.briefCopy.textContent = 'Copied';
   } catch {
-    els.briefCopy.textContent = 'Copy failed';
+    els.briefCopy.textContent = 'copy failed';
     showToast('Could not copy the system brief.', 'error');
   }
   state.briefCopyTimer = setTimeout(() => {
-    if (els.briefCopy) els.briefCopy.textContent = 'Copy brief';
+    if (els.briefCopy) els.briefCopy.textContent = 'copy brief';
   }, 1500);
 }
 
@@ -2481,7 +2573,7 @@ function setBusy(busy) {
   els.optimizeBtn.disabled = busy;
   els.optimizeBtn.classList.toggle('is-busy', busy);
   els.ctaIcon.innerHTML = busy ? '<span class="spinner"></span>' : MARK_SVG;
-  els.ctaTitle.textContent = busy ? 'Optimizing…' : 'Optimize PC';
+  els.ctaTitle.textContent = busy ? 'optimizing…' : 'optimize PC';
   els.ctaSub.textContent = busy ? 'Do not close the app' : '';
   if (els.quickOptimizeBtn) els.quickOptimizeBtn.disabled = busy;
   if (els.optimizePcBtn) {
@@ -2517,7 +2609,7 @@ async function runOptimization({ quick = false } = {}) {
   });
 
   try {
-    const report = await invoke(api.optimize, {});
+    const report = await invoke(api.optimize, { restorePoint: readRestorePointPick() });
     addLog({
       status: 'info',
       title: 'Optimization finished',
@@ -2535,6 +2627,7 @@ async function runOptimization({ quick = false } = {}) {
       parts.push(`${summary.systemTweaks.count} Windows values`);
     }
     if (summary.failedFiles) parts.push(`${summary.failedFiles} files in use`);
+    if (summary.keptFiles) parts.push(`${summary.keptFiles} kept by keep list`);
     addLog({ status: 'ok', title: 'Summary', detail: `${parts.join(' · ')}.` });
     renderReceipt(receiptModel(report));
 
@@ -2681,7 +2774,7 @@ async function openModeDialog(mode = 'full') {
 
   try {
     if (els.quickDialogTitle) {
-      els.quickDialogTitle.textContent = full ? 'Full PC optimization' : 'Standard PC optimization';
+      els.quickDialogTitle.textContent = full ? 'full PC optimization' : 'standard PC optimization';
     }
     if (els.quickDialogLeadText) {
       els.quickDialogLeadText.textContent = full
@@ -2722,8 +2815,8 @@ async function openModeDialog(mode = 'full') {
       els.quickDialogWarning.textContent = warnings.join(' ');
     }
     els.quickDialogConfirm.disabled = false;
-    els.quickDialogConfirm.textContent = full ? 'Apply full optimization' : 'Apply & optimize';
-    els.quickDialogCancel.textContent = 'Cancel';
+    els.quickDialogConfirm.textContent = full ? 'apply full optimization' : 'apply & optimize';
+    els.quickDialogCancel.textContent = 'cancel';
 
     if (!els.quickDialog.open) els.quickDialog.showModal();
     els.quickDialogConfirm.focus();
@@ -3377,7 +3470,7 @@ async function copyReceipt() {
   try {
     await invoke(api.copyText, text);
     els.copyReceipt.textContent = 'Copied';
-    setTimeout(() => { if (els.copyReceipt) els.copyReceipt.textContent = 'Copy receipt'; }, 1500);
+    setTimeout(() => { if (els.copyReceipt) els.copyReceipt.textContent = 'copy receipt'; }, 1500);
   } catch {
     showToast('Could not copy the receipt.', 'error');
   }
@@ -3569,7 +3662,7 @@ async function copyReport() {
     await invoke(api.copyText, state.lastReportText);
     els.copyReport.textContent = 'Copied';
     setTimeout(() => {
-      els.copyReport.textContent = 'Copy report';
+      els.copyReport.textContent = 'copy report';
     }, 1500);
   } catch {
     showToast('Could not copy the report.', 'error');
@@ -3655,8 +3748,142 @@ function wireCachePicks() {
   }
 }
 
+// ---- keep list: names or relative paths that the clean pass skips ----
+const KEEP_LIST_LIMIT = 40;
+let keepListRules = [];
+let restorePointPickOn = false;
+
+function normalizeKeepPattern(value) {
+  if (typeof value !== 'string') return '';
+  let pattern = value.trim().replace(/\\/g, '/').toLowerCase();
+  pattern = pattern.replace(/^\/+|\/+$/g, '').replace(/\/{2,}/g, '/');
+  if (!pattern || pattern.length > 64 || pattern.includes('..')) return '';
+  return pattern;
+}
+
+function normalizeKeepList(list) {
+  const clean = [];
+  for (const item of Array.isArray(list) ? list : []) {
+    const pattern = normalizeKeepPattern(item);
+    if (!pattern || clean.includes(pattern)) continue;
+    clean.push(pattern);
+    if (clean.length >= KEEP_LIST_LIMIT) break;
+  }
+  return clean;
+}
+
+function saveKeepList(next) {
+  keepListRules = normalizeKeepList(next);
+  renderKeepListUi();
+  if (api && api.savePrefs) {
+    void Promise.resolve(api.savePrefs({ keepList: keepListRules })).catch(() => {});
+  }
+}
+
+function renderKeepListUi(message) {
+  if (els.keepListChips) {
+    els.keepListChips.replaceChildren();
+    for (const rule of keepListRules) {
+      const chip = document.createElement('span');
+      chip.className = 'keep-chip';
+      chip.dataset.rule = rule;
+      const label = document.createElement('span');
+      label.textContent = rule;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'keep-chip-remove';
+      remove.setAttribute('aria-label', `remove keep rule ${rule}`);
+      remove.textContent = '×';
+      remove.addEventListener('click', () => {
+        saveKeepList(keepListRules.filter((item) => item !== rule));
+        if (els.keepListInput) els.keepListInput.focus();
+      });
+      chip.append(label, remove);
+      els.keepListChips.append(chip);
+    }
+  }
+  if (els.keepListAdd) {
+    els.keepListAdd.disabled = keepListRules.length >= KEEP_LIST_LIMIT;
+  }
+  if (els.keepListNote) {
+    const count = keepListRules.length;
+    const base = 'Matching files and folders stay in place. * and ? are wildcards; a / keeps by relative path.';
+    els.keepListNote.textContent = message
+      ? message
+      : count
+        ? `${count} rule${count === 1 ? '' : 's'} saved. Matching files keep their place in the pass.`
+        : base;
+  }
+}
+
+function addKeepRuleFromInput() {
+  const raw = els.keepListInput ? els.keepListInput.value : '';
+  const pattern = normalizeKeepPattern(raw);
+  if (!pattern) {
+    renderKeepListUi('Use up to 64 characters, no "..". Example: *.log');
+    return;
+  }
+  if (keepListRules.includes(pattern)) {
+    renderKeepListUi(`${pattern} is already on the keep list.`);
+    if (els.keepListInput) els.keepListInput.value = '';
+    return;
+  }
+  if (keepListRules.length >= KEEP_LIST_LIMIT) {
+    renderKeepListUi(`The keep list holds up to ${KEEP_LIST_LIMIT} rules.`);
+    return;
+  }
+  if (els.keepListInput) els.keepListInput.value = '';
+  saveKeepList([...keepListRules, pattern]);
+}
+
+function applyKeepListUi(list) {
+  keepListRules = normalizeKeepList(list);
+  renderKeepListUi();
+}
+
+function readRestorePointPick() {
+  return restorePointPickOn === true;
+}
+
+function applyRestorePointUi(value) {
+  restorePointPickOn = value === true;
+  if (els.restorePointPick) els.restorePointPick.checked = restorePointPickOn;
+  if (els.restorePointNote) {
+    els.restorePointNote.textContent = restorePointPickOn
+      ? (state.info && state.info.isAdmin === false
+        ? 'Needs administrator rights: it will be skipped and the pass still runs.'
+        : 'Creates a restore point with Checkpoint-Computer before the pass. Windows allows one per 24 hours.')
+      : 'Needs administrator rights. Skipped otherwise; the pass still runs.';
+  }
+}
+
+function wireKeepList() {
+  applyKeepListUi(keepListRules);
+  applyRestorePointUi(restorePointPickOn);
+  if (els.keepListAdd) els.keepListAdd.addEventListener('click', addKeepRuleFromInput);
+  if (els.keepListInput) {
+    els.keepListInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        addKeepRuleFromInput();
+      }
+    });
+  }
+  if (els.restorePointPick) {
+    els.restorePointPick.addEventListener('change', () => {
+      restorePointPickOn = els.restorePointPick.checked === true;
+      applyRestorePointUi(restorePointPickOn);
+      if (api && api.savePrefs) {
+        void Promise.resolve(api.savePrefs({ restorePointPick: restorePointPickOn })).catch(() => {});
+      }
+    });
+  }
+}
+
 function wireStaticEvents() {
   wireCachePicks();
+  wireKeepList();
+  wireLargeFiles();
   els.optimizeBtn.addEventListener('click', () => runOptimization());
   els.copySignatureHash?.addEventListener('click', copyBuildHash);
   els.ramOptimizeBtn.addEventListener('click', freeMemory);
@@ -3680,8 +3907,8 @@ function wireStaticEvents() {
   els.quickDialog.addEventListener('close', () => {
     state.quick = null;
     els.quickDialogConfirm.disabled = false;
-    els.quickDialogConfirm.textContent = 'Apply & optimize';
-    els.quickDialogCancel.textContent = 'Cancel';
+    els.quickDialogConfirm.textContent = 'apply & optimize';
+    els.quickDialogCancel.textContent = 'cancel';
     els.quickDialogWarning.hidden = true;
     els.quickDialogRamRow.hidden = false;
     renderQuickMode();
@@ -3896,6 +4123,84 @@ function loadStorage() {
   return storageLoad;
 }
 
+// ---- large files: read-only scan, opened in the folder, never deleted ----
+const largeFilesState = { busy: false, shown: false };
+
+function renderLargeFiles(result) {
+  if (!els.largeFilesList || !els.largeFilesEmpty) return;
+  const files = Array.isArray(result?.files) ? result.files.slice(0, 5) : [];
+  els.largeFilesList.replaceChildren();
+  largeFilesState.shown = true;
+  if (els.largeFilesNote) {
+    const scanned = Number(result?.scanned) || 0;
+    const tail = result?.truncated ? ' · time limit reached' : '';
+    els.largeFilesNote.textContent = `Read-only, never deletes. Scanned ${scanned.toLocaleString('en-US')} entries${tail}.`;
+  }
+  if (!files.length) {
+    els.largeFilesList.hidden = true;
+    els.largeFilesEmpty.hidden = false;
+    els.largeFilesEmpty.textContent = 'no large files found in downloads, documents, desktop or temp.';
+    return;
+  }
+  els.largeFilesEmpty.hidden = true;
+  els.largeFilesList.hidden = false;
+  for (const file of files) {
+    const row = document.createElement('li');
+    row.className = 'large-file-row';
+    row.dataset.path = String(file.path || '');
+    const copy = document.createElement('div');
+    copy.className = 'large-file-copy';
+    const name = document.createElement('strong');
+    name.textContent = String(file.name || file.path || 'file');
+    name.title = String(file.path || '');
+    const meta = document.createElement('small');
+    meta.textContent = `${formatBytes(file.size)} · ${Number(file.ageDays) || 0} d old`;
+    copy.append(name, meta);
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'btn btn-ghost large-file-open';
+    open.textContent = 'show in folder';
+    open.addEventListener('click', () => {
+      if (!api?.showLargeFile) return;
+      void Promise.resolve(api.showLargeFile(String(file.path || '')))
+        .then(() => showToast('shown in the folder', 'ok'))
+        .catch((error) => showToast(error.message, 'error'));
+    });
+    row.append(copy, open);
+    els.largeFilesList.append(row);
+  }
+}
+
+async function scanLargeFilesUi() {
+  if (largeFilesState.busy || !els.largeFilesScan) return;
+  if (!api?.scanLargeFiles) {
+    showToast('The large file scan is not available in this build.', 'warn');
+    return;
+  }
+  largeFilesState.busy = true;
+  els.largeFilesScan.disabled = true;
+  els.largeFilesScan.textContent = 'scanning…';
+  try {
+    const result = unwrap(await api.scanLargeFiles());
+    renderLargeFiles(result || { files: [], scanned: 0 });
+  } catch (error) {
+    showToast(error.message, 'error');
+    if (els.largeFilesEmpty) {
+      els.largeFilesEmpty.hidden = false;
+      els.largeFilesEmpty.textContent = 'the scan could not finish. try again.';
+    }
+  } finally {
+    largeFilesState.busy = false;
+    els.largeFilesScan.disabled = false;
+    els.largeFilesScan.textContent = largeFilesState.shown ? 'scan again' : 'scan large files';
+  }
+}
+
+function wireLargeFiles() {
+  if (!els.largeFilesScan) return;
+  els.largeFilesScan.addEventListener('click', scanLargeFilesUi);
+}
+
 function syncLivePolling() {
   if (document.visibilityState === 'hidden') stopLivePolling();
   else startLivePolling();
@@ -3936,13 +4241,17 @@ function start() {
     startLivePolling();
   });
 
-  if (api.getPrefs && (els.cachePicks || els.tempPick || els.remindDays)) {
+  if (api.getPrefs && (els.cachePicks || els.tempPick || els.remindDays || els.keepListInput || els.restorePointPick)) {
     void Promise.resolve(api.getPrefs())
       .then((result) => {
         const prefs = unwrap(result);
         if (prefs && prefs.cachePicks) applyCachePicksUi(prefs.cachePicks);
         if (prefs && typeof prefs.tempPick === 'boolean') applyTempPickUi(prefs.tempPick);
         if (prefs && Object.prototype.hasOwnProperty.call(prefs, 'remindDays')) applyRemindUi(prefs.remindDays);
+        if (prefs && Object.prototype.hasOwnProperty.call(prefs, 'keepList')) applyKeepListUi(prefs.keepList);
+        if (prefs && Object.prototype.hasOwnProperty.call(prefs, 'restorePointPick')) {
+          applyRestorePointUi(prefs.restorePointPick === true);
+        }
       })
       .catch(() => {});
   }
@@ -4059,7 +4368,7 @@ async function copyDoctorReport() {
     showToast('Could not copy the setup report.', 'error');
   }
   state.doctorCopyTimer = setTimeout(() => {
-    els.doctorCopy.textContent = 'Copy report';
+    els.doctorCopy.textContent = 'copy report';
   }, 1500);
 }
 

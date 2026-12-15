@@ -26,6 +26,9 @@ const { sanitizeWindowState } = require('./src/window-state');
 const { runOptimization, clearShaderCaches } = require('./src/optimizer');
 const { normalizeCachePicks, normalizeTempPick } = require('./src/cache-picks');
 const { normalizeRemindDays } = require('./src/reminder');
+const { normalizeKeepList } = require('./src/keep-list');
+const { scanLargeFiles } = require('./src/large-files');
+const { createRestorePoint, restorePointStep } = require('./src/restore-point');
 const {
   REGISTRY_TWEAKS,
   buildRegistryArguments,
@@ -1374,6 +1377,12 @@ function sanitizePreferences(input) {
   if (Object.prototype.hasOwnProperty.call(input, 'remindDays')) {
     safe.remindDays = normalizeRemindDays(input.remindDays);
   }
+  if (Object.prototype.hasOwnProperty.call(input, 'keepList')) {
+    safe.keepList = normalizeKeepList(input.keepList);
+  }
+  if (Object.prototype.hasOwnProperty.call(input, 'restorePointPick')) {
+    safe.restorePointPick = input.restorePointPick === true;
+  }
   return safe;
 }
 
@@ -1612,6 +1621,36 @@ function registerIpc() {
     }
     return trimStorageVolumes({ isAdmin: await getAdminStatus() });
   });
+  handle('storage:large-files', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('The large file scan is only available on Windows.');
+    }
+    const roots = [];
+    for (const name of ['downloads', 'documents', 'desktop']) {
+      try {
+        roots.push(app.getPath(name));
+      } catch {
+        // A missing known folder is skipped; the scan still runs on the rest.
+      }
+    }
+    roots.push(os.tmpdir());
+    return scanLargeFiles({ roots, limit: 5, maxDepth: 5, timeBudgetMs: 2000 });
+  });
+  handle('storage:show-file', async (payload = {}) => {
+    const raw = payload && typeof payload.path === 'string' ? payload.path.trim() : '';
+    if (!raw || !path.isAbsolute(raw)) {
+      throw new Error('A file path is needed to show it in the folder.');
+    }
+    let isFile = false;
+    try {
+      isFile = (await fs.promises.stat(raw)).isFile();
+    } catch {
+      isFile = false;
+    }
+    if (!isFile) throw new Error('That file is no longer on this PC.');
+    shell.showItemInFolder(raw);
+    return { shown: true };
+  });
   handle('power:state', async () => {
     if (process.platform !== 'win32') {
       throw new Error('USB/PCIe power settings are only available on Windows.');
@@ -1704,17 +1743,28 @@ function registerIpc() {
   });
   handle('clipboard:write', copyText);
 
-  handle('optimize:run', async () => {
+  handle('optimize:run', async (payload = {}) => {
     const [isAdmin, deviceProfile] = await Promise.all([getAdminStatus(), getDeviceProfile()]);
+    const restorePointRequested = payload?.restorePoint === true;
     const report = await runWithSnapshotGate({
       ensureSnapshot: ensureWindowsSnapshot,
-      run: () =>
-        runOptimization({
+      run: async () => {
+        const restorePoint = restorePointRequested
+          ? await createRestorePoint({ isAdmin })
+          : null;
+        const result = await runOptimization({
           isAdmin,
           deviceProfile,
           cachePicks: store.get().cachePicks,
           tempPick: store.get().tempPick,
-        }),
+          keepList: store.get().keepList,
+        });
+        if (restorePoint) {
+          result.steps.unshift(restorePointStep(restorePoint));
+          result.summary.restorePoint = restorePoint;
+        }
+        return result;
+      },
     });
 
     store.set({ lastRunAt: new Date().toISOString() });

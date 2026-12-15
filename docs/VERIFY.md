@@ -266,3 +266,25 @@ Results:
 Not tested in this round: a real Windows setup install, the Windows portable
 file on a Windows desktop, a real battery report and the packaged window. The
 running Linux machine has no Windows registry or battery report.
+
+## Round 64 (Windows, 15 December 2026)
+
+Commands run on the Windows PC with the real repo:
+
+```bash
+npm run lint
+npm test
+npm run test:ui
+npm run renders
+npm run pack
+```
+
+Results:
+
+- `npm run lint`: 0 errors (one existing unused-arg warning in `test/report-export.test.js`).
+- `npm test`: 345 tests, 343 pass, 2 skipped (Windows-only checks on this machine), 0 fail.
+- `npm run test:ui` with headless Chromium: 22 browser tests pass, including the new `test/round64.browser.test.js` (keep list chips, restore point toggle, large file scan and show in folder, PC health week trend) and the lowercase label checks.
+- `npm run renders`: 1920x1080 and 1366x768 pages refreshed with no sideways scroll.
+- `npm run pack`: unpacked build written to `dist\win-unpacked`, copied to `Downloads\ezuryseth`, hash verified and packaged smoke test passed.
+
+Not tested: real `Checkpoint-Computer` creation and a real keep-list pass on Windows system folders (unit tests use temporary fixtures and an injected runner).

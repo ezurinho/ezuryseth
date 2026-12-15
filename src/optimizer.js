@@ -7,6 +7,7 @@ const path = require('node:path');
 const { applySystemTweaks } = require('./system-tweaks');
 const { applyNetworkTweaks } = require('./network-tweaks');
 const { applyCachePicks } = require('./cache-picks');
+const { isKept, normalizeKeepList } = require('./keep-list');
 
 const CLEAN_TIME_BUDGET_MS = 120000;
 const PC_CARE_PROFILE = Object.freeze({ id: 'pc-care', name: 'PC care', accent: '#22d3ee' });
@@ -198,7 +199,8 @@ async function measureTree(dirPath) {
   return total;
 }
 
-async function purgeDirectory(dirPath, stats, deadline, depth = 0) {
+async function purgeDirectory(dirPath, stats, deadline, depth = 0, rootDir = dirPath, keepList = []) {
+  const rules = Array.isArray(keepList) ? keepList : [];
   if (Date.now() > deadline) {
     stats.timedOut = true;
     return;
@@ -219,6 +221,11 @@ async function purgeDirectory(dirPath, stats, deadline, depth = 0) {
     }
 
     const fullPath = path.join(dirPath, entry.name);
+    const relative = path.relative(rootDir, fullPath);
+    if (rules.length && isKept(relative, entry.name, rules)) {
+      stats.kept = (stats.kept || 0) + 1;
+      continue;
+    }
 
     try {
       if (entry.isSymbolicLink()) {
@@ -229,6 +236,20 @@ async function purgeDirectory(dirPath, stats, deadline, depth = 0) {
 
       if (entry.isDirectory()) {
         if (depth >= 18) {
+          if (rules.length) {
+            // With keep rules the subtree cannot be removed in one call: a
+            // kept file may sit anywhere below. Walk it until a hard cap and
+            // leave anything deeper alone instead of deleting it.
+            if (depth >= 64) continue;
+            await purgeDirectory(fullPath, stats, deadline, depth + 1, rootDir, rules);
+            try {
+              await fs.promises.rmdir(fullPath);
+              stats.folders = (stats.folders || 0) + 1;
+            } catch {
+              // A kept or locked file holds the folder; the counters report it.
+            }
+            continue;
+          }
           // The cap stops the walk, not the count: the removed subtree is
           // measured first, or the summary says "1 file" and "0 B" for a tree
           // that may hold thousands of files.
@@ -239,7 +260,7 @@ async function purgeDirectory(dirPath, stats, deadline, depth = 0) {
           stats.folders = (stats.folders || 0) + nested.folders;
           continue;
         }
-        await purgeDirectory(fullPath, stats, deadline, depth + 1);
+        await purgeDirectory(fullPath, stats, deadline, depth + 1, rootDir, rules);
         try {
           await fs.promises.rmdir(fullPath);
           stats.folders = (stats.folders || 0) + 1;
@@ -278,8 +299,10 @@ async function runOptimization({
   cleanGroups = null,
   cachePicks = null,
   tempPick = true,
+  keepList = null,
 }) {
   const startedAt = Date.now();
+  const rules = normalizeKeepList(keepList);
   const steps = [];
 
   let systemTweaks = { applied: [], requiresRestart: false };
@@ -325,7 +348,7 @@ async function runOptimization({
   }
 
   const deadline = Date.now() + CLEAN_TIME_BUDGET_MS;
-  const totals = { deleted: 0, bytes: 0, failed: 0, folders: 0, timedOut: false };
+  const totals = { deleted: 0, bytes: 0, failed: 0, folders: 0, kept: 0, timedOut: false };
   const groups = Array.isArray(cleanGroups) ? cleanGroups : getCleanTargetGroups({ cachePicks, tempPick });
 
   for (const group of groups) {
@@ -333,6 +356,7 @@ async function runOptimization({
     let groupBytes = 0;
     let groupFailed = 0;
     let groupFolders = 0;
+    let groupKept = 0;
     let groupTimedOut = false;
     let adminNeeded = false;
     let scanned = 0;
@@ -347,9 +371,9 @@ async function runOptimization({
       if (!isDirectory) continue;
       scanned += 1;
 
-      const stats = { deleted: 0, bytes: 0, failed: 0, folders: 0, timedOut: false };
+      const stats = { deleted: 0, bytes: 0, failed: 0, folders: 0, kept: 0, timedOut: false };
       try {
-        await purgeDirectory(target.dir, stats, deadline);
+        await purgeDirectory(target.dir, stats, deadline, 0, target.dir, rules);
       } catch {
         stats.failed += 1;
       }
@@ -358,6 +382,7 @@ async function runOptimization({
       groupBytes += stats.bytes;
       groupFailed += stats.failed;
       groupFolders += stats.folders;
+      groupKept += stats.kept || 0;
       groupTimedOut = groupTimedOut || stats.timedOut;
       if (target.requiresAdmin && !isAdmin && stats.failed > 0) adminNeeded = true;
     }
@@ -366,6 +391,7 @@ async function runOptimization({
     totals.bytes += groupBytes;
     totals.failed += groupFailed;
     totals.folders += groupFolders;
+    totals.kept += groupKept;
     totals.timedOut = totals.timedOut || groupTimedOut;
 
     if (!scanned) {
@@ -384,6 +410,7 @@ async function runOptimization({
     ];
     if (groupFolders) detailParts.push(`${numberFormat.format(groupFolders)} folder${groupFolders === 1 ? '' : 's'} removed`);
     if (groupFailed) detailParts.push(`${numberFormat.format(groupFailed)} in use`);
+    if (groupKept) detailParts.push(`${numberFormat.format(groupKept)} kept by keep list`);
     if (adminNeeded) detailParts.push('C:\\Windows\\Temp requires administrator');
     if (groupTimedOut) detailParts.push('time limit reached');
 
@@ -413,6 +440,7 @@ async function runOptimization({
       deletedFiles: totals.deleted,
       failedFiles: totals.failed,
       foldersRemoved: totals.folders,
+      keptFiles: totals.kept,
       timedOut: totals.timedOut,
       admin: Boolean(isAdmin),
       systemTweaks: {

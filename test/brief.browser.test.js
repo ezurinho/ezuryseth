@@ -131,8 +131,8 @@ test('the today brief shows the card values and copies plain text at 390 px', { 
     assert.match(await page.locator('#briefLine').textContent(), /Good condition .* 120 GB free/);
     assert.equal(await page.locator('#briefBattery').textContent(), '82%');
     assert.equal(await page.locator('#briefCopy').isDisabled(), false);
-    assert.equal(await page.locator('#nextStepTitle').textContent(), 'Run Check my setup');
-    assert.equal(await page.locator('#nextStepAction').textContent(), 'Check setup');
+    assert.equal(await page.locator('#nextStepTitle').textContent(), 'run check my setup');
+    assert.equal(await page.locator('#nextStepAction').textContent(), 'check setup');
     assert.equal(await page.locator('#briefMeter').getAttribute('aria-valuenow'), '82');
     assert.equal(await page.locator('#briefMeterValue').textContent(), '82/100');
 
@@ -243,7 +243,7 @@ test('the next step stays inside 360 px and has a large target', { timeout: 6000
     });
     assert.ok(bar.nameRight <= bar.rightLeft + 1,
       `the app name overlaps the titlebar controls: ${bar.nameRight} vs ${bar.rightLeft}`);
-    assert.equal(bar.label, 'Check for updates');
+    assert.equal(bar.label, 'check for updates');
     assert.ok(bar.pillWidth >= 22, `the update pill is too small: ${bar.pillWidth}`);
     if (process.env.EZURYSETH_CAPTURE) {
       await page.screenshot({ path: path.join(ROOT, 'docs', 'screenshots', 'ezuryseth-360x800.png') });
@@ -266,7 +266,7 @@ test('the brief stays readable when the values are not ready', { timeout: 60000 
   try {
     await page.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#bootStatus[data-state="error"]');
-    assert.equal(await page.locator('#briefLine').textContent(), 'Reading this PC…');
+    assert.equal(await page.locator('#briefLine').textContent(), 'reading this PC…');
     assert.equal(await page.locator('#briefCopy').isDisabled(), true);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
   } finally {

@@ -71,7 +71,7 @@ const failed = sandbox.nextSetupStep([
 ]);
 assert.equal(failed.state, 'problem');
 assert.equal(failed.action, 'doctor');
-assert.equal(failed.label, 'Review setup check');
+assert.equal(failed.label, 'review setup check');
 assert.match(failed.title, /Last error needs attention/);
 
 console.log('next setup step ok');

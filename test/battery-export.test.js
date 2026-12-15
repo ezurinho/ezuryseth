@@ -90,7 +90,7 @@ test('batteryReportText says what is missing instead of inventing data', () => {
 
 test('the page has the save button and the app wires the download', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
-  assert.match(html, /id="batteryHistorySave" type="button" disabled>Save report</);
+  assert.match(html, /id="batteryHistorySave" type="button" disabled>save report</);
   assert.match(html, /class="battery-report-actions"/);
   assert.match(source, /els\.batteryHistorySave\?\.addEventListener\('click', downloadBatteryReport\)/);
   assert.match(source, /ezuryseth-battery-\$\{now\.toISOString\(\)\.slice\(0, 10\)\}\.txt/);

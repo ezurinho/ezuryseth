@@ -110,7 +110,7 @@ test('temp pick and battery report save work end to end', { timeout: 90000 }, as
     // ---- Battery report save ----
     await page.waitForSelector('#batteryCard[data-state="ready"]');
     await page.waitForFunction(() => document.querySelector('#batteryHistorySave').disabled === false);
-    assert.equal(await page.locator('#batteryHistorySave').textContent(), 'Save report');
+    assert.equal(await page.locator('#batteryHistorySave').textContent(), 'save report');
     await page.locator('#batteryHistoryLoad').click();
     await page.waitForSelector('#batteryHistoryCard[data-state="ready"]');
     const downloadPromise = page.waitForEvent('download');
