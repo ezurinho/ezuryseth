@@ -4,9 +4,8 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'memory row in check my setup',
-  'uptime row in check my setup',
-  'install:silent script',
+  'setup history trend in check my setup',
+  'setup history json export and clear',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -18,6 +17,10 @@ const MARK_SVG =
 
 const els = {};
 const MAX_LOG_LINES = 200;
+// Read-only setup check history. Local only, capped, no paths or machine names.
+const SETUP_HISTORY_KEY = 'ezuryseth.setup.history.v1';
+const SETUP_HISTORY_KEEP = 14;
+const SETUP_HISTORY_BARS = 8;
 let liveTimer = null;
 let livePollingActive = false;
 let livePollingBusy = false;
@@ -180,6 +183,10 @@ function cacheElements() {
   els.doctorSaveJson = $('#doctorSaveJson');
   els.doctorClose = $('#doctorClose');
   els.doctorCopy = $('#doctorCopy');
+  els.doctorHistory = $('#doctorHistory');
+  els.doctorHistorySummary = $('#doctorHistorySummary');
+  els.doctorHistoryBars = $('#doctorHistoryBars');
+  els.doctorHistoryClear = $('#doctorHistoryClear');
   els.briefLine = $('#briefLine');
   els.briefScore = $('#briefScore');
   els.briefFree = $('#briefFree');
@@ -1566,6 +1573,7 @@ function doctorJsonText(report, meta) {
   const data = report || {};
   const rows = doctorRows(data);
   const overall = doctorOverall(rows);
+  const history = meta && Array.isArray(meta.setupHistory) ? meta.setupHistory : [];
   return `${JSON.stringify({
     product: 'Ezuryseth',
     kind: 'setup-check',
@@ -1578,6 +1586,15 @@ function doctorJsonText(report, meta) {
       state: row.state,
       value: row.value,
     })),
+    history: history.map((entry) => ({
+      at: entry.at,
+      overall: entry.overall,
+      pass: entry.pass,
+      warn: entry.warn,
+      fail: entry.fail,
+      info: entry.info,
+      score: entry.score,
+    })),
   }, null, 2)}
 `;
 }
@@ -1588,9 +1605,125 @@ function downloadDoctorJson() {
   const text = doctorJsonText(state.doctor, {
     version: state.info?.version || '',
     generatedAt: now.toISOString(),
+    setupHistory: readSetupHistory(),
   });
   saveTextFile(`ezuryseth-setup-${now.toISOString().slice(0, 10)}.json`, text, 'application/json;charset=utf-8');
   showToast('Setup saved to Downloads.');
+}
+
+// Counts and a 0-100 pass share for one setup check. INFO rows are advice,
+// not failures, so they stay out of the denominator like doctorOverall does.
+function setupHistoryEntry(rows, overall, at) {
+  const list = Array.isArray(rows) ? rows : [];
+  const count = (name) => list.filter((row) => row && row.state === name).length;
+  const pass = count('pass');
+  const warn = count('warn');
+  const fail = count('fail');
+  const info = count('info');
+  const scored = pass + warn + fail;
+  const score = scored ? Math.round((pass * 100) / scored) : 0;
+  return {
+    at: String(at || ''),
+    overall: String((overall && overall.state) || 'attention'),
+    pass,
+    warn,
+    fail,
+    info,
+    checks: list.length,
+    score,
+  };
+}
+
+function setupHistoryScore(entry) {
+  const n = Number(entry && entry.score);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(100, Math.round(n)));
+}
+
+function setupHistorySummary(history) {
+  const list = Array.isArray(history) ? history : [];
+  if (!list.length) return '';
+  if (list.length === 1) {
+    return `first check · ${setupHistoryScore(list[0])}% pass · ${list[0].overall}`;
+  }
+  const last = list[list.length - 1];
+  const prev = setupHistoryScore(list[list.length - 2]);
+  const delta = setupHistoryScore(last) - prev;
+  const ready = list.filter((item) => item && item.overall === 'ready').length;
+  const attention = list.filter((item) => item && item.overall === 'attention').length;
+  const problem = list.filter((item) => item && item.overall === 'problem').length;
+  const parts = [`last ${list.length} checks`];
+  if (ready) parts.push(`ready ${ready}`);
+  if (attention) parts.push(`attention ${attention}`);
+  if (problem) parts.push(`problem ${problem}`);
+  parts.push(`${setupHistoryScore(last)}% pass`);
+  parts.push(`${delta >= 0 ? '+' : ''}${delta} pts vs previous`);
+  return parts.join(' · ');
+}
+
+function readSetupHistory() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SETUP_HISTORY_KEY) || '[]');
+    if (!Array.isArray(raw)) return [];
+    return raw.filter((entry) => entry && typeof entry.at === 'string'
+      && ['ready', 'attention', 'problem'].includes(entry.overall)
+      && Number.isFinite(Number(entry.score))).slice(-SETUP_HISTORY_KEEP);
+  } catch {
+    return [];
+  }
+}
+
+function writeSetupHistory(history) {
+  try {
+    localStorage.setItem(SETUP_HISTORY_KEY, JSON.stringify(history.slice(-SETUP_HISTORY_KEEP)));
+  } catch {
+    // A blocked store only drops the trend; the check still renders.
+  }
+}
+
+function recordSetupHistory(rows, overall) {
+  const history = readSetupHistory();
+  history.push(setupHistoryEntry(rows, overall, new Date().toISOString()));
+  const trimmed = history.slice(-SETUP_HISTORY_KEEP);
+  writeSetupHistory(trimmed);
+  return trimmed;
+}
+
+function renderSetupHistory(history) {
+  if (!els.doctorHistory || !els.doctorHistoryBars) return;
+  const list = Array.isArray(history) ? history : [];
+  els.doctorHistory.hidden = list.length === 0;
+  els.doctorHistoryBars.replaceChildren();
+  if (els.doctorHistorySummary) els.doctorHistorySummary.textContent = setupHistorySummary(list);
+  els.doctorHistoryBars.setAttribute('aria-label', list.length
+    ? `setup history, last ${Math.min(list.length, SETUP_HISTORY_BARS)} checks`
+    : 'setup history trend');
+  for (const entry of list.slice(-SETUP_HISTORY_BARS)) {
+    const score = setupHistoryScore(entry);
+    const bar = document.createElement('span');
+    bar.className = 'doctor-history-bar';
+    bar.dataset.state = entry.overall;
+    bar.dataset.score = String(score);
+    bar.style.setProperty('--bar', String(score / 100));
+    const when = new Date(entry.at);
+    const stamp = Number.isNaN(when.getTime()) ? entry.at : when.toLocaleString();
+    const total = Number(entry.pass || 0) + Number(entry.warn || 0) + Number(entry.fail || 0) + Number(entry.info || 0);
+    bar.title = `${stamp} · ${entry.overall} · ${entry.pass || 0} of ${total} pass · ${score}% pass`;
+    bar.setAttribute('aria-label', bar.title);
+    const fill = document.createElement('span');
+    fill.className = 'doctor-history-fill';
+    bar.append(fill);
+    els.doctorHistoryBars.append(bar);
+  }
+}
+
+function clearSetupHistory() {
+  try {
+    localStorage.removeItem(SETUP_HISTORY_KEY);
+  } catch {
+    // Nothing to clear when the store is blocked.
+  }
+  renderSetupHistory([]);
 }
 
 function nextSetupStep(rows) {
@@ -1683,6 +1816,7 @@ function renderDoctor(report) {
   }
   if (els.doctorCopy) els.doctorCopy.disabled = false;
   if (els.doctorSaveJson) els.doctorSaveJson.disabled = false;
+  renderSetupHistory(recordSetupHistory(rows, overall));
   for (const row of rows) {
     const dt = document.createElement('dt');
     const dd = document.createElement('dd');
@@ -4113,6 +4247,7 @@ function wireStaticEvents() {
   $('#doctorClose')?.addEventListener('click', closeDoctor);
   els.doctorRun?.addEventListener('click', () => openDoctor({ refresh: true }));
   els.doctorSaveJson?.addEventListener('click', downloadDoctorJson);
+  els.doctorHistoryClear?.addEventListener('click', clearSetupHistory);
   els.doctorCopy?.addEventListener('click', copyDoctorReport);
   els.briefCopy?.addEventListener('click', copyBrief);
   els.nextStepAction?.addEventListener('click', followNextStep);

@@ -272,6 +272,39 @@ async function main() {
     await rgbPage.screenshot({ path: path.join(OUT, 'ezuryseth-rgb-1366x768.png') });
     console.log('render: ezuryseth-rgb-1366x768.png · rgb skin with a moving hue');
     await rgbPage.close();
+
+    // Setup history trend: open Check my setup, run a second check and keep the
+    // two flat bars, summary and clear button in frame at desktop and phone sizes.
+    for (const size of [
+      { width: 1366, height: 768, file: 'ezuryseth-setup-history-1366x768.png' },
+      { width: 390, height: 844, file: 'ezuryseth-setup-history-390x844.png' },
+    ]) {
+      const historyPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const historyErrors = [];
+      historyPage.on('pageerror', (error) => historyErrors.push(error.message));
+      await historyPage.addInitScript(stubBridge(version), version);
+      await historyPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await historyPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await historyPage.click('#doctorOpen');
+      await historyPage.waitForSelector('#doctorPanel:not([hidden]) .doctor-history-bar');
+      await historyPage.click('#doctorRun');
+      await historyPage.waitForFunction(() => document.querySelectorAll('.doctor-history-bar').length === 2);
+      const historyLayout = await historyPage.evaluate(() => ({
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+        bars: document.querySelectorAll('.doctor-history-bar').length,
+        summary: document.querySelector('#doctorHistorySummary')?.textContent || '',
+        clearVisible: !!document.querySelector('#doctorHistoryClear')?.getClientRects().length,
+      }));
+      assert.equal(historyErrors.length, 0, `${size.file}: page errors: ${historyErrors.join('; ')}`);
+      assert.equal(historyLayout.bars, 2, `${size.file}: two history bars`);
+      assert.match(historyLayout.summary, /^last 2 checks/, `${size.file}: history summary`);
+      assert.equal(historyLayout.clearVisible, true, `${size.file}: clear button is visible`);
+      assert.ok(historyLayout.overflow <= 0, `${size.file}: sideways scroll ${historyLayout.overflow}`);
+      await historyPage.waitForTimeout(2600);
+      await historyPage.locator('#doctorPanel').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · setup history trend inside the panel`);
+      await historyPage.close();
+    }
   } finally {
     await browser.close();
     server.close();

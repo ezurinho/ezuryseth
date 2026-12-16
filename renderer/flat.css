@@ -1363,6 +1363,103 @@ body {
   color: var(--red);
 }
 
+.doctor-history {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.doctor-history[hidden] {
+  display: none;
+}
+
+.doctor-history-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.doctor-history-head strong {
+  flex: none;
+  color: var(--lime);
+  font: 700 11px/1.2 var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: lowercase;
+}
+
+#doctorHistorySummary {
+  flex: 1 1 220px;
+  min-width: 0;
+  color: var(--muted);
+  font: 500 11px/1.4 var(--mono);
+}
+
+#doctorHistoryClear {
+  flex: none;
+  padding: 4px 7px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--muted);
+  font: 600 10px/1 var(--mono);
+  cursor: pointer;
+}
+
+#doctorHistoryClear:hover,
+#doctorHistoryClear:focus-visible {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.doctor-history-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 34px;
+  margin-top: 8px;
+}
+
+.doctor-history-bar {
+  flex: 1 1 0;
+  max-width: 26px;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  color: var(--muted);
+  background: transparent;
+}
+
+.doctor-history-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: currentColor;
+  transform-origin: bottom;
+  transform: scaleY(var(--bar, 1));
+  transition: transform 160ms ease, opacity 160ms ease;
+}
+
+.doctor-history-bar[data-state="ready"] { color: var(--green); }
+.doctor-history-bar[data-state="attention"] { color: var(--amber); }
+.doctor-history-bar[data-state="problem"] { color: var(--red); }
+.doctor-history-bar[data-state="info"] { color: var(--muted); }
+
+@media (max-width: 520px) {
+  .doctor-history-bars {
+    height: 30px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .doctor-history-fill {
+    transition: none;
+  }
+}
+
 .storage-card {
   padding: 18px;
   border: 1px solid var(--line);

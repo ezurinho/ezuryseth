@@ -1,3 +1,8 @@
+## Unreleased - 2026-12-16
+
+- **Setup history trend in Check my setup**: every completed read-only check is saved on this PC (last 14, eight flat bars) with the overall state, pass share, how many checks each state has and the points changed since the previous check; each bar names the date, state and pass count, and **clear** empties the saved trend. `setupHistoryEntry`, `setupHistorySummary` and `renderSetupHistory` in `renderer/app.js` with flat CSS and reduced-motion support.
+- **Setup history JSON export and clear**: **save json** now includes the saved `history` array (time, overall state, pass/warn/fail/info counts and score) next to the 15 checks, with no paths or machine names; `test/round69.browser.test.js` drives the trend, reload persistence, JSON export and clear at 1366 and 390 px.
+
 ## 1.41.0 - 2026-12-16
 
 - **Memory** row in **Check my setup**: a read-only check of the free memory share from the `os` module. Under ten percent free reads WARN and names the gigabytes, an unread system reads INFO, and it never runs a command or writes a value. `src/system-facts.js`, IPC `system:facts` and `test/system-facts.test.js` cover it.

@@ -203,3 +203,62 @@ test('large files scan exports a CSV with areas and no user paths', { timeout: 9
     server.close();
   }
 });
+
+test('setup history records checks, survives reload, exports in JSON and clears', { timeout: 90000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch({
+    timeout: 30000,
+    ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+  });
+  try {
+    const url = `http://127.0.0.1:${server.address().port}/renderer/index.html`;
+    for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) {
+      const page = await browser.newPage({ viewport, acceptDownloads: true });
+      const errors = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      await page.addInitScript(stubBridge());
+      await page.goto(url, { waitUntil: 'domcontentloaded' });
+      await page.locator('#doctorOpen').click();
+      await page.waitForSelector('#doctorPanel:not([hidden]) #doctorHistory:not([hidden]) .doctor-history-bar');
+      assert.equal(await page.locator('.doctor-history-bar').count(), 1);
+      assert.match(await page.locator('#doctorHistorySummary').textContent(), /^first check · \d+% pass · (ready|attention|problem)$/);
+      const firstState = await page.locator('.doctor-history-bar').first().getAttribute('data-state');
+      assert.ok(['ready', 'attention', 'problem'].includes(firstState));
+
+      await page.click('#doctorRun');
+      await page.waitForFunction(() => document.querySelectorAll('.doctor-history-bar').length === 2);
+      const summary = await page.locator('#doctorHistorySummary').textContent();
+      assert.match(summary, /^last 2 checks · /);
+      assert.match(summary, /% pass · [+-]?\d+ pts vs previous$/);
+
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.locator('#doctorOpen').click();
+      await page.waitForFunction(() => document.querySelectorAll('.doctor-history-bar').length === 3);
+      let pending = page.waitForEvent('download');
+      await page.click('#doctorSaveJson');
+      const download = await pending;
+      const exported = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
+      assert.equal(exported.kind, 'setup-check');
+      assert.equal(exported.checks.length, 15);
+      assert.equal(exported.history.length, 3);
+      for (const entry of exported.history) {
+        assert.match(entry.at, /^\d{4}-\d{2}-\d{2}T/);
+        assert.ok(Number.isInteger(entry.pass) && Number.isInteger(entry.warn) && Number.isInteger(entry.fail));
+        assert.ok(Number.isInteger(entry.score) && entry.score >= 0 && entry.score <= 100);
+      }
+      assert.equal(JSON.stringify(exported).includes('Alice'), false);
+      assert.equal(JSON.stringify(exported).includes('C:'), false);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+
+      await page.click('#doctorHistoryClear');
+      assert.equal(await page.locator('#doctorHistory').isHidden(), true);
+      assert.equal(await page.locator('.doctor-history-bar').count(), 0);
+      assert.equal(await page.evaluate(() => localStorage.getItem('ezuryseth.setup.history.v1')), null);
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});

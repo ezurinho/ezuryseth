@@ -106,6 +106,14 @@
       <p class="doctor-sub" id="doctorSub">reading local data. no account needed.</p>
       <p class="doctor-state" id="doctorState" data-state="checking">checking…</p>
       <dl class="doctor-rows" id="doctorRows"></dl>
+      <section class="doctor-history" id="doctorHistory" hidden aria-label="setup history">
+        <div class="doctor-history-head">
+          <strong>setup history</strong>
+          <span id="doctorHistorySummary"></span>
+          <button type="button" id="doctorHistoryClear">clear</button>
+        </div>
+        <div class="doctor-history-bars" id="doctorHistoryBars" role="img" aria-label="setup history trend"></div>
+      </section>
     </section>
 
     <section class="smoke-tweak" id="smokeTweak" hidden>
