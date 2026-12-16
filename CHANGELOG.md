@@ -28,6 +28,10 @@
 - The release workflow signs the installer and the portable build when `CSC_LINK` and `CSC_KEY_PASSWORD` are set, and verifies the Authenticode signature before the assets are uploaded. Without the secrets the unsigned preview is built and the step says so.
 - Add `npm run renders`: full-page renders at 1920x1080 and 1366x768 in `docs/renders/`, with a sideways-scroll and overflow check.
 
+- **save json** in **Check my setup** writes `ezuryseth-setup-YYYY-MM-DD.json` to Downloads with the same read-only rows, PASS/WARN/FAIL states and overall summary, with no file paths or machine names.
+- **save csv** on **Large files** writes `ezuryseth-large-files-YYYY-MM-DD.csv` to Downloads with name, folder area (downloads, documents, desktop, temp), size, age and modified date; full user paths stay out of the file.
+- Both exports use the existing local blob download: they write only to Downloads, make no network call and never change or delete a file.
+
 ## 1.40.3 - 2026-12-14
 
 - Add **Last 7 days** under the cleanup receipt: the freed total, the pass count and how many days ran a pass. A saved pass without a freed number counts as a pass and is named in the note; it is never added as zero.
