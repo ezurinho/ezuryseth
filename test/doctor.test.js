@@ -41,8 +41,8 @@ assert.equal(report.missing, 'No required data is missing.');
 assert.equal(report.error, 'No error recorded.');
 
 const reportRows = sandbox.doctorRows(report);
-assert.equal(reportRows.length, 10);
-assert.equal(reportRows.map((row) => row.state).join(','), 'pass,pass,pass,pass,warn,info,info,info,pass,pass');
+assert.equal(reportRows.length, 11);
+assert.equal(reportRows.map((row) => row.state).join(','), 'pass,pass,pass,pass,warn,info,info,info,info,pass,pass');
 assert.equal(reportRows[5].term, 'Storage trend');
 assert.match(reportRows[5].value, /Not read yet/);
 assert.equal(sandbox.doctorOverall(reportRows).state, 'attention');
@@ -184,5 +184,34 @@ const unknownWeek = sandbox.doctorReport({
 });
 assert.equal(sandbox.doctorRows(unknownWeek).find((row) => row.term === 'Pass week').state, 'info');
 assert.equal(sandbox.doctorRows(unknownWeek).find((row) => row.term === 'Pass week').value.includes('no freed number'), true);
+
+// The pending restart row reads the read-only restart probe: WARN names the
+// reason, PASS is a clean system and INFO is an unread or unsupported one.
+const pendingRestart = sandbox.doctorReport({
+  version: '1.40.3',
+  releases: [{ version: '1.40.3' }],
+  reboot: { available: true, pending: true, reasons: ['Windows update', 'Pending file rename'] },
+});
+const pendingRestartRow = sandbox.doctorRows(pendingRestart).find((row) => row.term === 'Pending restart');
+assert.equal(pendingRestartRow.state, 'warn');
+assert.match(pendingRestartRow.value, /^Restart pending: Windows update, Pending file rename\./);
+assert.match(sandbox.doctorText(pendingRestart), /^\[WARN\] Pending restart:/m);
+
+const cleanRestart = sandbox.doctorReport({
+  version: '1.40.3',
+  releases: [{ version: '1.40.3' }],
+  reboot: { available: true, pending: false, reasons: [] },
+});
+assert.equal(sandbox.doctorRows(cleanRestart).find((row) => row.term === 'Pending restart').state, 'pass');
+assert.equal(sandbox.doctorRows(cleanRestart).find((row) => row.term === 'Pending restart').value, 'No restart pending.');
+
+const unknownRestart = sandbox.doctorReport({
+  version: '1.40.3',
+  releases: [{ version: '1.40.3' }],
+  reboot: { available: false, pending: false, reasons: [] },
+});
+assert.equal(sandbox.doctorRows(unknownRestart).find((row) => row.term === 'Pending restart').state, 'info');
+assert.match(sandbox.doctorRows(unknownRestart).find((row) => row.term === 'Pending restart').value, /Not available/);
+assert.notEqual(sandbox.doctorOverall(sandbox.doctorRows(unknownRestart)).state, 'problem');
 
 console.log('doctor and setup size ok');

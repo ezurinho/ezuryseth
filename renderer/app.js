@@ -4,9 +4,8 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'keep list in the confirmation dialog',
-  'large files card in storage headroom',
-  'create a restore point first',
+  'pending restart row in check my setup',
+  'measure cleanup in the confirmation dialog',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -51,6 +50,7 @@ const state = {
   releaseError: null,
   doctorError: null,
   doctor: null,
+  rebootPending: null,
   nextStep: null,
   storageTrend: null,
   doctorCopyTimer: null,
@@ -234,6 +234,8 @@ function cacheElements() {
   els.keepListNote = $('#keepListNote');
   els.restorePointPick = $('#restorePointPick');
   els.restorePointNote = $('#restorePointNote');
+  els.cleanupEstimateBtn = $('#cleanupEstimateBtn');
+  els.cleanupEstimateNote = $('#cleanupEstimateNote');
   els.largeFilesScan = $('#largeFilesScan');
   els.largeFilesList = $('#largeFilesList');
   els.largeFilesEmpty = $('#largeFilesEmpty');
@@ -1446,6 +1448,18 @@ function doctorReport(input) {
       if (!week || !week.passes) return 'No passes in the last 7 days.';
       return String(week.doctor || week.value || 'No passes in the last 7 days.');
     })(),
+    reboot: (() => {
+      const info = data.reboot;
+      if (!info || typeof info !== 'object') return 'Not read yet. Open check my setup.';
+      if (info.available === false) return 'Not available on this system.';
+      const reasons = Array.isArray(info.reasons)
+        ? info.reasons.filter((item) => typeof item === 'string' && item).slice(0, 4)
+        : [];
+      if (info.pending === true || reasons.length) {
+        return `Restart pending: ${reasons.length ? reasons.join(', ') : 'Windows asked for a restart'}. Restart to apply.`;
+      }
+      return 'No restart pending.';
+    })(),
   };
 }
 
@@ -1456,6 +1470,7 @@ function doctorRows(report) {
   const storageTrend = String(data.storageTrend || 'Not read yet. Open Storage headroom.');
   const lastPass = String(data.lastPass || 'No pass yet. Run Optimize PC.');
   const passWeek = String(data.passWeek || 'No passes in the last 7 days.');
+  const reboot = String(data.reboot || 'Not read yet. Open check my setup.');
   const missing = String(data.missing || 'Unknown');
   const rawError = String(data.error || 'Unknown');
   const error = /^No error recorded\.?$/i.test(rawError)
@@ -1470,6 +1485,7 @@ function doctorRows(report) {
     { term: 'Storage trend', value: storageTrend, state: /full in about|trend is old/i.test(storageTrend) ? 'warn' : /need two|not read yet/i.test(storageTrend) ? 'info' : 'pass' },
     { term: 'Last pass', value: lastPass, state: /clean pass/i.test(lastPass) ? 'pass' : /no pass yet|running/i.test(lastPass) ? 'info' : 'warn' },
     { term: 'Pass week', value: passWeek, state: /freed in/i.test(passWeek) ? 'pass' : 'info' },
+    { term: 'Pending restart', value: reboot, state: /^no restart pending/i.test(reboot) ? 'pass' : /^restart pending/i.test(reboot) ? 'warn' : 'info' },
     { term: 'Missing data', value: missing, state: /no required data/i.test(missing) ? 'pass' : 'fail' },
     { term: 'Last error', value: error, state: /no error recorded/i.test(error) ? 'pass' : 'fail' },
   ];
@@ -3733,6 +3749,7 @@ function wireCachePicks() {
   els.cachePicks.addEventListener('change', () => {
     const picks = readCachePicks();
     applyCachePicksUi(picks);
+    resetCleanupEstimate();
     if (api && api.savePrefs) {
       void Promise.resolve(api.savePrefs({ cachePicks: picks })).catch(() => {});
     }
@@ -3742,6 +3759,7 @@ function wireCachePicks() {
     els.tempPick.addEventListener('change', () => {
       const tempPick = readTempPick();
       applyTempPickUi(tempPick);
+      resetCleanupEstimate();
       if (api && api.savePrefs) {
         void Promise.resolve(api.savePrefs({ tempPick })).catch(() => {});
       }
@@ -3776,6 +3794,7 @@ function normalizeKeepList(list) {
 function saveKeepList(next) {
   keepListRules = normalizeKeepList(next);
   renderKeepListUi();
+  resetCleanupEstimate();
   if (api && api.savePrefs) {
     void Promise.resolve(api.savePrefs({ keepList: keepListRules })).catch(() => {});
   }
@@ -3881,10 +3900,67 @@ function wireKeepList() {
   }
 }
 
+// ---- cleanup estimate: read-only size of the folders the pass would clear ----
+const CLEANUP_ESTIMATE_IDLE = 'read-only measurement of the chosen temp and browser cache folders. nothing is deleted.';
+const cleanupEstimateState = { busy: false };
+
+function cleanupEstimateSummary(result) {
+  if (!result || typeof result !== 'object') return CLEANUP_ESTIMATE_IDLE;
+  const files = Math.max(0, Number(result.files) || 0);
+  const bytes = Math.max(0, Number(result.bytes) || 0);
+  if (!files) return 'Nothing to clear in the chosen folders right now.';
+  const part = result.truncated || result.timedOut ? ' Partial scan; the real total may be higher.' : '';
+  return `${formatBytes(bytes)} in ${files.toLocaleString('en-US')} ${files === 1 ? 'file' : 'files'} can be freed by the pass.${part}`;
+}
+
+function resetCleanupEstimate() {
+  if (els.cleanupEstimateNote) els.cleanupEstimateNote.textContent = CLEANUP_ESTIMATE_IDLE;
+  if (els.cleanupEstimateBtn && !cleanupEstimateState.busy) {
+    els.cleanupEstimateBtn.textContent = 'measure cleanup';
+  }
+}
+
+async function measureCleanupUi() {
+  if (cleanupEstimateState.busy || !els.cleanupEstimateBtn) return;
+  if (!api || typeof api.estimateCleanup !== 'function') {
+    if (els.cleanupEstimateNote) {
+      els.cleanupEstimateNote.textContent = 'Measurement is not available in this build.';
+    }
+    return;
+  }
+  cleanupEstimateState.busy = true;
+  els.cleanupEstimateBtn.disabled = true;
+  els.cleanupEstimateBtn.textContent = 'measuring…';
+  if (els.cleanupEstimateNote) els.cleanupEstimateNote.textContent = 'measuring the chosen folders…';
+  try {
+    const result = await invoke(api.estimateCleanup, {
+      cachePicks: readCachePicks(),
+      tempPick: readTempPick(),
+      keepList: keepListRules,
+    });
+    if (els.cleanupEstimateNote) els.cleanupEstimateNote.textContent = cleanupEstimateSummary(result);
+    els.cleanupEstimateBtn.textContent = 'measure again';
+  } catch {
+    if (els.cleanupEstimateNote) {
+      els.cleanupEstimateNote.textContent = 'Could not measure the folders. The pass still runs.';
+    }
+    els.cleanupEstimateBtn.textContent = 'measure cleanup';
+  } finally {
+    cleanupEstimateState.busy = false;
+    els.cleanupEstimateBtn.disabled = false;
+  }
+}
+
+function wireCleanupEstimate() {
+  if (!els.cleanupEstimateBtn) return;
+  els.cleanupEstimateBtn.addEventListener('click', measureCleanupUi);
+}
+
 function wireStaticEvents() {
   wireCachePicks();
   wireKeepList();
   wireLargeFiles();
+  wireCleanupEstimate();
   els.optimizeBtn.addEventListener('click', () => runOptimization());
   els.copySignatureHash?.addEventListener('click', copyBuildHash);
   els.ramOptimizeBtn.addEventListener('click', freeMemory);
@@ -3907,6 +3983,7 @@ function wireStaticEvents() {
   }
   els.quickDialog.addEventListener('close', () => {
     state.quick = null;
+    resetCleanupEstimate();
     els.quickDialogConfirm.disabled = false;
     els.quickDialogConfirm.textContent = 'apply & optimize';
     els.quickDialogCancel.textContent = 'cancel';
@@ -4334,6 +4411,13 @@ async function openDoctor({ refresh = false } = {}) {
   }
   els.doctorSub.textContent = 'Reading local data. No account needed.';
   if (!state.releaseHistory) await loadReleaseHistory();
+  if (api && typeof api.getRebootPending === 'function') {
+    try {
+      state.rebootPending = unwrap(await api.getRebootPending());
+    } catch {
+      state.rebootPending = null;
+    }
+  }
   const buildError = state.releaseError ? `Build feed: ${state.releaseError}` : '';
   state.doctor = doctorReport({
     version: state.info && state.info.version,
@@ -4346,6 +4430,7 @@ async function openDoctor({ refresh = false } = {}) {
     storageTrend: state.storageTrend,
     lastPass: state.lastReceipt,
     passWeek: state.week,
+    reboot: state.rebootPending,
   });
   renderDoctor(state.doctor);
   els.doctorClose?.focus();

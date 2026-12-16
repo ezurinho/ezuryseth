@@ -17,7 +17,7 @@ Open Ezuryseth. The title bar shows the installed build.
 ## Check my setup
 
 1. Press **Check my setup**.
-2. Read the state line and the ten rows. Each row has a PASS, WARN or FAIL
+2. Read the state line and the eleven rows. Each row has a PASS, WARN or FAIL
    badge.
 3. The account row says it is not needed. The battery row says `Not read yet`
    until you read a capacity report.
@@ -288,3 +288,50 @@ Results:
 - `npm run pack`: unpacked build written to `dist\win-unpacked`, copied to `Downloads\ezuryseth`, hash verified and packaged smoke test passed.
 
 Not tested: real `Checkpoint-Computer` creation and a real keep-list pass on Windows system folders (unit tests use temporary fixtures and an injected runner).
+
+## Round 65 (Windows, 15 December 2026)
+
+### Pending restart row
+
+1. Open **Check my setup**.
+2. The **Pending restart** row reads the Windows servicing, update and pending
+   file rename flags. No flag reads `PASS` with `No restart pending.`
+3. After Windows installs an update that asks for a restart, **Run again** shows
+   `WARN` with `Restart pending: <reason>. Restart to apply.` Restart the PC and
+   the row returns to `PASS`.
+4. Off Windows the row reads `INFO` with `Not available on this system.`
+5. The check is read-only: it runs `reg query` and writes no value.
+
+### Measure cleanup
+
+1. Press **Optimize PC**. In the confirmation dialog, press **Measure cleanup**.
+2. The line names the bytes and files the current picks and keep rules would
+   free, for example `3 MB in 3 files can be freed by the pass.` Nothing is
+   deleted and the pass does not run.
+3. Clear a browser pick, switch off system temp or change the keep list. The
+   old number is cleared; press **Measure again** to measure the new selection.
+4. When the scan reaches its time or entry limit, the line ends with `Partial
+   scan; the real total may be higher.`
+
+Commands run on the Windows PC with the real repo:
+
+```bash
+npm run lint
+npm run test:coverage
+npm run test:ui
+node tools/check-english.js
+npm run renders
+npm run pack
+npm run test:e2e
+```
+
+Results:
+
+- `npm run lint`: 0 errors (one existing unused-arg warning in `test/report-export.test.js`).
+- `npm run test:coverage`: 348 tests, 345 pass, 3 skipped (Windows-only checks on this machine), 0 fail.
+- `npm run test:ui`: 23 browser tests pass, including the new `test/round65.browser.test.js` (cleanup estimate and pending restart row).
+- `npm run renders`: 1920x1080 and 1366x768 pages refreshed with no sideways scroll.
+- `npm run pack`: unpacked build written to `dist\win-unpacked`; `npm run test:e2e`: 3 pass, 1 skip (Linux-only check).
+
+Not tested: a real Windows restart cycle with a pending update flag (the unit
+and browser tests use an injected registry runner and stub bridge).

@@ -2345,6 +2345,17 @@ body {
 }
 .keep-list-add input:focus-visible { outline: 2px solid var(--lime); outline-offset: 1px; }
 .keep-list-add .btn { flex: 0 0 auto; }
+.cleanup-estimate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.cleanup-estimate small { flex-basis: 100%; color: var(--faint); font: 500 10px/1.4 var(--mono); }
 .restore-point-pick {
   display: flex;
   flex-wrap: wrap;

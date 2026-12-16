@@ -41,6 +41,8 @@ The pass saves the registry values and the active power plan before the first ch
 - **Cleanup reminder** under Last 7 days: pick off, every 3, 7, 14 or 30 days; the line names the next due pass or says the pass is due. The choice is saved in the settings file.
 - **Saved passes** under Last 7 days: pass count, all-time freed space, average pass and how the last pass compares with the average; **Save report** repeats it in a History summary section.
 - **Recent passes** rows open a saved pass dialog with every saved fact and a **copy line** button; Escape, close or a click outside closes it.
+- **Pending restart** row in **Check my setup**: a read-only check of the Windows servicing, update and pending file rename flags; a pending flag reads WARN and names the reason, and no flag reads PASS.
+- **Measure cleanup** in the confirmation dialog: one read-only button measures the chosen temp and browser cache folders with the keep list applied and names the bytes and files the pass can free; nothing is deleted.
 - **Keep list** in the confirmation dialog: names, folders or relative paths such as `*.log` or `dev-cache` stay in place during the pass; saved on this PC and counted on the receipt.
 - **Large files** in Storage headroom: a manual read-only scan lists the top five large or old files in downloads, documents, desktop and user temp and opens one in its folder; nothing is deleted.
 - **Create a restore point first** optional toggle in the confirmation dialog: runs `Checkpoint-Computer` before the pass when administrator rights are active, skipped or failed is named on the receipt.

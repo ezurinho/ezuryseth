@@ -29,6 +29,8 @@ const { normalizeRemindDays } = require('./src/reminder');
 const { normalizeKeepList } = require('./src/keep-list');
 const { scanLargeFiles } = require('./src/large-files');
 const { createRestorePoint, restorePointStep } = require('./src/restore-point');
+const { readRebootPending } = require('./src/reboot-pending');
+const { estimateCleanup } = require('./src/cleanup-estimate');
 const {
   REGISTRY_TWEAKS,
   buildRegistryArguments,
@@ -1426,6 +1428,7 @@ function registerIpc() {
   handle('system:gpu', () => getGpuInfo());
   handle('system:live', () => getLiveInfo());
   handle('system:disk', () => getSystemDiskInfo());
+  handle('system:reboot-pending', () => readRebootPending({ platform: process.platform }));
   handle('system:bottleneck', async () => {
     const live = getLiveInfo();
     const gpu = await readGpuLoadCached();
@@ -1635,6 +1638,15 @@ function registerIpc() {
     }
     roots.push(os.tmpdir());
     return scanLargeFiles({ roots, limit: 5, maxDepth: 5, timeBudgetMs: 2000 });
+  });
+  handle('cleanup:estimate', async (payload = {}) => {
+    return estimateCleanup({
+      cachePicks: payload && typeof payload.cachePicks === 'object' ? payload.cachePicks : null,
+      tempPick: payload ? payload.tempPick !== false : true,
+      keepList: payload ? payload.keepList : [],
+      timeBudgetMs: 1500,
+      maxEntries: 20000,
+    });
   });
   handle('storage:show-file', async (payload = {}) => {
     const raw = payload && typeof payload.path === 'string' ? payload.path.trim() : '';
