@@ -4,9 +4,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
+  'startup apps row in check my setup',
   'power plan row in check my setup',
   'measure cleanup now lists each chosen folder on its own line',
-  'pending restart row in check my setup',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -1470,7 +1470,21 @@ function doctorReport(input) {
       if (info.readable === false) return 'Could not read the active power plan.';
       return String(info.detail || 'Could not read the active power plan.');
     })(),
+    startupApps: startupAppsSummary(data.startupApps),
   };
+}
+
+// Read-only digest of the existing startup entry list for the setup check.
+// The list comes from the same probe Advanced uses; this never changes an entry.
+function startupAppsSummary(list) {
+  if (!Array.isArray(list)) return 'Not read yet. Open Advanced and press check startup apps.';
+  if (!list.length) return 'No startup apps found.';
+  const enabled = list.filter((entry) => entry && entry.disabled !== true).length;
+  const disabled = list.length - enabled;
+  if (enabled >= 12) {
+    return `Many apps start with Windows: ${enabled} enabled, ${disabled} disabled. Review them in Advanced.`;
+  }
+  return `${enabled} enabled, ${disabled} disabled. Review them in Advanced.`;
 }
 
 function doctorRows(report) {
@@ -1482,6 +1496,7 @@ function doctorRows(report) {
   const passWeek = String(data.passWeek || 'No passes in the last 7 days.');
   const reboot = String(data.reboot || 'Not read yet. Open check my setup.');
   const powerPlan = String(data.powerPlan || 'Not read yet. Open check my setup.');
+  const startupApps = String(data.startupApps || 'Not read yet. Open Advanced and press check startup apps.');
   const missing = String(data.missing || 'Unknown');
   const rawError = String(data.error || 'Unknown');
   const error = /^No error recorded\.?$/i.test(rawError)
@@ -1498,6 +1513,7 @@ function doctorRows(report) {
     { term: 'Pass week', value: passWeek, state: /freed in/i.test(passWeek) ? 'pass' : 'info' },
     { term: 'Pending restart', value: reboot, state: /^no restart pending/i.test(reboot) ? 'pass' : /^restart pending/i.test(reboot) ? 'warn' : 'info' },
     { term: 'Power plan', value: powerPlan, state: /^not read yet|^not available|^could not read/i.test(powerPlan) ? 'info' : /^power saver is/i.test(powerPlan) ? 'warn' : 'pass' },
+    { term: 'Startup apps', value: startupApps, state: /^not read yet|^not available|^could not read/i.test(startupApps) ? 'info' : /^many apps/i.test(startupApps) ? 'warn' : 'pass' },
     { term: 'Missing data', value: missing, state: /no required data/i.test(missing) ? 'pass' : 'fail' },
     { term: 'Last error', value: error, state: /no error recorded/i.test(error) ? 'pass' : 'fail' },
   ];
@@ -4471,6 +4487,14 @@ async function openDoctor({ refresh = false } = {}) {
       state.powerPlan = null;
     }
   }
+  if (api && typeof api.getStartupApps === 'function') {
+    try {
+      const entries = unwrap(await api.getStartupApps());
+      state.startupApps = Array.isArray(entries) ? entries : [];
+    } catch {
+      state.startupApps = [];
+    }
+  }
   const buildError = state.releaseError ? `Build feed: ${state.releaseError}` : '';
   state.doctor = doctorReport({
     version: state.info && state.info.version,
@@ -4485,6 +4509,7 @@ async function openDoctor({ refresh = false } = {}) {
     passWeek: state.week,
     reboot: state.rebootPending,
     powerPlan: state.powerPlan,
+    startupApps: state.startupApps,
   });
   renderDoctor(state.doctor);
   els.doctorClose?.focus();

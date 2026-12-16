@@ -386,3 +386,10 @@ Results:
 
 Not tested: a real power saver switch on Windows (the unit and browser tests use
 an injected powercfg runner and stub bridge).
+
+### Startup apps row (round 67)
+
+1. Open **Check my setup**. The **Startup apps** row shows `N enabled, M disabled.` from the same startup list **Advanced** reads; it never writes an entry.
+2. With twelve or more enabled entries the row reads WARN and says `Many apps start with Windows: N enabled, M disabled. Review them in Advanced.`
+3. An empty list reads PASS (`No startup apps found.`); an unread list reads INFO (`Not read yet. Open Advanced and press check startup apps.`).
+4. Press **Run again** after changing the list and the row updates. `test/round67.browser.test.js` drives both states at 1366 px and 390 px with no sideways scroll.

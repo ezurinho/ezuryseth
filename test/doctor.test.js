@@ -25,8 +25,9 @@ function extract(name) {
 
 const sandbox = {};
 vm.runInNewContext(
-  `${extract('versionParts')}\n${extract('compareVersions')}\n${extract('doctorReport')}\n${extract('doctorRows')}\n${extract('doctorOverall')}\n${extract('doctorText')}\n${extract('batteryHistoryModel')}\n${extract('batteryReportSummary')}\n${extract('releaseSizeRows')}\n${extract('releaseSizeSummary')}\n`
-    + 'this.doctorReport = doctorReport; this.doctorRows = doctorRows; this.doctorOverall = doctorOverall; this.doctorText = doctorText; this.batteryHistoryModel = batteryHistoryModel; this.batteryReportSummary = batteryReportSummary; this.releaseSizeRows = releaseSizeRows; this.releaseSizeSummary = releaseSizeSummary;',
+  `${extract('versionParts')}\n${extract('compareVersions')}\n${extract('startupAppsSummary')}
+${extract('doctorReport')}\n${extract('doctorRows')}\n${extract('doctorOverall')}\n${extract('doctorText')}\n${extract('batteryHistoryModel')}\n${extract('batteryReportSummary')}\n${extract('releaseSizeRows')}\n${extract('releaseSizeSummary')}\n`
+    + 'this.startupAppsSummary = startupAppsSummary; this.doctorReport = doctorReport; this.doctorRows = doctorRows; this.doctorOverall = doctorOverall; this.doctorText = doctorText; this.batteryHistoryModel = batteryHistoryModel; this.batteryReportSummary = batteryReportSummary; this.releaseSizeRows = releaseSizeRows; this.releaseSizeSummary = releaseSizeSummary;',
   sandbox,
 );
 
@@ -41,8 +42,28 @@ assert.equal(report.missing, 'No required data is missing.');
 assert.equal(report.error, 'No error recorded.');
 
 const reportRows = sandbox.doctorRows(report);
-assert.equal(reportRows.length, 12);
-assert.equal(reportRows.map((row) => row.state).join(','), 'pass,pass,pass,pass,warn,info,info,info,info,info,pass,pass');
+assert.equal(reportRows.length, 13);
+assert.equal(reportRows.map((row) => row.state).join(','), 'pass,pass,pass,pass,warn,info,info,info,info,info,info,pass,pass');
+assert.equal(reportRows[9].term, 'Power plan');
+assert.equal(reportRows[10].term, 'Startup apps');
+assert.match(reportRows[10].value, /Not read yet/);
+assert.equal(reportRows[10].state, 'info');
+
+const startupRows = sandbox.doctorRows(sandbox.doctorReport({
+  version: '1.40.3',
+  releases: [{ version: '1.40.3' }],
+  startupApps: [{ name: 'a', disabled: false }, { name: 'b', disabled: true }],
+}));
+const startupRow = startupRows.find((row) => row.term === 'Startup apps');
+assert.equal(startupRow.value, '1 enabled, 1 disabled. Review them in Advanced.');
+assert.equal(startupRow.state, 'pass');
+const manyRows = sandbox.doctorRows(sandbox.doctorReport({
+  version: '1.40.3',
+  startupApps: Array.from({ length: 12 }, (_, i) => ({ name: `app${i}`, disabled: false })),
+}));
+assert.equal(manyRows.find((row) => row.term === 'Startup apps').state, 'warn');
+assert.match(sandbox.startupAppsSummary([]), /^No startup apps found/);
+assert.match(sandbox.startupAppsSummary(null), /Not read yet/);
 assert.equal(reportRows[5].term, 'Storage trend');
 assert.match(reportRows[5].value, /Not read yet/);
 assert.equal(sandbox.doctorOverall(reportRows).state, 'attention');
