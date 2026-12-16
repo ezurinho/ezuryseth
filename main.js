@@ -32,6 +32,8 @@ const { createRestorePoint, restorePointStep } = require('./src/restore-point');
 const { readRebootPending } = require('./src/reboot-pending');
 const { readPowerPlan } = require('./src/power-plan');
 const { readSystemFacts } = require('./src/system-facts');
+const { readWindowsVersion } = require('./src/windows-version');
+const { readDriveHealth } = require('./src/drive-health');
 const { estimateCleanup } = require('./src/cleanup-estimate');
 const {
   REGISTRY_TWEAKS,
@@ -195,6 +197,10 @@ function invalidateGpuCache() {
 }
 let staticInfoPromise = null;
 let buildSignaturePromise = null;
+// Short-lived storage scan for the setup drive health row (see the handler).
+const DRIVE_HEALTH_TTL_MS = 60000;
+let driveHealthScan = null;
+let driveHealthScanAt = 0;
 
 let gpuInfoPromise = null;
 let adminPromise = null;
@@ -1433,6 +1439,20 @@ function registerIpc() {
   handle('system:reboot-pending', () => readRebootPending({ platform: process.platform }));
   handle('system:power-plan', () => readPowerPlan({ platform: process.platform }));
   handle('system:facts', () => readSystemFacts());
+  handle('system:windows-version', () => readWindowsVersion({ platform: process.platform }));
+  // The storage scan spawns PowerShell, so the setup row reuses one answer for
+  // a minute instead of scanning the same disks again on every Run again.
+  handle('system:drive-health', () => {
+    if (process.platform !== 'win32') {
+      return { available: false, readable: false, detail: 'Not available on this system.' };
+    }
+    const now = Date.now();
+    if (!driveHealthScan || now - driveHealthScanAt > DRIVE_HEALTH_TTL_MS) {
+      driveHealthScanAt = now;
+      driveHealthScan = listStorageVolumes().catch(() => null);
+    }
+    return driveHealthScan.then((scan) => readDriveHealth({ list: () => scan }));
+  });
   handle('system:bottleneck', async () => {
     const live = getLiveInfo();
     const gpu = await readGpuLoadCached();

@@ -18,6 +18,8 @@ const GB = 1024 * 1024 * 1024;
 const SIZES = [
   { width: 1920, height: 1080, file: 'ezuryseth-1920x1080.png' },
   { width: 1366, height: 768, file: 'ezuryseth-1366x768.png' },
+  { width: 1280, height: 800, file: 'ezuryseth-1280x800.png' },
+  { width: 1024, height: 768, file: 'ezuryseth-1024x768.png' },
 ];
 
 function serve() {
@@ -48,6 +50,21 @@ function stubBridge(version) {
         },
       }),
       getSmokeTweak: () => Promise.resolve(null),
+      getWindowsVersion: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true, readable: true, family: 'windows11', name: 'Windows 11 25H2',
+          edition: 'Professional', build: '26200.10253', buildNumber: 26200, supported: true,
+          endDate: '2027-10-12', detail: 'Windows 11 25H2, build 26200.10253. Updates to 2027-10-12.',
+        },
+      }),
+      getDriveHealth: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true, readable: true, letter: 'C', health: 'Healthy', media: 'SSD',
+          wear: 4, state: 'ok', detail: 'Healthy: the C drive is an SSD, 4% wear.',
+        },
+      }),
       getBattery: () => Promise.resolve({
         ok: true,
         data: {
@@ -277,6 +294,8 @@ async function main() {
     // two flat bars, summary and clear button in frame at desktop and phone sizes.
     for (const size of [
       { width: 1366, height: 768, file: 'ezuryseth-setup-history-1366x768.png' },
+      { width: 1280, height: 800, file: 'ezuryseth-setup-history-1280x800.png' },
+      { width: 1024, height: 768, file: 'ezuryseth-setup-history-1024x768.png' },
       { width: 390, height: 844, file: 'ezuryseth-setup-history-390x844.png' },
     ]) {
       const historyPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
@@ -298,6 +317,7 @@ async function main() {
         lineVisible: !!document.querySelector('#doctorCopyLine')?.getClientRects().length,
         compareVisible: !!document.querySelector('#doctorCompare')?.getClientRects().length,
         compare: document.querySelector('#doctorCompareSummary')?.textContent || '',
+        windowsRow: document.querySelector('#doctorRows')?.textContent || '',
       }));
       assert.equal(historyErrors.length, 0, `${size.file}: page errors: ${historyErrors.join('; ')}`);
       assert.equal(historyLayout.bars, 2, `${size.file}: two history bars`);
@@ -307,6 +327,8 @@ async function main() {
       assert.equal(historyLayout.lineVisible, true, `${size.file}: copy line is visible`);
       assert.equal(historyLayout.compareVisible, true, `${size.file}: compare section is visible`);
       assert.match(historyLayout.compare, /unchanged/, `${size.file}: compare summary`);
+      assert.match(historyLayout.windowsRow, /Windows 11 25H2/, `${size.file}: the Windows build row is in the panel`);
+      assert.match(historyLayout.windowsRow, /Healthy: the C drive is an SSD/, `${size.file}: the drive health row is in the panel`);
       assert.ok(historyLayout.overflow <= 0, `${size.file}: sideways scroll ${historyLayout.overflow}`);
       await historyPage.waitForTimeout(2600);
       await historyPage.locator('#doctorPanel').screenshot({ path: path.join(OUT, size.file) });

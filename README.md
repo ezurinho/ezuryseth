@@ -2,7 +2,7 @@
 
 Ezuryseth is a local Windows 10/11 maintenance tool. It runs one reversible cleanup pass, shows read-only system facts and keeps the history on this PC.
 
-Release [1.41.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.41.0) (2026-12-16) carries `Ezuryseth-Setup-1.41.0.exe`, `Ezuryseth-Portable-1.41.0.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `docs/RELEASE.md`. Both builds are unsigned, so SmartScreen may warn. The release workflow signs them when the `CSC_LINK` and `CSC_KEY_PASSWORD` secrets are set, and verifies the signature before it uploads the assets; `docs/RELEASE.md` has the certificate steps. The portable file is a self-extracting executable, not a raw binary.
+Release [1.42.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.42.0) (2026-12-16) carries `Ezuryseth-Setup-1.42.0.exe`, `Ezuryseth-Portable-1.42.0.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `docs/RELEASE.md`. Both builds are unsigned, so SmartScreen may warn. The release workflow signs them when the `CSC_LINK` and `CSC_KEY_PASSWORD` secrets are set, and verifies the signature before it uploads the assets; `docs/RELEASE.md` has the certificate steps. The portable file is a self-extracting executable, not a raw binary.
 
 ## Install
 
@@ -44,6 +44,8 @@ The pass saves the registry values and the active power plan before the first ch
 - **Pending restart** row in **Check my setup**: a read-only check of the Windows servicing, update and pending file rename flags; a pending flag reads WARN and names the reason, and no flag reads PASS.
 - **Power plan** row in **Check my setup**: the read-only active Windows power plan; power saver reads WARN, balanced, high performance and custom plans read PASS, and an unread or unsupported system reads INFO.
 - **Startup apps** row in **Check my setup**: the read-only enabled and disabled counts from the existing startup list; twelve or more enabled entries read WARN, an empty list reads PASS, an unread list reads INFO, and **Run again** refreshes it without changing an entry.
+- **Windows build** row in **Check my setup**: a read-only read of the Windows release and build; a Windows 11 release that still gets updates reads PASS with its last update date, an ended release or any Windows 10 build reads WARN, and an unread or unsupported one reads INFO.
+- **Drive health** row in **Check my setup**: the read-only HealthStatus, media type and wear percent of the system drive; a healthy drive reads PASS with its wear, a warning status or 80% wear or more reads WARN, and a drive that reports neither reads INFO.
 - **Memory** and **Uptime** rows in **Check my setup**: read-only free memory share and how long Windows has been up, from the `os` module. Under ten percent free memory or fourteen days of uptime read WARN; nothing is written and no command runs.
 - **Measure cleanup** in the confirmation dialog: one read-only button measures the chosen temp and browser cache folders with the keep list applied, names the bytes and files the pass can free, lists each folder on its own line and names how many entries the keep list leaves in place; nothing is deleted.
 - **Keep list** in the confirmation dialog: names, folders or relative paths such as `*.log` or `dev-cache` stay in place during the pass; saved on this PC and counted on the receipt.
@@ -60,7 +62,7 @@ The app answers `--help` and `--version` without opening a window. The checks us
 
 ## Updates
 
-The app checks the latest GitHub release. It downloads the setup or portable exe, checks the SHA-256 digest from the release asset and restarts. A portable build keeps the old exe as `.old` until the next start. The header pill shows `updates`, `v1.41.0 ready` or `restart to update`. The updates card lists up to three changes from the release under **what's new**, one line each; a release without a list keeps the one-line changelog. Clicking the pill opens a popover with the state, the short changelog and the same action as the card; Escape, close or a click outside closes it.
+The app checks the latest GitHub release. It downloads the setup or portable exe, checks the SHA-256 digest from the release asset and restarts. A portable build keeps the old exe as `.old` until the next start. The header pill shows `updates`, `v1.42.0 ready` or `restart to update`. The updates card lists up to three changes from the release under **what's new**, one line each; a release without a list keeps the one-line changelog. Clicking the pill opens a popover with the state, the short changelog and the same action as the card; Escape, close or a click outside closes it.
 
 ## What it does not do
 
@@ -72,4 +74,4 @@ Administrator rights are optional. Entries that need elevation are skipped witho
 
 Use Settings > Apps > Ezuryseth > Uninstall. `%APPDATA%\Ezuryseth` keeps the settings and the restore snapshots; delete it only when the restore data is no longer needed.
 
-The setup steps and the expected values are in [docs/VERIFY.md](docs/VERIFY.md). Full-page renders at 1920x1080 and 1366x768 live in `docs/renders/` and come from `npm run renders`. Releases before round 47 were published by GitHub Actions; from round 47, ezurinho publishes each release.
+The setup steps and the expected values are in [docs/VERIFY.md](docs/VERIFY.md). Full-page renders at 1920x1080, 1366x768, 1280x800 and 1024x768 live in `docs/renders/` and come from `npm run renders`. Releases before round 47 were published by GitHub Actions; from round 47, ezurinho publishes each release.

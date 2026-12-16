@@ -17,7 +17,7 @@ Open Ezuryseth. The title bar shows the installed build.
 ## Check my setup
 
 1. Press **Check my setup**.
-2. Read the state line and the fifteen rows. Each row has a PASS, WARN or FAIL
+2. Read the state line and the seventeen rows. Each row has a PASS, WARN or FAIL
    badge.
 3. The account row says it is not needed. The battery row says `Not read yet`
    until you read a capacity report.
@@ -40,6 +40,20 @@ The check reads local data only. It needs no account.
 3. Both rows read `Not read yet. Open check my setup.` and INFO when the fact
    was not read. **Run again** reads both again.
 
+## Windows build and drive health rows
+
+1. Open **Check my setup**. The **Windows build** row names the release and
+   the build, for example `Windows 11 25H2, build 26200.10253. Updates to
+   2027-10-12.` and reads PASS. A Windows 11 release past its update date or
+   any Windows 10 build reads WARN, for example `Windows 10 22H2, build
+   19045.5247. Support ended 2025-10-14; Windows 11 is the current release.`
+2. The **Drive health** row names the system drive, its media and its wear,
+   for example `Healthy: the C drive is an SSD, 4% wear.` and reads PASS. A
+   drive that reports `Warning` or `Unhealthy`, or 80% wear or more, reads
+   WARN and names the status or the wear.
+3. A row that was not read reads INFO and says so. **Run again** reads both
+   again; the storage scan is reused for a minute, so a second press does not
+   rescan the same disks.
 ## Silent install
 
 1. From the repo, run `npm run install:silent`. It builds

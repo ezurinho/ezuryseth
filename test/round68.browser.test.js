@@ -81,7 +81,7 @@ test('memory and uptime rows read the facts and refresh on run again', { timeout
       await page.goto(url, { waitUntil: 'domcontentloaded' });
       await page.locator('#doctorOpen').click();
       await page.waitForSelector('#doctorPanel:not([hidden]) #doctorRows dt');
-      assert.equal(await page.locator('#doctorRows dt').count(), 15);
+      assert.equal(await page.locator('#doctorRows dt').count(), 17);
       const terms = await page.locator('#doctorRows dt').allTextContents();
       const memoryIndex = terms.indexOf('Memory');
       const uptimeIndex = terms.indexOf('Uptime');

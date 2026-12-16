@@ -117,7 +117,7 @@ test('setup check exports the read-only JSON and updates after run again', { tim
       await page.locator('#doctorOpen').click();
       await page.waitForSelector('#doctorPanel:not([hidden]) #doctorRows dt');
       assert.equal(await page.locator('#doctorSaveJson').isEnabled(), true);
-      assert.match(await page.locator('#doctorLine').textContent(), /^ezuryseth setup · (ready|attention|problem) · [0-9]+.15 pass · [0-9]+% · [0-9]+ warn · [0-9]+ fail · /);
+      assert.match(await page.locator('#doctorLine').textContent(), /^ezuryseth setup · (ready|attention|problem) · [0-9]+.17 pass · [0-9]+% · [0-9]+ warn · [0-9]+ fail · /);
       assert.equal(await page.locator('#doctorLineRow').isVisible(), true);
       assert.equal(await page.locator('#doctorCompare').isHidden(), true);
       await page.click('#doctorCopyLine');
@@ -133,12 +133,12 @@ test('setup check exports the read-only JSON and updates after run again', { tim
       assert.equal(first.kind, 'setup-check');
       assert.equal(first.version, first.checks[0].value);
       assert.match(first.generatedAt, /^\d{4}-\d{2}-\d{2}T/);
-      assert.equal(first.checks.length, 15);
+      assert.equal(first.checks.length, 17);
       assert.ok(['ready', 'attention', 'problem'].includes(first.overall.state));
       assert.match(first.overall.summary, /checks? (passed|failed|needs? attention)/);
       assert.match(first.summaryLine, /^ezuryseth setup · (ready|attention|problem) · /);
       assert.equal(first.comparison.available, false);
-      assert.equal(first.history[0].rows.length, 15);
+      assert.equal(first.history[0].rows.length, 17);
       const startup = first.checks.find((row) => row.term === 'Startup apps');
       assert.equal(startup.state, 'pass');
       assert.match(startup.value, /2 enabled, 1 disabled/);
@@ -151,7 +151,7 @@ test('setup check exports the read-only JSON and updates after run again', { tim
       await page.waitForFunction(() => document.querySelector('#doctorRows')?.textContent
         .includes('Many apps start with Windows: 12 enabled, 0 disabled.'));
       await page.waitForFunction(() => !document.querySelector('#doctorCompare')?.hidden);
-      assert.match(await page.locator('#doctorCompareSummary').textContent(), /1 regressed · 14 unchanged · -[0-9]+ pts/);
+      assert.match(await page.locator('#doctorCompareSummary').textContent(), /1 regressed · 16 unchanged · -[0-9]+ pts/);
       const compareText = await page.locator('#doctorCompareList').textContent();
       assert.match(compareText, /startup apps/);
       assert.match(compareText, /pass → warn/);
@@ -246,7 +246,7 @@ test('setup history records checks, survives reload, exports in JSON and clears'
       assert.match(summary, /^last 2 checks · /);
       assert.match(summary, /% pass · [+-]?\d+ pts vs previous$/);
       await page.waitForFunction(() => !document.querySelector('#doctorCompare')?.hidden);
-      assert.match(await page.locator('#doctorCompareSummary').textContent(), /no row changes · 15 unchanged · [+]0 pts/);
+      assert.match(await page.locator('#doctorCompareSummary').textContent(), /no row changes · 17 unchanged · [+]0 pts/);
 
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.locator('#doctorOpen').click();
@@ -256,7 +256,7 @@ test('setup history records checks, survives reload, exports in JSON and clears'
       const download = await pending;
       const exported = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
       assert.equal(exported.kind, 'setup-check');
-      assert.equal(exported.checks.length, 15);
+      assert.equal(exported.checks.length, 17);
       assert.equal(exported.history.length, 3);
       for (const entry of exported.history) {
         assert.match(entry.at, /^\d{4}-\d{2}-\d{2}T/);
@@ -267,7 +267,7 @@ test('setup history records checks, survives reload, exports in JSON and clears'
       assert.equal(JSON.stringify(exported).includes('C:'), false);
       assert.match(exported.summaryLine, /^ezuryseth setup · /);
       assert.equal(exported.comparison.available, true);
-      assert.equal(exported.history[2].rows.length, 15);
+      assert.equal(exported.history[2].rows.length, 17);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
 
       await page.click('#doctorHistoryClear');

@@ -4,9 +4,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'setup summary line',
-  'setup comparison vs previous check',
-  'setup history trend in check my setup',
+  'windows build row in check my setup',
+  'drive health row in check my setup',
+  'the setup probes now run together',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -56,6 +56,8 @@ const state = {
   doctorError: null,
   doctor: null,
   rebootPending: null,
+  windowsVersion: null,
+  driveHealth: null,
   systemFacts: null,
   powerPlan: null,
   nextStep: null,
@@ -1501,6 +1503,20 @@ function doctorReport(input) {
       if (info.available === false) return 'Not available on this system.';
       return String(info.detail || 'Could not read the uptime.');
     })(),
+    windows: (() => {
+      const info = data.windowsVersion;
+      if (!info || typeof info !== 'object') return 'Not read yet. Open check my setup.';
+      if (info.available === false) return 'Not available on this system.';
+      if (info.readable === false) return 'Could not read the Windows version.';
+      return String(info.detail || 'Could not read the Windows version.');
+    })(),
+    driveHealth: (() => {
+      const info = data.driveHealth;
+      if (!info || typeof info !== 'object') return 'Not read yet. Open check my setup.';
+      if (info.available === false) return 'Not available on this system.';
+      if (info.readable === false) return 'Could not read the drive health.';
+      return String(info.detail || 'Could not read the drive health.');
+    })(),
   };
 }
 
@@ -1529,6 +1545,8 @@ function doctorRows(report) {
   const startupApps = String(data.startupApps || 'Not read yet. Open Advanced and press check startup apps.');
   const memory = String(data.memory || 'Not read yet. Open check my setup.');
   const uptime = String(data.uptime || 'Not read yet. Open check my setup.');
+  const windows = String(data.windows || 'Not read yet. Open check my setup.');
+  const driveHealth = String(data.driveHealth || 'Not read yet. Open check my setup.');
   const missing = String(data.missing || 'Unknown');
   const rawError = String(data.error || 'Unknown');
   const error = /^No error recorded\.?$/i.test(rawError)
@@ -1548,6 +1566,8 @@ function doctorRows(report) {
     { term: 'Startup apps', value: startupApps, state: /^not read yet|^not available|^could not read/i.test(startupApps) ? 'info' : /^many apps/i.test(startupApps) ? 'warn' : 'pass' },
     { term: 'Memory', value: memory, state: /^not read yet|^not available|^could not read/i.test(memory) ? 'info' : /^low memory/i.test(memory) ? 'warn' : 'pass' },
     { term: 'Uptime', value: uptime, state: /^not read yet|^not available|^could not read/i.test(uptime) ? 'info' : /^windows has been up/i.test(uptime) ? 'warn' : 'pass' },
+    { term: 'Windows build', value: windows, state: /^not read yet|^not available|^could not read|not in the release table/i.test(windows) ? 'info' : /reached end of|support ended/i.test(windows) ? 'warn' : /^windows 11/i.test(windows) ? 'pass' : 'info' },
+    { term: 'Drive health', value: driveHealth, state: /^not read yet|^not available|^could not read|did not report/i.test(driveHealth) ? 'info' : /^healthy:/i.test(driveHealth) ? 'pass' : 'warn' },
     { term: 'Missing data', value: missing, state: /no required data/i.test(missing) ? 'pass' : 'fail' },
     { term: 'Last error', value: error, state: /no error recorded/i.test(error) ? 'pass' : 'fail' },
   ];
@@ -4829,35 +4849,30 @@ async function openDoctor({ refresh = false } = {}) {
   }
   els.doctorSub.textContent = 'Reading local data. No account needed.';
   if (!state.releaseHistory) await loadReleaseHistory();
-  if (api && typeof api.getRebootPending === 'function') {
+  // The read-only probes do not depend on each other; the drive health scan
+  // runs PowerShell, so all of them go out together instead of one by one.
+  const probe = async (name) => {
+    if (!api || typeof api[name] !== 'function') return null;
     try {
-      state.rebootPending = unwrap(await api.getRebootPending());
+      return unwrap(await api[name]());
     } catch {
-      state.rebootPending = null;
+      return null;
     }
-  }
-  if (api && typeof api.getPowerPlan === 'function') {
-    try {
-      state.powerPlan = unwrap(await api.getPowerPlan());
-    } catch {
-      state.powerPlan = null;
-    }
-  }
-  if (api && typeof api.getSystemFacts === 'function') {
-    try {
-      state.systemFacts = unwrap(await api.getSystemFacts());
-    } catch {
-      state.systemFacts = null;
-    }
-  }
-  if (api && typeof api.getStartupApps === 'function') {
-    try {
-      const entries = unwrap(await api.getStartupApps());
-      state.startupApps = Array.isArray(entries) ? entries : [];
-    } catch {
-      state.startupApps = [];
-    }
-  }
+  };
+  const [reboot, powerPlan, facts, startupApps, windowsVersion, driveHealth] = await Promise.all([
+    probe('getRebootPending'),
+    probe('getPowerPlan'),
+    probe('getSystemFacts'),
+    probe('getStartupApps'),
+    probe('getWindowsVersion'),
+    probe('getDriveHealth'),
+  ]);
+  state.rebootPending = reboot;
+  state.powerPlan = powerPlan;
+  state.systemFacts = facts;
+  state.startupApps = Array.isArray(startupApps) ? startupApps : [];
+  state.windowsVersion = windowsVersion;
+  state.driveHealth = driveHealth;
   const buildError = state.releaseError ? `Build feed: ${state.releaseError}` : '';
   state.doctor = doctorReport({
     version: state.info && state.info.version,
@@ -4874,6 +4889,8 @@ async function openDoctor({ refresh = false } = {}) {
     powerPlan: state.powerPlan,
     startupApps: state.startupApps,
     facts: state.systemFacts,
+    windowsVersion: state.windowsVersion,
+    driveHealth: state.driveHealth,
   });
   renderDoctor(state.doctor);
   els.doctorClose?.focus();

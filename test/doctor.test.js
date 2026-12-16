@@ -42,8 +42,8 @@ assert.equal(report.missing, 'No required data is missing.');
 assert.equal(report.error, 'No error recorded.');
 
 const reportRows = sandbox.doctorRows(report);
-assert.equal(reportRows.length, 15);
-assert.equal(reportRows.map((row) => row.state).join(','), 'pass,pass,pass,pass,warn,info,info,info,info,info,info,info,info,pass,pass');
+assert.equal(reportRows.length, 17);
+assert.equal(reportRows.map((row) => row.state).join(','), 'pass,pass,pass,pass,warn,info,info,info,info,info,info,info,info,info,info,pass,pass');
 assert.equal(reportRows[9].term, 'Power plan');
 assert.equal(reportRows[10].term, 'Startup apps');
 assert.match(reportRows[10].value, /Not read yet/);
@@ -52,7 +52,12 @@ assert.equal(reportRows[11].term, 'Memory');
 assert.equal(reportRows[11].state, 'info');
 assert.equal(reportRows[12].term, 'Uptime');
 assert.equal(reportRows[12].state, 'info');
-assert.equal(reportRows[13].term, 'Missing data');
+assert.equal(reportRows[13].term, 'Windows build');
+assert.equal(reportRows[13].state, 'info');
+assert.equal(reportRows[14].term, 'Drive health');
+assert.equal(reportRows[14].state, 'info');
+assert.equal(reportRows[15].term, 'Missing data');
+assert.equal(reportRows[16].term, 'Last error');
 
 const startupRows = sandbox.doctorRows(sandbox.doctorReport({
   version: '1.40.3',
@@ -323,5 +328,83 @@ const noPlanRow = sandbox.doctorRows(noPlan).find((row) => row.term === 'Power p
 assert.equal(noPlanRow.state, 'info');
 assert.match(noPlanRow.value, /Not available/);
 assert.notEqual(sandbox.doctorOverall(sandbox.doctorRows(noPlan)).state, 'problem');
+
+// The Windows build row reads the release: a supported Windows 11 build is
+// PASS, an ended release or Windows 10 is WARN and an unread one is INFO.
+const supportedWindows = sandbox.doctorReport({
+  version: '1.42.0',
+  releases: [{ version: '1.42.0' }],
+  windowsVersion: { available: true, readable: true, detail: 'Windows 11 25H2, build 26200.10253. Updates to 2027-10-12.' },
+});
+const supportedWindowsRow = sandbox.doctorRows(supportedWindows).find((row) => row.term === 'Windows build');
+assert.equal(supportedWindowsRow.state, 'pass');
+assert.match(supportedWindowsRow.value, /^Windows 11 25H2/);
+const endedWindows = sandbox.doctorReport({
+  version: '1.42.0',
+  releases: [{ version: '1.42.0' }],
+  windowsVersion: { available: true, readable: true, detail: 'Windows 11 24H2 reached end of updates on 2026-10-13. Move to the newest release in Windows Update.' },
+});
+assert.equal(sandbox.doctorRows(endedWindows).find((row) => row.term === 'Windows build').state, 'warn');
+assert.match(sandbox.doctorText(endedWindows), /^\[WARN\] Windows build:/m);
+const windows10 = sandbox.doctorReport({
+  version: '1.42.0',
+  releases: [{ version: '1.42.0' }],
+  windowsVersion: { available: true, readable: true, detail: 'Windows 10 22H2, build 19045.5247. Support ended 2025-10-14; Windows 11 is the current release.' },
+});
+assert.equal(sandbox.doctorRows(windows10).find((row) => row.term === 'Windows build').state, 'warn');
+const unknownBuild = sandbox.doctorRows(sandbox.doctorReport({
+  version: '1.42.0',
+  windowsVersion: { available: true, readable: true, detail: 'Windows 11, build 27000.1. This build is not in the release table.' },
+})).find((row) => row.term === 'Windows build');
+assert.equal(unknownBuild.state, 'info');
+const windowsOff = sandbox.doctorRows(sandbox.doctorReport({
+  version: '1.42.0',
+  windowsVersion: { available: false, readable: false, detail: 'Not available on this system.' },
+})).find((row) => row.term === 'Windows build');
+assert.equal(windowsOff.state, 'info');
+assert.match(windowsOff.value, /Not available/);
+
+// The drive health row reads the reliability counters: a healthy drive is
+// PASS, a warning status or worn drive is WARN and a silent one is INFO.
+const healthyDrive = sandbox.doctorReport({
+  version: '1.42.0',
+  releases: [{ version: '1.42.0' }],
+  driveHealth: { available: true, readable: true, state: 'ok', detail: 'Healthy: the C drive is an SSD, 4% wear.' },
+});
+const healthyDriveRow = sandbox.doctorRows(healthyDrive).find((row) => row.term === 'Drive health');
+assert.equal(healthyDriveRow.state, 'pass');
+assert.equal(healthyDriveRow.value, 'Healthy: the C drive is an SSD, 4% wear.');
+const warningDrive = sandbox.doctorReport({
+  version: '1.42.0',
+  releases: [{ version: '1.42.0' }],
+  driveHealth: { available: true, readable: true, state: 'warn', detail: 'The C drive reports Warning. Back up first and check the drive.' },
+});
+assert.equal(sandbox.doctorRows(warningDrive).find((row) => row.term === 'Drive health').state, 'warn');
+assert.match(sandbox.doctorText(warningDrive), /^\[WARN\] Drive health:/m);
+const wornDrive = sandbox.doctorRows(sandbox.doctorReport({
+  version: '1.42.0',
+  driveHealth: { available: true, readable: true, state: 'warn', detail: 'The C drive wear is 84%. Plan a replacement.' },
+})).find((row) => row.term === 'Drive health');
+assert.equal(wornDrive.state, 'warn');
+const silentReport = sandbox.doctorReport({
+  version: '1.42.0',
+  releases: [{ version: '1.42.0' }],
+  driveHealth: { available: true, readable: true, state: 'unknown', detail: 'The C drive did not report health or wear.' },
+});
+const silentDrive = sandbox.doctorRows(silentReport).find((row) => row.term === 'Drive health');
+assert.equal(silentDrive.state, 'info');
+assert.notEqual(sandbox.doctorOverall(sandbox.doctorRows(silentReport)).state, 'problem');
+const unreadDrive = sandbox.doctorRows(sandbox.doctorReport({
+  version: '1.42.0',
+  driveHealth: { available: true, readable: false, detail: 'Could not read the drive health.' },
+})).find((row) => row.term === 'Drive health');
+assert.equal(unreadDrive.state, 'info');
+assert.match(unreadDrive.value, /Could not read/);
+const offDrive = sandbox.doctorRows(sandbox.doctorReport({
+  version: '1.42.0',
+  driveHealth: { available: false, readable: false, detail: 'Not available on this system.' },
+})).find((row) => row.term === 'Drive health');
+assert.equal(offDrive.state, 'info');
+assert.match(offDrive.value, /Not available/);
 
 console.log('doctor and setup size ok');

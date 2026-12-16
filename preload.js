@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld('fps', {
   getRebootPending: () => invoke('system:reboot-pending'),
   getPowerPlan: () => invoke('system:power-plan'),
   getSystemFacts: () => invoke('system:facts'),
+  getWindowsVersion: () => invoke('system:windows-version'),
+  getDriveHealth: () => invoke('system:drive-health'),
   getBottleneck: (payload) => invoke('system:bottleneck', payload),
   getSystemAudit: (payload) => invoke('system:audit', payload),
   getTweakAudit: () => invoke('system:tweak-audit'),

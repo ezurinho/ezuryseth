@@ -154,7 +154,7 @@ test('the today brief shows the card values and copies plain text at 390 px', { 
 
     await page.locator('#doctorOpen').click();
     await page.waitForSelector('#doctorPanel:not([hidden])');
-    assert.equal(await page.locator('#doctorRows dt').count(), 15);
+    assert.equal(await page.locator('#doctorRows dt').count(), 17);
     assert.match(await page.locator('#doctorRows').textContent(), /1\.40\.3/);
     assert.match(await page.locator('#doctorRows').textContent(), /Last pass/);
     assert.match(await page.locator('#doctorRows').textContent(), /Pass week/);
