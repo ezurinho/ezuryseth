@@ -1,3 +1,9 @@
+## Unreleased
+
+- **save json** in **Check my setup** writes `ezuryseth-setup-YYYY-MM-DD.json` to Downloads with the same read-only rows, their PASS/WARN/FAIL states and the overall summary, without file paths or machine names. The file names the setup check kind and updates after **Run again**.
+- **save csv** on **Large files** writes `ezuryseth-large-files-YYYY-MM-DD.csv` to Downloads with name, folder area (downloads, documents, desktop, temp), size, age and modified date; full user paths stay out of the file. The button appears after a scan with files and hides again when a scan finds none.
+- Both exports use the existing local blob download in the window: they write only to Downloads, make no network call and never change or delete a file.
+
 ## 1.41.0 - 2026-12-16
 
 - **Memory** row in **Check my setup**: a read-only check of the free memory share from the `os` module. Under ten percent free reads WARN and names the gigabytes, an unread system reads INFO, and it never runs a command or writes a value. `src/system-facts.js`, IPC `system:facts` and `test/system-facts.test.js` cover it.
@@ -317,8 +323,6 @@
 
 - Replace the "Windows, cared for." heading with "Windows maintenance" and remove the hidden duplicate hero.
 - Correct the current tweak counts and purpose lists in `docs/TWEAK-AUDIT.md`.
-
-## Unreleased
 
 - The optimization confirmation now names the detected device (laptop on battery, laptop plugged in, desktop or unknown), so the power-policy choice is visible before anything runs. The read happens when the dialog opens, not on the boot path.
 

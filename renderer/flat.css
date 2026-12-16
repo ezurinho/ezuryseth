@@ -2400,6 +2400,8 @@ body {
   gap: 10px;
   flex-basis: 100%;
 }
+.large-files-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+.large-files-actions button[hidden] { display: none; }
 .large-files-title { display: block; font: 600 11px/1.3 var(--mono); color: var(--text); text-transform: lowercase; }
 .large-files-head small { display: block; color: var(--faint); font-size: 10px; margin-top: 2px; }
 .large-files-list { list-style: none; margin: 0; padding: 0; flex-basis: 100%; display: grid; gap: 6px; }

@@ -102,7 +102,7 @@
     </section>
 
     <section class="doctor" id="doctorPanel" hidden aria-label="setup check">
-      <div class="doctor-head"><strong>check my setup</strong><span class="doctor-actions"><button type="button" id="doctorRun">run again</button><button type="button" id="doctorCopy" disabled>copy report</button><button type="button" id="doctorClose">close</button></span></div>
+      <div class="doctor-head"><strong>check my setup</strong><span class="doctor-actions"><button type="button" id="doctorRun">run again</button><button type="button" id="doctorSaveJson" disabled>save json</button><button type="button" id="doctorCopy" disabled>copy report</button><button type="button" id="doctorClose">close</button></span></div>
       <p class="doctor-sub" id="doctorSub">reading local data. no account needed.</p>
       <p class="doctor-state" id="doctorState" data-state="checking">checking…</p>
       <dl class="doctor-rows" id="doctorRows"></dl>
@@ -561,7 +561,10 @@
                 <span class="large-files-title">large files</span>
                 <small id="largeFilesNote">read-only. looks in downloads, documents, desktop and user temp. nothing is deleted.</small>
               </div>
-              <button class="btn btn-ghost" id="largeFilesScan" type="button">scan large files</button>
+              <div class="large-files-actions">
+                <button class="btn btn-ghost" id="largeFilesSave" type="button" hidden>save csv</button>
+                <button class="btn btn-ghost" id="largeFilesScan" type="button">scan large files</button>
+              </div>
             </div>
             <ul class="large-files-list" id="largeFilesList" hidden></ul>
             <p class="large-files-empty" id="largeFilesEmpty" hidden></p>

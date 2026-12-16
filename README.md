@@ -47,6 +47,8 @@ The pass saves the registry values and the active power plan before the first ch
 - **Memory** and **Uptime** rows in **Check my setup**: read-only free memory share and how long Windows has been up, from the `os` module. Under ten percent free memory or fourteen days of uptime read WARN; nothing is written and no command runs.
 - **Measure cleanup** in the confirmation dialog: one read-only button measures the chosen temp and browser cache folders with the keep list applied, names the bytes and files the pass can free, lists each folder on its own line and names how many entries the keep list leaves in place; nothing is deleted.
 - **Keep list** in the confirmation dialog: names, folders or relative paths such as `*.log` or `dev-cache` stay in place during the pass; saved on this PC and counted on the receipt.
+- **save json** in Check my setup downloads `ezuryseth-setup-YYYY-MM-DD.json`: the same read-only rows, states and overall summary, with no paths or machine names.
+- **save csv** on Large files downloads `ezuryseth-large-files-YYYY-MM-DD.csv`: name, folder area, size, age and modified date, never the full user path.
 - **Large files** in Storage headroom: a manual read-only scan lists the top five large or old files in downloads, documents, desktop and user temp and opens one in its folder; nothing is deleted.
 - **Create a restore point first** optional toggle in the confirmation dialog: runs `Checkpoint-Computer` before the pass when administrator rights are active, skipped or failed is named on the receipt.
 - **PC health week trend**: one score sample per local day, a short seven-day line and the change since last week.

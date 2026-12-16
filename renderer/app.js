@@ -177,6 +177,7 @@ function cacheElements() {
   els.doctorSub = $('#doctorSub');
   els.doctorState = $('#doctorState');
   els.doctorRun = $('#doctorRun');
+  els.doctorSaveJson = $('#doctorSaveJson');
   els.doctorClose = $('#doctorClose');
   els.doctorCopy = $('#doctorCopy');
   els.briefLine = $('#briefLine');
@@ -241,6 +242,7 @@ function cacheElements() {
   els.cleanupEstimateNote = $('#cleanupEstimateNote');
   els.cleanupEstimateGroups = $('#cleanupEstimateGroups');
   els.largeFilesScan = $('#largeFilesScan');
+  els.largeFilesSave = $('#largeFilesSave');
   els.largeFilesList = $('#largeFilesList');
   els.largeFilesEmpty = $('#largeFilesEmpty');
   els.scoreWeek = $('#scoreWeek');
@@ -1558,6 +1560,39 @@ function doctorText(report) {
   ].join('\n');
 }
 
+// Machine-readable copy of the same read-only setup check. It keeps the same
+// rows and states the panel shows, without file paths or machine names.
+function doctorJsonText(report, meta) {
+  const data = report || {};
+  const rows = doctorRows(data);
+  const overall = doctorOverall(rows);
+  return `${JSON.stringify({
+    product: 'Ezuryseth',
+    kind: 'setup-check',
+    version: String((meta && meta.version) || data.version || 'Unknown'),
+    generatedAt: String((meta && meta.generatedAt) || ''),
+    overall: { state: overall.state, summary: overall.text },
+    checks: rows.map((row, index) => ({
+      index: index + 1,
+      term: row.term,
+      state: row.state,
+      value: row.value,
+    })),
+  }, null, 2)}
+`;
+}
+
+function downloadDoctorJson() {
+  if (!state.doctor) return;
+  const now = new Date();
+  const text = doctorJsonText(state.doctor, {
+    version: state.info?.version || '',
+    generatedAt: now.toISOString(),
+  });
+  saveTextFile(`ezuryseth-setup-${now.toISOString().slice(0, 10)}.json`, text, 'application/json;charset=utf-8');
+  showToast('Setup saved to Downloads.');
+}
+
 function nextSetupStep(rows) {
   const list = Array.isArray(rows) ? rows : [];
   const actionable = list.filter((item) => !['Last pass', 'Pass week'].includes(item.term));
@@ -1647,6 +1682,7 @@ function renderDoctor(report) {
     els.doctorState.textContent = overall.text;
   }
   if (els.doctorCopy) els.doctorCopy.disabled = false;
+  if (els.doctorSaveJson) els.doctorSaveJson.disabled = false;
   for (const row of rows) {
     const dt = document.createElement('dt');
     const dd = document.createElement('dd');
@@ -3538,8 +3574,8 @@ async function copyReceipt() {
   }
 }
 
-function saveTextFile(filename, text) {
-  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+function saveTextFile(filename, text, type = 'text/plain;charset=utf-8') {
+  const blob = new Blob([text], { type });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -4076,6 +4112,7 @@ function wireStaticEvents() {
   $('#doctorOpen')?.addEventListener('click', () => openDoctor());
   $('#doctorClose')?.addEventListener('click', closeDoctor);
   els.doctorRun?.addEventListener('click', () => openDoctor({ refresh: true }));
+  els.doctorSaveJson?.addEventListener('click', downloadDoctorJson);
   els.doctorCopy?.addEventListener('click', copyDoctorReport);
   els.briefCopy?.addEventListener('click', copyBrief);
   els.nextStepAction?.addEventListener('click', followNextStep);
@@ -4281,13 +4318,61 @@ function loadStorage() {
 }
 
 // ---- large files: read-only scan, opened in the folder, never deleted ----
-const largeFilesState = { busy: false, shown: false };
+const largeFilesState = { busy: false, shown: false, files: [], scanned: 0 };
+
+// The CSV keeps the file name, the area (downloads, documents, desktop, temp)
+// and the size, never the full user path.
+function largeFileArea(file) {
+  const areas = ['downloads', 'documents', 'desktop', 'temp', 'tmp'];
+  const parts = String(file?.path || '').replaceAll('\\', '/').split('/').filter(Boolean).map((part) => part.toLowerCase());
+  const match = parts.find((part) => areas.includes(part));
+  if (!match) return 'other';
+  return match === 'tmp' ? 'temp' : match;
+}
+
+function largeFilesCsv(files) {
+  const cell = (value) => {
+    const text = String(value ?? '');
+    const needsQuotes = text.includes('"') || text.includes(',') || text.includes('\r') || text.includes('\n');
+    return needsQuotes ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  const rows = [['name', 'folder', 'size_bytes', 'size', 'age_days', 'modified']];
+  for (const file of Array.isArray(files) ? files : []) {
+    const size = Math.max(0, Number(file?.size) || 0);
+    rows.push([
+      String(file?.name || 'file'),
+      largeFileArea(file),
+      size,
+      formatBytes(size),
+      Math.max(0, Number(file?.ageDays) || 0),
+      String(file?.modifiedAt || ''),
+    ]);
+  }
+  const eol = String.fromCharCode(13, 10);
+  return `${rows.map((row) => row.map(cell).join(',')).join(eol)}${eol}`;
+}
+
+function downloadLargeFilesCsv() {
+  if (!largeFilesState.files.length) {
+    showToast('Scan large files first.', 'warn');
+    return;
+  }
+  const now = new Date();
+  saveCsv(`ezuryseth-large-files-${now.toISOString().slice(0, 10)}.csv`, largeFilesCsv(largeFilesState.files));
+  showToast('Large file list saved to Downloads.');
+}
 
 function renderLargeFiles(result) {
   if (!els.largeFilesList || !els.largeFilesEmpty) return;
   const files = Array.isArray(result?.files) ? result.files.slice(0, 5) : [];
   els.largeFilesList.replaceChildren();
   largeFilesState.shown = true;
+  largeFilesState.files = files;
+  largeFilesState.scanned = Number(result?.scanned) || 0;
+  if (els.largeFilesSave) {
+    els.largeFilesSave.hidden = files.length === 0;
+    els.largeFilesSave.disabled = files.length === 0;
+  }
   if (els.largeFilesNote) {
     const scanned = Number(result?.scanned) || 0;
     const tail = result?.truncated ? ' · time limit reached' : '';
@@ -4337,11 +4422,14 @@ async function scanLargeFilesUi() {
   largeFilesState.busy = true;
   els.largeFilesScan.disabled = true;
   els.largeFilesScan.textContent = 'scanning…';
+  if (els.largeFilesSave) els.largeFilesSave.disabled = true;
   try {
     const result = unwrap(await api.scanLargeFiles());
     renderLargeFiles(result || { files: [], scanned: 0 });
   } catch (error) {
     showToast(error.message, 'error');
+    largeFilesState.files = [];
+    if (els.largeFilesSave) els.largeFilesSave.hidden = true;
     if (els.largeFilesEmpty) {
       els.largeFilesEmpty.hidden = false;
       els.largeFilesEmpty.textContent = 'the scan could not finish. try again.';
@@ -4356,6 +4444,7 @@ async function scanLargeFilesUi() {
 function wireLargeFiles() {
   if (!els.largeFilesScan) return;
   els.largeFilesScan.addEventListener('click', scanLargeFilesUi);
+  els.largeFilesSave?.addEventListener('click', downloadLargeFilesCsv);
 }
 
 function syncLivePolling() {
