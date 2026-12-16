@@ -79,6 +79,20 @@ function stubBridge(version) {
           ],
         },
       }),
+      getProcesses: () => Promise.resolve({ ok: true, data: [] }),
+      getListeningPorts: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true, readable: true, count: 4, exposed: 2, loopback: 2, processes: 4, truncated: false,
+          detail: '4 listening ports · 2 reachable from the network · 2 loopback.',
+          ports: [
+            { address: '0.0.0.0', port: 445, pid: 4, process: 'System', exposed: true, scope: 'exposed' },
+            { address: '127.0.0.1', port: 3000, pid: 4321, process: 'node', exposed: false, scope: 'loopback' },
+            { address: '0.0.0.0', port: 27036, pid: 9012, process: 'steam', exposed: true, scope: 'exposed' },
+            { address: '::1', port: 5432, pid: 555, process: 'postgres', exposed: false, scope: 'loopback' },
+          ],
+        },
+      }),
       getBattery: () => Promise.resolve({
         ok: true,
         data: {
@@ -598,6 +612,50 @@ async function main() {
       await bdPage.locator('#storageDuplicates').screenshot({ path: path.join(OUT, size.dupFile) });
       console.log(`render: ${size.dupFile} · duplicate files and breakdown delta inside the storage card`);
       await bdPage.close();
+    }
+
+    // Round 75: listening ports card in Advanced & restore at 1920, 1440 and
+    // phone width.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-ports-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-ports-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-ports-390x844.png' },
+    ]) {
+      const portPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const portErrors = [];
+      portPage.on('pageerror', (error) => portErrors.push(error.message));
+      await portPage.addInitScript(stubBridge(version), version);
+      await portPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await portPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await portPage.locator('#advancedPanel summary').click();
+      await portPage.waitForSelector('#advancedPanel[open] #portsScan');
+      await portPage.locator('#portsScan').click();
+      await portPage.waitForSelector('#portsList .port-row');
+      await portPage.locator('#portsScopes button[data-port-scope="exposed"]').click();
+      await portPage.waitForFunction(() => document.querySelectorAll('#portsList .port-row').length === 2);
+      const portLayout = await portPage.evaluate(() => {
+        const card = document.querySelector('#portsTool')?.getBoundingClientRect();
+        const row = document.querySelector('#portsList .port-row')?.getBoundingClientRect();
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          rows: document.querySelectorAll('#portsList .port-row').length,
+          badge: document.querySelector('#portsBadge')?.textContent || '',
+          chips: Array.from(document.querySelectorAll('#portsScopes button')).map((chip) => chip.textContent),
+          card: card ? { left: card.left, right: card.right } : null,
+          row: row ? { left: row.left, right: row.right } : null,
+        };
+      });
+      assert.equal(portErrors.length, 0, `${size.file}: page errors: ${portErrors.join('; ')}`);
+      assert.equal(portLayout.rows, 2, `${size.file}: exposed rows`);
+      assert.equal(portLayout.badge, '4 ports', `${size.file}: badge`);
+      assert.deepEqual(portLayout.chips, ['all 4', 'exposed 2', 'loopback 2'], `${size.file}: scope chips`);
+      assert.ok(portLayout.card && portLayout.card.left >= 0 && portLayout.card.right <= size.width + 1, `${size.file}: ports card stays in frame`);
+      assert.ok(portLayout.row && portLayout.row.right <= size.width + 1, `${size.file}: port row stays in frame`);
+      assert.ok(portLayout.overflow <= 0, `${size.file}: sideways scroll ${portLayout.overflow}`);
+      await portPage.waitForTimeout(240);
+      await portPage.locator('#portsTool').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · listening ports card inside the frame`);
+      await portPage.close();
     }
 
   } finally {

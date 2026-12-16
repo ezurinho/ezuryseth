@@ -1,11 +1,13 @@
-## Unreleased
+## 1.44.0 - 2026-12-16
 
+- **Listening ports** in Advanced & restore: a read-only TCP listener scan from `Get-NetTCPConnection` lists address, port, process and PID, marks exposed vs loopback with filter chips and a text filter, and has a **copy list** button; nothing is changed and no administrator rights are needed. `src/listening-ports.js`, IPC `system:listening-ports`, `test/listening-ports.test.js` and `test/round75.browser.test.js` cover it.
 - **Disk breakdown** in Storage headroom: a read-only scan adds real file sizes by type (videos, images, audio, documents, archives, installers, other) across downloads, documents, desktop and user temp, painted as flat bars with share, file counts and a **save csv** export; every walk is bounded by time, depth and entry count. `src/storage-breakdown.js`, IPC `storage:breakdown` and `test/storage-breakdown.test.js`.
 - **Skip folders** in Storage headroom: saved folder names or relative paths stay out of the large file scan and the disk breakdown scan, shown as removable chips and stored in preferences; a rule matches whole path segments only and never deletes anything. `src/scan-skip.js`, IPC payload `skip`, `test/scan-skip.test.js`.
 - `test/round73.browser.test.js` drives both scans, the skip chips and the CSV exports at 1366 and 390 px with no sideways scroll, and `npm run renders` adds the breakdown card at 1920, 1440 and 390 px.
 - **Duplicate files** in Storage headroom: a read-only scan groups files of 1 MB or more by exact byte size, hashes only groups with two or more candidates with SHA-256, and lists the biggest groups with copies, wasted bytes and file names. Every walk, hash and group list is bounded; a **save csv** exports `ezuryseth-duplicate-files-YYYY-MM-DD.csv` and **show in folder** opens the first copy, while nothing is ever deleted. `src/duplicates.js`, IPC `storage:duplicates` and `test/duplicates.test.js`.
 - **Breakdown change since last scan**: the disk breakdown saves its category snapshot in local storage and compares the next scan against it, printing a short line such as `vs last scan (2026-12-16): +1 GB videos · -512 MB archives`; the first scan says `first saved scan · the next scan shows what changed`. Pure `compareBreakdown` in `src/storage-breakdown.js` and `test/duplicates.test.js`.
 - `test/round74.browser.test.js` drives both scans, the CSV export, the saved comparison and the 1366/390 px layout, and `npm run renders` adds `ezuryseth-duplicate-files-1920x1080.png`, `-1440x900.png` and `-390x844.png`.
+- `npm run renders` adds `ezuryseth-ports-1920x1080.png`, `ezuryseth-ports-1440x900.png` and `ezuryseth-ports-390x844.png` for the ports card.
 
 ## 1.43.0 - 2026-12-16
 

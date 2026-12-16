@@ -2692,6 +2692,175 @@ async function copyInstalledAppList() {
   }
 }
 
+// ---- listening ports: read-only TCP listeners from Windows ----
+function portScopeOf(port) {
+  if (port?.scope === 'exposed' || port?.scope === 'loopback') return port.scope;
+  return port?.exposed === true ? 'exposed' : 'loopback';
+}
+
+function portMatches(port, query, scope) {
+  const wanted = scope === 'exposed' || scope === 'loopback' ? scope : 'all';
+  if (wanted !== 'all' && portScopeOf(port) !== wanted) return false;
+  const needle = String(query || '').trim().toLowerCase();
+  if (!needle) return true;
+  const haystack = `${port?.process || ''} ${port?.port || ''} ${port?.address || ''} ${port?.pid ?? ''}`.toLowerCase();
+  return haystack.includes(needle);
+}
+
+function portMeta(port) {
+  return `pid ${port?.pid ?? 0} · ${port?.address || '*'}`;
+}
+
+function renderPorts() {
+  if (!els.portsList) return;
+  els.portsList.replaceChildren();
+  const data = state.ports;
+  const ports = Array.isArray(data?.ports) ? data.ports : [];
+  const error = typeof state.portsError === 'string' ? state.portsError : '';
+  const query = els.portsFilter ? els.portsFilter.value : '';
+  const scope = state.portsScope === 'exposed' || state.portsScope === 'loopback' ? state.portsScope : 'all';
+  const filtered = ports.filter((port) => portMatches(port, query, scope));
+  const counts = {
+    all: ports.length,
+    exposed: ports.filter((port) => portScopeOf(port) === 'exposed').length,
+    loopback: ports.filter((port) => portScopeOf(port) === 'loopback').length,
+  };
+
+  if (els.portsTool) {
+    els.portsTool.dataset.state = state.portsBusy ? 'loading' : error ? 'warn' : data && Number(data.count) > 0 ? 'ready' : 'empty';
+  }
+  if (els.portsBadge) {
+    if (state.portsBusy) {
+      els.portsBadge.textContent = 'reading…';
+      els.portsBadge.dataset.state = 'loading';
+    } else if (error) {
+      els.portsBadge.textContent = 'error';
+      els.portsBadge.dataset.state = 'warn';
+    } else if (data && Number(data.count) > 0) {
+      els.portsBadge.textContent = `${data.count} ${data.count === 1 ? 'port' : 'ports'}`;
+      els.portsBadge.dataset.state = 'ready';
+    } else {
+      els.portsBadge.textContent = '—';
+      els.portsBadge.dataset.state = 'empty';
+    }
+  }
+  if (els.portsStatus) {
+    const base = 'Read-only TCP listeners from Windows. Nothing is changed and no administrator rights are needed.';
+    if (error) {
+      els.portsStatus.textContent = `Scan failed: ${error}${data ? ' · showing the last read' : ''}. ${base}`;
+    } else if (state.portsBusy) {
+      els.portsStatus.textContent = 'Reading the listening TCP ports…';
+    } else if (data && data.readable === false) {
+      els.portsStatus.textContent = `${data.detail || 'Could not read the listening ports.'} ${base}`;
+    } else if (data && Number(data.count) > 0) {
+      const filteredView = scope !== 'all' || String(query || '').trim();
+      const shown = filteredView ? `${filtered.length} of ${ports.length} shown` : `${ports.length} shown`;
+      const cap = data.truncated ? ' Only the first listeners are listed.' : '';
+      els.portsStatus.textContent = `${data.detail} ${shown}.${cap} ${base}`;
+    } else if (data) {
+      els.portsStatus.textContent = `${data.detail} ${base}`;
+    } else {
+      els.portsStatus.textContent = 'Press scan ports to read the listening TCP ports. Nothing is changed.';
+    }
+  }
+  if (els.portsScopes) {
+    for (const button of els.portsScopes.querySelectorAll('button[data-port-scope]')) {
+      const key = button.dataset.portScope;
+      button.textContent = `${key} ${counts[key] ?? 0}`;
+      button.setAttribute('aria-pressed', key === scope ? 'true' : 'false');
+    }
+  }
+  if (els.portsCopy) {
+    els.portsCopy.disabled = state.portsBusy || !filtered.length;
+  }
+  if (els.portsScan) {
+    els.portsScan.textContent = data && !error ? 'scan again' : 'scan ports';
+  }
+
+  if (!filtered.length) {
+    const empty = document.createElement('div');
+    empty.className = 'startup-empty';
+    empty.textContent = state.portsBusy
+      ? 'Reading the listening TCP ports…'
+      : data && Number(data.count) > 0
+        ? 'No listening port matches the filter.'
+        : 'No listening ports read yet. Press scan ports.';
+    els.portsList.append(empty);
+    return;
+  }
+
+  for (const port of filtered) {
+    const item = document.createElement('div');
+    item.className = 'installed-app-row port-row';
+    const copy = document.createElement('div');
+    copy.className = 'installed-app-copy';
+    const name = document.createElement('strong');
+    name.textContent = `${port.process || 'unknown'} :${port.port}`;
+    const detail = document.createElement('small');
+    detail.textContent = portMeta(port);
+    copy.append(name, detail);
+    const flag = document.createElement('span');
+    flag.className = 'installed-app-size port-flag';
+    flag.dataset.scope = portScopeOf(port);
+    flag.textContent = portScopeOf(port);
+    item.append(copy, flag);
+    els.portsList.append(item);
+  }
+}
+
+async function loadListeningPorts() {
+  if (!api?.getListeningPorts || state.portsBusy) return;
+  state.portsBusy = true;
+  state.portsError = '';
+  if (els.portsScan) els.portsScan.disabled = true;
+  renderPorts();
+  try {
+    const result = await invoke(api.getListeningPorts);
+    if (!result || typeof result !== 'object' || !Array.isArray(result.ports)) {
+      throw new Error('Windows returned an incomplete port list.');
+    }
+    state.ports = result;
+    state.portsAt = Date.now();
+    renderPorts();
+  } catch (error) {
+    state.portsError = error.message;
+    renderPorts();
+    showToast(`Could not read ports: ${error.message}`, 'error');
+  } finally {
+    state.portsBusy = false;
+    if (els.portsScan) els.portsScan.disabled = false;
+    renderPorts();
+  }
+}
+
+function portListText() {
+  const data = state.ports;
+  const ports = Array.isArray(data?.ports) ? data.ports : [];
+  const query = els.portsFilter ? els.portsFilter.value : '';
+  const scope = state.portsScope === 'exposed' || state.portsScope === 'loopback' ? state.portsScope : 'all';
+  const filtered = ports.filter((port) => portMatches(port, query, scope));
+  const lines = [`ezuryseth listening ports · ${filtered.length} shown`];
+  for (const port of filtered) {
+    lines.push(`${port.process || 'unknown'} :${port.port} · ${port.address || '*'} · pid ${port.pid ?? 0} · ${portScopeOf(port)}`);
+  }
+  return lines.join('\n');
+}
+
+async function copyPortList() {
+  if (!api?.copyText) return;
+  const text = portListText();
+  if (text.split('\n').length < 2) {
+    showToast('Scan ports first.', 'warn');
+    return;
+  }
+  try {
+    await invoke(api.copyText, text);
+    showToast('Port list copied.', 'ok');
+  } catch (error) {
+    showToast(`Could not copy the port list: ${error.message}`, 'error');
+  }
+}
+
   function wire() {
     els.networkOptimizeBtn.addEventListener('click', optimizeNetwork);
     els.latencyTestBtn.addEventListener('click', measureLatency);
@@ -2742,6 +2911,15 @@ async function copyInstalledAppList() {
     els.installedAppsScan?.addEventListener('click', loadInstalledApps);
     els.installedAppsCopy?.addEventListener('click', copyInstalledAppList);
     els.installedAppsFilter?.addEventListener('input', renderInstalledApps);
+    els.portsScan?.addEventListener('click', loadListeningPorts);
+    els.portsCopy?.addEventListener('click', copyPortList);
+    els.portsFilter?.addEventListener('input', renderPorts);
+    els.portsScopes?.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-port-scope]');
+      if (!button) return;
+      state.portsScope = button.dataset.portScope;
+      renderPorts();
+    });
     els.restoreWindowsBtn.addEventListener('click', restoreWindowsSettings);
     els.clearShaderCaches.addEventListener('click', repairGraphicsCaches);
   }

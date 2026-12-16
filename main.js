@@ -39,6 +39,7 @@ const { readWindowsVersion } = require('./src/windows-version');
 const { readDriveHealth } = require('./src/drive-health');
 const { estimateCleanup } = require('./src/cleanup-estimate');
 const { readInstalledApps } = require('./src/installed-apps');
+const { readListeningPorts } = require('./src/listening-ports');
 const {
   REGISTRY_TWEAKS,
   buildRegistryArguments,
@@ -1446,6 +1447,7 @@ function registerIpc() {
   handle('system:reboot-pending', () => readRebootPending({ platform: process.platform }));
   handle('system:power-plan', () => readPowerPlan({ platform: process.platform }));
   handle('system:installed-apps', () => readInstalledApps({ platform: process.platform }));
+  handle('system:listening-ports', () => readListeningPorts({ platform: process.platform }));
   handle('system:facts', () => readSystemFacts());
   handle('system:windows-version', () => readWindowsVersion({ platform: process.platform }));
   // The storage scan spawns PowerShell, so the setup row reuses one answer for

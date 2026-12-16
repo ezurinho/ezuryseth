@@ -33,7 +33,7 @@ function stubBridge() {
     const ok = (data) => Promise.resolve({ ok: true, data });
     window.__copied = [];
     window.fps = new Proxy({
-      getInfo: () => ok({ isAdmin: true, version: '1.43.0' }),
+      getInfo: () => ok({ isAdmin: true, version: '1.44.0' }),
       getPrefs: () => ok({ keepList: [], restorePointPick: false, tempPick: true }),
       savePrefs: (patch) => ok(patch),
       getSmokeTweak: () => Promise.resolve(null),

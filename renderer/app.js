@@ -4,9 +4,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
+  'listening ports in advanced & restore',
   'disk breakdown in storage headroom',
-  'skip folders',
-  'test/round73.browser.test.js drives both scans',
+  'skip folders in storage headroom',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -101,6 +101,10 @@ const state = {
   processBusy: false,
   processesAt: 0,
   processesError: '',
+  ports: null,
+  portsBusy: false,
+  portsError: '',
+  portsScope: 'all',
   networkAudit: null,
   networkAuditBusy: false,
   tcpBusy: false,
@@ -389,6 +393,14 @@ function cacheElements() {
   els.installedAppsCopy = $('#installedAppsCopy');
   els.installedAppsFilter = $('#installedAppsFilter');
   els.installedAppsList = $('#installedAppsList');
+  els.portsTool = $('#portsTool');
+  els.portsBadge = $('#portsBadge');
+  els.portsStatus = $('#portsStatus');
+  els.portsScan = $('#portsScan');
+  els.portsCopy = $('#portsCopy');
+  els.portsFilter = $('#portsFilter');
+  els.portsScopes = $('#portsScopes');
+  els.portsList = $('#portsList');
   els.networkAudit = $('#networkAudit');
   els.networkAuditTitle = $('#networkAuditTitle');
   els.networkAuditGrid = $('#networkAuditGrid');

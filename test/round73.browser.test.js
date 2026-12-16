@@ -59,7 +59,7 @@ function stubBridge() {
       truncated: false,
     };
     window.fps = new Proxy({
-      getInfo: () => ok({ isAdmin: true, version: '1.43.0' }),
+      getInfo: () => ok({ isAdmin: true, version: '1.44.0' }),
       getPrefs: () => ok({ scanSkip: ['node_modules'], keepList: [], restorePointPick: false, tempPick: true }),
       savePrefs: (patch) => { window.__saved.push(patch); return ok(patch); },
       scanLargeFiles: (options) => {

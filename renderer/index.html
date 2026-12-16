@@ -919,6 +919,31 @@
               </div>
             </div>
 
+            <div class="startup-tool" id="portsTool" data-state="empty">
+              <div class="startup-head">
+                <div class="cache-tool-copy">
+                  <strong class="tool-title">
+                    listening ports
+                    <span class="tool-badge" id="portsBadge" data-state="empty">—</span>
+                  </strong>
+                  <small id="portsStatus" aria-live="polite">read-only TCP listeners with address, port and process. nothing is changed and no admin rights are needed.</small>
+                </div>
+                <div class="service-actions">
+                  <button class="btn btn-ghost" id="portsCopy" type="button" disabled>copy list</button>
+                  <button class="btn btn-ghost" id="portsScan" type="button">scan ports</button>
+                </div>
+              </div>
+              <input class="startup-filter" id="portsFilter" type="search" placeholder="filter ports or processes" aria-label="filter listening ports" autocomplete="off" aria-controls="portsList">
+              <div class="port-chips" id="portsScopes" role="group" aria-label="listening port scope">
+                <button class="large-file-chip port-chip" type="button" data-port-scope="all" aria-pressed="true">all 0</button>
+                <button class="large-file-chip port-chip" type="button" data-port-scope="exposed" aria-pressed="false">exposed 0</button>
+                <button class="large-file-chip port-chip" type="button" data-port-scope="loopback" aria-pressed="false">loopback 0</button>
+              </div>
+              <div class="startup-list" id="portsList" aria-live="polite">
+                <div class="startup-empty">press scan ports to read the listening TCP ports.</div>
+              </div>
+            </div>
+
             <div class="safety-tool" id="rollbackTool" data-state="empty">
               <div class="cache-tool-copy">
                 <strong class="tool-title">

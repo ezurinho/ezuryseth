@@ -2,7 +2,7 @@
 
 Ezuryseth is a local Windows 10/11 maintenance tool. It runs one reversible cleanup pass, shows read-only system facts and keeps the history on this PC.
 
-Current local build: **1.43.0** (not published yet). The latest published release is [1.40.3](https://github.com/ezurinho/ezuryseth/releases/tag/v1.40.3) (2026-12-14) and carries `Ezuryseth-Setup-1.40.3.exe`, `Ezuryseth-Portable-1.40.3.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `RELEASE.md` (see `docs/RELEASE.md` in the repo). Both builds are unsigned, so SmartScreen may warn. The release workflow signs them when the `CSC_LINK` and `CSC_KEY_PASSWORD` secrets are set, and verifies the signature before it uploads the assets; `docs/RELEASE.md` has the certificate steps. The portable file is a self-extracting executable, not a raw binary.
+Current local build: **1.44.0** (not published yet). The latest published release is [1.40.3](https://github.com/ezurinho/ezuryseth/releases/tag/v1.40.3) (2026-12-14) and carries `Ezuryseth-Setup-1.40.3.exe`, `Ezuryseth-Portable-1.40.3.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `RELEASE.md` (see `docs/RELEASE.md` in the repo). Both builds are unsigned, so SmartScreen may warn. The release workflow signs them when the `CSC_LINK` and `CSC_KEY_PASSWORD` secrets are set, and verifies the signature before it uploads the assets; `docs/RELEASE.md` has the certificate steps. The portable file is a self-extracting executable, not a raw binary.
 
 ## Install
 
@@ -64,6 +64,7 @@ The pass saves the registry values and the active power plan before the first ch
 - Three skins from one theme button: dark (default), rgb (dark with a slow moving hue) and light; reduced motion freezes the rgb hue.
 - **Themes panel** in Advanced & restore: pick dark, light or rgb directly with the same saved choice as the header toggle. The rgb option runs a short 2.8 s colour strip (transform only) beside the moving accent hue, and both hold still under reduced motion.
 - **Installed programs** in Advanced & restore: a read-only scan of the Windows uninstall keys lists the programs by estimated size with version, publisher and install date, a filter and **copy list**. Nothing is uninstalled and no administrator rights are needed.
+- **Listening ports** in Advanced & restore: a read-only TCP listener scan lists address, port, process and PID, marks exposed vs loopback with scope chips and a text filter, and copies the visible list; nothing is stopped or changed and no administrator rights are needed.
 
 ## Command line
 
