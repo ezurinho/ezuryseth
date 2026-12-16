@@ -31,6 +31,7 @@ const { scanLargeFiles } = require('./src/large-files');
 const { createRestorePoint, restorePointStep } = require('./src/restore-point');
 const { readRebootPending } = require('./src/reboot-pending');
 const { readPowerPlan } = require('./src/power-plan');
+const { readSystemFacts } = require('./src/system-facts');
 const { estimateCleanup } = require('./src/cleanup-estimate');
 const {
   REGISTRY_TWEAKS,
@@ -1431,6 +1432,7 @@ function registerIpc() {
   handle('system:disk', () => getSystemDiskInfo());
   handle('system:reboot-pending', () => readRebootPending({ platform: process.platform }));
   handle('system:power-plan', () => readPowerPlan({ platform: process.platform }));
+  handle('system:facts', () => readSystemFacts());
   handle('system:bottleneck', async () => {
     const live = getLiveInfo();
     const gpu = await readGpuLoadCached();

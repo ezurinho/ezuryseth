@@ -68,6 +68,32 @@ SmartScreen trust. A new signed file can still show a warning until that
 publisher and file build reputation through clean downloads. A self-signed
 certificate does not avoid the warning.
 
+## Silent install (headless)
+
+`npm run install:silent` is one command for a Windows machine: it builds
+`dist\Ezuryseth-Setup-<version>.exe` when the file is missing (via
+`electron-builder --win nsis`), runs it with `/S` and `windowsHide`, and checks
+the installed exe afterwards.
+
+```powershell
+npm run install:silent
+npm run install:silent -- --dir "D:\Apps\Ezuryseth"
+npm run install:silent -- --no-build
+```
+
+- `/S` turns the assisted NSIS installer silent: no wizard, no console window,
+  no popup. The app is not started after install unless `--force-run` is passed
+  to the setup itself.
+- The default silent install is per-user in
+  `%LOCALAPPDATA%\Programs\Ezuryseth\Ezuryseth.exe`, so it needs no admin
+  rights and shows no UAC prompt.
+- When a per-machine copy of the same app is already installed, NSIS elevates
+  once for the silent upgrade, so Windows can show one UAC prompt. Nothing else
+  is interactive.
+- `--dir <folder>` passes `/D=<folder>` to the setup as the last argument with
+  no quotes (the NSIS rule) and checks `<folder>\Ezuryseth.exe` afterwards.
+- The same `/S` call is what an installed build uses when it applies an update.
+
 ## 2. GitHub release updates
 
 The app reads the latest public release from the GitHub API. An installed build

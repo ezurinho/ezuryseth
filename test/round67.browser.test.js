@@ -105,7 +105,7 @@ test('startup apps row reads the list and updates on run again', { timeout: 9000
       await page.goto(url, { waitUntil: 'domcontentloaded' });
       await page.locator('#doctorOpen').click();
       await page.waitForSelector('#doctorPanel:not([hidden]) #doctorRows dt');
-      assert.equal(await page.locator('#doctorRows dt').count(), 13);
+      assert.equal(await page.locator('#doctorRows dt').count(), 15);
       const terms = await page.locator('#doctorRows dt').allTextContents();
       const startupIndex = terms.indexOf('Startup apps');
       assert.ok(startupIndex >= 0, 'the Startup apps row is present');

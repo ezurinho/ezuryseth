@@ -4,9 +4,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'startup apps row in check my setup',
-  'power plan row in check my setup',
-  'measure cleanup now lists each chosen folder on its own line',
+  'memory row in check my setup',
+  'uptime row in check my setup',
+  'install:silent script',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -52,6 +52,7 @@ const state = {
   doctorError: null,
   doctor: null,
   rebootPending: null,
+  systemFacts: null,
   powerPlan: null,
   nextStep: null,
   storageTrend: null,
@@ -1471,6 +1472,18 @@ function doctorReport(input) {
       return String(info.detail || 'Could not read the active power plan.');
     })(),
     startupApps: startupAppsSummary(data.startupApps),
+    memory: (() => {
+      const info = data.facts && data.facts.memory;
+      if (!info || typeof info !== 'object') return 'Not read yet. Open check my setup.';
+      if (info.available === false) return 'Not available on this system.';
+      return String(info.detail || 'Could not read the memory headroom.');
+    })(),
+    uptime: (() => {
+      const info = data.facts && data.facts.uptime;
+      if (!info || typeof info !== 'object') return 'Not read yet. Open check my setup.';
+      if (info.available === false) return 'Not available on this system.';
+      return String(info.detail || 'Could not read the uptime.');
+    })(),
   };
 }
 
@@ -1497,6 +1510,8 @@ function doctorRows(report) {
   const reboot = String(data.reboot || 'Not read yet. Open check my setup.');
   const powerPlan = String(data.powerPlan || 'Not read yet. Open check my setup.');
   const startupApps = String(data.startupApps || 'Not read yet. Open Advanced and press check startup apps.');
+  const memory = String(data.memory || 'Not read yet. Open check my setup.');
+  const uptime = String(data.uptime || 'Not read yet. Open check my setup.');
   const missing = String(data.missing || 'Unknown');
   const rawError = String(data.error || 'Unknown');
   const error = /^No error recorded\.?$/i.test(rawError)
@@ -1514,6 +1529,8 @@ function doctorRows(report) {
     { term: 'Pending restart', value: reboot, state: /^no restart pending/i.test(reboot) ? 'pass' : /^restart pending/i.test(reboot) ? 'warn' : 'info' },
     { term: 'Power plan', value: powerPlan, state: /^not read yet|^not available|^could not read/i.test(powerPlan) ? 'info' : /^power saver is/i.test(powerPlan) ? 'warn' : 'pass' },
     { term: 'Startup apps', value: startupApps, state: /^not read yet|^not available|^could not read/i.test(startupApps) ? 'info' : /^many apps/i.test(startupApps) ? 'warn' : 'pass' },
+    { term: 'Memory', value: memory, state: /^not read yet|^not available|^could not read/i.test(memory) ? 'info' : /^low memory/i.test(memory) ? 'warn' : 'pass' },
+    { term: 'Uptime', value: uptime, state: /^not read yet|^not available|^could not read/i.test(uptime) ? 'info' : /^windows has been up/i.test(uptime) ? 'warn' : 'pass' },
     { term: 'Missing data', value: missing, state: /no required data/i.test(missing) ? 'pass' : 'fail' },
     { term: 'Last error', value: error, state: /no error recorded/i.test(error) ? 'pass' : 'fail' },
   ];
@@ -4487,6 +4504,13 @@ async function openDoctor({ refresh = false } = {}) {
       state.powerPlan = null;
     }
   }
+  if (api && typeof api.getSystemFacts === 'function') {
+    try {
+      state.systemFacts = unwrap(await api.getSystemFacts());
+    } catch {
+      state.systemFacts = null;
+    }
+  }
   if (api && typeof api.getStartupApps === 'function') {
     try {
       const entries = unwrap(await api.getStartupApps());
@@ -4510,6 +4534,7 @@ async function openDoctor({ refresh = false } = {}) {
     reboot: state.rebootPending,
     powerPlan: state.powerPlan,
     startupApps: state.startupApps,
+    facts: state.systemFacts,
   });
   renderDoctor(state.doctor);
   els.doctorClose?.focus();

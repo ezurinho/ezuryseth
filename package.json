@@ -1,7 +1,7 @@
 {
   "name": "ezuryseth",
   "productName": "Ezuryseth",
-  "version": "1.40.3",
+  "version": "1.41.0",
   "description": "General Windows 10/11 desktop and laptop optimizer: reversible privacy and responsiveness tweaks, Windows rollback, safe cleanup, memory care and network tools.",
   "main": "main.js",
   "author": {
@@ -28,6 +28,7 @@
     "lint": "eslint .",
     "check": "node tools/check-english.js && npm run lint && npm test && npm run check:e2e",
     "pack": "npm run icon && electron-builder --dir && node scripts/publish-local.js",
+    "install:silent": "node scripts/silent-install.js",
     "dist": "npm run icon && electron-builder --win",
     "dist:nsis": "npm run icon && electron-builder --win nsis",
     "dist:portable": "npm run icon && electron-builder --win portable",
@@ -43,7 +44,7 @@
     "predist:portable": "npm test",
     "postdist:portable": "node scripts/publish-local.js",
     "test:e2e": "node --test test/e2e-packaged.test.js",
-    "test:ui": "node --test test/elevation-history.browser.test.js test/battery-card.browser.test.js test/lazy-advanced.browser.test.js test/brief.browser.test.js test/cache-picks.browser.test.js test/update-pill.browser.test.js test/round60.browser.test.js test/round61.browser.test.js test/round62.browser.test.js test/round63.browser.test.js test/round64.browser.test.js test/round65.browser.test.js test/round66.browser.test.js test/round67.browser.test.js",
+    "test:ui": "node --test test/elevation-history.browser.test.js test/battery-card.browser.test.js test/lazy-advanced.browser.test.js test/brief.browser.test.js test/cache-picks.browser.test.js test/update-pill.browser.test.js test/round60.browser.test.js test/round61.browser.test.js test/round62.browser.test.js test/round63.browser.test.js test/round64.browser.test.js test/round65.browser.test.js test/round66.browser.test.js test/round67.browser.test.js test/round68.browser.test.js",
     "check:e2e": "node scripts/run-e2e.mjs",
     "test:coverage": "node scripts/run-tests.mjs --coverage",
     "renders": "node tools/render-pages.js"

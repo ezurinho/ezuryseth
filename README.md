@@ -2,7 +2,7 @@
 
 Ezuryseth is a local Windows 10/11 maintenance tool. It runs one reversible cleanup pass, shows read-only system facts and keeps the history on this PC.
 
-Release [1.40.3](https://github.com/ezurinho/ezuryseth/releases/tag/v1.40.3) (2026-12-14) carries `Ezuryseth-Setup-1.40.3.exe`, `Ezuryseth-Portable-1.40.3.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `docs/RELEASE.md`. Both builds are unsigned, so SmartScreen may warn. The release workflow signs them when the `CSC_LINK` and `CSC_KEY_PASSWORD` secrets are set, and verifies the signature before it uploads the assets; `docs/RELEASE.md` has the certificate steps. The portable file is a self-extracting executable, not a raw binary.
+Release [1.41.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.41.0) (2026-12-16) carries `Ezuryseth-Setup-1.41.0.exe`, `Ezuryseth-Portable-1.41.0.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `docs/RELEASE.md`. Both builds are unsigned, so SmartScreen may warn. The release workflow signs them when the `CSC_LINK` and `CSC_KEY_PASSWORD` secrets are set, and verifies the signature before it uploads the assets; `docs/RELEASE.md` has the certificate steps. The portable file is a self-extracting executable, not a raw binary.
 
 ## Install
 
@@ -15,7 +15,7 @@ npm ci
 npm start
 ```
 
-`npm test` runs the unit suite. `npm run check` adds the English gate, ESLint and the packaged check. `npm run pack` builds an unpacked app in `dist\win-unpacked`; `npm run test:e2e` runs the packaged smoke test.
+`npm test` runs the unit suite. `npm run check` adds the English gate, ESLint and the packaged check. `npm run pack` builds an unpacked app in `dist\win-unpacked`; `npm run test:e2e` runs the packaged smoke test. `npm run install:silent` builds the Windows setup when it is missing and installs it headless with `/S` (no wizard, no console, no popup); a per-user install needs no admin rights, and `docs/RELEASE.md` names the folder argument.
 
 ## Use
 
@@ -44,6 +44,7 @@ The pass saves the registry values and the active power plan before the first ch
 - **Pending restart** row in **Check my setup**: a read-only check of the Windows servicing, update and pending file rename flags; a pending flag reads WARN and names the reason, and no flag reads PASS.
 - **Power plan** row in **Check my setup**: the read-only active Windows power plan; power saver reads WARN, balanced, high performance and custom plans read PASS, and an unread or unsupported system reads INFO.
 - **Startup apps** row in **Check my setup**: the read-only enabled and disabled counts from the existing startup list; twelve or more enabled entries read WARN, an empty list reads PASS, an unread list reads INFO, and **Run again** refreshes it without changing an entry.
+- **Memory** and **Uptime** rows in **Check my setup**: read-only free memory share and how long Windows has been up, from the `os` module. Under ten percent free memory or fourteen days of uptime read WARN; nothing is written and no command runs.
 - **Measure cleanup** in the confirmation dialog: one read-only button measures the chosen temp and browser cache folders with the keep list applied, names the bytes and files the pass can free, lists each folder on its own line and names how many entries the keep list leaves in place; nothing is deleted.
 - **Keep list** in the confirmation dialog: names, folders or relative paths such as `*.log` or `dev-cache` stay in place during the pass; saved on this PC and counted on the receipt.
 - **Large files** in Storage headroom: a manual read-only scan lists the top five large or old files in downloads, documents, desktop and user temp and opens one in its folder; nothing is deleted.
@@ -57,7 +58,7 @@ The app answers `--help` and `--version` without opening a window. The checks us
 
 ## Updates
 
-The app checks the latest GitHub release. It downloads the setup or portable exe, checks the SHA-256 digest from the release asset and restarts. A portable build keeps the old exe as `.old` until the next start. The header pill shows `updates`, `v1.40.3 ready` or `restart to update`. The updates card lists up to three changes from the release under **what's new**, one line each; a release without a list keeps the one-line changelog. Clicking the pill opens a popover with the state, the short changelog and the same action as the card; Escape, close or a click outside closes it.
+The app checks the latest GitHub release. It downloads the setup or portable exe, checks the SHA-256 digest from the release asset and restarts. A portable build keeps the old exe as `.old` until the next start. The header pill shows `updates`, `v1.41.0 ready` or `restart to update`. The updates card lists up to three changes from the release under **what's new**, one line each; a release without a list keeps the one-line changelog. Clicking the pill opens a popover with the state, the short changelog and the same action as the card; Escape, close or a click outside closes it.
 
 ## What it does not do
 

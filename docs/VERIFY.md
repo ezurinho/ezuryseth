@@ -17,7 +17,7 @@ Open Ezuryseth. The title bar shows the installed build.
 ## Check my setup
 
 1. Press **Check my setup**.
-2. Read the state line and the twelve rows. Each row has a PASS, WARN or FAIL
+2. Read the state line and the fifteen rows. Each row has a PASS, WARN or FAIL
    badge.
 3. The account row says it is not needed. The battery row says `Not read yet`
    until you read a capacity report.
@@ -28,6 +28,28 @@ Open Ezuryseth. The title bar shows the installed build.
    button.
 
 The check reads local data only. It needs no account.
+
+## Memory and uptime rows
+
+1. Open **Check my setup**. The **Memory** row names the free share, for example
+   `8.0 GB free of 16 GB (50%).` and reads PASS; under ten percent free it reads
+   WARN and starts with `Low memory:`.
+2. The **Uptime** row names how long Windows has been up, for example
+   `Up for 3 days, 4 hours.` and reads PASS; from fourteen days it reads WARN
+   with `Windows has been up for N days.`
+3. Both rows read `Not read yet. Open check my setup.` and INFO when the fact
+   was not read. **Run again** reads both again.
+
+## Silent install
+
+1. From the repo, run `npm run install:silent`. It builds
+   `dist\Ezuryseth-Setup-<version>.exe` when it is missing.
+2. The setup runs with `/S`: no wizard, no console window and no popup. The
+   command ends with `Installed: <path>`.
+3. The default install lands in
+   `%LOCALAPPDATA%\Programs\Ezuryseth\Ezuryseth.exe` with no admin prompt.
+4. `npm run install:silent -- --dir "D:\Apps\Ezuryseth"` installs in that
+   folder and checks `D:\Apps\Ezuryseth\Ezuryseth.exe`.
 
 ## Today brief
 

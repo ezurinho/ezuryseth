@@ -42,12 +42,17 @@ assert.equal(report.missing, 'No required data is missing.');
 assert.equal(report.error, 'No error recorded.');
 
 const reportRows = sandbox.doctorRows(report);
-assert.equal(reportRows.length, 13);
-assert.equal(reportRows.map((row) => row.state).join(','), 'pass,pass,pass,pass,warn,info,info,info,info,info,info,pass,pass');
+assert.equal(reportRows.length, 15);
+assert.equal(reportRows.map((row) => row.state).join(','), 'pass,pass,pass,pass,warn,info,info,info,info,info,info,info,info,pass,pass');
 assert.equal(reportRows[9].term, 'Power plan');
 assert.equal(reportRows[10].term, 'Startup apps');
 assert.match(reportRows[10].value, /Not read yet/);
 assert.equal(reportRows[10].state, 'info');
+assert.equal(reportRows[11].term, 'Memory');
+assert.equal(reportRows[11].state, 'info');
+assert.equal(reportRows[12].term, 'Uptime');
+assert.equal(reportRows[12].state, 'info');
+assert.equal(reportRows[13].term, 'Missing data');
 
 const startupRows = sandbox.doctorRows(sandbox.doctorReport({
   version: '1.40.3',
@@ -62,6 +67,31 @@ const manyRows = sandbox.doctorRows(sandbox.doctorReport({
   startupApps: Array.from({ length: 12 }, (_, i) => ({ name: `app${i}`, disabled: false })),
 }));
 assert.equal(manyRows.find((row) => row.term === 'Startup apps').state, 'warn');
+const factRows = sandbox.doctorRows(sandbox.doctorReport({
+  version: '1.40.3',
+  releases: [{ version: '1.40.3' }],
+  facts: {
+    memory: { available: true, detail: '8.0 GB free of 16 GB (50%).' },
+    uptime: { available: true, detail: 'Up for 3 days, 4 hours.' },
+  },
+}));
+assert.equal(factRows.find((row) => row.term === 'Memory').state, 'pass');
+assert.equal(factRows.find((row) => row.term === 'Uptime').state, 'pass');
+const tightRows = sandbox.doctorRows(sandbox.doctorReport({
+  version: '1.40.3',
+  facts: {
+    memory: { available: true, detail: 'Low memory: 6% free, 1.0 GB of 16 GB.' },
+    uptime: { available: true, detail: 'Windows has been up for 21 days. A restart clears memory and finishes updates.' },
+  },
+}));
+assert.equal(tightRows.find((row) => row.term === 'Memory').state, 'warn');
+assert.equal(tightRows.find((row) => row.term === 'Uptime').state, 'warn');
+const unavailableFacts = sandbox.doctorRows(sandbox.doctorReport({
+  version: '1.40.3',
+  facts: { memory: { available: false }, uptime: { available: false } },
+}));
+assert.equal(unavailableFacts.find((row) => row.term === 'Memory').state, 'info');
+assert.equal(unavailableFacts.find((row) => row.term === 'Uptime').state, 'info');
 assert.match(sandbox.startupAppsSummary([]), /^No startup apps found/);
 assert.match(sandbox.startupAppsSummary(null), /Not read yet/);
 assert.equal(reportRows[5].term, 'Storage trend');
