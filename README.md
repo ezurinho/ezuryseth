@@ -2,7 +2,7 @@
 
 Ezuryseth is a local Windows 10/11 maintenance tool. It runs one reversible cleanup pass, shows read-only system facts and keeps the history on this PC.
 
-Release [1.42.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.42.0) (2026-12-16) carries `Ezuryseth-Setup-1.42.0.exe`, `Ezuryseth-Portable-1.42.0.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `docs/RELEASE.md`. Both builds are unsigned, so SmartScreen may warn. The release workflow signs them when the `CSC_LINK` and `CSC_KEY_PASSWORD` secrets are set, and verifies the signature before it uploads the assets; `docs/RELEASE.md` has the certificate steps. The portable file is a self-extracting executable, not a raw binary.
+Release [1.43.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.43.0) (2026-12-16) carries `Ezuryseth-Setup-1.43.0.exe`, `Ezuryseth-Portable-1.43.0.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `docs/RELEASE.md`. Both builds are unsigned, so SmartScreen may warn. The release workflow signs them when the `CSC_LINK` and `CSC_KEY_PASSWORD` secrets are set, and verifies the signature before it uploads the assets; `docs/RELEASE.md` has the certificate steps. The portable file is a self-extracting executable, not a raw binary.
 
 ## Install
 
@@ -58,6 +58,8 @@ The pass saves the registry values and the active power plan before the first ch
 - **Create a restore point first** optional toggle in the confirmation dialog: runs `Checkpoint-Computer` before the pass when administrator rights are active, skipped or failed is named on the receipt.
 - **PC health week trend**: one score sample per local day, a short seven-day line and the change since last week.
 - Three skins from one theme button: dark (default), rgb (dark with a slow moving hue) and light; reduced motion freezes the rgb hue.
+- **Themes panel** in Advanced & restore: pick dark, light or rgb directly with the same saved choice as the header toggle. The rgb option runs a short 2.8 s colour strip (transform only) beside the moving accent hue, and both hold still under reduced motion.
+- **Installed programs** in Advanced & restore: a read-only scan of the Windows uninstall keys lists the programs by estimated size with version, publisher and install date, a filter and **copy list**. Nothing is uninstalled and no administrator rights are needed.
 
 ## Command line
 
@@ -65,7 +67,7 @@ The app answers `--help` and `--version` without opening a window. The checks us
 
 ## Updates
 
-The app checks the latest GitHub release. It downloads the setup or portable exe, checks the SHA-256 digest from the release asset and restarts. A portable build keeps the old exe as `.old` until the next start. The header pill shows `updates`, `v1.42.0 ready` or `restart to update`. The updates card lists up to three changes from the release under **what's new**, one line each; a release without a list keeps the one-line changelog. Clicking the pill opens a popover with the state, the short changelog and the same action as the card; Escape, close or a click outside closes it.
+The app checks the latest GitHub release. It downloads the setup or portable exe, checks the SHA-256 digest from the release asset and restarts. A portable build keeps the old exe as `.old` until the next start. The header pill shows `updates`, `v1.43.0 ready` or `restart to update`. The updates card lists up to three changes from the release under **what's new**, one line each; a release without a list keeps the one-line changelog. Clicking the pill opens a popover with the state, the short changelog and the same action as the card; Escape, close or a click outside closes it.
 
 ## What it does not do
 
@@ -77,4 +79,4 @@ Administrator rights are optional. Entries that need elevation are skipped witho
 
 Use Settings > Apps > Ezuryseth > Uninstall. `%APPDATA%\Ezuryseth` keeps the settings and the restore snapshots; delete it only when the restore data is no longer needed.
 
-The setup steps and the expected values are in [docs/VERIFY.md](docs/VERIFY.md). Full-page renders at 1920x1080, 1366x768, 1280x800 and 1024x768 live in `docs/renders/` and come from `npm run renders`. Releases before round 47 were published by GitHub Actions; from round 47, ezurinho publishes each release.
+The setup steps and the expected values are in [docs/VERIFY.md](docs/VERIFY.md). Full-page renders at 1920x1080, 1366x768, 1280x800 and 1024x768 live in `docs/renders/` and come from `npm run renders`, which also captures the themes panel at 1366, 1280, 1024 and 390 px. Releases before round 47 were published by GitHub Actions; from round 47, ezurinho publishes each release.

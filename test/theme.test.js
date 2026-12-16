@@ -126,3 +126,32 @@ test('the light layer changes the dark tokens, not the structure', () => {
   assert.match(styles, /\.theme-toggle/);
   assert.match(styles, /prefers-reduced-motion: reduce/);
 });
+
+test('set() picks any skin directly, saves it and keeps the button label in step', () => {
+  const { root, button, storage, finishLoading, api } = boot();
+  finishLoading();
+  assert.equal(api.set('rgb'), 'rgb');
+  assert.equal(root.dataset.theme, 'rgb');
+  assert.equal(root.style.colorScheme, 'dark');
+  assert.equal(storage.get('ezuryseth-theme'), 'rgb');
+  assert.equal(button.attrs['aria-label'], 'switch to light theme');
+  assert.equal(api.set('light'), 'light');
+  assert.equal(storage.get('ezuryseth-theme'), 'light');
+  assert.equal(button.attrs['aria-pressed'], 'true');
+  assert.equal(api.set('nonsense'), 'dark');
+  assert.equal(storage.get('ezuryseth-theme'), 'dark');
+  assert.equal(api.current(), 'dark');
+});
+
+test('the rgb strip is a short transform loop that stops under reduced motion', () => {
+  const themeCss = fs.readFileSync(path.join(ROOT, 'renderer', 'flat.css'), 'utf8');
+  const html = INDEX;
+  assert.match(html, /id="themePanel"/);
+  assert.match(html, /id="themePicks"/);
+  assert.match(html, /data-theme-pick="rgb"/);
+  assert.match(html, /class="theme-strip"/);
+  assert.match(themeCss, /@keyframes ez-theme-strip\s*\{[\s\S]*?transform: translateX\(0\)[\s\S]*?transform: translateX\(-50%\)/);
+  assert.match(themeCss, /html\[data-theme="rgb"\] \.theme-strip-track\s*\{[\s\S]*?animation: ez-theme-strip 2\.8s linear infinite/);
+  assert.match(themeCss, /prefers-reduced-motion: reduce[\s\S]*?\.theme-strip-track\s*\{ animation: none; \}/);
+  assert.doesNotMatch(themeCss.slice(themeCss.indexOf('.theme-strip')), /gradient\(/);
+});

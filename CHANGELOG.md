@@ -1,8 +1,12 @@
-## Unreleased
+## 1.43.0 - 2026-12-16
 
+- **Themes panel** in Advanced & restore: pick dark, light or rgb directly instead of only walking the header toggle, with the same saved choice and the badge and radio state kept in step with the toggle. The rgb pick runs the moving accent hue plus a short 2.8 s transform strip, and both hold still under `prefers-reduced-motion: reduce`. `renderer/theme.js` gains `set()`, `renderer/flat.css` holds the strip, and `test/theme.test.js` covers the picks and the strip rules.
+- **Installed programs** in Advanced & restore: a read-only scan of the Windows uninstall keys lists programs by estimated size with version, publisher and install date, a filter and **copy list**; the badge and status name the count, the sized total and any truncation, and nothing is uninstalled. `src/installed-apps.js`, IPC `system:installed-apps`, `test/installed-apps.test.js` and `test/round72.browser.test.js` cover it.
+- `test/round72.browser.test.js` drives both cards at 1366, 1280, 1024 and 360 px with no sideways scroll and no row outside the window, and `npm run renders` adds the themes panel at 1366, 1280, 1024 and 390 px.
 - **Setup HTML report** download in **Check my setup**: a `save html` button writes a standalone, print-friendly `ezuryseth-setup-YYYY-MM-DD.html` with the overall state, summary line, all checks, the comparison with the previous check and the startup app names. No scripts, no external requests, no paths or machine names, and every value is escaped. `doctorHtmlText`, `escapeHtml` and `downloadDoctorHtml` in `renderer/app.js`.
 - **Large files filter by folder and sort by size, age or name**: the read-only scan now keeps up to 20 files and the card adds folder chips with counts (`all`, `downloads`, `documents`, `desktop`, `temp`), a `largest`/`oldest`/`name` sort and a count line; the list shows ten rows and `save csv` exports the current filtered, sorted view. `largeFilesView`, `paintLargeFiles` in `renderer/app.js` and `storage:large-files` in `main.js`.
 - **Startup apps detail list in Check my setup**: a read-only disclosure under the rows lists the startup app names, enabled first, with an enabled/disabled badge, capped at twelve with a `showing X of Y` count. Names only, no entry is changed. `renderDoctorStartup` in `renderer/app.js`.
+
 
 ## 1.42.0 - 2026-12-16
 

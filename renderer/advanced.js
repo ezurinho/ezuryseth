@@ -2500,6 +2500,198 @@ function loadAdvancedData() {
     return loadRollbackState();
   }
 
+// ---- themes panel: direct picks that stay in step with the header toggle ----
+function currentThemeName() {
+  const driver = window.ezurysethTheme;
+  if (driver && typeof driver.current === 'function') return driver.current();
+  return document.documentElement.dataset.theme === 'light' ? 'light'
+    : document.documentElement.dataset.theme === 'rgb' ? 'rgb' : 'dark';
+}
+
+function renderThemePanel(theme) {
+  const active = theme === 'light' || theme === 'rgb' ? theme : theme === 'dark' ? 'dark' : currentThemeName();
+  if (els.themePanel) els.themePanel.dataset.picked = active;
+  if (els.themeBadge) els.themeBadge.textContent = active;
+  if (els.themePicks) {
+    for (const button of els.themePicks.querySelectorAll('button[data-theme-pick]')) {
+      button.setAttribute('aria-checked', String(button.dataset.themePick === active));
+    }
+  }
+  if (els.themeStatus) {
+    els.themeStatus.textContent = active === 'rgb'
+      ? 'rgb cycles the accent colours; reduced motion holds one colour.'
+      : active === 'light' ? 'light is active. the choice is saved on this PC.'
+        : 'dark is the default. rgb cycles the accent colours and holds one colour with reduced motion.';
+  }
+}
+
+function pickTheme(theme) {
+  const driver = window.ezurysethTheme;
+  if (driver && typeof driver.set === 'function') driver.set(theme);
+  renderThemePanel(theme);
+}
+
+function wireThemePanel() {
+  renderThemePanel();
+  if (els.themePicks && !els.themePicks.dataset.wired) {
+    els.themePicks.dataset.wired = '1';
+    els.themePicks.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-theme-pick]');
+      if (button) pickTheme(button.dataset.themePick);
+    });
+  }
+  // The header toggle walks the same three skins; the panel follows it.
+  document.addEventListener('ezuryseth:theme', (event) => renderThemePanel(event.detail));
+}
+
+// ---- installed programs: read-only list from the uninstall keys ----
+function installedAppMatches(app, query) {
+  const needle = String(query || '').trim().toLowerCase();
+  if (!needle) return true;
+  return `${app?.name || ''} ${app?.publisher || ''} ${app?.version || ''}`.toLowerCase().includes(needle);
+}
+
+function installedAppMeta(app) {
+  const parts = [];
+  if (app?.version) parts.push(app.version);
+  if (app?.publisher) parts.push(app.publisher);
+  if (app?.installDate) parts.push(app.installDate);
+  return parts.length ? parts.join(' · ') : 'no version or publisher recorded';
+}
+
+function renderInstalledApps() {
+  if (!els.installedAppsList) return;
+  els.installedAppsList.replaceChildren();
+  const data = state.installedApps;
+  const apps = Array.isArray(data?.apps) ? data.apps : [];
+  const error = typeof state.installedAppsError === 'string' ? state.installedAppsError : '';
+  const query = els.installedAppsFilter ? els.installedAppsFilter.value : '';
+  const filtered = apps.filter((app) => installedAppMatches(app, query));
+
+  if (els.installedAppsBadge) {
+    if (state.installedAppsBusy) {
+      els.installedAppsBadge.textContent = 'reading…';
+      els.installedAppsBadge.dataset.state = 'loading';
+    } else if (error) {
+      els.installedAppsBadge.textContent = 'error';
+      els.installedAppsBadge.dataset.state = 'warn';
+    } else if (data && Number(data.count) > 0) {
+      els.installedAppsBadge.textContent = `${data.count} ${data.count === 1 ? 'program' : 'programs'}`;
+      els.installedAppsBadge.dataset.state = 'ready';
+    } else {
+      els.installedAppsBadge.textContent = '—';
+      els.installedAppsBadge.dataset.state = 'empty';
+    }
+  }
+  if (els.installedAppsStatus) {
+    const base = 'Read-only list from the Windows uninstall keys. Nothing is uninstalled.';
+    if (error) {
+      els.installedAppsStatus.textContent = `Scan failed: ${error}${data ? ' · showing the last read' : ''}. ${base}`;
+    } else if (state.installedAppsBusy) {
+      els.installedAppsStatus.textContent = 'Reading the installed programs…';
+    } else if (data && data.readable === false) {
+      els.installedAppsStatus.textContent = `${data.detail || 'Could not read the installed programs.'} ${base}`;
+    } else if (data && Number(data.count) > 0) {
+      const shown = query ? `${filtered.length} of ${apps.length} shown` : `${apps.length} shown`;
+      const cap = data.truncated ? ' Only the largest programs are listed.' : '';
+      const size = data.sized < data.count ? ` ${data.sized} of ${data.count} carry a size.` : '';
+      els.installedAppsStatus.textContent = `${data.detail} ${shown}.${cap}${size} ${base}`;
+    } else if (data) {
+      els.installedAppsStatus.textContent = `${data.detail} ${base}`;
+    } else {
+      els.installedAppsStatus.textContent = 'Press scan programs to read the installed list. Nothing is uninstalled.';
+    }
+  }
+  if (els.installedAppsCopy) {
+    els.installedAppsCopy.disabled = state.installedAppsBusy || !filtered.length;
+  }
+
+  if (!filtered.length) {
+    const empty = document.createElement('div');
+    empty.className = 'startup-empty';
+    empty.textContent = state.installedAppsBusy
+      ? 'Reading the installed programs…'
+      : data && Number(data.count) > 0
+        ? 'No program matches the filter.'
+        : 'No programs read yet. Press scan programs.';
+    els.installedAppsList.append(empty);
+    return;
+  }
+
+  for (const app of filtered) {
+    const item = document.createElement('div');
+    item.className = 'installed-app-row';
+
+    const copy = document.createElement('div');
+    copy.className = 'installed-app-copy';
+    const name = document.createElement('strong');
+    name.textContent = app.name;
+    const detail = document.createElement('small');
+    detail.textContent = installedAppMeta(app);
+    copy.append(name, detail);
+
+    const size = document.createElement('span');
+    size.className = 'installed-app-size';
+    size.textContent = Number(app.size) > 0 ? formatBytes(app.size) : '—';
+
+    item.append(copy, size);
+    els.installedAppsList.append(item);
+  }
+}
+
+async function loadInstalledApps() {
+  if (!api?.getInstalledApps || state.installedAppsBusy) return;
+  state.installedAppsBusy = true;
+  state.installedAppsError = '';
+  if (els.installedAppsScan) els.installedAppsScan.disabled = true;
+  renderInstalledApps();
+  try {
+    const result = await invoke(api.getInstalledApps);
+    if (!result || typeof result !== 'object' || !Array.isArray(result.apps)) {
+      throw new Error('Windows returned an incomplete program list.');
+    }
+    state.installedApps = result;
+    state.installedAppsAt = Date.now();
+    renderInstalledApps();
+  } catch (error) {
+    state.installedAppsError = error.message;
+    renderInstalledApps();
+    showToast(`Could not read programs: ${error.message}`, 'error');
+  } finally {
+    state.installedAppsBusy = false;
+    if (els.installedAppsScan) els.installedAppsScan.disabled = false;
+    renderInstalledApps();
+  }
+}
+
+function installedAppListText() {
+  const data = state.installedApps;
+  const apps = Array.isArray(data?.apps) ? data.apps : [];
+  const query = els.installedAppsFilter ? els.installedAppsFilter.value : '';
+  const filtered = apps.filter((app) => installedAppMatches(app, query));
+  const lines = [`ezuryseth installed programs · ${filtered.length} shown`];
+  for (const app of filtered) {
+    const size = Number(app.size) > 0 ? formatBytes(app.size) : 'no size';
+    lines.push(`${app.name}${app.version ? ` ${app.version}` : ''} · ${size}`);
+  }
+  return lines.join('\n');
+}
+
+async function copyInstalledAppList() {
+  if (!api?.copyText) return;
+  const text = installedAppListText();
+  if (text.split('\n').length < 2) {
+    showToast('Scan programs first.', 'warn');
+    return;
+  }
+  try {
+    await invoke(api.copyText, text);
+    showToast('Program list copied.', 'ok');
+  } catch (error) {
+    showToast(`Could not copy the program list: ${error.message}`, 'error');
+  }
+}
+
   function wire() {
     els.networkOptimizeBtn.addEventListener('click', optimizeNetwork);
     els.latencyTestBtn.addEventListener('click', measureLatency);
@@ -2546,6 +2738,10 @@ function loadAdvancedData() {
     els.serviceApply.addEventListener('click', applyServiceProfile);
     els.serviceRestore.addEventListener('click', restoreServiceProfile);
     els.processRefresh.addEventListener('click', loadProcesses);
+    wireThemePanel();
+    els.installedAppsScan?.addEventListener('click', loadInstalledApps);
+    els.installedAppsCopy?.addEventListener('click', copyInstalledAppList);
+    els.installedAppsFilter?.addEventListener('input', renderInstalledApps);
     els.restoreWindowsBtn.addEventListener('click', restoreWindowsSettings);
     els.clearShaderCaches.addEventListener('click', repairGraphicsCaches);
   }

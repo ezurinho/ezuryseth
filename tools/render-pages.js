@@ -65,6 +65,18 @@ function stubBridge(version) {
           wear: 4, state: 'ok', detail: 'Healthy: the C drive is an SSD, 4% wear.',
         },
       }),
+      getInstalledApps: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true, readable: true, count: 3, sized: 2, totalSize: 3 * GB, truncated: false,
+          detail: '3 programs, about 3 GB estimated.',
+          apps: [
+            { name: 'Big Editor', version: '4.2', publisher: 'Editor Co', installDate: '2026-04-01', size: 2 * GB },
+            { name: 'Small Player', version: '1.0', publisher: 'Player Co', installDate: '', size: GB },
+            { name: 'No Size Tool', version: '', publisher: '', installDate: '', size: 0 },
+          ],
+        },
+      }),
       getBattery: () => Promise.resolve({
         ok: true,
         data: {
@@ -312,6 +324,53 @@ async function main() {
     await rgbPage.screenshot({ path: path.join(OUT, 'ezuryseth-rgb-1366x768.png') });
     console.log('render: ezuryseth-rgb-1366x768.png · rgb skin with a moving hue');
     await rgbPage.close();
+
+    // Themes panel and installed programs: open Advanced, pick rgb, scan the
+    // read-only program list and keep both cards inside the frame at four sizes.
+    for (const size of [
+      { width: 1366, height: 768, file: 'ezuryseth-themes-1366x768.png' },
+      { width: 1280, height: 800, file: 'ezuryseth-themes-1280x800.png' },
+      { width: 1024, height: 768, file: 'ezuryseth-themes-1024x768.png' },
+      { width: 390, height: 844, file: 'ezuryseth-themes-390x844.png' },
+    ]) {
+      const themePage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const themeErrors = [];
+      themePage.on('pageerror', (error) => themeErrors.push(error.message));
+      await themePage.addInitScript(stubBridge(version), version);
+      await themePage.emulateMedia({ reducedMotion: 'no-preference' });
+      await themePage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await themePage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await themePage.locator('#advancedPanel summary').click();
+      await themePage.waitForSelector('#advancedPanel[open] #installedAppsScan');
+      await themePage.locator('#themePicks button[data-theme-pick="rgb"]').click();
+      await themePage.waitForFunction(() => document.documentElement.dataset.theme === 'rgb');
+      await themePage.locator('#installedAppsScan').click();
+      await themePage.waitForSelector('#installedAppsList .installed-app-row');
+      const themeLayout = await themePage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          theme: box('#themePanel'),
+          apps: box('#installedAppsTool'),
+          width: window.innerWidth,
+          rows: document.querySelectorAll('#installedAppsList .installed-app-row').length,
+          animation: getComputedStyle(document.querySelector('.theme-strip-track')).animationName,
+        };
+      });
+      assert.equal(themeErrors.length, 0, `${size.file}: page errors: ${themeErrors.join('; ')}`);
+      assert.equal(themeLayout.rows, 3, `${size.file}: the three program rows are listed`);
+      assert.ok(themeLayout.animation.includes('ez-theme-strip'), `${size.file}: rgb strip is not running`);
+      assert.ok(themeLayout.overflow <= 0, `${size.file}: sideways scroll ${themeLayout.overflow}`);
+      assert.ok(themeLayout.theme.right <= themeLayout.width, `${size.file}: theme panel leaves the window`);
+      assert.ok(themeLayout.apps.right <= themeLayout.width, `${size.file}: program card leaves the window`);
+      await themePage.waitForTimeout(220);
+      await themePage.locator('#themePanel').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · themes panel with the rgb skin inside the frame`);
+      await themePage.close();
+    }
 
     // Setup history trend: open Check my setup, run a second check and keep the
     // two flat bars, summary and clear button in frame at desktop and phone sizes.

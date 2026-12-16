@@ -641,6 +641,24 @@
             <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </summary>
           <div class="advanced-body">
+            <div class="startup-tool theme-panel" id="themePanel">
+              <div class="startup-head">
+                <div class="cache-tool-copy">
+                  <strong class="tool-title">
+                    themes
+                    <span class="tool-badge" id="themeBadge" data-state="ready">dark</span>
+                  </strong>
+                  <small id="themeStatus" aria-live="polite">dark is the default. rgb cycles the accent colours and holds one colour with reduced motion.</small>
+                </div>
+                <div class="service-actions theme-picks" id="themePicks" role="radiogroup" aria-label="theme">
+                  <button class="btn btn-ghost" type="button" role="radio" data-theme-pick="dark" aria-checked="true">dark</button>
+                  <button class="btn btn-ghost" type="button" role="radio" data-theme-pick="light" aria-checked="false">light</button>
+                  <button class="btn btn-ghost" type="button" role="radio" data-theme-pick="rgb" aria-checked="false">rgb</button>
+                </div>
+              </div>
+              <div class="theme-strip" id="themeStrip" aria-hidden="true"><span class="theme-strip-track"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+            </div>
+
             <div class="startup-tool">
               <div class="startup-head">
                 <div class="cache-tool-copy">
@@ -839,6 +857,26 @@
                 <button class="btn btn-ghost" id="processRefresh" type="button">refresh</button>
               </div>
               <div class="startup-list" id="processList" aria-live="polite"></div>
+            </div>
+
+            <div class="startup-tool" id="installedAppsTool" data-state="empty">
+              <div class="startup-head">
+                <div class="cache-tool-copy">
+                  <strong class="tool-title">
+                    installed programs
+                    <span class="tool-badge" id="installedAppsBadge" data-state="empty">—</span>
+                  </strong>
+                  <small id="installedAppsStatus" aria-live="polite">read-only list from the Windows uninstall keys with the estimated size of each program. nothing is uninstalled.</small>
+                </div>
+                <div class="service-actions">
+                  <button class="btn btn-ghost" id="installedAppsCopy" type="button" disabled>copy list</button>
+                  <button class="btn btn-ghost" id="installedAppsScan" type="button">scan programs</button>
+                </div>
+              </div>
+              <input class="startup-filter" id="installedAppsFilter" type="search" placeholder="filter installed programs" aria-label="filter installed programs" autocomplete="off" aria-controls="installedAppsList">
+              <div class="startup-list" id="installedAppsList" aria-live="polite">
+                <div class="startup-empty">press scan programs to read the installed list.</div>
+              </div>
             </div>
 
             <div class="safety-tool" id="rollbackTool" data-state="empty">

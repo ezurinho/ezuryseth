@@ -3,7 +3,8 @@
 /* The theme is chosen before the first paint, so the light layer never
    flashes over the dark app. Dark is the default; a stored choice wins.
    One button walks the three skins: dark, rgb (dark with a hue that moves
-   the accents), then light. Reduced motion freezes rgb on one hue. */
+   the accents), then light. Reduced motion freezes rgb on one hue. The
+   themes panel in Advanced picks any of the three directly through set(). */
 (function () {
   const KEY = 'ezuryseth-theme';
   const DARK = 'dark';
@@ -51,8 +52,18 @@
     return 'switch to dark theme';
   }
 
-  function toggle() {
-    const next = nextOf(current());
+  function announce(value) {
+    try {
+      if (typeof document.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+        document.dispatchEvent(new CustomEvent('ezuryseth:theme', { detail: value }));
+      }
+    } catch {
+      // A panel that is not on the page loses the event, not the theme.
+    }
+  }
+
+  function set(theme) {
+    const next = theme === LIGHT || theme === RGB ? theme : DARK;
     apply(next);
     try {
       localStorage.setItem(KEY, next);
@@ -60,7 +71,12 @@
       // The choice lasts for this window only.
     }
     paintButton();
+    announce(next);
     return next;
+  }
+
+  function toggle() {
+    return set(nextOf(current()));
   }
 
   function paintButton() {
@@ -95,6 +111,6 @@
   }
 
   window.ezurysethTheme = {
-    key: KEY, dark: DARK, rgb: RGB, light: LIGHT, current, toggle, next: nextOf, system,
+    key: KEY, dark: DARK, rgb: RGB, light: LIGHT, current, toggle, set, next: nextOf, system,
   };
 }());

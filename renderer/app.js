@@ -4,9 +4,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'setup html report download in check my setup',
-  'large files filter by folder and sort by size, age or name',
-  'startup apps detail list in check my setup',
+  'themes panel in advanced',
+  'installed programs in advanced',
+  'test/round72.browser.test.js drives both cards',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -360,6 +360,17 @@ function cacheElements() {
   els.processStatus = $('#processStatus');
   els.processRefresh = $('#processRefresh');
   els.processList = $('#processList');
+  els.themePanel = $('#themePanel');
+  els.themeBadge = $('#themeBadge');
+  els.themeStatus = $('#themeStatus');
+  els.themePicks = $('#themePicks');
+  els.installedAppsTool = $('#installedAppsTool');
+  els.installedAppsBadge = $('#installedAppsBadge');
+  els.installedAppsStatus = $('#installedAppsStatus');
+  els.installedAppsScan = $('#installedAppsScan');
+  els.installedAppsCopy = $('#installedAppsCopy');
+  els.installedAppsFilter = $('#installedAppsFilter');
+  els.installedAppsList = $('#installedAppsList');
   els.networkAudit = $('#networkAudit');
   els.networkAuditTitle = $('#networkAuditTitle');
   els.networkAuditGrid = $('#networkAuditGrid');
