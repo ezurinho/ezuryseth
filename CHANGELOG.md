@@ -1,3 +1,9 @@
+## Unreleased
+
+- **Disk breakdown** in Storage headroom: a read-only scan adds real file sizes by type (videos, images, audio, documents, archives, installers, other) across downloads, documents, desktop and user temp, painted as flat bars with share, file counts and a **save csv** export; every walk is bounded by time, depth and entry count. `src/storage-breakdown.js`, IPC `storage:breakdown` and `test/storage-breakdown.test.js`.
+- **Skip folders** in Storage headroom: saved folder names or relative paths stay out of the large file scan and the disk breakdown scan, shown as removable chips and stored in preferences; a rule matches whole path segments only and never deletes anything. `src/scan-skip.js`, IPC payload `skip`, `test/scan-skip.test.js`.
+- `test/round73.browser.test.js` drives both scans, the skip chips and the CSV exports at 1366 and 390 px with no sideways scroll, and `npm run renders` adds the breakdown card at 1920, 1440 and 390 px.
+
 ## 1.43.0 - 2026-12-16
 
 - **Themes panel** in Advanced & restore: pick dark, light or rgb directly instead of only walking the header toggle, with the same saved choice and the badge and radio state kept in step with the toggle. The rgb pick runs the moving accent hue plus a short 2.8 s transform strip, and both hold still under `prefers-reduced-motion: reduce`. `renderer/theme.js` gains `set()`, `renderer/flat.css` holds the strip, and `test/theme.test.js` covers the picks and the strip rules.

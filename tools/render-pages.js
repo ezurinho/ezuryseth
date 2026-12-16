@@ -39,7 +39,9 @@ function serve() {
 function stubBridge(version) {
   return (appVersion) => {
     const empty = () => Promise.resolve({});
+    const GB = 1024 * 1024 * 1024;
     window.fps = new Proxy({
+      getPrefs: () => Promise.resolve({ ok: true, data: { keepList: [], scanSkip: ['node_modules'], restorePointPick: false, tempPick: true } }),
       getInfo: () => Promise.resolve({ ok: true, data: { isAdmin: true, version: appVersion } }),
       getUpdateState: () => Promise.resolve({
         ok: true,
@@ -123,6 +125,25 @@ function stubBridge(version) {
           { name: 'Backup tool', disabled: true },
           { name: 'Discord', disabled: false },
         ],
+      }),
+      scanStorageBreakdown: () => Promise.resolve({
+        ok: true,
+        data: {
+          categories: [
+            { category: 'videos', files: 7, bytes: 6.4 * GB },
+            { category: 'images', files: 48, bytes: 1.1 * GB },
+            { category: 'audio', files: 12, bytes: 420 * 1024 * 1024 },
+            { category: 'documents', files: 31, bytes: 380 * 1024 * 1024 },
+            { category: 'archives', files: 5, bytes: 2.3 * GB },
+            { category: 'installers', files: 4, bytes: 1.8 * GB },
+            { category: 'other', files: 22, bytes: 260 * 1024 * 1024 },
+          ],
+          totalFiles: 129,
+          totalBytes: 12.52 * GB,
+          scanned: 1400,
+          skipped: 6,
+          truncated: false,
+        },
       }),
       scanLargeFiles: () => Promise.resolve({
         ok: true,
@@ -484,6 +505,45 @@ async function main() {
       console.log(`render: ${size.file} · large files filter and sort inside the card`);
       await filesPage.close();
     }
+
+    // Round 73: disk breakdown and skip folders in the storage card, at
+    // 1920, 1440 and phone width.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-storage-breakdown-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-storage-breakdown-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-storage-breakdown-390x844.png' },
+    ]) {
+      const bdPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const bdErrors = [];
+      bdPage.on('pageerror', (error) => bdErrors.push(error.message));
+      await bdPage.addInitScript(stubBridge(version), version);
+      await bdPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await bdPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await bdPage.waitForSelector('#storageBreakdownScan');
+      await bdPage.locator('#storageBreakdownScan').click();
+      await bdPage.waitForSelector('#storageBreakdownBars:not([hidden]) .breakdown-row');
+      const bdLayout = await bdPage.evaluate(() => {
+        const card = document.querySelector('#storageCard')?.getBoundingClientRect();
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          rows: document.querySelectorAll('#storageBreakdownBars .breakdown-row').length,
+          count: document.querySelector('#storageBreakdownCount')?.textContent || '',
+          chips: document.querySelectorAll('#scanSkipChips .keep-chip').length,
+          card: card ? { left: card.left, right: card.right } : null,
+        };
+      });
+      assert.equal(bdErrors.length, 0, `${size.file}: page errors: ${bdErrors.join('; ')}`);
+      assert.equal(bdLayout.rows, 7, `${size.file}: seven breakdown rows`);
+      assert.ok(bdLayout.count.length > 0, `${size.file}: breakdown count line`);
+      assert.equal(bdLayout.chips, 1, `${size.file}: saved skip chip is visible`);
+      assert.ok(bdLayout.overflow <= 0, `${size.file}: sideways scroll ${bdLayout.overflow}`);
+      assert.ok(bdLayout.card && bdLayout.card.left >= 0 && bdLayout.card.right <= size.width + 1, `${size.file}: storage card stays in frame`);
+      await bdPage.waitForTimeout(240);
+      await bdPage.locator('#storageCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · disk breakdown and skip folders inside the storage card`);
+      await bdPage.close();
+    }
+
   } finally {
     await browser.close();
     server.close();

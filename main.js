@@ -28,6 +28,8 @@ const { normalizeCachePicks, normalizeTempPick } = require('./src/cache-picks');
 const { normalizeRemindDays } = require('./src/reminder');
 const { normalizeKeepList } = require('./src/keep-list');
 const { scanLargeFiles } = require('./src/large-files');
+const { scanBreakdown } = require('./src/storage-breakdown');
+const { normalizeScanSkip } = require('./src/scan-skip');
 const { createRestorePoint, restorePointStep } = require('./src/restore-point');
 const { readRebootPending } = require('./src/reboot-pending');
 const { readPowerPlan } = require('./src/power-plan');
@@ -1391,6 +1393,9 @@ function sanitizePreferences(input) {
   if (Object.prototype.hasOwnProperty.call(input, 'keepList')) {
     safe.keepList = normalizeKeepList(input.keepList);
   }
+  if (Object.prototype.hasOwnProperty.call(input, 'scanSkip')) {
+    safe.scanSkip = normalizeScanSkip(input.scanSkip);
+  }
   if (Object.prototype.hasOwnProperty.call(input, 'restorePointPick')) {
     safe.restorePointPick = input.restorePointPick === true;
   }
@@ -1650,10 +1655,7 @@ function registerIpc() {
     }
     return trimStorageVolumes({ isAdmin: await getAdminStatus() });
   });
-  handle('storage:large-files', async () => {
-    if (process.platform !== 'win32') {
-      throw new Error('The large file scan is only available on Windows.');
-    }
+  const storageScanRoots = () => {
     const roots = [];
     for (const name of ['downloads', 'documents', 'desktop']) {
       try {
@@ -1663,7 +1665,30 @@ function registerIpc() {
       }
     }
     roots.push(os.tmpdir());
-    return scanLargeFiles({ roots, limit: 20, maxDepth: 5, timeBudgetMs: 2000 });
+    return roots;
+  };
+  handle('storage:large-files', async (payload = {}) => {
+    if (process.platform !== 'win32') {
+      throw new Error('The large file scan is only available on Windows.');
+    }
+    return scanLargeFiles({
+      roots: storageScanRoots(),
+      limit: 20,
+      maxDepth: 5,
+      timeBudgetMs: 2000,
+      skip: normalizeScanSkip(payload?.skip),
+    });
+  });
+  handle('storage:breakdown', async (payload = {}) => {
+    if (process.platform !== 'win32') {
+      throw new Error('The storage breakdown scan is only available on Windows.');
+    }
+    return scanBreakdown({
+      roots: storageScanRoots(),
+      maxDepth: 5,
+      timeBudgetMs: 2000,
+      skip: normalizeScanSkip(payload?.skip),
+    });
   });
   handle('cleanup:estimate', async (payload = {}) => {
     return estimateCleanup({

@@ -4,9 +4,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'themes panel in advanced',
-  'installed programs in advanced',
-  'test/round72.browser.test.js drives both cards',
+  'disk breakdown in storage headroom',
+  'skip folders',
+  'test/round73.browser.test.js drives both scans',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -270,6 +270,17 @@ function cacheElements() {
   els.largeFilesCount = $('#largeFilesCount');
   els.largeFilesList = $('#largeFilesList');
   els.largeFilesEmpty = $('#largeFilesEmpty');
+  els.scanSkipChips = $('#scanSkipChips');
+  els.scanSkipInput = $('#scanSkipInput');
+  els.scanSkipAdd = $('#scanSkipAdd');
+  els.scanSkipNote = $('#scanSkipNote');
+  els.storageBreakdown = $('#storageBreakdown');
+  els.storageBreakdownNote = $('#storageBreakdownNote');
+  els.storageBreakdownScan = $('#storageBreakdownScan');
+  els.storageBreakdownSave = $('#storageBreakdownSave');
+  els.storageBreakdownBars = $('#storageBreakdownBars');
+  els.storageBreakdownCount = $('#storageBreakdownCount');
+  els.storageBreakdownEmpty = $('#storageBreakdownEmpty');
   els.scoreWeek = $('#scoreWeek');
   els.networkOptimizeBtn = $('#networkOptimizeBtn');
   els.networkStatus = $('#networkStatus');
@@ -4514,6 +4525,8 @@ function wireStaticEvents() {
   wireCachePicks();
   wireKeepList();
   wireLargeFiles();
+  wireScanSkip();
+  wireStorageBreakdown();
   wireCleanupEstimate();
   els.optimizeBtn.addEventListener('click', () => runOptimization());
   els.copySignatureHash?.addEventListener('click', copyBuildHash);
@@ -4761,7 +4774,108 @@ function loadStorage() {
 
 // ---- large files: read-only scan, opened in the folder, never deleted ----
 const LARGE_FILES_SHOW = 10;
-const largeFilesState = { busy: false, shown: false, files: [], scanned: 0, truncated: false, area: 'all', sort: 'size' };
+const largeFilesState = { busy: false, shown: false, files: [], scanned: 0, skipped: 0, truncated: false, area: 'all', sort: 'size' };
+const SCAN_SKIP_LIMIT = 12;
+let scanSkipRules = [];
+
+// Folder names the storage scans leave out. Same rules as src/scan-skip.js:
+// whole path segments, lower case, saved on this PC.
+function normalizeScanTerm(value) {
+  if (typeof value !== 'string') return '';
+  let term = value.trim().replace(/\\/g, '/').toLowerCase();
+  term = term.replace(/^\/+|\/+$/g, '').replace(/\/{2,}/g, '/');
+  if (!term || term.length > 64 || term.includes('..') || /[:*?<>|"]/.test(term)) return '';
+  return term;
+}
+
+function normalizeScanSkip(list) {
+  const clean = [];
+  for (const item of Array.isArray(list) ? list : []) {
+    const term = normalizeScanTerm(item);
+    if (!term || clean.includes(term)) continue;
+    clean.push(term);
+    if (clean.length >= SCAN_SKIP_LIMIT) break;
+  }
+  return clean;
+}
+
+function renderScanSkipUi(message) {
+  if (els.scanSkipChips) {
+    els.scanSkipChips.replaceChildren();
+    for (const rule of scanSkipRules) {
+      const chip = document.createElement('span');
+      chip.className = 'keep-chip';
+      chip.dataset.skip = rule;
+      const label = document.createElement('span');
+      label.textContent = rule;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'keep-chip-remove';
+      remove.setAttribute('aria-label', `remove skipped folder ${rule}`);
+      remove.textContent = '×';
+      remove.addEventListener('click', () => {
+        saveScanSkip(scanSkipRules.filter((item) => item !== rule));
+        if (els.scanSkipInput) els.scanSkipInput.focus();
+      });
+      chip.append(label, remove);
+      els.scanSkipChips.append(chip);
+    }
+  }
+  if (els.scanSkipAdd) els.scanSkipAdd.disabled = scanSkipRules.length >= SCAN_SKIP_LIMIT;
+  if (els.scanSkipNote) {
+    const count = scanSkipRules.length;
+    els.scanSkipNote.textContent = message
+      ? message
+      : count
+        ? `${count} folder${count === 1 ? '' : 's'} saved · skipped on the next scan.`
+        : 'saved on this PC. whole folder names left out of large files and disk breakdown.';
+  }
+}
+
+function saveScanSkip(next) {
+  scanSkipRules = normalizeScanSkip(next);
+  renderScanSkipUi();
+  if (api && api.savePrefs) {
+    void Promise.resolve(api.savePrefs({ scanSkip: scanSkipRules })).catch(() => {});
+  }
+}
+
+function addScanSkipFromInput() {
+  const raw = els.scanSkipInput ? els.scanSkipInput.value : '';
+  const term = normalizeScanTerm(raw);
+  if (!term) {
+    renderScanSkipUi('Use a folder name up to 64 characters, no ".." or wildcards. Example: node_modules');
+    return;
+  }
+  if (scanSkipRules.includes(term)) {
+    renderScanSkipUi(`${term} is already skipped.`);
+    if (els.scanSkipInput) els.scanSkipInput.value = '';
+    return;
+  }
+  if (scanSkipRules.length >= SCAN_SKIP_LIMIT) {
+    renderScanSkipUi(`Skip folders holds up to ${SCAN_SKIP_LIMIT} names.`);
+    return;
+  }
+  if (els.scanSkipInput) els.scanSkipInput.value = '';
+  saveScanSkip([...scanSkipRules, term]);
+}
+
+function applyScanSkipUi(list) {
+  scanSkipRules = normalizeScanSkip(list);
+  renderScanSkipUi();
+}
+
+function wireScanSkip() {
+  if (!els.scanSkipInput) return;
+  applyScanSkipUi(scanSkipRules);
+  els.scanSkipAdd?.addEventListener('click', addScanSkipFromInput);
+  els.scanSkipInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      addScanSkipFromInput();
+    }
+  });
+}
 
 // The CSV keeps the file name, the area (downloads, documents, desktop, temp)
 // and the size, never the full user path.
@@ -4923,12 +5037,14 @@ function renderLargeFiles(result) {
   largeFilesState.shown = true;
   largeFilesState.files = Array.isArray(result?.files) ? result.files : [];
   largeFilesState.scanned = Number(result?.scanned) || 0;
+  largeFilesState.skipped = Number(result?.skipped) || 0;
   largeFilesState.truncated = Boolean(result?.truncated);
   largeFilesState.area = 'all';
   largeFilesState.sort = 'size';
   if (els.largeFilesNote) {
     const scanned = Number(result?.scanned) || 0;
-    const tail = largeFilesState.truncated ? ' · time limit reached' : '';
+    const skipped = Number(result?.skipped) || 0;
+    const tail = `${largeFilesState.truncated ? ' · time limit reached' : ''}${skipped ? ` · ${skipped} skipped` : ''}`;
     els.largeFilesNote.textContent = `Read-only, never deletes. Scanned ${scanned.toLocaleString('en-US')} entries${tail}.`;
   }
   paintLargeFiles();
@@ -4945,7 +5061,7 @@ async function scanLargeFilesUi() {
   els.largeFilesScan.textContent = 'scanning…';
   if (els.largeFilesSave) els.largeFilesSave.disabled = true;
   try {
-    const result = unwrap(await api.scanLargeFiles());
+    const result = unwrap(await api.scanLargeFiles({ skip: scanSkipRules }));
     renderLargeFiles(result || { files: [], scanned: 0 });
   } catch (error) {
     showToast(error.message, 'error');
@@ -4979,6 +5095,152 @@ function wireLargeFiles() {
     paintLargeFiles();
     els.largeFilesAreas.querySelector(`button[data-area="${largeFilesState.area}"]`)?.focus();
   });
+}
+
+// ---- disk breakdown: read-only bytes by file type, same bounds as large files ----
+const BREAKDOWN_LABELS = {
+  videos: 'videos',
+  images: 'images',
+  audio: 'audio',
+  documents: 'documents',
+  archives: 'archives',
+  installers: 'installers',
+  other: 'other',
+};
+const breakdownState = { busy: false, shown: false, result: null };
+
+function breakdownRows(result) {
+  const categories = Array.isArray(result?.categories) ? result.categories : [];
+  const total = Math.max(0, Number(result?.totalBytes) || 0);
+  return categories
+    .map((row) => {
+      const bytes = Math.max(0, Number(row?.bytes) || 0);
+      const files = Math.max(0, Number(row?.files) || 0);
+      const category = BREAKDOWN_LABELS[row?.category] ? row.category : 'other';
+      return { category, files, bytes, share: total > 0 ? Math.round((bytes / total) * 1000) / 10 : 0 };
+    })
+    .filter((row) => row.files > 0)
+    .sort((a, b) => b.bytes - a.bytes || a.category.localeCompare(b.category));
+}
+
+function breakdownCsv(result) {
+  const cell = (value) => {
+    const text = String(value ?? '');
+    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  const rows = [['category', 'files', 'bytes', 'share_percent']];
+  for (const row of breakdownRows(result)) {
+    rows.push([row.category, row.files, row.bytes, row.share]);
+  }
+  const eol = String.fromCharCode(13, 10);
+  return `${rows.map((row) => row.map(cell).join(',')).join(eol)}${eol}`;
+}
+
+function paintBreakdown() {
+  if (!els.storageBreakdownBars || !els.storageBreakdownEmpty) return;
+  const result = breakdownState.result;
+  const rows = breakdownRows(result);
+  const totalFiles = Math.max(0, Number(result?.totalFiles) || 0);
+  const totalBytes = Math.max(0, Number(result?.totalBytes) || 0);
+  const hasRows = rows.length > 0;
+  els.storageBreakdownBars.replaceChildren();
+  els.storageBreakdownBars.hidden = !hasRows;
+  if (els.storageBreakdownSave) {
+    els.storageBreakdownSave.hidden = !hasRows;
+    els.storageBreakdownSave.disabled = !hasRows;
+  }
+  if (els.storageBreakdownCount) {
+    els.storageBreakdownCount.hidden = !hasRows;
+    if (hasRows) {
+      const scanned = Math.max(0, Number(result?.scanned) || 0);
+      const skipped = Math.max(0, Number(result?.skipped) || 0);
+      const tail = `${result?.truncated ? ' · time limit reached' : ''}${skipped ? ` · ${skipped} skipped` : ''}`;
+      els.storageBreakdownCount.textContent = `${totalFiles} ${totalFiles === 1 ? 'file' : 'files'} · ${formatBytes(totalBytes)} · ${rows.length} ${rows.length === 1 ? 'type' : 'types'} · scanned ${scanned.toLocaleString('en-US')} entries${tail}`;
+    }
+  }
+  if (els.storageBreakdownEmpty) {
+    els.storageBreakdownEmpty.hidden = !breakdownState.shown || hasRows;
+    if (breakdownState.shown && !hasRows) {
+      els.storageBreakdownEmpty.textContent = 'no files found in downloads, documents, desktop or temp.';
+    }
+  }
+  if (!hasRows) return;
+  const maxBytes = Math.max(1, ...rows.map((row) => row.bytes));
+  for (const row of rows) {
+    const line = document.createElement('div');
+    line.className = 'breakdown-row';
+    line.dataset.category = row.category;
+    const label = document.createElement('strong');
+    label.textContent = BREAKDOWN_LABELS[row.category] || 'other';
+    const track = document.createElement('div');
+    track.className = 'breakdown-track';
+    const fill = document.createElement('div');
+    fill.className = 'breakdown-fill';
+    fill.style.setProperty('--share', String(Math.max(0.04, row.bytes / maxBytes)));
+    track.append(fill);
+    const meta = document.createElement('small');
+    meta.textContent = `${formatBytes(row.bytes)} · ${row.share}% · ${row.files} ${row.files === 1 ? 'file' : 'files'}`;
+    line.append(label, track, meta);
+    els.storageBreakdownBars.append(line);
+  }
+}
+
+function renderBreakdown(result) {
+  breakdownState.result = result || { categories: [], totalFiles: 0, totalBytes: 0, scanned: 0, skipped: 0 };
+  breakdownState.shown = true;
+  if (els.storageBreakdownNote) {
+    const scanned = Math.max(0, Number(result?.scanned) || 0);
+    const skipped = Math.max(0, Number(result?.skipped) || 0);
+    const tail = `${result?.truncated ? ' · time limit reached' : ''}${skipped ? ` · ${skipped} skipped` : ''}`;
+    els.storageBreakdownNote.textContent = `Read-only, never deletes. Scanned ${scanned.toLocaleString('en-US')} entries${tail}.`;
+  }
+  paintBreakdown();
+}
+
+function downloadBreakdownCsv() {
+  const rows = breakdownRows(breakdownState.result);
+  if (!rows.length) {
+    showToast('Scan disk breakdown first.', 'warn');
+    return;
+  }
+  const now = new Date();
+  saveCsv(`ezuryseth-storage-breakdown-${now.toISOString().slice(0, 10)}.csv`, breakdownCsv(breakdownState.result));
+}
+
+async function scanStorageBreakdownUi() {
+  if (breakdownState.busy || !els.storageBreakdownScan) return;
+  if (!api?.scanStorageBreakdown) {
+    showToast('The storage breakdown scan is not available in this build.', 'warn');
+    return;
+  }
+  breakdownState.busy = true;
+  els.storageBreakdownScan.disabled = true;
+  els.storageBreakdownScan.textContent = 'scanning…';
+  if (els.storageBreakdownSave) els.storageBreakdownSave.disabled = true;
+  try {
+    const result = unwrap(await api.scanStorageBreakdown({ skip: scanSkipRules }));
+    renderBreakdown(result || {});
+  } catch (error) {
+    showToast(error.message, 'error');
+    breakdownState.result = null;
+    breakdownState.shown = true;
+    paintBreakdown();
+    if (els.storageBreakdownEmpty) {
+      els.storageBreakdownEmpty.hidden = false;
+      els.storageBreakdownEmpty.textContent = 'the scan could not finish. try again.';
+    }
+    if (els.storageBreakdownNote) els.storageBreakdownNote.textContent = 'Read-only, never deletes. The scan could not finish.';
+  } finally {
+    breakdownState.busy = false;
+    els.storageBreakdownScan.disabled = false;
+    els.storageBreakdownScan.textContent = breakdownState.shown ? 'scan again' : 'scan breakdown';
+  }
+}
+
+function wireStorageBreakdown() {
+  if (!els.storageBreakdownScan) return;
+  els.storageBreakdownScan.addEventListener('click', scanStorageBreakdownUi);
+  els.storageBreakdownSave?.addEventListener('click', downloadBreakdownCsv);
 }
 
 function syncLivePolling() {
@@ -5021,7 +5283,7 @@ function start() {
     startLivePolling();
   });
 
-  if (api.getPrefs && (els.cachePicks || els.tempPick || els.remindDays || els.keepListInput || els.restorePointPick)) {
+  if (api.getPrefs && (els.cachePicks || els.tempPick || els.remindDays || els.keepListInput || els.restorePointPick || els.scanSkipInput)) {
     void Promise.resolve(api.getPrefs())
       .then((result) => {
         const prefs = unwrap(result);
@@ -5029,6 +5291,7 @@ function start() {
         if (prefs && typeof prefs.tempPick === 'boolean') applyTempPickUi(prefs.tempPick);
         if (prefs && Object.prototype.hasOwnProperty.call(prefs, 'remindDays')) applyRemindUi(prefs.remindDays);
         if (prefs && Object.prototype.hasOwnProperty.call(prefs, 'keepList')) applyKeepListUi(prefs.keepList);
+        if (prefs && Object.prototype.hasOwnProperty.call(prefs, 'scanSkip')) applyScanSkipUi(prefs.scanSkip);
         if (prefs && Object.prototype.hasOwnProperty.call(prefs, 'restorePointPick')) {
           applyRestorePointUi(prefs.restorePointPick === true);
         }

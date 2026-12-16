@@ -5,6 +5,7 @@ const path = require('node:path');
 const { defaultCachePicks, normalizeCachePicks, normalizeTempPick } = require('./cache-picks');
 const { DEFAULT_REMIND_DAYS, normalizeRemindDays } = require('./reminder');
 const { normalizeKeepList } = require('./keep-list');
+const { normalizeScanSkip } = require('./scan-skip');
 
 const MAX_HISTORY = 12;
 
@@ -63,6 +64,7 @@ class Store {
       tempPick: true,
       remindDays: DEFAULT_REMIND_DAYS,
       keepList: [],
+      scanSkip: [],
       restorePointPick: false,
     };
   }
@@ -104,6 +106,7 @@ class Store {
         merged.tempPick = normalizeTempPick(merged.tempPick);
         merged.remindDays = normalizeRemindDays(merged.remindDays);
         merged.keepList = normalizeKeepList(merged.keepList);
+        merged.scanSkip = normalizeScanSkip(merged.scanSkip);
         merged.restorePointPick = merged.restorePointPick === true;
         merged.history = sanitizeHistory(merged.history);
         return merged;

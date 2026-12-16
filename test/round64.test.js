@@ -197,6 +197,6 @@ test('main sanitizes and forwards the new preferences', () => {
   assert.match(main, /handle\('storage:show-file'/);
   assert.match(main, /shell\.showItemInFolder\(raw\)/);
   const preload = fs.readFileSync(path.join(__dirname, '..', 'preload.js'), 'utf8');
-  assert.match(preload, /scanLargeFiles: \(\) => invoke\('storage:large-files'\)/);
+  assert.match(preload, /scanLargeFiles: \(options\) => invoke\('storage:large-files', options\)/);
   assert.match(preload, /showLargeFile: \(filePath\) => invoke\('storage:show-file', \{ path: filePath \}\)/);
 });

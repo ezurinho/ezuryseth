@@ -429,3 +429,10 @@ an injected powercfg runner and stub bridge).
 2. With twelve or more enabled entries the row reads WARN and says `Many apps start with Windows: N enabled, M disabled. Review them in Advanced.`
 3. An empty list reads PASS (`No startup apps found.`); an unread list reads INFO (`Not read yet. Open Advanced and press check startup apps.`).
 4. Press **Run again** after changing the list and the row updates. `test/round67.browser.test.js` drives both states at 1366 px and 390 px with no sideways scroll.
+
+### Disk breakdown and skip folders (round 73)
+
+1. Open **Storage headroom** and press **scan breakdown**. The card paints flat bars by type with share and file counts, plus `N files · size · K types · scanned X entries` and **save csv** exports `ezuryseth-storage-breakdown-YYYY-MM-DD.csv`.
+2. Under **large files**, type a folder name (`node_modules`, `video-temp` or `Steam/steamapps`) and press **add**. The chip is saved; reload and it stays. Remove it with the chip button.
+3. Press **scan large files** and **scan again** on the breakdown: skipped folders are left out and the note reports `N skipped`. Nothing is deleted.
+4. `test/scan-skip.test.js`, `test/storage-breakdown.test.js` and `test/round73.browser.test.js` cover the rules, the bounded scans, the CSV exports, persistence and the 1366/390 px layout.

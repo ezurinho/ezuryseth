@@ -597,9 +597,33 @@
                 </select>
               </label>
             </div>
+            <div class="scan-skip" id="scanSkipRow">
+              <span class="scan-skip-label">skip folders</span>
+              <div class="scan-skip-chips" id="scanSkipChips" aria-live="polite"></div>
+              <div class="keep-list-add scan-skip-add">
+                <input id="scanSkipInput" type="text" maxlength="64" placeholder="folder name, e.g. node_modules" aria-label="folder to skip in storage scans" autocomplete="off">
+                <button class="btn btn-ghost" id="scanSkipAdd" type="button">add</button>
+              </div>
+              <small class="scan-skip-note" id="scanSkipNote">saved on this PC. whole folder names left out of large files and disk breakdown.</small>
+            </div>
             <p class="large-files-count" id="largeFilesCount" hidden></p>
             <ul class="large-files-list" id="largeFilesList" hidden></ul>
             <p class="large-files-empty" id="largeFilesEmpty" hidden></p>
+          </div>
+          <div class="large-files breakdown" id="storageBreakdown">
+            <div class="large-files-head">
+              <div>
+                <span class="large-files-title">disk breakdown</span>
+                <small id="storageBreakdownNote">read-only. sizes by file type in downloads, documents, desktop and user temp. nothing is deleted.</small>
+              </div>
+              <div class="large-files-actions">
+                <button class="btn btn-ghost" id="storageBreakdownSave" type="button" hidden>save csv</button>
+                <button class="btn btn-ghost" id="storageBreakdownScan" type="button">scan breakdown</button>
+              </div>
+            </div>
+            <div class="breakdown-bars" id="storageBreakdownBars" role="img" aria-label="disk usage by file type" hidden></div>
+            <p class="large-files-count" id="storageBreakdownCount" hidden></p>
+            <p class="large-files-empty" id="storageBreakdownEmpty" hidden></p>
           </div>
           <p class="storage-note" id="storageNote">the card keeps one sample per local day. a full drive can stop Windows updates and temporary files.</p>
         </article>

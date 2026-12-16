@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { normalizeScanSkip, pathSkipped } = require('./scan-skip');
 
 // Read-only scan for the biggest files under a few user folders. Every loop is
 // bounded by time, depth and entry count so the card can never hang the app.
@@ -11,12 +12,14 @@ async function scanLargeFiles({
   maxDepth = 5,
   timeBudgetMs = 1500,
   maxEntries = 20000,
+  skip = [],
   now = Date.now(),
 } = {}) {
   const startedAt = Date.now();
   const deadline = startedAt + Math.max(50, Number(timeBudgetMs) || 1500);
   const entryCap = Math.max(1, Number(maxEntries) || 20000);
   const maxFiles = Math.max(1, Number(limit) || 5);
+  const rules = normalizeScanSkip(skip);
   const files = [];
   const stack = [];
   for (const root of Array.isArray(roots) ? roots : []) {
@@ -24,6 +27,7 @@ async function scanLargeFiles({
   }
 
   let scanned = 0;
+  let skipped = 0;
   let truncated = false;
   while (stack.length) {
     if (Date.now() >= deadline || scanned >= entryCap) {
@@ -42,8 +46,12 @@ async function scanLargeFiles({
         truncated = true;
         break;
       }
-      scanned += 1;
       const fullPath = path.join(current.dir, entry.name);
+      if (pathSkipped(fullPath, rules)) {
+        skipped += 1;
+        continue;
+      }
+      scanned += 1;
       try {
         if (entry.isSymbolicLink()) continue;
         if (entry.isDirectory()) {
@@ -70,6 +78,7 @@ async function scanLargeFiles({
   return {
     files: files.slice(0, maxFiles),
     scanned,
+    skipped,
     truncated,
     timedOut: Date.now() >= deadline,
     durationMs: Date.now() - startedAt,
