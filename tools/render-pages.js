@@ -294,11 +294,19 @@ async function main() {
         bars: document.querySelectorAll('.doctor-history-bar').length,
         summary: document.querySelector('#doctorHistorySummary')?.textContent || '',
         clearVisible: !!document.querySelector('#doctorHistoryClear')?.getClientRects().length,
+        line: document.querySelector('#doctorLine')?.textContent || '',
+        lineVisible: !!document.querySelector('#doctorCopyLine')?.getClientRects().length,
+        compareVisible: !!document.querySelector('#doctorCompare')?.getClientRects().length,
+        compare: document.querySelector('#doctorCompareSummary')?.textContent || '',
       }));
       assert.equal(historyErrors.length, 0, `${size.file}: page errors: ${historyErrors.join('; ')}`);
       assert.equal(historyLayout.bars, 2, `${size.file}: two history bars`);
       assert.match(historyLayout.summary, /^last 2 checks/, `${size.file}: history summary`);
       assert.equal(historyLayout.clearVisible, true, `${size.file}: clear button is visible`);
+      assert.match(historyLayout.line, /^ezuryseth setup · /, `${size.file}: setup summary line`);
+      assert.equal(historyLayout.lineVisible, true, `${size.file}: copy line is visible`);
+      assert.equal(historyLayout.compareVisible, true, `${size.file}: compare section is visible`);
+      assert.match(historyLayout.compare, /unchanged/, `${size.file}: compare summary`);
       assert.ok(historyLayout.overflow <= 0, `${size.file}: sideways scroll ${historyLayout.overflow}`);
       await historyPage.waitForTimeout(2600);
       await historyPage.locator('#doctorPanel').screenshot({ path: path.join(OUT, size.file) });

@@ -4,8 +4,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
+  'setup summary line',
+  'setup comparison vs previous check',
   'setup history trend in check my setup',
-  'setup history json export and clear',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -60,6 +61,7 @@ const state = {
   nextStep: null,
   storageTrend: null,
   doctorCopyTimer: null,
+  doctorLineTimer: null,
   briefCopyTimer: null,
   batteryReport: null,
   batteryReportBusy: false,
@@ -183,7 +185,13 @@ function cacheElements() {
   els.doctorSaveJson = $('#doctorSaveJson');
   els.doctorClose = $('#doctorClose');
   els.doctorCopy = $('#doctorCopy');
+  els.doctorLineRow = $('#doctorLineRow');
+  els.doctorLine = $('#doctorLine');
+  els.doctorCopyLine = $('#doctorCopyLine');
   els.doctorHistory = $('#doctorHistory');
+  els.doctorCompare = $('#doctorCompare');
+  els.doctorCompareSummary = $('#doctorCompareSummary');
+  els.doctorCompareList = $('#doctorCompareList');
   els.doctorHistorySummary = $('#doctorHistorySummary');
   els.doctorHistoryBars = $('#doctorHistoryBars');
   els.doctorHistoryClear = $('#doctorHistoryClear');
@@ -1567,6 +1575,26 @@ function doctorText(report) {
   ].join('\n');
 }
 
+// One flat line with the same read-only result for pasting into a chat or a
+// note. No paths, user names or machine names go into it.
+function doctorSummaryLine(report) {
+  const rows = doctorRows(report);
+  const overall = doctorOverall(rows);
+  const count = (name) => rows.filter((row) => row.state === name).length;
+  const pass = count('pass');
+  const warn = count('warn');
+  const fail = count('fail');
+  const scored = pass + warn + fail;
+  const score = scored ? Math.round((pass * 100) / scored) : 0;
+  const issues = rows
+    .filter((row) => row.state === 'warn' || row.state === 'fail')
+    .map((row) => row.term.toLowerCase());
+  const fix = issues.length
+    ? `needs: ${issues.slice(0, 3).join(', ')}${issues.length > 3 ? ` +${issues.length - 3}` : ''}`
+    : 'no action needed';
+  return `ezuryseth setup · ${overall.state} · ${pass}/${rows.length} pass · ${score}% · ${warn} warn · ${fail} fail · ${fix}`;
+}
+
 // Machine-readable copy of the same read-only setup check. It keeps the same
 // rows and states the panel shows, without file paths or machine names.
 function doctorJsonText(report, meta) {
@@ -1580,6 +1608,8 @@ function doctorJsonText(report, meta) {
     version: String((meta && meta.version) || data.version || 'Unknown'),
     generatedAt: String((meta && meta.generatedAt) || ''),
     overall: { state: overall.state, summary: overall.text },
+    summaryLine: doctorSummaryLine(data),
+    comparison: setupHistoryChanges(history),
     checks: rows.map((row, index) => ({
       index: index + 1,
       term: row.term,
@@ -1594,6 +1624,7 @@ function doctorJsonText(report, meta) {
       fail: entry.fail,
       info: entry.info,
       score: entry.score,
+      rows: Array.isArray(entry.rows) ? entry.rows : [],
     })),
   }, null, 2)}
 `;
@@ -1631,6 +1662,10 @@ function setupHistoryEntry(rows, overall, at) {
     info,
     checks: list.length,
     score,
+    rows: list.map((row) => ({
+      term: String((row && row.term) || ''),
+      state: String((row && row.state) || 'info'),
+    })),
   };
 }
 
@@ -1659,6 +1694,48 @@ function setupHistorySummary(history) {
   parts.push(`${setupHistoryScore(last)}% pass`);
   parts.push(`${delta >= 0 ? '+' : ''}${delta} pts vs previous`);
   return parts.join(' · ');
+}
+
+// Compares the last two saved checks row by row. Entries saved before the row
+// detail existed still report the points delta but cannot show row changes.
+function setupHistoryChanges(history) {
+  const list = Array.isArray(history) ? history : [];
+  const rank = { fail: 0, warn: 1, info: 1, pass: 2 };
+  const empty = { available: false, improved: [], regressed: [], changed: [], same: [], scoreDelta: 0, summary: 'run the check again to compare' };
+  if (list.length < 2) return empty;
+  const last = list[list.length - 1];
+  const prev = list[list.length - 2];
+  const scoreDelta = setupHistoryScore(last) - setupHistoryScore(prev);
+  if (!Array.isArray(last.rows) || !Array.isArray(prev.rows) || !last.rows.length || !prev.rows.length) {
+    return { ...empty, scoreDelta, summary: 'previous check has no row detail; run again to compare' };
+  }
+  const before = new Map(prev.rows.map((row) => [row.term, row.state]));
+  const improved = [];
+  const regressed = [];
+  const changed = [];
+  const same = [];
+  for (const row of last.rows) {
+    if (!row || !row.term || !before.has(row.term)) continue;
+    const from = before.get(row.term);
+    const to = row.state;
+    if (from === to) {
+      same.push(row.term);
+      continue;
+    }
+    const item = { term: row.term, from, to };
+    const delta = (rank[to] ?? 0) - (rank[from] ?? 0);
+    if (delta > 0) improved.push(item);
+    else if (delta < 0) regressed.push(item);
+    else changed.push(item);
+  }
+  const parts = [];
+  if (improved.length) parts.push(`${improved.length} improved`);
+  if (regressed.length) parts.push(`${regressed.length} regressed`);
+  if (changed.length) parts.push(`${changed.length} changed`);
+  if (!improved.length && !regressed.length && !changed.length) parts.push('no row changes');
+  parts.push(`${same.length} unchanged`);
+  parts.push(`${scoreDelta >= 0 ? '+' : ''}${scoreDelta} pts`);
+  return { available: true, improved, regressed, changed, same, scoreDelta, summary: parts.join(' · ') };
 }
 
 function readSetupHistory() {
@@ -1698,6 +1775,7 @@ function renderSetupHistory(history) {
   els.doctorHistoryBars.setAttribute('aria-label', list.length
     ? `setup history, last ${Math.min(list.length, SETUP_HISTORY_BARS)} checks`
     : 'setup history trend');
+  renderSetupComparison(list);
   for (const entry of list.slice(-SETUP_HISTORY_BARS)) {
     const score = setupHistoryScore(entry);
     const bar = document.createElement('span');
@@ -1714,6 +1792,37 @@ function renderSetupHistory(history) {
     fill.className = 'doctor-history-fill';
     bar.append(fill);
     els.doctorHistoryBars.append(bar);
+  }
+}
+
+function renderSetupComparison(history) {
+  if (!els.doctorCompare || !els.doctorCompareSummary || !els.doctorCompareList) return;
+  const list = Array.isArray(history) ? history : [];
+  const changes = setupHistoryChanges(list);
+  els.doctorCompare.hidden = list.length < 2;
+  els.doctorCompareSummary.textContent = changes.summary;
+  els.doctorCompareList.replaceChildren();
+  if (!changes.available) return;
+  const rows = [
+    ...changes.improved.map((item) => ({ ...item, direction: 'up', label: 'improved' })),
+    ...changes.regressed.map((item) => ({ ...item, direction: 'down', label: 'regressed' })),
+    ...changes.changed.map((item) => ({ ...item, direction: 'flat', label: 'changed' })),
+  ];
+  for (const item of rows) {
+    const li = document.createElement('li');
+    li.className = 'doctor-compare-item';
+    li.dataset.direction = item.direction;
+    const term = document.createElement('span');
+    term.className = 'doctor-compare-term';
+    term.textContent = item.term.toLowerCase();
+    const move = document.createElement('span');
+    move.className = 'doctor-compare-move';
+    move.textContent = `${item.from} → ${item.to}`;
+    const badge = document.createElement('span');
+    badge.className = 'doctor-compare-badge';
+    badge.textContent = item.label;
+    li.append(term, move, badge);
+    els.doctorCompareList.append(li);
   }
 }
 
@@ -1816,6 +1925,11 @@ function renderDoctor(report) {
   }
   if (els.doctorCopy) els.doctorCopy.disabled = false;
   if (els.doctorSaveJson) els.doctorSaveJson.disabled = false;
+  if (els.doctorLine) {
+    els.doctorLine.textContent = doctorSummaryLine(report);
+    if (els.doctorLineRow) els.doctorLineRow.hidden = false;
+  }
+  if (els.doctorCopyLine) els.doctorCopyLine.disabled = false;
   renderSetupHistory(recordSetupHistory(rows, overall));
   for (const row of rows) {
     const dt = document.createElement('dt');
@@ -4249,6 +4363,7 @@ function wireStaticEvents() {
   els.doctorSaveJson?.addEventListener('click', downloadDoctorJson);
   els.doctorHistoryClear?.addEventListener('click', clearSetupHistory);
   els.doctorCopy?.addEventListener('click', copyDoctorReport);
+  els.doctorCopyLine?.addEventListener('click', copyDoctorLine);
   els.briefCopy?.addEventListener('click', copyBrief);
   els.nextStepAction?.addEventListener('click', followNextStep);
   els.batteryHistoryLoad?.addEventListener('click', loadBatteryReport);
@@ -4783,6 +4898,21 @@ async function copyDoctorReport() {
   }
   state.doctorCopyTimer = setTimeout(() => {
     els.doctorCopy.textContent = 'copy report';
+  }, 1500);
+}
+
+async function copyDoctorLine() {
+  if (!state.doctor || !api?.copyText) return;
+  if (state.doctorLineTimer) clearTimeout(state.doctorLineTimer);
+  try {
+    await invoke(api.copyText, doctorSummaryLine(state.doctor));
+    if (els.doctorCopyLine) els.doctorCopyLine.textContent = 'copied';
+  } catch {
+    if (els.doctorCopyLine) els.doctorCopyLine.textContent = 'copy failed';
+    showToast('Could not copy the setup line.', 'error');
+  }
+  state.doctorLineTimer = setTimeout(() => {
+    if (els.doctorCopyLine) els.doctorCopyLine.textContent = 'copy line';
   }, 1500);
 }
 

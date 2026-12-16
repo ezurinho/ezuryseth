@@ -105,6 +105,10 @@
       <div class="doctor-head"><strong>check my setup</strong><span class="doctor-actions"><button type="button" id="doctorRun">run again</button><button type="button" id="doctorSaveJson" disabled>save json</button><button type="button" id="doctorCopy" disabled>copy report</button><button type="button" id="doctorClose">close</button></span></div>
       <p class="doctor-sub" id="doctorSub">reading local data. no account needed.</p>
       <p class="doctor-state" id="doctorState" data-state="checking">checking…</p>
+      <div class="doctor-line-row" id="doctorLineRow" hidden>
+        <p class="doctor-line" id="doctorLine"></p>
+        <button type="button" id="doctorCopyLine" disabled>copy line</button>
+      </div>
       <dl class="doctor-rows" id="doctorRows"></dl>
       <section class="doctor-history" id="doctorHistory" hidden aria-label="setup history">
         <div class="doctor-history-head">
@@ -113,6 +117,10 @@
           <button type="button" id="doctorHistoryClear">clear</button>
         </div>
         <div class="doctor-history-bars" id="doctorHistoryBars" role="img" aria-label="setup history trend"></div>
+        <div class="doctor-compare" id="doctorCompare" hidden aria-label="comparison with previous check">
+          <div class="doctor-compare-head"><strong>vs previous check</strong><span id="doctorCompareSummary"></span></div>
+          <ul class="doctor-compare-list" id="doctorCompareList"></ul>
+        </div>
       </section>
     </section>
 

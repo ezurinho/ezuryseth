@@ -1,5 +1,7 @@
 ## Unreleased - 2026-12-16
 
+- **Setup summary line**: **Check my setup** prints one flat line with the overall state, pass count, pass share, warn/fail counts and up to three checks that need attention, with a **copy line** button beside it and the same `summaryLine` in **save json**. No paths or machine names are included. `doctorSummaryLine` and `copyDoctorLine` in `renderer/app.js`.
+- **Setup comparison vs previous check**: the setup history now saves each row's state and shows **vs previous check** under the bars with improved/regressed/changed rows (`term: pass → warn`) and the pass share delta; old history entries without row detail say so and still show the points delta. `setupHistoryChanges`, `renderSetupComparison` in `renderer/app.js`, flat CSS and reduced-motion support.
 - **Setup history trend in Check my setup**: every completed read-only check is saved on this PC (last 14, eight flat bars) with the overall state, pass share, how many checks each state has and the points changed since the previous check; each bar names the date, state and pass count, and **clear** empties the saved trend. `setupHistoryEntry`, `setupHistorySummary` and `renderSetupHistory` in `renderer/app.js` with flat CSS and reduced-motion support.
 - **Setup history JSON export and clear**: **save json** now includes the saved `history` array (time, overall state, pass/warn/fail/info counts and score) next to the 15 checks, with no paths or machine names; `test/round69.browser.test.js` drives the trend, reload persistence, JSON export and clear at 1366 and 390 px.
 

@@ -23,7 +23,7 @@ npm start
 2. Read **Check my setup** and the **Next step** strip.
 3. Open **Storage headroom**, **Capacity history** or **Build history** for detail.
 
-The pass saves the registry values and the active power plan before the first change, and **Advanced** offers the restore path. **Check my setup** shows PASS, WARN or FAIL on each row, the overall state and a **Run again** button. Every completed check is saved on this PC (last 14) and shown under the rows as **Setup history**: flat bars by state, pass share, points changed since the previous check and a **clear** button; **Save json** includes the saved history. The **Last 7 days** line under the receipt totals the freed space and the pass count. **Check my setup** repeats it in the **Pass week** row.
+The pass saves the registry values and the active power plan before the first change, and **Advanced** offers the restore path. **Check my setup** shows PASS, WARN or FAIL on each row, the overall state and a **Run again** button. Every completed check is saved on this PC (last 14) and shown under the rows as **Setup history**: flat bars by state, pass share, points changed since the previous check and a **clear** button; **Save json** includes the saved history and a single-line `summaryLine`; the **copy line** button copies that line, and **vs previous check** lists the rows that improved, regressed or changed since the last saved check. The **Last 7 days** line under the receipt totals the freed space and the pass count. **Check my setup** repeats it in the **Pass week** row.
 
 ## Features
 
