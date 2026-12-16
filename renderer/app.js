@@ -4,9 +4,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'windows build row in check my setup',
-  'drive health row in check my setup',
-  'the setup probes now run together',
+  'setup html report download in check my setup',
+  'large files filter by folder and sort by size, age or name',
+  'startup apps detail list in check my setup',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -185,6 +185,10 @@ function cacheElements() {
   els.doctorState = $('#doctorState');
   els.doctorRun = $('#doctorRun');
   els.doctorSaveJson = $('#doctorSaveJson');
+  els.doctorSaveHtml = $('#doctorSaveHtml');
+  els.doctorStartup = $('#doctorStartup');
+  els.doctorStartupSummary = $('#doctorStartupSummary');
+  els.doctorStartupList = $('#doctorStartupList');
   els.doctorClose = $('#doctorClose');
   els.doctorCopy = $('#doctorCopy');
   els.doctorLineRow = $('#doctorLineRow');
@@ -260,6 +264,10 @@ function cacheElements() {
   els.cleanupEstimateGroups = $('#cleanupEstimateGroups');
   els.largeFilesScan = $('#largeFilesScan');
   els.largeFilesSave = $('#largeFilesSave');
+  els.largeFilesTools = $('#largeFilesTools');
+  els.largeFilesAreas = $('#largeFilesAreas');
+  els.largeFilesSort = $('#largeFilesSort');
+  els.largeFilesCount = $('#largeFilesCount');
   els.largeFilesList = $('#largeFilesList');
   els.largeFilesEmpty = $('#largeFilesEmpty');
   els.scoreWeek = $('#scoreWeek');
@@ -1662,6 +1670,125 @@ function downloadDoctorJson() {
   showToast('Setup saved to Downloads.');
 }
 
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  }[char]));
+}
+
+// Standalone, print-friendly HTML copy of the same read-only setup check. No
+// scripts, no external requests, no file paths or machine names.
+function doctorHtmlText(report, meta) {
+  const data = report || {};
+  const rows = doctorRows(data);
+  const overall = doctorOverall(rows);
+  const history = meta && Array.isArray(meta.setupHistory) ? meta.setupHistory : [];
+  const changes = setupHistoryChanges(history);
+  const version = String((meta && meta.version) || data.version || 'Unknown');
+  const generatedAt = String((meta && meta.generatedAt) || '');
+  const startup = meta && Array.isArray(meta.startupApps)
+    ? meta.startupApps.filter((item) => item && typeof item.name === 'string' && item.name.trim()).slice(0, 12)
+    : [];
+  const changeItems = [
+    ...changes.improved.map((item) => ({ ...item, direction: 'improved' })),
+    ...changes.regressed.map((item) => ({ ...item, direction: 'regressed' })),
+    ...changes.changed.map((item) => ({ ...item, direction: 'changed' })),
+  ];
+  const checks = rows.map((row) => `        <tr data-state="${escapeHtml(row.state)}"><th scope="row">${escapeHtml(row.term)}</th><td><span class="badge">${escapeHtml(row.state.toUpperCase())}</span></td><td>${escapeHtml(row.value)}</td></tr>`).join('\n');
+  const compareList = changes.available
+    ? (changeItems.length
+      ? `      <ul>\n${changeItems.map((item) => `        <li><strong>${escapeHtml(item.term)}</strong> <span class="move">${escapeHtml(item.from)} → ${escapeHtml(item.to)}</span> <span class="dir">${escapeHtml(item.direction)}</span></li>`).join('\n')}\n      </ul>`
+      : '      <p>No row changed since the previous check.</p>')
+    : '';
+  const compare = changes.available
+    ? `  <section class="compare">\n    <h2>vs previous check</h2>\n    <p class="summary">${escapeHtml(changes.summary)}</p>\n${compareList}\n  </section>\n`
+    : '';
+  const startupRows = startup.length
+    ? `  <section class="startup">\n    <h2>startup apps</h2>\n    <ul>\n${startup.map((item) => `      <li><strong>${escapeHtml(item.name)}</strong> <span class="dir">${item.disabled === true ? 'disabled' : 'enabled'}</span></li>`).join('\n')}\n    </ul>\n  </section>\n`
+    : '';
+  const lines = [
+    '<!doctype html>',
+    '<html lang="en">',
+    '<head>',
+    '  <meta charset="utf-8">',
+    '  <meta name="viewport" content="width=device-width, initial-scale=1">',
+    '  <meta name="generator" content="Ezuryseth">',
+    `  <title>ezuryseth setup check · ${escapeHtml(version)}</title>`,
+    '  <style>',
+    '    :root { color-scheme: dark; }',
+    '    * { box-sizing: border-box; }',
+    '    body { margin: 0; padding: 24px; background: #0d1014; color: #e6ebf2; font: 14px/1.5 system-ui, sans-serif; }',
+    '    main { max-width: 920px; margin: 0 auto; display: grid; gap: 16px; }',
+    '    h1, h2 { margin: 0; font-size: 18px; letter-spacing: -0.01em; }',
+    '    h2 { font-size: 14px; color: #9fb0c7; text-transform: lowercase; }',
+    '    p { margin: 0; }',
+    '    .state { display: inline-block; padding: 4px 8px; border: 1px solid #3b4757; border-radius: 4px; font: 700 12px/1.3 ui-monospace, monospace; text-transform: lowercase; }',
+    '    .state[data-state="ready"] { border-color: #5fd39a; color: #5fd39a; }',
+    '    .state[data-state="attention"] { border-color: #e2b451; color: #e2b451; }',
+    '    .state[data-state="problem"] { border-color: #ef7b7b; color: #ef7b7b; }',
+    '    .line { padding: 10px 12px; border: 1px solid #2b3441; border-radius: 6px; font: 12px/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }',
+    '    .meta { color: #8b9bb2; font: 12px/1.5 ui-monospace, monospace; }',
+    '    table { width: 100%; border-collapse: collapse; }',
+    '    th, td { padding: 8px 10px; border-bottom: 1px solid #26303c; text-align: left; vertical-align: top; }',
+    '    thead th { color: #8b9bb2; font: 600 11px/1.3 ui-monospace, monospace; text-transform: lowercase; }',
+    '    tbody th { width: 26%; font-weight: 600; }',
+    '    td .badge { display: inline-block; padding: 1px 6px; border: 1px solid #3b4757; border-radius: 3px; font: 700 11px/1.5 ui-monospace, monospace; }',
+    '    tr[data-state="pass"] .badge { border-color: #5fd39a; color: #5fd39a; }',
+    '    tr[data-state="warn"] .badge { border-color: #e2b451; color: #e2b451; }',
+    '    tr[data-state="fail"] .badge { border-color: #ef7b7b; color: #ef7b7b; }',
+    '    section { padding: 14px; border: 1px solid #2b3441; border-radius: 8px; display: grid; gap: 8px; }',
+    '    ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }',
+    '    .move, .dir { color: #9fb0c7; font: 12px/1.4 ui-monospace, monospace; }',
+    '    .summary { font: 12px/1.5 ui-monospace, monospace; color: #c5d0df; }',
+    '    @media (max-width: 560px) { body { padding: 12px; } tbody th { width: 36%; } }',
+    '    @media print { :root { color-scheme: light; } body { background: #fff; color: #111; } section, .line, th, td { border-color: #bbb; } .meta, .move, .dir, .summary, thead th { color: #444; } }',
+    '  </style>',
+    '</head>',
+    '<body>',
+    '  <main>',
+    '    <header>',
+    '      <h1>ezuryseth setup check</h1>',
+    `      <p class="meta">version ${escapeHtml(version)}${generatedAt ? ` · generated ${escapeHtml(generatedAt)}` : ''}</p>`,
+    '    </header>',
+    `    <p class="state" data-state="${escapeHtml(overall.state)}">${escapeHtml(overall.state)}</p>`,
+    `    <p>${escapeHtml(overall.text)}</p>`,
+    `    <p class="line">${escapeHtml(doctorSummaryLine(data))}</p>`,
+    '    <section>',
+    '      <h2>checks</h2>',
+    '      <table>',
+    '        <thead><tr><th scope="col">check</th><th scope="col">state</th><th scope="col">detail</th></tr></thead>',
+    '        <tbody>',
+    checks,
+    '        </tbody>',
+    '      </table>',
+    '    </section>',
+    compare.replace(/\n$/, ''),
+    startupRows.replace(/\n$/, ''),
+    '  </main>',
+    '</body>',
+    '</html>',
+    '',
+  ].filter((line) => line !== '' || false);
+  return `${lines.join('\n')}\n`;
+}
+
+function downloadDoctorHtml() {
+  if (!state.doctor) return;
+  const now = new Date();
+  const text = doctorHtmlText(state.doctor, {
+    version: state.info?.version || '',
+    generatedAt: now.toISOString(),
+    setupHistory: readSetupHistory(),
+    startupApps: state.startupApps,
+  });
+  saveTextFile(`ezuryseth-setup-${now.toISOString().slice(0, 10)}.html`, text, 'text/html;charset=utf-8');
+  showToast('Setup report saved to Downloads.');
+}
+
 // Counts and a 0-100 pass share for one setup check. INFO rows are advice,
 // not failures, so they stay out of the denominator like doctorOverall does.
 function setupHistoryEntry(rows, overall, at) {
@@ -1934,6 +2061,37 @@ function followNextStep() {
   void openDoctor();
 }
 
+function renderDoctorStartup(list) {
+  if (!els.doctorStartup || !els.doctorStartupList) return;
+  const entries = (Array.isArray(list) ? list : [])
+    .filter((entry) => entry && typeof entry.name === 'string' && entry.name.trim())
+    .map((entry) => ({ name: entry.name.trim(), disabled: entry.disabled === true }))
+    .sort((a, b) => Number(a.disabled) - Number(b.disabled) || a.name.localeCompare(b.name));
+  els.doctorStartupList.replaceChildren();
+  if (!entries.length) {
+    els.doctorStartup.hidden = true;
+    if (els.doctorStartupSummary) els.doctorStartupSummary.textContent = 'startup apps';
+    return;
+  }
+  const enabled = entries.filter((entry) => !entry.disabled).length;
+  const disabled = entries.length - enabled;
+  const shown = entries.slice(0, 12);
+  els.doctorStartup.hidden = false;
+  if (els.doctorStartupSummary) {
+    els.doctorStartupSummary.textContent = `${enabled} enabled · ${disabled} disabled · read-only${entries.length > shown.length ? ` · showing ${shown.length} of ${entries.length}` : ''}`;
+  }
+  for (const entry of shown) {
+    const li = document.createElement('li');
+    li.dataset.state = entry.disabled ? 'disabled' : 'enabled';
+    const name = document.createElement('strong');
+    name.textContent = entry.name;
+    const badge = document.createElement('span');
+    badge.textContent = entry.disabled ? 'disabled' : 'enabled';
+    li.append(name, badge);
+    els.doctorStartupList.append(li);
+  }
+}
+
 function renderDoctor(report) {
   if (!els.doctorRows) return;
   els.doctorRows.replaceChildren();
@@ -1945,6 +2103,8 @@ function renderDoctor(report) {
   }
   if (els.doctorCopy) els.doctorCopy.disabled = false;
   if (els.doctorSaveJson) els.doctorSaveJson.disabled = false;
+  if (els.doctorSaveHtml) els.doctorSaveHtml.disabled = false;
+  renderDoctorStartup(state.startupApps);
   if (els.doctorLine) {
     els.doctorLine.textContent = doctorSummaryLine(report);
     if (els.doctorLineRow) els.doctorLineRow.hidden = false;
@@ -4381,6 +4541,7 @@ function wireStaticEvents() {
   $('#doctorClose')?.addEventListener('click', closeDoctor);
   els.doctorRun?.addEventListener('click', () => openDoctor({ refresh: true }));
   els.doctorSaveJson?.addEventListener('click', downloadDoctorJson);
+  els.doctorSaveHtml?.addEventListener('click', downloadDoctorHtml);
   els.doctorHistoryClear?.addEventListener('click', clearSetupHistory);
   els.doctorCopy?.addEventListener('click', copyDoctorReport);
   els.doctorCopyLine?.addEventListener('click', copyDoctorLine);
@@ -4588,7 +4749,8 @@ function loadStorage() {
 }
 
 // ---- large files: read-only scan, opened in the folder, never deleted ----
-const largeFilesState = { busy: false, shown: false, files: [], scanned: 0 };
+const LARGE_FILES_SHOW = 10;
+const largeFilesState = { busy: false, shown: false, files: [], scanned: 0, truncated: false, area: 'all', sort: 'size' };
 
 // The CSV keeps the file name, the area (downloads, documents, desktop, temp)
 // and the size, never the full user path.
@@ -4622,31 +4784,71 @@ function largeFilesCsv(files) {
   return `${rows.map((row) => row.map(cell).join(',')).join(eol)}${eol}`;
 }
 
-function downloadLargeFilesCsv() {
-  if (!largeFilesState.files.length) {
-    showToast('Scan large files first.', 'warn');
-    return;
+function largeFilesCounts(files) {
+  const counts = { all: 0, downloads: 0, documents: 0, desktop: 0, temp: 0, other: 0 };
+  for (const file of Array.isArray(files) ? files : []) {
+    counts.all += 1;
+    const area = largeFileArea(file);
+    counts[area] = (counts[area] || 0) + 1;
   }
-  const now = new Date();
-  saveCsv(`ezuryseth-large-files-${now.toISOString().slice(0, 10)}.csv`, largeFilesCsv(largeFilesState.files));
-  showToast('Large file list saved to Downloads.');
+  return counts;
 }
 
-function renderLargeFiles(result) {
+// Same saved files in the chosen folder and order. The CSV and the list read
+// this view, so what is on screen is what gets exported.
+function largeFilesView(files, area = 'all', sort = 'size') {
+  const list = Array.isArray(files) ? files : [];
+  const counts = largeFilesCounts(list);
+  const chosen = area !== 'all' && counts[area] > 0 ? area : 'all';
+  const comparers = {
+    size: (a, b) => (Number(b.size) || 0) - (Number(a.size) || 0) || String(a.name || '').localeCompare(String(b.name || '')),
+    age: (a, b) => (Number(b.ageDays) || 0) - (Number(a.ageDays) || 0) || (Number(b.size) || 0) - (Number(a.size) || 0) || String(a.name || '').localeCompare(String(b.name || '')),
+    name: (a, b) => String(a.name || '').localeCompare(String(b.name || '')) || (Number(b.size) || 0) - (Number(a.size) || 0),
+  };
+  const chosenSort = comparers[sort] ? sort : 'size';
+  const visible = list
+    .filter((file) => chosen === 'all' || largeFileArea(file) === chosen)
+    .sort(comparers[chosenSort]);
+  return { area: chosen, sort: chosenSort, counts, files: visible };
+}
+
+function paintLargeFiles() {
   if (!els.largeFilesList || !els.largeFilesEmpty) return;
-  const files = Array.isArray(result?.files) ? result.files.slice(0, 5) : [];
-  els.largeFilesList.replaceChildren();
-  largeFilesState.shown = true;
-  largeFilesState.files = files;
-  largeFilesState.scanned = Number(result?.scanned) || 0;
-  if (els.largeFilesSave) {
-    els.largeFilesSave.hidden = files.length === 0;
-    els.largeFilesSave.disabled = files.length === 0;
+  const files = largeFilesState.files;
+  const view = largeFilesView(files, largeFilesState.area, largeFilesState.sort);
+  largeFilesState.area = view.area;
+  largeFilesState.sort = view.sort;
+  if (els.largeFilesTools) els.largeFilesTools.hidden = files.length === 0;
+  if (els.largeFilesAreas) {
+    els.largeFilesAreas.replaceChildren();
+    if (files.length) {
+      const labels = { all: 'all', downloads: 'downloads', documents: 'documents', desktop: 'desktop', temp: 'temp', other: 'other' };
+      for (const area of ['all', 'downloads', 'documents', 'desktop', 'temp', 'other']) {
+        if (area !== 'all' && !view.counts[area]) continue;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'large-file-chip';
+        button.dataset.area = area;
+        button.setAttribute('aria-pressed', String(view.area === area));
+        button.textContent = `${labels[area]} ${view.counts[area] || 0}`;
+        els.largeFilesAreas.append(button);
+      }
+    }
   }
-  if (els.largeFilesNote) {
-    const scanned = Number(result?.scanned) || 0;
-    const tail = result?.truncated ? ' · time limit reached' : '';
-    els.largeFilesNote.textContent = `Read-only, never deletes. Scanned ${scanned.toLocaleString('en-US')} entries${tail}.`;
+  if (els.largeFilesSort && files.length) els.largeFilesSort.value = view.sort;
+  if (els.largeFilesCount) {
+    els.largeFilesCount.hidden = files.length === 0;
+    if (files.length) {
+      const total = view.files.length;
+      els.largeFilesCount.textContent = `${view.area} · ${total} of ${files.length} ${files.length === 1 ? 'file' : 'files'} · sorted by ${view.sort === 'age' ? 'oldest' : view.sort === 'name' ? 'name' : 'largest'}${total > LARGE_FILES_SHOW ? ` · showing ${LARGE_FILES_SHOW}` : ''}`;
+    }
+  }
+  els.largeFilesList.replaceChildren();
+  const visible = view.files.slice(0, LARGE_FILES_SHOW);
+  const hasVisible = visible.length > 0;
+  if (els.largeFilesSave) {
+    els.largeFilesSave.hidden = !hasVisible;
+    els.largeFilesSave.disabled = !hasVisible;
   }
   if (!files.length) {
     els.largeFilesList.hidden = true;
@@ -4654,12 +4856,19 @@ function renderLargeFiles(result) {
     els.largeFilesEmpty.textContent = 'no large files found in downloads, documents, desktop or temp.';
     return;
   }
+  if (!hasVisible) {
+    els.largeFilesList.hidden = true;
+    els.largeFilesEmpty.hidden = false;
+    els.largeFilesEmpty.textContent = `no scanned files in ${view.area}. choose all or scan again.`;
+    return;
+  }
   els.largeFilesEmpty.hidden = true;
   els.largeFilesList.hidden = false;
-  for (const file of files) {
+  for (const file of visible) {
     const row = document.createElement('li');
     row.className = 'large-file-row';
     row.dataset.path = String(file.path || '');
+    row.dataset.area = largeFileArea(file);
     const copy = document.createElement('div');
     copy.className = 'large-file-copy';
     const name = document.createElement('strong');
@@ -4683,6 +4892,37 @@ function renderLargeFiles(result) {
   }
 }
 
+function downloadLargeFilesCsv() {
+  if (!largeFilesState.files.length) {
+    showToast('Scan large files first.', 'warn');
+    return;
+  }
+  const view = largeFilesView(largeFilesState.files, largeFilesState.area, largeFilesState.sort);
+  if (!view.files.length) {
+    showToast('No large files in this view.', 'warn');
+    return;
+  }
+  const now = new Date();
+  saveCsv(`ezuryseth-large-files-${now.toISOString().slice(0, 10)}.csv`, largeFilesCsv(view.files));
+  showToast('Large file list saved to Downloads.');
+}
+
+function renderLargeFiles(result) {
+  if (!els.largeFilesList || !els.largeFilesEmpty) return;
+  largeFilesState.shown = true;
+  largeFilesState.files = Array.isArray(result?.files) ? result.files : [];
+  largeFilesState.scanned = Number(result?.scanned) || 0;
+  largeFilesState.truncated = Boolean(result?.truncated);
+  largeFilesState.area = 'all';
+  largeFilesState.sort = 'size';
+  if (els.largeFilesNote) {
+    const scanned = Number(result?.scanned) || 0;
+    const tail = largeFilesState.truncated ? ' · time limit reached' : '';
+    els.largeFilesNote.textContent = `Read-only, never deletes. Scanned ${scanned.toLocaleString('en-US')} entries${tail}.`;
+  }
+  paintLargeFiles();
+}
+
 async function scanLargeFilesUi() {
   if (largeFilesState.busy || !els.largeFilesScan) return;
   if (!api?.scanLargeFiles) {
@@ -4699,11 +4939,13 @@ async function scanLargeFilesUi() {
   } catch (error) {
     showToast(error.message, 'error');
     largeFilesState.files = [];
-    if (els.largeFilesSave) els.largeFilesSave.hidden = true;
+    largeFilesState.shown = true;
+    paintLargeFiles();
     if (els.largeFilesEmpty) {
       els.largeFilesEmpty.hidden = false;
       els.largeFilesEmpty.textContent = 'the scan could not finish. try again.';
     }
+    if (els.largeFilesNote) els.largeFilesNote.textContent = 'Read-only, never deletes. The scan could not finish.';
   } finally {
     largeFilesState.busy = false;
     els.largeFilesScan.disabled = false;
@@ -4715,6 +4957,17 @@ function wireLargeFiles() {
   if (!els.largeFilesScan) return;
   els.largeFilesScan.addEventListener('click', scanLargeFilesUi);
   els.largeFilesSave?.addEventListener('click', downloadLargeFilesCsv);
+  els.largeFilesSort?.addEventListener('change', () => {
+    largeFilesState.sort = els.largeFilesSort.value;
+    paintLargeFiles();
+  });
+  els.largeFilesAreas?.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-area]');
+    if (!button) return;
+    largeFilesState.area = button.dataset.area;
+    paintLargeFiles();
+    els.largeFilesAreas.querySelector(`button[data-area="${largeFilesState.area}"]`)?.focus();
+  });
 }
 
 function syncLivePolling() {

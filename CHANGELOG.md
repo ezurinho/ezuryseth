@@ -1,3 +1,9 @@
+## Unreleased
+
+- **Setup HTML report** download in **Check my setup**: a `save html` button writes a standalone, print-friendly `ezuryseth-setup-YYYY-MM-DD.html` with the overall state, summary line, all checks, the comparison with the previous check and the startup app names. No scripts, no external requests, no paths or machine names, and every value is escaped. `doctorHtmlText`, `escapeHtml` and `downloadDoctorHtml` in `renderer/app.js`.
+- **Large files filter by folder and sort by size, age or name**: the read-only scan now keeps up to 20 files and the card adds folder chips with counts (`all`, `downloads`, `documents`, `desktop`, `temp`), a `largest`/`oldest`/`name` sort and a count line; the list shows ten rows and `save csv` exports the current filtered, sorted view. `largeFilesView`, `paintLargeFiles` in `renderer/app.js` and `storage:large-files` in `main.js`.
+- **Startup apps detail list in Check my setup**: a read-only disclosure under the rows lists the startup app names, enabled first, with an enabled/disabled badge, capped at twelve with a `showing X of Y` count. Names only, no entry is changed. `renderDoctorStartup` in `renderer/app.js`.
+
 ## 1.42.0 - 2026-12-16
 
 - **Windows build** row in **Check my setup**: a read-only read of the Windows release from the `CurrentVersion` registry key (build, revision, display version, edition). A Windows 11 release that still gets updates reads PASS with its last update date, a release past that date or any Windows 10 build reads WARN and names the date, a build outside the release table reads INFO, and a system without the probe reads INFO. `src/windows-version.js`, IPC `system:windows-version`, `test/windows-version.test.js` and `test/doctor.test.js` cover it.

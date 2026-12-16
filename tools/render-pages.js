@@ -104,6 +104,29 @@ function stubBridge(version) {
         ok: true,
         data: { releases: [{ version: appVersion, publishedAt: '2026-12-14T10:00:00Z', setup: null }] },
       }),
+      getStartupApps: () => Promise.resolve({
+        ok: true,
+        data: [
+          { name: 'Steam', disabled: false },
+          { name: 'Backup tool', disabled: true },
+          { name: 'Discord', disabled: false },
+        ],
+      }),
+      scanLargeFiles: () => Promise.resolve({
+        ok: true,
+        data: {
+          scanned: 1200,
+          truncated: false,
+          files: [
+            { path: 'C:/Users/Alice/Downloads/backup.iso', name: 'backup.iso', size: 2147483648, ageDays: 10, modifiedAt: '2026-12-01T10:00:00.000Z' },
+            { path: 'C:/Users/Alice/Downloads/old.zip', name: 'old.zip', size: 104857600, ageDays: 40, modifiedAt: '2026-11-01T10:00:00.000Z' },
+            { path: 'C:/Users/Alice/Documents/thesis.pdf', name: 'thesis.pdf', size: 314572800, ageDays: 25, modifiedAt: '2026-11-15T10:00:00.000Z' },
+            { path: 'C:/Users/Alice/Desktop/clip.mp4', name: 'clip.mp4', size: 1073741824, ageDays: 2, modifiedAt: '2026-12-14T10:00:00.000Z' },
+            { path: 'C:/Users/Alice/AppData/Local/Temp/cache.bin', name: 'cache.bin', size: 52428800, ageDays: 30, modifiedAt: '2026-11-10T10:00:00.000Z' },
+          ],
+        },
+      }),
+      showLargeFile: () => Promise.resolve({ ok: true, data: null }),
       getHistory: () => Promise.resolve({
         ok: true,
         data: [
@@ -334,6 +357,73 @@ async function main() {
       await historyPage.locator('#doctorPanel').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · setup history trend inside the panel`);
       await historyPage.close();
+    }
+
+    // Round 71: the setup panel names startup apps and offers the HTML export,
+    // and the large files card keeps its folder chips, sort and count in frame.
+    for (const size of [
+      { width: 1366, height: 768, file: 'ezuryseth-setup-html-1366x768.png' },
+      { width: 1280, height: 800, file: 'ezuryseth-setup-html-1280x800.png' },
+      { width: 1024, height: 768, file: 'ezuryseth-setup-html-1024x768.png' },
+      { width: 390, height: 844, file: 'ezuryseth-setup-html-390x844.png' },
+    ]) {
+      const setupPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const setupErrors = [];
+      setupPage.on('pageerror', (error) => setupErrors.push(error.message));
+      await setupPage.addInitScript(stubBridge(version), version);
+      await setupPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await setupPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await setupPage.click('#doctorOpen');
+      await setupPage.waitForSelector('#doctorStartup:not([hidden])');
+      await setupPage.locator('#doctorStartup summary').click();
+      await setupPage.waitForSelector('#doctorStartup[open] #doctorStartupList li', { state: 'visible' });
+      const setupLayout = await setupPage.evaluate(() => ({
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+        htmlButton: !!document.querySelector('#doctorSaveHtml')?.getClientRects().length,
+        startup: document.querySelector('#doctorStartupSummary')?.textContent || '',
+        items: document.querySelectorAll('#doctorStartupList li').length,
+      }));
+      assert.equal(setupErrors.length, 0, `${size.file}: page errors: ${setupErrors.join('; ')}`);
+      assert.equal(setupLayout.htmlButton, true, `${size.file}: save html is visible`);
+      assert.match(setupLayout.startup, /^2 enabled · 1 disabled/, `${size.file}: startup summary`);
+      assert.equal(setupLayout.items, 3, `${size.file}: startup list`);
+      assert.ok(setupLayout.overflow <= 0, `${size.file}: sideways scroll ${setupLayout.overflow}`);
+      await setupPage.waitForTimeout(1800);
+      await setupPage.locator('#doctorPanel').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · setup html export and startup detail inside the panel`);
+      await setupPage.close();
+    }
+
+    for (const size of [
+      { width: 1366, height: 768, file: 'ezuryseth-large-files-1366x768.png' },
+      { width: 390, height: 844, file: 'ezuryseth-large-files-390x844.png' },
+    ]) {
+      const filesPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const filesErrors = [];
+      filesPage.on('pageerror', (error) => filesErrors.push(error.message));
+      await filesPage.addInitScript(stubBridge(version), version);
+      await filesPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await filesPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await filesPage.waitForSelector('#largeFilesScan');
+      await filesPage.locator('#largeFilesScan').click();
+      await filesPage.waitForSelector('#largeFilesList li');
+      await filesPage.locator('#largeFilesAreas button[data-area="downloads"]').click();
+      const filesLayout = await filesPage.evaluate(() => ({
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+        rows: document.querySelectorAll('#largeFilesList li').length,
+        chips: Array.from(document.querySelectorAll('#largeFilesAreas .large-file-chip')).map((chip) => chip.textContent),
+        count: document.querySelector('#largeFilesCount')?.textContent || '',
+        box: document.querySelector('#largeFiles')?.getBoundingClientRect(),
+      }));
+      assert.equal(filesErrors.length, 0, `${size.file}: page errors: ${filesErrors.join('; ')}`);
+      assert.equal(filesLayout.rows, 2, `${size.file}: filtered rows`);
+      assert.deepEqual(filesLayout.chips, ['all 5', 'downloads 2', 'documents 1', 'desktop 1', 'temp 1'], `${size.file}: chips`);
+      assert.match(filesLayout.count, /^downloads · 2 of 5 files · sorted by largest$/, `${size.file}: count line`);
+      assert.ok(filesLayout.box && filesLayout.box.left >= 0 && filesLayout.box.right <= size.width + 1, `${size.file}: card stays in frame`);
+      assert.ok(filesLayout.overflow <= 0, `${size.file}: sideways scroll ${filesLayout.overflow}`);
+      await filesPage.locator('#largeFiles').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · large files filter and sort inside the card`);
+      await filesPage.close();
     }
   } finally {
     await browser.close();

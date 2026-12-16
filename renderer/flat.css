@@ -2632,6 +2632,37 @@ body {
 .large-files-actions button[hidden] { display: none; }
 .large-files-title { display: block; font: 600 11px/1.3 var(--mono); color: var(--text); text-transform: lowercase; }
 .large-files-head small { display: block; color: var(--faint); font-size: 10px; margin-top: 2px; }
+.large-files-tools { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.large-files-tools[hidden], .large-files-count[hidden], .large-files-empty[hidden], .large-files-list[hidden] { display: none; }
+.large-files-areas { display: flex; flex-wrap: wrap; gap: 5px; }
+.large-file-chip {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 4px 9px;
+  font: 600 10px/1.4 var(--mono);
+  text-transform: lowercase;
+  cursor: pointer;
+  transition: color 160ms ease, border-color 160ms ease, transform 160ms ease, opacity 160ms ease;
+}
+.large-file-chip:hover, .large-file-chip:focus-visible { color: var(--text); border-color: var(--line-strong); transform: translateY(-1px); }
+.large-file-chip:active { transform: translateY(0) scale(0.985); }
+.large-file-chip[aria-pressed="true"] { color: var(--lime); border-color: var(--lime); }
+.large-files-sort { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font: 600 10px/1.4 var(--mono); text-transform: lowercase; }
+.large-files-sort select {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font: 600 10px/1.4 var(--mono);
+  text-transform: lowercase;
+  transition: border-color 160ms ease, transform 160ms ease;
+}
+.large-files-sort select:hover, .large-files-sort select:focus-visible { border-color: var(--line-strong); }
+.large-files-sort select:active { transform: scale(0.985); }
+.large-files-count { flex-basis: 100%; margin: 0; color: var(--faint); font: 500 10px/1.4 var(--mono); text-transform: lowercase; }
 .large-files-list { list-style: none; margin: 0; padding: 0; flex-basis: 100%; display: grid; gap: 6px; }
 .large-file-row {
   display: flex;
@@ -2649,7 +2680,18 @@ body {
 .large-file-copy small { color: var(--muted); font: 500 10px/1.3 var(--mono); font-variant-numeric: tabular-nums; }
 .large-file-open { flex: 0 0 auto; }
 .large-files-empty { margin: 0; color: var(--muted); font: 500 11px/1.4 var(--mono); }
+.doctor-startup { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
+.doctor-startup[hidden] { display: none; }
+.doctor-startup summary { cursor: pointer; color: var(--muted); font: 600 10px/1.5 var(--mono); text-transform: lowercase; }
+.doctor-startup summary:hover, .doctor-startup summary:focus-visible { color: var(--text); }
+.doctor-startup-note { margin: 4px 0 6px; color: var(--faint); font: 500 10px/1.4 var(--mono); }
+.doctor-startup-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 190px; overflow: auto; }
+.doctor-startup-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding: 3px 0; border-top: 1px solid var(--line); animation: doctor-compare-in 160ms ease both; }
+.doctor-startup-list li:first-child { border-top: 0; }
+.doctor-startup-list strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font: 600 11px/1.4 var(--mono); }
+.doctor-startup-list span { flex: 0 0 auto; color: var(--muted); font: 600 9px/1.4 var(--mono); text-transform: lowercase; }
+.doctor-startup-list li[data-state="enabled"] span { color: var(--amber); }
 @media (prefers-reduced-motion: reduce) {
-  .keep-chip, .restore-point-pick, .large-file-row { transition: none; }
-  .keep-chip:hover, .restore-point-pick:hover, .large-file-row:hover { transform: none; }
+  .keep-chip, .restore-point-pick, .large-file-row, .large-file-chip, .large-files-sort select, .doctor-startup-list li { transition: none; animation: none; }
+  .keep-chip:hover, .restore-point-pick:hover, .large-file-row:hover, .large-file-chip:hover, .large-files-sort select:active, .large-file-chip:active { transform: none; }
 }

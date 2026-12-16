@@ -102,7 +102,7 @@
     </section>
 
     <section class="doctor" id="doctorPanel" hidden aria-label="setup check">
-      <div class="doctor-head"><strong>check my setup</strong><span class="doctor-actions"><button type="button" id="doctorRun">run again</button><button type="button" id="doctorSaveJson" disabled>save json</button><button type="button" id="doctorCopy" disabled>copy report</button><button type="button" id="doctorClose">close</button></span></div>
+      <div class="doctor-head"><strong>check my setup</strong><span class="doctor-actions"><button type="button" id="doctorRun">run again</button><button type="button" id="doctorSaveJson" disabled>save json</button><button type="button" id="doctorSaveHtml" disabled>save html</button><button type="button" id="doctorCopy" disabled>copy report</button><button type="button" id="doctorClose">close</button></span></div>
       <p class="doctor-sub" id="doctorSub">reading local data. no account needed.</p>
       <p class="doctor-state" id="doctorState" data-state="checking">checking…</p>
       <div class="doctor-line-row" id="doctorLineRow" hidden>
@@ -110,6 +110,11 @@
         <button type="button" id="doctorCopyLine" disabled>copy line</button>
       </div>
       <dl class="doctor-rows" id="doctorRows"></dl>
+      <details class="doctor-startup" id="doctorStartup" hidden>
+        <summary><span id="doctorStartupSummary">startup apps</span></summary>
+        <p class="doctor-startup-note">read-only names from the same startup probe. no entry is changed.</p>
+        <ul class="doctor-startup-list" id="doctorStartupList"></ul>
+      </details>
       <section class="doctor-history" id="doctorHistory" hidden aria-label="setup history">
         <div class="doctor-history-head">
           <strong>setup history</strong>
@@ -582,6 +587,17 @@
                 <button class="btn btn-ghost" id="largeFilesScan" type="button">scan large files</button>
               </div>
             </div>
+            <div class="large-files-tools" id="largeFilesTools" hidden>
+              <div class="large-files-areas" id="largeFilesAreas" role="group" aria-label="filter large files by folder"></div>
+              <label class="large-files-sort">sort
+                <select id="largeFilesSort">
+                  <option value="size">largest</option>
+                  <option value="age">oldest</option>
+                  <option value="name">name</option>
+                </select>
+              </label>
+            </div>
+            <p class="large-files-count" id="largeFilesCount" hidden></p>
             <ul class="large-files-list" id="largeFilesList" hidden></ul>
             <p class="large-files-empty" id="largeFilesEmpty" hidden></p>
           </div>

@@ -27,6 +27,9 @@ The pass saves the registry values and the active power plan before the first ch
 
 ## Features
 
+- **Setup HTML report**: **save html** in **Check my setup** writes a standalone `ezuryseth-setup-YYYY-MM-DD.html` with the summary line, all checks, the comparison vs the previous check and the startup names; no scripts and no paths.
+- **Large files filter and sort**: the read-only Large files card adds folder chips with counts (`all`, `downloads`, `documents`, `desktop`, `temp`), a `largest`/`oldest`/`name` sort and a count line; **save csv** exports the current view.
+- **Startup apps detail**: a read-only list under the setup rows names the startup entries, enabled first, with enabled/disabled badges.
 - One confirmed cleanup pass: documented Windows privacy and responsiveness values, temporary and browser cache, memory pressure and network maintenance.
 - Read-only CPU, GPU, RAM, disk, Windows readiness and network facts. The score is a readiness signal, not an FPS test.
 - Battery charge, health, cycles and time left; the battery runway estimates the cycles before the 80% line.

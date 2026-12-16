@@ -1661,7 +1661,7 @@ function registerIpc() {
       }
     }
     roots.push(os.tmpdir());
-    return scanLargeFiles({ roots, limit: 5, maxDepth: 5, timeBudgetMs: 2000 });
+    return scanLargeFiles({ roots, limit: 20, maxDepth: 5, timeBudgetMs: 2000 });
   });
   handle('cleanup:estimate', async (payload = {}) => {
     return estimateCleanup({
