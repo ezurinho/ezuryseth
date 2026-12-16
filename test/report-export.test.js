@@ -184,7 +184,7 @@ test('downloadCleanupReport handles no pass, no week, no score and no doctor yet
     doctorRows: () => [],
     showToast: () => {},
     document: { body: { appendChild() {} }, createElement: () => ({ click() {}, remove() {} }) },
-    Blob: class { constructor(parts, options) { blobs.push(parts.join('')); } },
+    Blob: class { constructor(parts) { blobs.push(parts.join('')); } },
     URL: { createObjectURL: () => 'blob:r', revokeObjectURL() {} },
     setTimeout() {},
   };

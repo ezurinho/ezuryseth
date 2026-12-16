@@ -124,7 +124,7 @@ test('cleanup estimate and pending restart work end to end', { timeout: 90000 },
     // ---- setup check: pending restart row names the reason ----
     await page.click('#doctorOpen');
     await page.waitForSelector('#doctorPanel:not([hidden]) #doctorRows dt');
-    assert.equal(await page.locator('#doctorRows dt').count(), 11);
+    assert.equal(await page.locator('#doctorRows dt').count(), 12);
     const terms = await page.locator('#doctorRows dt').allTextContents();
     const restartIndex = terms.indexOf('Pending restart');
     assert.ok(restartIndex >= 0, 'the Pending restart row is present');

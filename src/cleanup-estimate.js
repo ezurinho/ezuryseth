@@ -37,7 +37,10 @@ async function measureTarget(rootDir, rules, state) {
       state.entries += 1;
       const full = path.join(current.dir, entry.name);
       const relative = path.relative(rootDir, full);
-      if (rules.length && isKept(relative, entry.name, rules)) continue;
+      if (rules.length && isKept(relative, entry.name, rules)) {
+        state.kept += 1;
+        continue;
+      }
       try {
         if (entry.isSymbolicLink()) {
           files += 1;
@@ -72,10 +75,11 @@ async function measureCleanTargets({
   const deadline = startedAt + Math.max(50, Number(timeBudgetMs) || DEFAULT_TIME_BUDGET_MS);
   const entryCap = Math.max(1, Number(maxEntries) || DEFAULT_MAX_ENTRIES);
   const rules = normalizeKeepList(keepList);
-  const state = { deadline, entries: 0, maxEntries: entryCap };
+  const state = { deadline, entries: 0, maxEntries: entryCap, kept: 0 };
   const result = {
     bytes: 0,
     files: 0,
+    kept: 0,
     groups: [],
     truncated: false,
     timedOut: false,
@@ -87,6 +91,7 @@ async function measureCleanTargets({
     let groupFiles = 0;
     let groupBytes = 0;
     let targets = 0;
+    const keptBefore = state.kept;
     for (const target of group.targets) {
       if (!target || typeof target.dir !== 'string' || !target.dir) continue;
       if (Date.now() >= deadline || state.entries >= entryCap) {
@@ -106,15 +111,18 @@ async function measureCleanTargets({
       groupBytes += measured.bytes;
       if (measured.truncated) result.truncated = true;
     }
+    const groupKept = state.kept - keptBefore;
     result.groups.push({
       id: group.id || '',
       title: group.title || '',
       bytes: groupBytes,
       files: groupFiles,
+      kept: groupKept,
       targets,
     });
     result.files += groupFiles;
     result.bytes += groupBytes;
+    result.kept += groupKept;
   }
 
   result.timedOut = Date.now() >= deadline;

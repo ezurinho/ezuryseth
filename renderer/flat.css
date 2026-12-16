@@ -2356,6 +2356,18 @@ body {
   border-radius: 8px;
 }
 .cleanup-estimate small { flex-basis: 100%; color: var(--faint); font: 500 10px/1.4 var(--mono); }
+.cleanup-estimate-groups {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font: 500 10px/1.4 var(--mono);
+  color: var(--faint);
+}
+.cleanup-estimate-groups[hidden] { display: none; }
 .restore-point-pick {
   display: flex;
   flex-wrap: wrap;

@@ -41,8 +41,8 @@ assert.equal(report.missing, 'No required data is missing.');
 assert.equal(report.error, 'No error recorded.');
 
 const reportRows = sandbox.doctorRows(report);
-assert.equal(reportRows.length, 11);
-assert.equal(reportRows.map((row) => row.state).join(','), 'pass,pass,pass,pass,warn,info,info,info,info,pass,pass');
+assert.equal(reportRows.length, 12);
+assert.equal(reportRows.map((row) => row.state).join(','), 'pass,pass,pass,pass,warn,info,info,info,info,info,pass,pass');
 assert.equal(reportRows[5].term, 'Storage trend');
 assert.match(reportRows[5].value, /Not read yet/);
 assert.equal(sandbox.doctorOverall(reportRows).state, 'attention');
@@ -213,5 +213,64 @@ const unknownRestart = sandbox.doctorReport({
 assert.equal(sandbox.doctorRows(unknownRestart).find((row) => row.term === 'Pending restart').state, 'info');
 assert.match(sandbox.doctorRows(unknownRestart).find((row) => row.term === 'Pending restart').value, /Not available/);
 assert.notEqual(sandbox.doctorOverall(sandbox.doctorRows(unknownRestart)).state, 'problem');
+
+// The power plan row reads the active scheme: a saver plan reads WARN, a
+// standard plan reads PASS and an unread or unsupported one reads INFO.
+const saverPlan = sandbox.doctorReport({
+  version: '1.40.3',
+  releases: [{ version: '1.40.3' }],
+  powerPlan: {
+    available: true,
+    readable: true,
+    name: 'Power saver',
+    kind: 'saver',
+    detail: 'Power saver is the active power plan. Windows caps the CPU to save power.',
+  },
+});
+const saverPlanRow = sandbox.doctorRows(saverPlan).find((row) => row.term === 'Power plan');
+assert.equal(saverPlanRow.state, 'warn');
+assert.match(saverPlanRow.value, /^Power saver is the active power plan/);
+assert.match(sandbox.doctorText(saverPlan), /^\[WARN\] Power plan:/m);
+
+const balancedPlan = sandbox.doctorReport({
+  version: '1.40.3',
+  releases: [{ version: '1.40.3' }],
+  powerPlan: {
+    available: true,
+    readable: true,
+    name: 'Balanced',
+    kind: 'balanced',
+    detail: 'Balanced is the active power plan.',
+  },
+});
+const balancedPlanRow = sandbox.doctorRows(balancedPlan).find((row) => row.term === 'Power plan');
+assert.equal(balancedPlanRow.state, 'pass');
+assert.equal(balancedPlanRow.value, 'Balanced is the active power plan.');
+
+const customPlan = sandbox.doctorReport({
+  version: '1.40.3',
+  releases: [{ version: '1.40.3' }],
+  powerPlan: { available: true, readable: true, name: 'OEM Turbo', kind: 'custom', detail: 'Custom power plan: OEM Turbo.' },
+});
+assert.equal(sandbox.doctorRows(customPlan).find((row) => row.term === 'Power plan').state, 'pass');
+
+const unreadPlan = sandbox.doctorReport({
+  version: '1.40.3',
+  releases: [{ version: '1.40.3' }],
+  powerPlan: { available: true, readable: false, name: '', kind: 'unknown', detail: 'Could not read the active power plan.' },
+});
+const unreadPlanRow = sandbox.doctorRows(unreadPlan).find((row) => row.term === 'Power plan');
+assert.equal(unreadPlanRow.state, 'info');
+assert.match(unreadPlanRow.value, /Could not read/);
+
+const noPlan = sandbox.doctorReport({
+  version: '1.40.3',
+  releases: [{ version: '1.40.3' }],
+  powerPlan: { available: false, readable: false, name: '', kind: 'unknown', detail: 'Only available on Windows.' },
+});
+const noPlanRow = sandbox.doctorRows(noPlan).find((row) => row.term === 'Power plan');
+assert.equal(noPlanRow.state, 'info');
+assert.match(noPlanRow.value, /Not available/);
+assert.notEqual(sandbox.doctorOverall(sandbox.doctorRows(noPlan)).state, 'problem');
 
 console.log('doctor and setup size ok');

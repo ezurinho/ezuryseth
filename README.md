@@ -42,7 +42,8 @@ The pass saves the registry values and the active power plan before the first ch
 - **Saved passes** under Last 7 days: pass count, all-time freed space, average pass and how the last pass compares with the average; **Save report** repeats it in a History summary section.
 - **Recent passes** rows open a saved pass dialog with every saved fact and a **copy line** button; Escape, close or a click outside closes it.
 - **Pending restart** row in **Check my setup**: a read-only check of the Windows servicing, update and pending file rename flags; a pending flag reads WARN and names the reason, and no flag reads PASS.
-- **Measure cleanup** in the confirmation dialog: one read-only button measures the chosen temp and browser cache folders with the keep list applied and names the bytes and files the pass can free; nothing is deleted.
+- **Power plan** row in **Check my setup**: the read-only active Windows power plan; power saver reads WARN, balanced, high performance and custom plans read PASS, and an unread or unsupported system reads INFO.
+- **Measure cleanup** in the confirmation dialog: one read-only button measures the chosen temp and browser cache folders with the keep list applied, names the bytes and files the pass can free, lists each folder on its own line and names how many entries the keep list leaves in place; nothing is deleted.
 - **Keep list** in the confirmation dialog: names, folders or relative paths such as `*.log` or `dev-cache` stay in place during the pass; saved on this PC and counted on the receipt.
 - **Large files** in Storage headroom: a manual read-only scan lists the top five large or old files in downloads, documents, desktop and user temp and opens one in its folder; nothing is deleted.
 - **Create a restore point first** optional toggle in the confirmation dialog: runs `Checkpoint-Computer` before the pass when administrator rights are active, skipped or failed is named on the receipt.

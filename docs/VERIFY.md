@@ -17,7 +17,7 @@ Open Ezuryseth. The title bar shows the installed build.
 ## Check my setup
 
 1. Press **Check my setup**.
-2. Read the state line and the eleven rows. Each row has a PASS, WARN or FAIL
+2. Read the state line and the twelve rows. Each row has a PASS, WARN or FAIL
    badge.
 3. The account row says it is not needed. The battery row says `Not read yet`
    until you read a capacity report.
@@ -335,3 +335,54 @@ Results:
 
 Not tested: a real Windows restart cycle with a pending update flag (the unit
 and browser tests use an injected registry runner and stub bridge).
+
+## Round 66 (Windows, 15 December 2026)
+
+### Power plan row
+
+1. Open **Check my setup**.
+2. The **Power plan** row reads the active Windows power plan with `powercfg
+   /getactivescheme`. Balanced, High performance, Ultimate performance or a
+   custom plan reads `PASS` and names the plan.
+3. With **Power saver** active the row reads `WARN` and says `Power saver is the
+   active power plan. Windows caps the CPU to save power.` Switch the plan in
+   Windows and press **Run again**; the row returns to `PASS`.
+4. When the read fails the row reads `INFO` with `Could not read the active
+   power plan.`
+5. Off Windows the row reads `INFO` with `Not available on this system.`
+6. The check is read-only: it runs `powercfg /getactivescheme` and writes no
+   value.
+
+### Measure cleanup breakdown
+
+1. Press **Optimize PC** and press **Measure cleanup**.
+2. Each chosen folder with files gets its own line, for example `Browser caches:
+   2 MB in 2 files` and `System temp files: 1 MB in 1 file`, and the summary
+   adds `N entries kept by the keep list.` when the keep list matched.
+3. Change a pick, the keep list or close the dialog. The lines clear; press
+   **Measure again** to measure the new selection.
+
+Commands run on the Windows PC with the real repo:
+
+```bash
+node tools/check-english.js
+npm run lint
+npm run test:coverage
+npm run test:ui
+npm run renders
+npm run pack
+npm run test:e2e
+```
+
+Results:
+
+- `node tools/check-english.js`: 103 files clean.
+- `npm run lint`: 0 errors, 0 warnings.
+- `npm run test:coverage`: 355 tests, 353 pass, 2 skipped, 0 fail; line 87.38%, branch 74.63%, function 88.38% (thresholds 84 / 74 / 88 pass).
+- `npm run test:ui`: 24 browser tests pass, including the new `test/round66.browser.test.js` (cleanup estimate breakdown and power plan row).
+- `npm run renders`: 1920x1080 and 1366x768 pages refreshed with no sideways scroll.
+- `npm run pack`: unpacked build written to `dist\win-unpacked`, copied to `Downloads\ezuryseth`; packaged smoke test passed.
+- `npm run test:e2e`: 3 pass, 1 skip (Linux-only check).
+
+Not tested: a real power saver switch on Windows (the unit and browser tests use
+an injected powercfg runner and stub bridge).

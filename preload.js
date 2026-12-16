@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('fps', {
   getLiveInfo: () => invoke('system:live'),
   getDiskInfo: () => invoke('system:disk'),
   getRebootPending: () => invoke('system:reboot-pending'),
+  getPowerPlan: () => invoke('system:power-plan'),
   getBottleneck: (payload) => invoke('system:bottleneck', payload),
   getSystemAudit: (payload) => invoke('system:audit', payload),
   getTweakAudit: () => invoke('system:tweak-audit'),

@@ -4,8 +4,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
+  'power plan row in check my setup',
+  'measure cleanup now lists each chosen folder on its own line',
   'pending restart row in check my setup',
-  'measure cleanup in the confirmation dialog',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -51,6 +52,7 @@ const state = {
   doctorError: null,
   doctor: null,
   rebootPending: null,
+  powerPlan: null,
   nextStep: null,
   storageTrend: null,
   doctorCopyTimer: null,
@@ -236,6 +238,7 @@ function cacheElements() {
   els.restorePointNote = $('#restorePointNote');
   els.cleanupEstimateBtn = $('#cleanupEstimateBtn');
   els.cleanupEstimateNote = $('#cleanupEstimateNote');
+  els.cleanupEstimateGroups = $('#cleanupEstimateGroups');
   els.largeFilesScan = $('#largeFilesScan');
   els.largeFilesList = $('#largeFilesList');
   els.largeFilesEmpty = $('#largeFilesEmpty');
@@ -1460,6 +1463,13 @@ function doctorReport(input) {
       }
       return 'No restart pending.';
     })(),
+    powerPlan: (() => {
+      const info = data.powerPlan;
+      if (!info || typeof info !== 'object') return 'Not read yet. Open check my setup.';
+      if (info.available === false) return 'Not available on this system.';
+      if (info.readable === false) return 'Could not read the active power plan.';
+      return String(info.detail || 'Could not read the active power plan.');
+    })(),
   };
 }
 
@@ -1471,6 +1481,7 @@ function doctorRows(report) {
   const lastPass = String(data.lastPass || 'No pass yet. Run Optimize PC.');
   const passWeek = String(data.passWeek || 'No passes in the last 7 days.');
   const reboot = String(data.reboot || 'Not read yet. Open check my setup.');
+  const powerPlan = String(data.powerPlan || 'Not read yet. Open check my setup.');
   const missing = String(data.missing || 'Unknown');
   const rawError = String(data.error || 'Unknown');
   const error = /^No error recorded\.?$/i.test(rawError)
@@ -1486,6 +1497,7 @@ function doctorRows(report) {
     { term: 'Last pass', value: lastPass, state: /clean pass/i.test(lastPass) ? 'pass' : /no pass yet|running/i.test(lastPass) ? 'info' : 'warn' },
     { term: 'Pass week', value: passWeek, state: /freed in/i.test(passWeek) ? 'pass' : 'info' },
     { term: 'Pending restart', value: reboot, state: /^no restart pending/i.test(reboot) ? 'pass' : /^restart pending/i.test(reboot) ? 'warn' : 'info' },
+    { term: 'Power plan', value: powerPlan, state: /^not read yet|^not available|^could not read/i.test(powerPlan) ? 'info' : /^power saver is/i.test(powerPlan) ? 'warn' : 'pass' },
     { term: 'Missing data', value: missing, state: /no required data/i.test(missing) ? 'pass' : 'fail' },
     { term: 'Last error', value: error, state: /no error recorded/i.test(error) ? 'pass' : 'fail' },
   ];
@@ -3909,12 +3921,43 @@ function cleanupEstimateSummary(result) {
   const files = Math.max(0, Number(result.files) || 0);
   const bytes = Math.max(0, Number(result.bytes) || 0);
   if (!files) return 'Nothing to clear in the chosen folders right now.';
+  const kept = Math.max(0, Number(result.kept) || 0);
+  const keptPart = kept
+    ? ` ${kept.toLocaleString('en-US')} ${kept === 1 ? 'entry' : 'entries'} kept by the keep list.`
+    : '';
   const part = result.truncated || result.timedOut ? ' Partial scan; the real total may be higher.' : '';
-  return `${formatBytes(bytes)} in ${files.toLocaleString('en-US')} ${files === 1 ? 'file' : 'files'} can be freed by the pass.${part}`;
+  return `${formatBytes(bytes)} in ${files.toLocaleString('en-US')} ${files === 1 ? 'file' : 'files'} can be freed by the pass.${keptPart}${part}`;
+}
+
+function cleanupEstimateBreakdown(result) {
+  if (!result || typeof result !== 'object') return [];
+  const groups = Array.isArray(result.groups) ? result.groups : [];
+  return groups
+    .map((group) => ({
+      title: String((group && group.title) || 'Folder'),
+      files: Math.max(0, Number(group && group.files) || 0),
+      bytes: Math.max(0, Number(group && group.bytes) || 0),
+    }))
+    .filter((group) => group.files > 0)
+    .sort((a, b) => b.bytes - a.bytes)
+    .map((group) => `${group.title}: ${formatBytes(group.bytes)} in ${group.files.toLocaleString('en-US')} ${group.files === 1 ? 'file' : 'files'}`);
+}
+
+function renderCleanupEstimateGroups(result) {
+  if (!els.cleanupEstimateGroups) return;
+  els.cleanupEstimateGroups.replaceChildren();
+  const lines = cleanupEstimateBreakdown(result);
+  els.cleanupEstimateGroups.hidden = lines.length === 0;
+  for (const line of lines) {
+    const row = document.createElement('li');
+    row.textContent = line;
+    els.cleanupEstimateGroups.append(row);
+  }
 }
 
 function resetCleanupEstimate() {
   if (els.cleanupEstimateNote) els.cleanupEstimateNote.textContent = CLEANUP_ESTIMATE_IDLE;
+  renderCleanupEstimateGroups(null);
   if (els.cleanupEstimateBtn && !cleanupEstimateState.busy) {
     els.cleanupEstimateBtn.textContent = 'measure cleanup';
   }
@@ -3926,6 +3969,7 @@ async function measureCleanupUi() {
     if (els.cleanupEstimateNote) {
       els.cleanupEstimateNote.textContent = 'Measurement is not available in this build.';
     }
+    renderCleanupEstimateGroups(null);
     return;
   }
   cleanupEstimateState.busy = true;
@@ -3939,11 +3983,13 @@ async function measureCleanupUi() {
       keepList: keepListRules,
     });
     if (els.cleanupEstimateNote) els.cleanupEstimateNote.textContent = cleanupEstimateSummary(result);
+    renderCleanupEstimateGroups(result);
     els.cleanupEstimateBtn.textContent = 'measure again';
   } catch {
     if (els.cleanupEstimateNote) {
       els.cleanupEstimateNote.textContent = 'Could not measure the folders. The pass still runs.';
     }
+    renderCleanupEstimateGroups(null);
     els.cleanupEstimateBtn.textContent = 'measure cleanup';
   } finally {
     cleanupEstimateState.busy = false;
@@ -4418,6 +4464,13 @@ async function openDoctor({ refresh = false } = {}) {
       state.rebootPending = null;
     }
   }
+  if (api && typeof api.getPowerPlan === 'function') {
+    try {
+      state.powerPlan = unwrap(await api.getPowerPlan());
+    } catch {
+      state.powerPlan = null;
+    }
+  }
   const buildError = state.releaseError ? `Build feed: ${state.releaseError}` : '';
   state.doctor = doctorReport({
     version: state.info && state.info.version,
@@ -4431,6 +4484,7 @@ async function openDoctor({ refresh = false } = {}) {
     lastPass: state.lastReceipt,
     passWeek: state.week,
     reboot: state.rebootPending,
+    powerPlan: state.powerPlan,
   });
   renderDoctor(state.doctor);
   els.doctorClose?.focus();
