@@ -2,7 +2,7 @@
 
 Ezuryseth is a local Windows 10/11 maintenance tool. It runs one reversible cleanup pass, shows read-only system facts and keeps the history on this PC.
 
-Release [1.43.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.43.0) (2026-12-16) carries `Ezuryseth-Setup-1.43.0.exe`, `Ezuryseth-Portable-1.43.0.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `docs/RELEASE.md`. Both builds are unsigned, so SmartScreen may warn. The release workflow signs them when the `CSC_LINK` and `CSC_KEY_PASSWORD` secrets are set, and verifies the signature before it uploads the assets; `docs/RELEASE.md` has the certificate steps. The portable file is a self-extracting executable, not a raw binary.
+Current local build: **1.43.0** (not published yet). The latest published release is [1.40.3](https://github.com/ezurinho/ezuryseth/releases/tag/v1.40.3) (2026-12-14) and carries `Ezuryseth-Setup-1.40.3.exe`, `Ezuryseth-Portable-1.40.3.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `RELEASE.md` (see `docs/RELEASE.md` in the repo). Both builds are unsigned, so SmartScreen may warn. The release workflow signs them when the `CSC_LINK` and `CSC_KEY_PASSWORD` secrets are set, and verifies the signature before it uploads the assets; `docs/RELEASE.md` has the certificate steps. The portable file is a self-extracting executable, not a raw binary.
 
 ## Install
 
@@ -71,7 +71,7 @@ The app answers `--help` and `--version` without opening a window. The checks us
 
 ## Updates
 
-The app checks the latest GitHub release. It downloads the setup or portable exe, checks the SHA-256 digest from the release asset and restarts. A portable build keeps the old exe as `.old` until the next start. The header pill shows `updates`, `v1.43.0 ready` or `restart to update`. The updates card lists up to three changes from the release under **what's new**, one line each; a release without a list keeps the one-line changelog. Clicking the pill opens a popover with the state, the short changelog and the same action as the card; Escape, close or a click outside closes it.
+The app checks the latest GitHub release. It downloads the setup or portable exe, checks the SHA-256 digest from the release asset and restarts. A portable build keeps the old exe as `.old` until the next start. The header pill shows `updates`, `new version ready` or `restart to update`. The updates card lists up to three changes from the release under **what's new**, one line each; a release without a list keeps the one-line changelog. Clicking the pill opens a popover with the state, the short changelog and the same action as the card; Escape, close or a click outside closes it.
 
 ## What it does not do
 

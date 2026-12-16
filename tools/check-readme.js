@@ -47,6 +47,7 @@ const extra = [...documented].filter((flag) => !accepted.has(flag)).sort();
 const versionText = run('--version').trim();
 const version = (versionText.match(/\b(\d+\.\d+\.\d+)\b/) || [])[1];
 const release = (readme.match(/releases\/tag\/v(\d+\.\d+\.\d+)/) || [])[1];
+const current = (readme.match(/(?:Current local build: \*\*|Current build: \*\*|Release \[)(\d+\.\d+\.\d+)/) || [])[1];
 const scripts = [...readme.matchAll(/npm run ([a-z][a-z0-9:-]*)/g)]
   .map((match) => match[1])
   .filter((name) => !pkg.scripts[name]);
@@ -56,7 +57,8 @@ const failures = [];
 if (missing.length) failures.push(`README misses flags: ${missing.map((f) => `--${f}`).join(', ')}`);
 if (extra.length) failures.push(`README names unknown flags: ${extra.map((f) => `--${f}`).join(', ')}`);
 if (!version || version !== pkg.version) failures.push('--version does not match package.json');
-if (!release || release !== pkg.version) failures.push('README release does not match package.json');
+if (!release) failures.push('README has no published release link');
+if (!current || current !== pkg.version) failures.push('README current version does not match package.json');
 if (scripts.length) failures.push(`README names missing npm scripts: ${scripts.join(', ')}`);
 if (bare.some((name) => name !== 'ci' && !pkg.scripts[name])) {
   failures.push('README names an npm command that package.json does not have');
