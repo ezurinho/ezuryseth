@@ -145,6 +145,37 @@ function stubBridge(version) {
           truncated: false,
         },
       }),
+      scanDuplicates: () => Promise.resolve({
+        ok: true,
+        data: {
+          scanned: 1400,
+          candidates: 14,
+          hashed: 12,
+          skipped: 6,
+          truncated: false,
+          totalGroups: 2,
+          totalWasted: 3.2 * GB,
+          groups: [
+            {
+              size: 1.6 * GB,
+              wasted: 1.6 * GB,
+              files: [
+                { path: 'C:/Users/Alice/Downloads/backup.iso', name: 'backup.iso', size: 1.6 * GB },
+                { path: 'C:/Users/Alice/Documents/backup copy.iso', name: 'backup copy.iso', size: 1.6 * GB },
+              ],
+            },
+            {
+              size: 800 * 1024 * 1024,
+              wasted: 1.6 * GB,
+              files: [
+                { path: 'C:/Users/Alice/Desktop/clip.mp4', name: 'clip.mp4', size: 800 * 1024 * 1024 },
+                { path: 'C:/Users/Alice/Downloads/clip-copy.mp4', name: 'clip-copy.mp4', size: 800 * 1024 * 1024 },
+                { path: 'C:/Users/Alice/AppData/Local/Temp/clip-temp.mp4', name: 'clip-temp.mp4', size: 800 * 1024 * 1024 },
+              ],
+            },
+          ],
+        },
+      }),
       scanLargeFiles: () => Promise.resolve({
         ok: true,
         data: {
@@ -509,9 +540,9 @@ async function main() {
     // Round 73: disk breakdown and skip folders in the storage card, at
     // 1920, 1440 and phone width.
     for (const size of [
-      { width: 1920, height: 1080, file: 'ezuryseth-storage-breakdown-1920x1080.png' },
-      { width: 1440, height: 900, file: 'ezuryseth-storage-breakdown-1440x900.png' },
-      { width: 390, height: 844, file: 'ezuryseth-storage-breakdown-390x844.png' },
+      { width: 1920, height: 1080, file: 'ezuryseth-storage-breakdown-1920x1080.png', dupFile: 'ezuryseth-duplicate-files-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-storage-breakdown-1440x900.png', dupFile: 'ezuryseth-duplicate-files-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-storage-breakdown-390x844.png', dupFile: 'ezuryseth-duplicate-files-390x844.png' },
     ]) {
       const bdPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
       const bdErrors = [];
@@ -541,6 +572,31 @@ async function main() {
       await bdPage.waitForTimeout(240);
       await bdPage.locator('#storageCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · disk breakdown and skip folders inside the storage card`);
+      await bdPage.waitForSelector('#storageDuplicatesScan');
+      await bdPage.locator('#storageDuplicatesScan').click();
+      await bdPage.waitForSelector('#storageDuplicatesList:not([hidden]) .duplicate-row');
+      const dupLayout = await bdPage.evaluate(() => {
+        const card = document.querySelector('#storageCard')?.getBoundingClientRect();
+        const block = document.querySelector('#storageDuplicates')?.getBoundingClientRect();
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          rows: document.querySelectorAll('#storageDuplicatesList .duplicate-row').length,
+          count: document.querySelector('#storageDuplicatesCount')?.textContent || '',
+          delta: document.querySelector('#storageBreakdownDelta')?.textContent || '',
+          card: card ? { left: card.left, right: card.right } : null,
+          block: block ? { left: block.left, right: block.right } : null,
+        };
+      });
+      assert.equal(bdErrors.length, 0, `${size.dupFile}: page errors: ${bdErrors.join('; ')}`);
+      assert.equal(dupLayout.rows, 2, `${size.dupFile}: two duplicate groups`);
+      assert.match(dupLayout.count, /^2 groups · .*wasted · hashed 12 files · 6 skipped$/);
+      assert.match(dupLayout.delta, /^first saved scan/);
+      assert.ok(dupLayout.overflow <= 0, `${size.dupFile}: sideways scroll ${dupLayout.overflow}`);
+      assert.ok(dupLayout.card && dupLayout.card.left >= 0 && dupLayout.card.right <= size.width + 1, `${size.dupFile}: storage card stays in frame`);
+      assert.ok(dupLayout.block && dupLayout.block.right <= size.width + 1, `${size.dupFile}: duplicates stay in frame`);
+      await bdPage.waitForTimeout(240);
+      await bdPage.locator('#storageDuplicates').screenshot({ path: path.join(OUT, size.dupFile) });
+      console.log(`render: ${size.dupFile} · duplicate files and breakdown delta inside the storage card`);
       await bdPage.close();
     }
 

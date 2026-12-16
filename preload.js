@@ -63,6 +63,7 @@ contextBridge.exposeInMainWorld('fps', {
   trimStorage: () => invoke('storage:trim'),
   scanLargeFiles: (options) => invoke('storage:large-files', options),
   scanStorageBreakdown: (options) => invoke('storage:breakdown', options),
+  scanDuplicates: (options) => invoke('storage:duplicates', options),
   estimateCleanup: (payload) => invoke('cleanup:estimate', payload),
   showLargeFile: (filePath) => invoke('storage:show-file', { path: filePath }),
   getPowerState: () => invoke('power:state'),

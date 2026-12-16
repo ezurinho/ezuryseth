@@ -280,7 +280,14 @@ function cacheElements() {
   els.storageBreakdownSave = $('#storageBreakdownSave');
   els.storageBreakdownBars = $('#storageBreakdownBars');
   els.storageBreakdownCount = $('#storageBreakdownCount');
+  els.storageBreakdownDelta = $('#storageBreakdownDelta');
   els.storageBreakdownEmpty = $('#storageBreakdownEmpty');
+  els.storageDuplicatesNote = $('#storageDuplicatesNote');
+  els.storageDuplicatesScan = $('#storageDuplicatesScan');
+  els.storageDuplicatesSave = $('#storageDuplicatesSave');
+  els.storageDuplicatesCount = $('#storageDuplicatesCount');
+  els.storageDuplicatesList = $('#storageDuplicatesList');
+  els.storageDuplicatesEmpty = $('#storageDuplicatesEmpty');
   els.scoreWeek = $('#scoreWeek');
   els.networkOptimizeBtn = $('#networkOptimizeBtn');
   els.networkStatus = $('#networkStatus');
@@ -4527,6 +4534,7 @@ function wireStaticEvents() {
   wireLargeFiles();
   wireScanSkip();
   wireStorageBreakdown();
+  wireDuplicates();
   wireCleanupEstimate();
   els.optimizeBtn.addEventListener('click', () => runOptimization());
   els.copySignatureHash?.addEventListener('click', copyBuildHash);
@@ -5107,7 +5115,83 @@ const BREAKDOWN_LABELS = {
   installers: 'installers',
   other: 'other',
 };
-const breakdownState = { busy: false, shown: false, result: null };
+const breakdownState = { busy: false, shown: false, result: null, delta: null, previousAt: null };
+const BREAKDOWN_STORE_KEY = 'ezuryseth.breakdown.last';
+
+function readLastBreakdown() {
+  try {
+    const raw = window.localStorage.getItem(BREAKDOWN_STORE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.categories) || !parsed.at) return null;
+    return {
+      at: String(parsed.at),
+      totalBytes: Math.max(0, Number(parsed.totalBytes) || 0),
+      totalFiles: Math.max(0, Number(parsed.totalFiles) || 0),
+      categories: parsed.categories
+        .filter((row) => row && BREAKDOWN_LABELS[row.category])
+        .map((row) => ({ category: row.category, bytes: Math.max(0, Number(row.bytes) || 0), files: Math.max(0, Number(row.files) || 0) })),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveLastBreakdown(result) {
+  try {
+    const snapshot = {
+      at: new Date().toISOString(),
+      totalBytes: Math.max(0, Number(result?.totalBytes) || 0),
+      totalFiles: Math.max(0, Number(result?.totalFiles) || 0),
+      categories: breakdownRows(result).map((row) => ({ category: row.category, bytes: row.bytes, files: row.files })),
+    };
+    window.localStorage.setItem(BREAKDOWN_STORE_KEY, JSON.stringify(snapshot));
+    return snapshot;
+  } catch {
+    return null;
+  }
+}
+
+function compareBreakdown(previous, current) {
+  const before = {};
+  for (const row of Array.isArray(previous?.categories) ? previous.categories : []) {
+    before[row.category] = (before[row.category] || 0) + Math.max(0, Number(row?.bytes) || 0);
+  }
+  const now = {};
+  for (const row of Array.isArray(current?.categories) ? current.categories : []) {
+    now[row.category] = (now[row.category] || 0) + Math.max(0, Number(row?.bytes) || 0);
+  }
+  const labels = Object.keys({ ...before, ...now });
+  const changes = labels
+    .map((category) => ({ category, delta: (now[category] || 0) - (before[category] || 0) }))
+    .filter((row) => row.delta !== 0);
+  changes.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+  const prevTotal = Math.max(0, Number(previous?.totalBytes) || Object.values(before).reduce((a, b) => a + b, 0));
+  const nextTotal = Math.max(0, Number(current?.totalBytes) || Object.values(now).reduce((a, b) => a + b, 0));
+  return { changes, delta: nextTotal - prevTotal };
+}
+
+function breakdownDeltaText(previous, comparison) {
+  if (!previous) return 'first saved scan · the next scan shows what changed';
+  const day = String(previous.at || '').slice(0, 10);
+  if (!comparison.changes.length) return `vs last scan (${day}): no change`;
+  const parts = comparison.changes.slice(0, 3).map((row) => {
+    const sign = row.delta > 0 ? '+' : '-';
+    return `${sign}${formatBytes(Math.abs(row.delta))} ${BREAKDOWN_LABELS[row.category] || 'other'}`;
+  });
+  const rest = comparison.changes.length > 3 ? ` · +${comparison.changes.length - 3} more` : '';
+  return `vs last scan (${day}): ${parts.join(' · ')}${rest}`;
+}
+
+function paintBreakdownDelta() {
+  if (!els.storageBreakdownDelta) return;
+  const rows = breakdownRows(breakdownState.result);
+  const hasRows = rows.length > 0;
+  els.storageBreakdownDelta.hidden = !hasRows;
+  if (hasRows) {
+    els.storageBreakdownDelta.textContent = breakdownDeltaText(breakdownState.previousAt, breakdownState.delta || { changes: [], delta: 0 });
+  }
+}
 
 function breakdownRows(result) {
   const categories = Array.isArray(result?.categories) ? result.categories : [];
@@ -5164,6 +5248,7 @@ function paintBreakdown() {
       els.storageBreakdownEmpty.textContent = 'no files found in downloads, documents, desktop or temp.';
     }
   }
+  paintBreakdownDelta();
   if (!hasRows) return;
   const maxBytes = Math.max(1, ...rows.map((row) => row.bytes));
   for (const row of rows) {
@@ -5188,6 +5273,11 @@ function paintBreakdown() {
 function renderBreakdown(result) {
   breakdownState.result = result || { categories: [], totalFiles: 0, totalBytes: 0, scanned: 0, skipped: 0 };
   breakdownState.shown = true;
+  const rows = breakdownRows(breakdownState.result);
+  const previous = readLastBreakdown();
+  breakdownState.previousAt = previous;
+  breakdownState.delta = previous ? compareBreakdown(previous, breakdownState.result) : null;
+  if (rows.length) saveLastBreakdown(breakdownState.result);
   if (els.storageBreakdownNote) {
     const scanned = Math.max(0, Number(result?.scanned) || 0);
     const skipped = Math.max(0, Number(result?.skipped) || 0);
@@ -5241,6 +5331,161 @@ function wireStorageBreakdown() {
   if (!els.storageBreakdownScan) return;
   els.storageBreakdownScan.addEventListener('click', scanStorageBreakdownUi);
   els.storageBreakdownSave?.addEventListener('click', downloadBreakdownCsv);
+}
+
+// ---- duplicate files: read-only size + sha-256 groups, never deletes ----
+const duplicatesState = { busy: false, shown: false, result: null };
+
+function duplicatesCsv(result) {
+  const cell = (value) => {
+    const text = String(value ?? '');
+    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  const rows = [['group', 'size_bytes', 'copies', 'wasted_bytes', 'file_name', 'file_path']];
+  const groups = Array.isArray(result?.groups) ? result.groups : [];
+  groups.forEach((group, index) => {
+    const files = Array.isArray(group?.files) ? group.files : [];
+    for (const file of files) {
+      rows.push([
+        index + 1,
+        Math.max(0, Number(group?.size) || 0),
+        files.length,
+        Math.max(0, Number(group?.wasted) || 0),
+        String(file?.name || 'file'),
+        String(file?.path || ''),
+      ]);
+    }
+  });
+  const eol = String.fromCharCode(13, 10);
+  return `${rows.map((row) => row.map(cell).join(',')).join(eol)}${eol}`;
+}
+
+function duplicateGroups(result) {
+  const groups = Array.isArray(result?.groups) ? result.groups : [];
+  return groups
+    .map((group) => {
+      const files = (Array.isArray(group?.files) ? group.files : []).filter((file) => file && file.path);
+      const size = Math.max(0, Number(group?.size) || 0);
+      return { size, wasted: Math.max(0, Number(group?.wasted) || size * Math.max(0, files.length - 1)), files };
+    })
+    .filter((group) => group.files.length >= 2)
+    .sort((a, b) => b.wasted - a.wasted || String(a.files[0].name).localeCompare(String(b.files[0].name)));
+}
+
+function paintDuplicates() {
+  if (!els.storageDuplicatesList || !els.storageDuplicatesEmpty) return;
+  const groups = duplicateGroups(duplicatesState.result);
+  const hasGroups = groups.length > 0;
+  els.storageDuplicatesList.replaceChildren();
+  els.storageDuplicatesList.hidden = !hasGroups;
+  if (els.storageDuplicatesSave) {
+    els.storageDuplicatesSave.hidden = !hasGroups;
+    els.storageDuplicatesSave.disabled = !hasGroups;
+  }
+  if (els.storageDuplicatesCount) {
+    els.storageDuplicatesCount.hidden = !hasGroups;
+    if (hasGroups) {
+      const result = duplicatesState.result || {};
+      const totalWasted = Math.max(0, Number(result.totalWasted) || groups.reduce((total, group) => total + group.wasted, 0));
+      const totalGroups = Math.max(groups.length, Number(result.totalGroups) || 0);
+      const tail = `${result.truncated ? ' · time or file limit reached' : ''}${Number(result.skipped) ? ` · ${result.skipped} skipped` : ''}`;
+      els.storageDuplicatesCount.textContent = `${totalGroups} ${totalGroups === 1 ? 'group' : 'groups'} · ${formatBytes(totalWasted)} wasted · hashed ${Math.max(0, Number(result.hashed) || 0)} files${tail}`;
+    }
+  }
+  if (els.storageDuplicatesEmpty) {
+    els.storageDuplicatesEmpty.hidden = !duplicatesState.shown || hasGroups;
+    if (duplicatesState.shown && !hasGroups) {
+      els.storageDuplicatesEmpty.textContent = 'no duplicate files of 1 MB or more found in downloads, documents, desktop or temp.';
+    }
+  }
+  if (!hasGroups) return;
+  for (const group of groups.slice(0, 10)) {
+    const row = document.createElement('li');
+    row.className = 'large-file-row duplicate-row';
+    row.dataset.bytes = String(group.size);
+    const copy = document.createElement('div');
+    copy.className = 'large-file-copy';
+    const title = document.createElement('strong');
+    title.textContent = `${formatBytes(group.size)} × ${group.files.length} copies · ${formatBytes(group.wasted)} wasted`;
+    const meta = document.createElement('small');
+    const names = group.files.slice(0, 3).map((file) => String(file.name || 'file')).join(' · ');
+    const more = group.files.length > 3 ? ` · +${group.files.length - 3} more` : '';
+    meta.textContent = `${names}${more}`;
+    meta.title = group.files.map((file) => String(file.path || '')).join('\n');
+    copy.append(title, meta);
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'btn btn-ghost large-file-open';
+    open.textContent = 'show in folder';
+    open.addEventListener('click', () => {
+      if (!api?.showLargeFile) return;
+      void Promise.resolve(api.showLargeFile(String(group.files[0].path || '')))
+        .then(() => showToast('shown in the folder', 'ok'))
+        .catch((error) => showToast(error.message, 'error'));
+    });
+    row.append(copy, open);
+    els.storageDuplicatesList.append(row);
+  }
+}
+
+function renderDuplicates(result) {
+  if (!els.storageDuplicatesList || !els.storageDuplicatesEmpty) return;
+  duplicatesState.result = result || { groups: [], totalGroups: 0, totalWasted: 0, scanned: 0, hashed: 0 };
+  duplicatesState.shown = true;
+  if (els.storageDuplicatesNote) {
+    const scanned = Math.max(0, Number(result?.scanned) || 0);
+    const skipped = Math.max(0, Number(result?.skipped) || 0);
+    const tail = `${result?.truncated ? ' · time or file limit reached' : ''}${skipped ? ` · ${skipped} skipped` : ''}`;
+    els.storageDuplicatesNote.textContent = `Read-only, never deletes. Scanned ${scanned.toLocaleString('en-US')} entries${tail}.`;
+  }
+  paintDuplicates();
+}
+
+function downloadDuplicatesCsv() {
+  const groups = duplicateGroups(duplicatesState.result);
+  if (!groups.length) {
+    showToast('Scan duplicates first.', 'warn');
+    return;
+  }
+  const now = new Date();
+  saveCsv(`ezuryseth-duplicate-files-${now.toISOString().slice(0, 10)}.csv`, duplicatesCsv(duplicatesState.result));
+  showToast('Duplicate list saved to Downloads.');
+}
+
+async function scanDuplicatesUi() {
+  if (duplicatesState.busy || !els.storageDuplicatesScan) return;
+  if (!api?.scanDuplicates) {
+    showToast('The duplicate file scan is not available in this build.', 'warn');
+    return;
+  }
+  duplicatesState.busy = true;
+  els.storageDuplicatesScan.disabled = true;
+  els.storageDuplicatesScan.textContent = 'scanning…';
+  if (els.storageDuplicatesSave) els.storageDuplicatesSave.disabled = true;
+  try {
+    const result = unwrap(await api.scanDuplicates({ skip: scanSkipRules }));
+    renderDuplicates(result || { groups: [] });
+  } catch (error) {
+    showToast(error.message, 'error');
+    duplicatesState.result = null;
+    duplicatesState.shown = true;
+    paintDuplicates();
+    if (els.storageDuplicatesEmpty) {
+      els.storageDuplicatesEmpty.hidden = false;
+      els.storageDuplicatesEmpty.textContent = 'the scan could not finish. try again.';
+    }
+    if (els.storageDuplicatesNote) els.storageDuplicatesNote.textContent = 'Read-only, never deletes. The scan could not finish.';
+  } finally {
+    duplicatesState.busy = false;
+    els.storageDuplicatesScan.disabled = false;
+    els.storageDuplicatesScan.textContent = duplicatesState.shown ? 'scan again' : 'scan duplicates';
+  }
+}
+
+function wireDuplicates() {
+  if (!els.storageDuplicatesScan) return;
+  els.storageDuplicatesScan.addEventListener('click', scanDuplicatesUi);
+  els.storageDuplicatesSave?.addEventListener('click', downloadDuplicatesCsv);
 }
 
 function syncLivePolling() {

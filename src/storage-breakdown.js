@@ -149,4 +149,35 @@ function breakdownCsv(result) {
   return `${rows.map((row) => row.map(csvCell).join(',')).join(eol)}${eol}`;
 }
 
-module.exports = { CATEGORY_ORDER, categoryFor, scanBreakdown, breakdownRows, breakdownCsv };
+// Compares two saved breakdown snapshots by category. A category that was not
+// in the earlier scan counts from zero; a missing current row keeps its old
+// reading in the comparison instead of inventing a drop to nothing.
+function compareBreakdown(previous, current) {
+  const before = new Map();
+  for (const row of Array.isArray(previous?.categories) ? previous.categories : []) {
+    const category = CATEGORY_ORDER.includes(row?.category) ? row.category : 'other';
+    before.set(category, (before.get(category) || 0) + Math.max(0, Number(row?.bytes) || 0));
+  }
+  const now = new Map();
+  for (const row of Array.isArray(current?.categories) ? current.categories : []) {
+    const category = CATEGORY_ORDER.includes(row?.category) ? row.category : 'other';
+    now.set(category, (now.get(category) || 0) + Math.max(0, Number(row?.bytes) || 0));
+  }
+  const categories = [...new Set([...before.keys(), ...now.keys()])]
+    .map((category) => {
+      const bytes = now.get(category) || 0;
+      const prior = before.get(category) || 0;
+      return { category, bytes, previous: prior, delta: bytes - prior };
+    })
+    .filter((row) => row.delta !== 0);
+  const prevTotal = Math.max(0, Number(previous?.totalBytes) || [...before.values()].reduce((a, b) => a + b, 0));
+  const nextTotal = Math.max(0, Number(current?.totalBytes) || [...now.values()].reduce((a, b) => a + b, 0));
+  return {
+    categories: categories.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta)),
+    delta: nextTotal - prevTotal,
+    previousTotal: prevTotal,
+    currentTotal: nextTotal,
+  };
+}
+
+module.exports = { CATEGORY_ORDER, categoryFor, scanBreakdown, breakdownRows, breakdownCsv, compareBreakdown };

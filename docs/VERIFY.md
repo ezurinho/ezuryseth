@@ -436,3 +436,11 @@ an injected powercfg runner and stub bridge).
 2. Under **large files**, type a folder name (`node_modules`, `video-temp` or `Steam/steamapps`) and press **add**. The chip is saved; reload and it stays. Remove it with the chip button.
 3. Press **scan large files** and **scan again** on the breakdown: skipped folders are left out and the note reports `N skipped`. Nothing is deleted.
 4. `test/scan-skip.test.js`, `test/storage-breakdown.test.js` and `test/round73.browser.test.js` cover the rules, the bounded scans, the CSV exports, persistence and the 1366/390 px layout.
+
+### Duplicate files and breakdown change (round 74)
+
+1. Open **Storage headroom** and press **scan duplicates**. The card lists groups of `size × N copies · size wasted`, names up to three files per group, and shows `N groups · size wasted · hashed M files` plus **save csv**. With no matches the empty line says `no duplicate files of 1 MB or more found...`.
+2. Press **save csv**: the download is `ezuryseth-duplicate-files-YYYY-MM-DD.csv` with a header and one row per copy; **show in folder** opens the first file in Explorer. Nothing is deleted.
+3. Press **scan breakdown**: the first scan reads `first saved scan · the next scan shows what changed`. Change files in downloads or documents, press **scan again**, and the line becomes `vs last scan (YYYY-MM-DD): +size category · -size category`.
+4. Sources compared: WizTree duplicate view (name/size/date, no content hash), WinDirStat duplicate detection with content hashes, and TreeSize duplicate search plus disk usage comparison against saved scans. This card hashes by content and compares only local snapshots already on this PC.
+5. `test/duplicates.test.js` and `test/round74.browser.test.js` cover the scan, the CSV, the saved comparison and the 1366/390 px layout with no sideways scroll.

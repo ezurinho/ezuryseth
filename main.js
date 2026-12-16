@@ -29,6 +29,7 @@ const { normalizeRemindDays } = require('./src/reminder');
 const { normalizeKeepList } = require('./src/keep-list');
 const { scanLargeFiles } = require('./src/large-files');
 const { scanBreakdown } = require('./src/storage-breakdown');
+const { scanDuplicates } = require('./src/duplicates');
 const { normalizeScanSkip } = require('./src/scan-skip');
 const { createRestorePoint, restorePointStep } = require('./src/restore-point');
 const { readRebootPending } = require('./src/reboot-pending');
@@ -1687,6 +1688,17 @@ function registerIpc() {
       roots: storageScanRoots(),
       maxDepth: 5,
       timeBudgetMs: 2000,
+      skip: normalizeScanSkip(payload?.skip),
+    });
+  });
+  handle('storage:duplicates', async (payload = {}) => {
+    if (process.platform !== 'win32') {
+      throw new Error('The duplicate file scan is only available on Windows.');
+    }
+    return scanDuplicates({
+      roots: storageScanRoots(),
+      maxDepth: 5,
+      timeBudgetMs: 1800,
       skip: normalizeScanSkip(payload?.skip),
     });
   });

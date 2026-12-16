@@ -623,7 +623,23 @@
             </div>
             <div class="breakdown-bars" id="storageBreakdownBars" role="img" aria-label="disk usage by file type" hidden></div>
             <p class="large-files-count" id="storageBreakdownCount" hidden></p>
+            <p class="large-files-count breakdown-delta" id="storageBreakdownDelta" hidden></p>
             <p class="large-files-empty" id="storageBreakdownEmpty" hidden></p>
+          </div>
+          <div class="large-files breakdown" id="storageDuplicates">
+            <div class="large-files-head">
+              <div>
+                <span class="large-files-title">duplicate files</span>
+                <small id="storageDuplicatesNote">read-only. hashes files of 1 MB or more by exact size and sha-256. nothing is deleted.</small>
+              </div>
+              <div class="large-files-actions">
+                <button class="btn btn-ghost" id="storageDuplicatesSave" type="button" hidden>save csv</button>
+                <button class="btn btn-ghost" id="storageDuplicatesScan" type="button">scan duplicates</button>
+              </div>
+            </div>
+            <p class="large-files-count" id="storageDuplicatesCount" hidden></p>
+            <ul class="large-files-list duplicate-list" id="storageDuplicatesList" hidden></ul>
+            <p class="large-files-empty" id="storageDuplicatesEmpty" hidden></p>
           </div>
           <p class="storage-note" id="storageNote">the card keeps one sample per local day. a full drive can stop Windows updates and temporary files.</p>
         </article>
