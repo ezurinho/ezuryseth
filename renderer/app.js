@@ -4,9 +4,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'listening ports sort chips',
-  'save ports csv',
-  'npm run renders adds ezuryseth-ports-sort-1920x1080.png',
+  'copy ports as a markdown table',
+  'clicks copy table at 1920, 1440 and 390 px',
+  'readme lists the new button',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -403,6 +403,7 @@ function cacheElements() {
   els.portsScopes = $('#portsScopes');
   els.portsSort = $('#portsSort');
   els.portsCsv = $('#portsCsv');
+  els.portsMarkdown = $('#portsMarkdown');
   els.portsList = $('#portsList');
   els.networkAudit = $('#networkAudit');
   els.networkAuditTitle = $('#networkAuditTitle');

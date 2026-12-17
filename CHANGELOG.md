@@ -1,3 +1,9 @@
+## 1.47.0 - 2026-12-17
+
+- **Copy ports as a Markdown table**: the listening ports card adds a `copy table` button next to `copy list` and `save csv`. It copies the visible rows (filter, scope and sort applied) as a GitHub-flavoured table with the columns `process | port | address | pid | scope`, escaping pipes and newlines so a process with a weird name cannot break the table.
+- `test/round76.browser.test.js` clicks `copy table` at 1920, 1440 and 390 px and checks the header, the separator row, the four rows in the current sort order and the copied count toast.
+- Docs: README lists the new button.
+
 ## 1.46.0 - 2026-12-17
 
 - **Listening ports sort chips**: the read-only ports card adds `default order`, `exposed first` and `process a–z` chips; the rows re-render with a 160 ms ease-in slide (disabled with reduced motion), the chips report `aria-pressed`, and the filter, `copy list` and the new export keep the chosen order.

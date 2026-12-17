@@ -2755,6 +2755,18 @@ function portsCsv(ports) {
 }
 
 
+function portsMarkdown(ports) {
+  const esc = (value) => String(value ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+  const rows = [['process', 'port', 'address', 'pid', 'scope']];
+  for (const port of ports) {
+    rows.push([port.process || 'unknown', port.port, port.address || '*', port.pid ?? 0, portScopeOf(port)]);
+  }
+  const head = '| ' + rows[0].join(' | ') + ' |';
+  const rule = '| ' + rows[0].map(() => '---').join(' | ') + ' |';
+  const body = rows.slice(1).map((row) => '| ' + row.map(esc).join(' | ') + ' |');
+  return [head, rule, ...body].join('\n');
+}
+
 function renderPorts() {
   if (!els.portsList) return;
   els.portsList.replaceChildren();
@@ -2820,7 +2832,7 @@ function renderPorts() {
       button.setAttribute('aria-pressed', button.dataset.portSort === sort ? 'true' : 'false');
     }
   }
-  for (const button of [els.portsCopy, els.portsCsv]) {
+  for (const button of [els.portsCopy, els.portsCsv, els.portsMarkdown]) {
     if (button) button.disabled = state.portsBusy || !filtered.length;
   }
   if (els.portsScan) {
@@ -2903,6 +2915,21 @@ function portListText() {
   return lines.join('\n');
 }
 
+async function copyPortTable() {
+  if (!api?.copyText) return;
+  const filtered = visiblePorts();
+  if (!filtered.length) {
+    showToast('Scan ports first.', 'warn');
+    return;
+  }
+  try {
+    await invoke(api.copyText, portsMarkdown(filtered));
+    showToast(`Copied ${filtered.length} listening ${filtered.length === 1 ? 'port' : 'ports'} as a Markdown table.`, 'ok');
+  } catch (error) {
+    showToast(`Could not copy the port table: ${error.message}`, 'error');
+  }
+}
+
 async function copyPortList() {
   if (!api?.copyText) return;
   const text = portListText();
@@ -2972,6 +2999,7 @@ async function copyPortList() {
     els.portsCopy?.addEventListener('click', copyPortList);
     els.portsFilter?.addEventListener('input', renderPorts);
     els.portsCsv?.addEventListener('click', savePortCsv);
+    els.portsMarkdown?.addEventListener('click', copyPortTable);
     els.portsSort?.addEventListener('click', (event) => {
       const button = event.target.closest('button[data-port-sort]');
       if (!button) return;

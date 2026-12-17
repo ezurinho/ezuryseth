@@ -103,12 +103,14 @@ test('listening ports sorts by port, exposed first and process, and exports the 
       await openAdvanced(page, url);
 
       assert.equal(await page.locator('#portsCsv').isDisabled(), true);
+      assert.equal(await page.locator('#portsMarkdown').isDisabled(), true);
       assert.equal(await page.locator('#portsSort button').count(), 3);
       assert.equal(await page.locator('#portsSort button[data-port-sort="port"]').getAttribute('aria-pressed'), 'true');
 
       await page.locator('#portsScan').click();
       await page.waitForSelector('#portsList .port-row');
       assert.equal(await page.locator('#portsCsv').isDisabled(), false);
+      assert.equal(await page.locator('#portsMarkdown').isDisabled(), false);
       const names = () => page.locator('#portsList .port-row strong').allTextContents();
       assert.deepEqual(await names(), ['System :445', 'node :3000', 'steam :27036', 'postgres :5432']);
 
@@ -136,6 +138,18 @@ test('listening ports sorts by port, exposed first and process, and exports the 
       assert.equal(lines[2], 'postgres,5432,::1,555,loopback');
       assert.equal(lines[3], 'steam,27036,0.0.0.0,9012,exposed');
       assert.equal(lines[4], 'System,445,0.0.0.0,4,exposed');
+
+      await page.locator('#portsMarkdown').click();
+      await page.waitForFunction(() => window.__copied.length === 2);
+      const md = await page.evaluate(() => window.__copied[1]);
+      const mdLines = md.split('\n');
+      assert.equal(mdLines[0], '| process | port | address | pid | scope |');
+      assert.equal(mdLines[1], '| --- | --- | --- | --- | --- |');
+      assert.equal(mdLines[2], '| node | 3000 | 127.0.0.1 | 4321 | loopback |');
+      assert.equal(mdLines[3], '| postgres | 5432 | ::1 | 555 | loopback |');
+      assert.equal(mdLines[4], '| steam | 27036 | 0.0.0.0 | 9012 | exposed |');
+      assert.equal(mdLines[5], '| System | 445 | 0.0.0.0 | 4 | exposed |');
+      assert.equal(mdLines.length, 6);
 
       await page.locator('#portsScopes button[data-port-scope="exposed"]').click();
       await page.waitForFunction(() => document.querySelectorAll('#portsList .port-row').length === 2);
