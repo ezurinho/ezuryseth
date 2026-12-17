@@ -4,9 +4,8 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'listening ports in advanced & restore',
-  'disk breakdown in storage headroom',
-  'skip folders in storage headroom',
+  'update popover shows the last check',
+  'npm run renders adds ezuryseth-update-pill-1920x1080.png',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -499,6 +498,7 @@ function cacheElements() {
   els.updateAction = $('#updateAction');
   els.updatePop = $('#updatePop');
   els.updatePopStatus = $('#updatePopStatus');
+  els.updatePopMeta = $('#updatePopMeta');
   els.updatePopNotes = $('#updatePopNotes');
   els.updatePopAction = $('#updatePopAction');
   els.updatePopClose = $('#updatePopClose');
@@ -3888,6 +3888,24 @@ function renderUpdate(status) {
     els.updateNotes.hidden = !hasNote;
   }
   if (els.updatePopStatus) els.updatePopStatus.textContent = status.message || 'Check for a new version.';
+  if (els.updatePopMeta) {
+    // The popover says when the last check ran and what it found, so the
+    // pill never looks stale after a restart.
+    const checked = Number(status.checkedAt) || 0;
+    let meta = '';
+    if (checked) {
+      const age = Math.max(0, Date.now() - checked);
+      const when = age >= 86400000 ? `${Math.floor(age / 86400000)} d ago`
+        : age >= 3600000 ? `${Math.floor(age / 3600000)} h ago`
+          : age >= 60000 ? `${Math.floor(age / 60000)} min ago` : 'just now';
+      meta = `last checked ${when}`;
+      if (status.state === 'available' && status.version) meta += ` · update ${status.version}`;
+      else if (status.state === 'up-to-date') meta += ' · up to date';
+      else if (status.state === 'error') meta += ' · check failed';
+    }
+    els.updatePopMeta.textContent = meta;
+    els.updatePopMeta.hidden = !meta;
+  }
   if (els.updatePopAction) {
     els.updatePopAction.textContent = updateActionLabel(status);
     els.updatePopAction.disabled = disabled;

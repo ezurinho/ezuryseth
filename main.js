@@ -1018,6 +1018,8 @@ let updateStatus = {
   portable: false,
   notes: '',
   notesList: [],
+  checkedAt: 0,
+  releaseUrl: '',
 };
 let updateCheckTimer = null;
 let updaterInitialized = false;
@@ -1249,6 +1251,8 @@ async function checkForUpdates(manual) {
         state: 'up-to-date',
         version: app.getVersion(),
         percent: 0,
+        checkedAt: Date.now(),
+        releaseUrl: githubUpdate.releasePageUrl(release),
         message: `You are up to date. Installed version: ${app.getVersion()}.`,
         canCheck: true,
         canDownload: false,
@@ -1266,6 +1270,8 @@ async function checkForUpdates(manual) {
       message: `Version ${version} is available.`,
       notes: githubUpdate.releaseNotes(release),
       notesList: githubUpdate.releaseBullets(release),
+      checkedAt: Date.now(),
+      releaseUrl: githubUpdate.releasePageUrl(release),
       canCheck: false,
       canDownload: true,
       canInstall: false,
@@ -1275,6 +1281,7 @@ async function checkForUpdates(manual) {
     setUpdateStatus({
       state: 'error',
       message: updateErrorMessage(error),
+      checkedAt: Date.now(),
       canCheck: true,
       canDownload: false,
       canInstall: false,

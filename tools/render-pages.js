@@ -658,6 +658,75 @@ async function main() {
       await portPage.close();
     }
 
+    // Round 76: the header update pill and its changelog popover at 1920,
+    // 1440 and phone width.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-update-pill-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-update-pill-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-update-pill-390x844.png' },
+    ]) {
+      const upPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const upErrors = [];
+      upPage.on('pageerror', (error) => upErrors.push(error.message));
+      await upPage.addInitScript(stubBridge(version), version);
+      await upPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await upPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await upPage.waitForFunction(() => document.querySelector('#updatePillLabel')?.textContent === 'up to date');
+      // The page paints the stubbed state; the popover is then filled with an
+      // available update so the render shows the changelog and the action.
+      await upPage.evaluate(() => {
+        const status = {
+          state: 'available', currentVersion: '1.44.0', version: '1.45.0', percent: 0,
+          message: 'Version 1.45.0 is available.', checkedAt: Date.now() - 5 * 60000,
+          notes: 'Short changelog', notesList: ['Visible update pill with short changelog', 'Faster scan', 'Fixed layout'],
+          canCheck: false, canDownload: true, canInstall: false,
+        };
+        const pill = document.querySelector('#updatePill');
+        pill.dataset.state = 'available';
+        document.querySelector('#updatePillLabel').textContent = 'v1.45.0 ready';
+        document.querySelector('#updatePopStatus').textContent = status.message;
+        const meta = document.querySelector('#updatePopMeta');
+        meta.textContent = 'last checked 5 min ago · update 1.45.0';
+        meta.hidden = false;
+        const notes = document.querySelector('#updatePopNotes');
+        notes.textContent = '';
+        const title = document.createElement('b');
+        title.className = 'update-notes-title';
+        title.textContent = "what's new";
+        const list = document.createElement('ul');
+        for (const line of status.notesList) {
+          const item = document.createElement('li');
+          item.textContent = line;
+          list.appendChild(item);
+        }
+        notes.append(title, list);
+        notes.hidden = false;
+        const action = document.querySelector('#updatePopAction');
+        action.textContent = 'download';
+        action.disabled = false;
+      });
+      await upPage.locator('#updatePill').click();
+      await upPage.waitForSelector('#updatePop:not([hidden])');
+      const upLayout = await upPage.evaluate(() => {
+        const pill = document.querySelector('#updatePill')?.getBoundingClientRect();
+        const pop = document.querySelector('#updatePop')?.getBoundingClientRect();
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          pill: pill ? { left: pill.left, right: pill.right } : null,
+          pop: pop ? { left: pop.left, right: pop.right } : null,
+          label: document.querySelector('#updatePillLabel')?.textContent || '',
+        };
+      });
+      assert.equal(upErrors.length, 0, `${size.file}: page errors: ${upErrors.join('; ')}`);
+      assert.ok(upLayout.pill && upLayout.pill.left >= 0 && upLayout.pill.right <= size.width + 1, `${size.file}: update pill stays in frame`);
+      assert.ok(upLayout.pop && upLayout.pop.left >= 0 && upLayout.pop.right <= size.width + 1, `${size.file}: update popover stays in frame`);
+      assert.ok(upLayout.overflow <= 0, `${size.file}: sideways scroll ${upLayout.overflow}`);
+      await upPage.waitForTimeout(240);
+      await upPage.screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · update pill and changelog popover inside the frame`);
+      await upPage.close();
+    }
+
   } finally {
     await browser.close();
     server.close();

@@ -2290,6 +2290,7 @@ body {
 .update-pop-close:hover { border-color: var(--line-strong); color: var(--text); transform: translateY(-1px); }
 .update-pop-close:active { transform: translateY(0) scale(0.985); }
 .update-pop-status { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.update-pop-meta { margin: 4px 0 0; color: var(--faint, var(--muted)); font-size: 11px; line-height: 1.4; }
 .update-pop-notes {
   margin-top: 8px;
   padding-top: 8px;

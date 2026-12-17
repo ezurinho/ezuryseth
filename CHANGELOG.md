@@ -1,3 +1,8 @@
+## 1.45.0 - 2026-12-17
+
+- **Update popover shows the last check**: the header pill opens a popover that now prints when the last check ran and what it found (`last checked 5 min ago · update 1.45.0`), next to the short changelog and the download action. `main.js` records `checkedAt` and the release page link on every check; `renderer/app.js` paints the line; `src/github-update.js` adds `updateCheckSummary`, `rememberedCheck`, `pickRelease` and `releasePageUrl` with `test/last-check.test.js`.
+- `npm run renders` adds `ezuryseth-update-pill-1920x1080.png`, `-1440x900.png` and `-390x844.png` with the pill and the changelog popover inside the frame.
+
 ## 1.44.0 - 2026-12-16
 
 - **Listening ports** in Advanced & restore: a read-only TCP listener scan from `Get-NetTCPConnection` lists address, port, process and PID, marks exposed vs loopback with filter chips and a text filter, and has a **copy list** button; nothing is changed and no administrator rights are needed. `src/listening-ports.js`, IPC `system:listening-ports`, `test/listening-ports.test.js` and `test/round75.browser.test.js` cover it.

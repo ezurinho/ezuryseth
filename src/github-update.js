@@ -253,6 +253,56 @@ function stagePortable(exePath, stagedPath) {
   }
 }
 
+
+// The header pill shows when the last check ran and what it found. The value
+// is stored in localStorage, so it is treated as untrusted input.
+function updateCheckSummary(remembered, now) {
+  const stamp = Number(remembered && remembered.checkedAt) || 0;
+  const state = String((remembered && remembered.state) || '').trim();
+  const version = String((remembered && remembered.version) || '').trim().replace(/^v/, '');
+  if (!stamp) return 'not checked yet';
+  const age = Math.max(0, (Number(now) || Date.now()) - stamp);
+  let when = 'just now';
+  if (age >= 86400000) when = `${Math.floor(age / 86400000)} d ago`;
+  else if (age >= 3600000) when = `${Math.floor(age / 3600000)} h ago`;
+  else if (age >= 60000) when = `${Math.floor(age / 60000)} min ago`;
+  let outcome = '';
+  if (state === 'available') outcome = version ? `update ${version}` : 'update available';
+  else if (state === 'up-to-date') outcome = 'up to date';
+  else if (state === 'error') outcome = 'check failed';
+  else if (state === 'idle') outcome = '';
+  else outcome = '';
+  return outcome ? `last checked ${when} · ${outcome}` : `last checked ${when}`;
+}
+
+function rememberedCheck(raw) {
+  let parsed = null;
+  try {
+    parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  } catch {
+    parsed = null;
+  }
+  if (!parsed || typeof parsed !== 'object') return { checkedAt: 0, state: '', version: '' };
+  const checkedAt = Number.isFinite(Number(parsed.checkedAt)) && Number(parsed.checkedAt) > 0
+    ? Math.floor(Number(parsed.checkedAt)) : 0;
+  const state = ['idle', 'checking', 'available', 'up-to-date', 'error'].includes(parsed.state) ? parsed.state : '';
+  const version = /^v?\d+\.\d+\.\d+$/.test(String(parsed.version || '').trim())
+    ? String(parsed.version).trim().replace(/^v/, '') : '';
+  return { checkedAt, state, version };
+}
+
+function pickRelease(items) {
+  const list = Array.isArray(items) ? items : [];
+  const usable = list.filter((item) => item && typeof item === 'object' && !item.draft && typeof item.tag_name === 'string');
+  const stable = usable.find((item) => !item.prerelease);
+  return stable || usable[0] || null;
+}
+
+function releasePageUrl(release) {
+  const url = String((release && release.html_url) || '');
+  return /^https:\/\/github\.com\//i.test(url) ? url : '';
+}
+
 module.exports = {
   RELEASE_API,
   RELEASES_API,
@@ -262,6 +312,10 @@ module.exports = {
   isNewer,
   listReleases,
   parseVersion,
+  pickRelease,
+  releasePageUrl,
+  rememberedCheck,
+  updateCheckSummary,
   readRelease,
   releaseAsset,
   releaseBullets,
