@@ -36,6 +36,7 @@
       loadUpdateState,
       addLog,
       showToast,
+      saveCsv,
       setAdvStatus,
     } = ctx;
     let advancedDataPromise = null;
@@ -2711,6 +2712,49 @@ function portMeta(port) {
   return `pid ${port?.pid ?? 0} · ${port?.address || '*'}`;
 }
 
+function portSortValue(port) {
+  const scope = portScopeOf(port);
+  return { risk: scope === 'exposed' ? 0 : 1, port: Number(port?.port) || 0, process: String(port?.process || '').toLowerCase() };
+}
+
+function sortPorts(list, mode) {
+  const wanted = mode === 'risk' || mode === 'process' ? mode : 'port';
+  const copy = [...list];
+  copy.sort((left, right) => {
+    const a = portSortValue(left);
+    const b = portSortValue(right);
+    if (wanted === 'risk') return a.risk - b.risk || a.port - b.port || a.process.localeCompare(b.process);
+    if (wanted === 'process') return a.process.localeCompare(b.process) || a.port - b.port;
+    // Default order keeps the Windows read order: by port, then process name,
+    // then address, the same order the scanner already delivers.
+    return 0;
+  });
+  return copy;
+}
+
+function visiblePorts() {
+  const data = state.ports;
+  const ports = Array.isArray(data?.ports) ? data.ports : [];
+  const query = els.portsFilter ? els.portsFilter.value : '';
+  const scope = state.portsScope === 'exposed' || state.portsScope === 'loopback' ? state.portsScope : 'all';
+  const sort = state.portsSort === 'risk' || state.portsSort === 'process' ? state.portsSort : 'port';
+  return sortPorts(ports.filter((port) => portMatches(port, query, scope)), sort);
+}
+
+function portsCsv(ports) {
+  const cell = (value) => {
+    const text = String(value ?? '');
+    const needsQuote = text.includes(',') || text.includes('"') || /[\r\n]/.test(text);
+    return needsQuote ? '"' + text.split('"').join('""') + '"' : text;
+  };
+  const rows = [['process', 'port', 'address', 'pid', 'scope']];
+  for (const port of ports) {
+    rows.push([port.process || 'unknown', port.port, port.address || '*', port.pid ?? 0, portScopeOf(port)]);
+  }
+  return rows.map((row) => row.map(cell).join(',')).join('\r\n');
+}
+
+
 function renderPorts() {
   if (!els.portsList) return;
   els.portsList.replaceChildren();
@@ -2719,7 +2763,8 @@ function renderPorts() {
   const error = typeof state.portsError === 'string' ? state.portsError : '';
   const query = els.portsFilter ? els.portsFilter.value : '';
   const scope = state.portsScope === 'exposed' || state.portsScope === 'loopback' ? state.portsScope : 'all';
-  const filtered = ports.filter((port) => portMatches(port, query, scope));
+  const sort = state.portsSort === 'risk' || state.portsSort === 'process' ? state.portsSort : 'port';
+  const filtered = sortPorts(ports.filter((port) => portMatches(port, query, scope)), sort);
   const counts = {
     all: ports.length,
     exposed: ports.filter((port) => portScopeOf(port) === 'exposed').length,
@@ -2770,8 +2815,13 @@ function renderPorts() {
       button.setAttribute('aria-pressed', key === scope ? 'true' : 'false');
     }
   }
-  if (els.portsCopy) {
-    els.portsCopy.disabled = state.portsBusy || !filtered.length;
+  if (els.portsSort) {
+    for (const button of els.portsSort.querySelectorAll('button[data-port-sort]')) {
+      button.setAttribute('aria-pressed', button.dataset.portSort === sort ? 'true' : 'false');
+    }
+  }
+  for (const button of [els.portsCopy, els.portsCsv]) {
+    if (button) button.disabled = state.portsBusy || !filtered.length;
   }
   if (els.portsScan) {
     els.portsScan.textContent = data && !error ? 'scan again' : 'scan ports';
@@ -2833,12 +2883,19 @@ async function loadListeningPorts() {
   }
 }
 
+function savePortCsv() {
+  const filtered = visiblePorts();
+  if (!filtered.length) {
+    showToast('Scan ports first.', 'warn');
+    return;
+  }
+  const now = new Date();
+  saveCsv(`ezuryseth-listening-ports-${now.toISOString().slice(0, 10)}.csv`, portsCsv(filtered));
+  showToast(`Saved ${filtered.length} listening ${filtered.length === 1 ? 'port' : 'ports'} to Downloads.`);
+}
+
 function portListText() {
-  const data = state.ports;
-  const ports = Array.isArray(data?.ports) ? data.ports : [];
-  const query = els.portsFilter ? els.portsFilter.value : '';
-  const scope = state.portsScope === 'exposed' || state.portsScope === 'loopback' ? state.portsScope : 'all';
-  const filtered = ports.filter((port) => portMatches(port, query, scope));
+  const filtered = visiblePorts();
   const lines = [`ezuryseth listening ports · ${filtered.length} shown`];
   for (const port of filtered) {
     lines.push(`${port.process || 'unknown'} :${port.port} · ${port.address || '*'} · pid ${port.pid ?? 0} · ${portScopeOf(port)}`);
@@ -2914,6 +2971,13 @@ async function copyPortList() {
     els.portsScan?.addEventListener('click', loadListeningPorts);
     els.portsCopy?.addEventListener('click', copyPortList);
     els.portsFilter?.addEventListener('input', renderPorts);
+    els.portsCsv?.addEventListener('click', savePortCsv);
+    els.portsSort?.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-port-sort]');
+      if (!button) return;
+      state.portsSort = button.dataset.portSort;
+      renderPorts();
+    });
     els.portsScopes?.addEventListener('click', (event) => {
       const button = event.target.closest('button[data-port-scope]');
       if (!button) return;

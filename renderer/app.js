@@ -4,8 +4,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'update popover shows the last check',
-  'npm run renders adds ezuryseth-update-pill-1920x1080.png',
+  'listening ports sort chips',
+  'save ports csv',
+  'npm run renders adds ezuryseth-ports-sort-1920x1080.png',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -104,6 +105,7 @@ const state = {
   portsBusy: false,
   portsError: '',
   portsScope: 'all',
+  portsSort: 'port',
   networkAudit: null,
   networkAuditBusy: false,
   tcpBusy: false,
@@ -399,6 +401,8 @@ function cacheElements() {
   els.portsCopy = $('#portsCopy');
   els.portsFilter = $('#portsFilter');
   els.portsScopes = $('#portsScopes');
+  els.portsSort = $('#portsSort');
+  els.portsCsv = $('#portsCsv');
   els.portsList = $('#portsList');
   els.networkAudit = $('#networkAudit');
   els.networkAuditTitle = $('#networkAuditTitle');
@@ -4745,6 +4749,7 @@ function loadAdvanced() {
         loadUpdateState,
         addLog,
         showToast,
+        saveCsv,
         setAdvStatus,
       });
       advancedModule.wire();

@@ -728,6 +728,54 @@ async function main() {
     }
 
   } finally {
+    // Round 76: listening ports sort chips and CSV export in Advanced &
+    // restore at 1920, 1440 and phone width.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-ports-sort-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-ports-sort-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-ports-sort-390x844.png' },
+    ]) {
+      const sortPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const sortErrors = [];
+      sortPage.on('pageerror', (error) => sortErrors.push(error.message));
+      await sortPage.addInitScript(stubBridge(version), version);
+      await sortPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await sortPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await sortPage.locator('#advancedPanel summary').click();
+      await sortPage.waitForSelector('#advancedPanel[open] #portsScan');
+      await sortPage.locator('#portsScan').click();
+      await sortPage.waitForSelector('#portsList .port-row');
+      await sortPage.locator('#portsSort button[data-port-sort="risk"]').click();
+      await sortPage.waitForFunction(() => document.querySelector('#portsSort button[data-port-sort="risk"]')?.getAttribute('aria-pressed') === 'true');
+      const sortLayout = await sortPage.evaluate(() => {
+        const card = document.querySelector('#portsTool')?.getBoundingClientRect();
+        const sort = document.querySelector('#portsSort')?.getBoundingClientRect();
+        const row = document.querySelector('#portsList .port-row')?.getBoundingClientRect();
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          rows: Array.from(document.querySelectorAll('#portsList .port-row strong')).map((node) => node.textContent),
+          chips: Array.from(document.querySelectorAll('#portsSort button')).map((chip) => chip.textContent),
+          csvDisabled: document.querySelector('#portsCsv')?.disabled,
+          card: card ? { left: card.left, right: card.right } : null,
+          sort: sort ? { left: sort.left, right: sort.right } : null,
+          row: row ? { left: row.left, right: row.right } : null,
+        };
+      });
+      assert.equal(sortErrors.length, 0, `${size.file}: page errors: ${sortErrors.join('; ')}`);
+      assert.deepEqual(sortLayout.chips, ['default order', 'exposed first', 'process a\u2013z'], `${size.file}: sort chips`);
+      assert.equal(sortLayout.rows[0], 'System :445', `${size.file}: exposed first row`);
+      assert.equal(sortLayout.rows[1], 'steam :27036', `${size.file}: exposed second row`);
+      assert.equal(sortLayout.csvDisabled, false, `${size.file}: csv enabled`);
+      assert.ok(sortLayout.card && sortLayout.card.left >= 0 && sortLayout.card.right <= size.width + 1, `${size.file}: ports card stays in frame`);
+      assert.ok(sortLayout.sort && sortLayout.sort.right <= size.width + 1, `${size.file}: sort chips stay in frame`);
+      assert.ok(sortLayout.row && sortLayout.row.right <= size.width + 1, `${size.file}: port row stays in frame`);
+      assert.ok(sortLayout.overflow <= 0, `${size.file}: sideways scroll ${sortLayout.overflow}`);
+      await sortPage.waitForTimeout(240);
+      await sortPage.locator('#portsTool').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · listening ports sort chips and csv button inside the frame`);
+      await sortPage.close();
+    }
+
     await browser.close();
     server.close();
   }

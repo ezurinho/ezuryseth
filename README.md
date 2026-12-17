@@ -2,7 +2,7 @@
 
 Ezuryseth is a local Windows 10/11 maintenance tool. It runs one reversible cleanup pass, shows read-only system facts and keeps the history on this PC.
 
-Current local build: **1.45.0**. The latest published release is [1.44.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.44.0) (2026-12-16) and carries `Ezuryseth-Setup-1.44.0.exe`, `Ezuryseth-Portable-1.44.0.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `RELEASE.md` (see `docs/RELEASE.md` in the repo). Both builds are unsigned, so SmartScreen may warn. The release workflow signs them when the `CSC_LINK` and `CSC_KEY_PASSWORD` secrets are set, and verifies the signature before it uploads the assets; `docs/RELEASE.md` has the certificate steps. The portable file is a self-extracting executable, not a raw binary.
+Current local build: **1.46.0**. The latest published release is [1.44.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.44.0) (2026-12-16) and carries `Ezuryseth-Setup-1.44.0.exe`, `Ezuryseth-Portable-1.44.0.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `RELEASE.md` (see `docs/RELEASE.md` in the repo). Both builds are unsigned, so SmartScreen may warn. The release workflow signs them when the `CSC_LINK` and `CSC_KEY_PASSWORD` secrets are set, and verifies the signature before it uploads the assets; `docs/RELEASE.md` has the certificate steps. The portable file is a self-extracting executable, not a raw binary.
 
 ## Install
 
@@ -27,6 +27,7 @@ The pass saves the registry values and the active power plan before the first ch
 
 ## Features
 
+- **Listening ports sort and CSV**: the read-only ports card adds `default order`, `exposed first` and `process a–z` chips that reorder rows and both exports, and a `save csv` button writes `ezuryseth-listening-ports-YYYY-MM-DD.csv`.
 - **Setup HTML report**: **save html** in **Check my setup** writes a standalone `ezuryseth-setup-YYYY-MM-DD.html` with the summary line, all checks, the comparison vs the previous check and the startup names; no scripts and no paths.
 - **Disk breakdown** in Storage headroom: a manual read-only scan sums real sizes by file type (videos, images, audio, documents, archives, installers, other) across downloads, documents, desktop and user temp, with flat bars, share, file counts and **save csv** (`category,files,bytes,share_percent`). Every walk is bounded by time, depth and entry count.
 - **Skip folders** in Storage headroom: saved folder names or relative paths stay out of the large files scan and the disk breakdown scan. Rules match whole path segments only, are capped at 12 and live in the local settings file.

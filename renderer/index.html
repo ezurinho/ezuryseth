@@ -930,6 +930,7 @@
                   <small id="portsStatus" aria-live="polite">read-only TCP listeners with address, port and process. nothing is changed and no admin rights are needed.</small>
                 </div>
                 <div class="service-actions">
+                  <button class="btn btn-ghost" id="portsCsv" type="button" disabled>save csv</button>
                   <button class="btn btn-ghost" id="portsCopy" type="button" disabled>copy list</button>
                   <button class="btn btn-ghost" id="portsScan" type="button">scan ports</button>
                 </div>
@@ -939,6 +940,14 @@
                 <button class="large-file-chip port-chip" type="button" data-port-scope="all" aria-pressed="true">all 0</button>
                 <button class="large-file-chip port-chip" type="button" data-port-scope="exposed" aria-pressed="false">exposed 0</button>
                 <button class="large-file-chip port-chip" type="button" data-port-scope="loopback" aria-pressed="false">loopback 0</button>
+              </div>
+              <div class="port-sort-row">
+                <span class="port-sort-label">sort</span>
+                <div class="port-chips" id="portsSort" role="group" aria-label="sort listening ports">
+                  <button class="large-file-chip port-chip" type="button" data-port-sort="port" aria-pressed="true">default order</button>
+                  <button class="large-file-chip port-chip" type="button" data-port-sort="risk" aria-pressed="false">exposed first</button>
+                  <button class="large-file-chip port-chip" type="button" data-port-sort="process" aria-pressed="false">process a–z</button>
+                </div>
               </div>
               <div class="startup-list" id="portsList" aria-live="polite">
                 <div class="startup-empty">press scan ports to read the listening TCP ports.</div>

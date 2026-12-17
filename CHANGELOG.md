@@ -1,3 +1,9 @@
+## 1.46.0 - 2026-12-17
+
+- **Listening ports sort chips**: the read-only ports card adds `default order`, `exposed first` and `process a–z` chips; the rows re-render with a 160 ms ease-in slide (disabled with reduced motion), the chips report `aria-pressed`, and the filter, `copy list` and the new export keep the chosen order.
+- **Save ports CSV**: a `save csv` button downloads `ezuryseth-listening-ports-YYYY-MM-DD.csv` with the visible rows (process, port, address, pid, scope) in the sorted order, quoted when a process name has a comma or quote.
+- `test/round76.browser.test.js` drives the sort chips, the copied list and the CSV at 1920, 1440 and 390 px with no sideways scroll; `npm run renders` adds `ezuryseth-ports-sort-1920x1080.png`, `-1440x900.png` and `-390x844.png`.
+
 ## 1.45.0 - 2026-12-17
 
 - **Update popover shows the last check**: the header pill opens a popover that now prints when the last check ran and what it found (`last checked 5 min ago · update 1.45.0`), next to the short changelog and the download action. `main.js` records `checkedAt` and the release page link on every check; `renderer/app.js` paints the line; `src/github-update.js` adds `updateCheckSummary`, `rememberedCheck`, `pickRelease` and `releasePageUrl` with `test/last-check.test.js`.
