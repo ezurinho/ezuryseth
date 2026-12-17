@@ -2708,6 +2708,15 @@ function portMatches(port, query, scope) {
   return haystack.includes(needle);
 }
 
+function portService(port) {
+  const known = {
+    22: 'ssh', 23: 'telnet', 53: 'dns', 80: 'http', 135: 'rpc', 139: 'netbios',
+    443: 'https', 445: 'smb', 3389: 'rdp', 3000: 'dev', 3306: 'mysql',
+    5432: 'postgres', 6379: 'redis', 27036: 'steam', 8080: 'http alt',
+  };
+  return known[Number(port?.port)] || '';
+}
+
 function portMeta(port) {
   return `pid ${port?.pid ?? 0} · ${port?.address || '*'}`;
 }
@@ -2860,7 +2869,16 @@ function renderPorts() {
     name.textContent = `${port.process || 'unknown'} :${port.port}`;
     const detail = document.createElement('small');
     detail.textContent = portMeta(port);
-    copy.append(name, detail);
+    copy.append(name);
+    const service = portService(port);
+    if (service) {
+      const tag = document.createElement('span');
+      tag.className = 'port-service';
+      tag.dataset.service = service;
+      tag.textContent = service;
+      copy.append(tag);
+    }
+    copy.append(detail);
     const flag = document.createElement('span');
     flag.className = 'installed-app-size port-flag';
     flag.dataset.scope = portScopeOf(port);

@@ -4,9 +4,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'copy ports as a markdown table',
-  'clicks copy table at 1920, 1440 and 390 px',
-  'readme lists the new button',
+  'well-known port tags on listening ports',
+  'checks the port-service tags on every row at 1920, 1440 and 390 px',
+  'readme lists the new tags',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);

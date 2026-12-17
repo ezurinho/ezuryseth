@@ -1,3 +1,9 @@
+## 1.48.0 - 2026-12-17
+
+- **Well-known port tags on listening ports**: each row of the read-only ports card now shows a small tag next to the port when it is a common service (for example `ssh`, `http`, `https`, `smb`, `rdp`, `postgres`, `redis`, `steam`). The map is small and built in; a port outside it shows no tag. The tag rises in 160 ms with transform and opacity only, off under reduce motion; no new storage key and no network.
+- `test/round76.browser.test.js` checks the `port-service` tags on every row at 1920, 1440 and 390 px (three of four stubbed ports are known, `3000` is tagged `dev`).
+- Docs: README lists the new tags.
+
 ## 1.47.0 - 2026-12-17
 
 - **Copy ports as a Markdown table**: the listening ports card adds a `copy table` button next to `copy list` and `save csv`. It copies the visible rows (filter, scope and sort applied) as a GitHub-flavoured table with the columns `process | port | address | pid | scope`, escaping pipes and newlines so a process with a weird name cannot break the table.

@@ -2802,6 +2802,8 @@ html[data-theme="rgb"] .theme-strip-track {
 .port-sort-label { color: var(--muted); font: 600 10px/1.4 var(--mono); text-transform: lowercase; }
 .port-sort-row .port-chips { margin: 0; }
 #portsList .port-row { animation: port-row-in 160ms ease both; }
+.port-service { display: inline-block; margin-left: 2px; padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); font: 600 9px/1.4 var(--mono); text-transform: lowercase; vertical-align: middle; animation: port-service-in 160ms ease both; }
+@keyframes port-service-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
 @keyframes port-row-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 @media (max-width: 520px) {
   .installed-app-row { align-items: flex-start; flex-direction: column; gap: 2px; }
@@ -2812,4 +2814,5 @@ html[data-theme="rgb"] .theme-strip-track {
   .installed-app-row { transition: none; }
   .installed-app-row:hover { transform: none; }
   #portsList .port-row { animation: none; }
+  .port-service { animation: none; }
 }

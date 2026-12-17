@@ -113,6 +113,15 @@ test('listening ports sorts by port, exposed first and process, and exports the 
       assert.equal(await page.locator('#portsMarkdown').isDisabled(), false);
       const names = () => page.locator('#portsList .port-row strong').allTextContents();
       assert.deepEqual(await names(), ['System :445', 'node :3000', 'steam :27036', 'postgres :5432']);
+      const tags = await page.locator('#portsList .port-row .port-service').allTextContents();
+      assert.deepEqual(tags, ['smb', 'dev', 'steam', 'postgres']);
+      const tagBox = await page.evaluate(() => {
+        const row = document.querySelector('#portsList .port-row .port-service').getBoundingClientRect();
+        const card = document.querySelector('#portsTool').getBoundingClientRect();
+        return { tagRight: row.right, cardRight: card.right, an: getComputedStyle(document.querySelector('#portsList .port-row .port-service')).animationName };
+      });
+      assert.equal(tagBox.an, 'port-service-in');
+      assert.ok(tagBox.tagRight <= tagBox.cardRight + 1, `service tag inside the card: ${JSON.stringify(tagBox)}`);
 
       await page.locator('#portsSort button[data-port-sort="risk"]').click();
       await page.waitForFunction(() => document.querySelector('#portsSort button[data-port-sort="risk"]')?.getAttribute('aria-pressed') === 'true');
