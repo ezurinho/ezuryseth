@@ -33,7 +33,7 @@ function stubBridge() {
   return (updateState) => {
     const ok = (data) => Promise.resolve({ ok: true, data });
     window.fps = new Proxy({
-      getInfo: () => ok({ isAdmin: true, version: '1.49.0' }),
+      getInfo: () => ok({ isAdmin: true, version: '1.50.0' }),
       getPrefs: () => ok({ keepList: [], restorePointPick: false, tempPick: true }),
       savePrefs: (patch) => ok(patch),
       getSmokeTweak: () => Promise.resolve(null),
@@ -52,23 +52,23 @@ function stubBridge() {
 }
 
 const UP_TO_DATE = {
-  state: 'up-to-date', currentVersion: '1.49.0', version: '1.49.0', percent: 0,
+  state: 'up-to-date', currentVersion: '1.50.0', version: '1.50.0', percent: 0,
   message: 'This build is current.', notes: '', notesList: [],
   canCheck: true, canDownload: false, canInstall: false,
 };
 const AVAILABLE = {
-  state: 'available', currentVersion: '1.49.0', version: '1.50.0', percent: 0,
+  state: 'available', currentVersion: '1.50.0', version: '1.50.0', percent: 0,
   message: 'Version 1.50.0 is available.',
   notes: 'Ports summary line · Simple and Advanced views',
   notesList: ['Ports summary line', 'Simple and Advanced views'],
   canCheck: false, canDownload: true, canInstall: false,
 };
 const FAILED = {
-  state: 'error', currentVersion: '1.49.0', message: 'Could not check for a newer build.',
+  state: 'error', currentVersion: '1.50.0', message: 'Could not check for a newer build.',
   notes: '', notesList: [], canCheck: true, canDownload: false, canInstall: false,
 };
 const DOWNLOADED = {
-  state: 'downloaded', currentVersion: '1.49.0', version: '1.50.0', percent: 100,
+  state: 'downloaded', currentVersion: '1.50.0', version: '1.50.0', percent: 100,
   message: 'Update downloaded. Restart to install it.',
   notes: 'Ports summary line', notesList: ['Ports summary line'],
   canCheck: false, canDownload: false, canInstall: true,

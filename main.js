@@ -1386,6 +1386,15 @@ function copyText(text) {
   return value.length;
 }
 
+function openLocalUrl(url) {
+  const value = String(url == null ? '' : url);
+  if (!/^http:\/\/(?:localhost|127\.0\.0\.1):\d{1,5}\/?$/.test(value)) {
+    throw new Error('Only a local http address can be opened.');
+  }
+  shell.openExternal(value);
+  return value;
+}
+
 function sanitizePreferences(input) {
   const safe = {};
   if (!input || typeof input !== 'object') return safe;
@@ -1826,6 +1835,7 @@ function registerIpc() {
     return autoOptimizer.snapshot();
   });
   handle('clipboard:write', copyText);
+  handle('shell:open-local-url', openLocalUrl);
 
   handle('optimize:run', async (payload = {}) => {
     const [isAdmin, deviceProfile] = await Promise.all([getAdminStatus(), getDeviceProfile()]);

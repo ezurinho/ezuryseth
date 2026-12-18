@@ -90,6 +90,7 @@ contextBridge.exposeInMainWorld('fps', {
     return () => ipcRenderer.removeListener('updates:status', listener);
   },
   copyText: (text) => invoke('clipboard:write', text),
+  openLocalUrl: (url) => invoke('shell:open-local-url', url),
   window: {
     minimize: () => ipcRenderer.send('window:minimize'),
     toggleMaximize: () => ipcRenderer.send('window:toggle-maximize'),

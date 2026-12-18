@@ -1,3 +1,9 @@
+## 1.50.0 - 2026-12-18
+
+- **Open a local port in the browser**: each loopback listener that speaks HTTP (for example a dev server on 3000) now has an `open` button in the listening ports card. It asks the main process to open `http://localhost:<port>` in the default browser; the main process accepts only `http://localhost` or `http://127.0.0.1` with a port.
+- **Open button on loopback http ports only**: exposed listeners and non-web services (`ssh`, `dns`, `rpc`, `smb`, `rdp`, database ports, `steam`) get no button. The button has a 160 ms transform/opacity hover, off under reduce motion.
+- **Round 78 browser test and renders at three widths**: `test/round78.browser.test.js` checks the button on a loopback dev port, its absence on an exposed port and on postgres, the URL sent to the main process, and that the row fits at 1920, 1440 and 390 px; `tools/render-pages.js` writes `docs/renders/ezuryseth-port-open-1050-{1920x1080,1440x900,390x844}.png`.
+
 ## 1.49.0 - 2026-12-18
 
 - **Ports summary line**: above the listening ports list a single line counts the shown rows (`4 ports · 2 exposed · 2 loopback · 4 well known`); it follows the filter, scope and search, rises in 160 ms with transform and opacity only and stays still under reduced motion.

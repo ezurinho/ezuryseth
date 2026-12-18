@@ -2729,6 +2729,28 @@ function portsSummary(rows) {
   return `${total} ${total === 1 ? 'port' : 'ports'} · ${exposed} exposed · ${loopback} loopback · ${known} well known`;
 }
 
+// Loopback listeners that speak HTTP can open in the browser. Ports whose
+// known service is not a web page (ssh, dns, rpc, smb, rdp, databases, steam)
+// stay without the button so a click never lands on a dead tab.
+const PORT_NO_OPEN = new Set(['ssh', 'telnet', 'dns', 'rpc', 'netbios', 'smb', 'rdp', 'mysql', 'postgres', 'redis', 'steam']);
+function portLocalUrl(port) {
+  if (portScopeOf(port) !== 'loopback') return '';
+  const number = Number(port?.port);
+  if (!Number.isInteger(number) || number < 1 || number > 65535) return '';
+  if (PORT_NO_OPEN.has(portService(port))) return '';
+  return `http://localhost:${number}`;
+}
+
+async function openPortUrl(url) {
+  if (!api?.openLocalUrl) return;
+  try {
+    await invoke(api.openLocalUrl, url);
+    showToast(`Opened ${url} in the default browser.`, 'ok');
+  } catch (error) {
+    showToast(`Could not open ${url}: ${error.message}`, 'error');
+  }
+}
+
 function portMeta(port) {
   return `pid ${port?.pid ?? 0} · ${port?.address || '*'}`;
 }
@@ -2901,6 +2923,18 @@ function renderPorts() {
     flag.dataset.scope = portScopeOf(port);
     flag.textContent = portScopeOf(port);
     item.append(copy, flag);
+    const localUrl = portLocalUrl(port);
+    if (localUrl) {
+      const openBtn = document.createElement('button');
+      openBtn.type = 'button';
+      openBtn.className = 'btn btn-ghost port-open';
+      openBtn.dataset.url = localUrl;
+      openBtn.textContent = 'open';
+      openBtn.title = `Open ${localUrl} in the default browser`;
+      openBtn.setAttribute('aria-label', `Open ${localUrl} in the default browser`);
+      openBtn.addEventListener('click', () => openPortUrl(localUrl));
+      item.append(openBtn);
+    }
     els.portsList.append(item);
   }
 }

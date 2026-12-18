@@ -723,6 +723,48 @@ async function main() {
       await sumPage.close();
     }
 
+    // Round 78: the open button on a loopback http port in the listening ports
+    // card at 1920, 1440 and phone width.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-port-open-1050-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-port-open-1050-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-port-open-1050-390x844.png' },
+    ]) {
+      const openPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const openErrors = [];
+      openPage.on('pageerror', (error) => openErrors.push(error.message));
+      await openPage.addInitScript(stubBridge(), version);
+      await openPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await openPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await openPage.locator('#modeToggle').click();
+      await openPage.waitForFunction(() => document.documentElement.dataset.mode === 'advanced');
+      await openPage.locator('#advancedPanel summary').click();
+      await openPage.waitForSelector('#advancedPanel[open] #portsScan');
+      await openPage.waitForFunction(() => /^\d+ KB$/.test(document.querySelector('#startupLazy')?.textContent || ''));
+      await openPage.locator('#portsScan').click();
+      await openPage.waitForSelector('#portsList .port-row');
+      const openLayout = await openPage.evaluate(() => {
+        const card = document.querySelector('#portsTool')?.getBoundingClientRect();
+        const btn = document.querySelector('#portsList .port-open');
+        const b = btn ? btn.getBoundingClientRect() : null;
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          buttons: [...document.querySelectorAll('#portsList .port-open')].map((x) => x.dataset.url),
+          card: card ? { left: card.left, right: card.right } : null,
+          btn: b ? { right: b.right } : null,
+        };
+      });
+      assert.equal(openErrors.length, 0, `${size.file}: page errors: ${openErrors.join('; ')}`);
+      assert.deepEqual(openLayout.buttons, ['http://localhost:3000'], `${size.file}: only the loopback http port has an open button`);
+      assert.ok(openLayout.card && openLayout.card.left >= 0 && openLayout.card.right <= size.width + 1, `${size.file}: ports card stays in frame`);
+      assert.ok(openLayout.btn && openLayout.btn.right <= size.width + 1, `${size.file}: open button stays in frame`);
+      assert.ok(openLayout.overflow <= 0, `${size.file}: sideways scroll ${openLayout.overflow}`);
+      await openPage.waitForTimeout(240);
+      await openPage.locator('#portsTool').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · port open button inside the frame`);
+      await openPage.close();
+    }
+
     // Round 76: the header update pill and its changelog popover at 1920,
     // 1440 and phone width.
     for (const size of [
