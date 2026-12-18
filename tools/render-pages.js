@@ -765,6 +765,50 @@ async function main() {
       await openPage.close();
     }
 
+    // Round 79: the copy button next to open on a loopback http port in the
+    // listening ports card at 1920, 1440 and phone width.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-port-copy-1051-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-port-copy-1051-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-port-copy-1051-390x844.png' },
+    ]) {
+      const copyPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const copyErrors = [];
+      copyPage.on('pageerror', (error) => copyErrors.push(error.message));
+      await copyPage.addInitScript(stubBridge(), version);
+      await copyPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await copyPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await copyPage.locator('#modeToggle').click();
+      await copyPage.waitForFunction(() => document.documentElement.dataset.mode === 'advanced');
+      await copyPage.locator('#advancedPanel summary').click();
+      await copyPage.waitForSelector('#advancedPanel[open] #portsScan');
+      await copyPage.waitForFunction(() => /^\d+ KB$/.test(document.querySelector('#startupLazy')?.textContent || ''));
+      await copyPage.locator('#portsScan').click();
+      await copyPage.waitForSelector('#portsList .port-row');
+      const copyLayout = await copyPage.evaluate(() => {
+        const card = document.querySelector('#portsTool')?.getBoundingClientRect();
+        const btn = document.querySelector('#portsList .port-copy');
+        const b = btn ? btn.getBoundingClientRect() : null;
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          buttons: [...document.querySelectorAll('#portsList .port-copy')].map((x) => x.dataset.url),
+          card: card ? { left: card.left, right: card.right } : null,
+          btn: b ? { right: b.right } : null,
+        };
+      });
+      assert.equal(copyErrors.length, 0, `${size.file}: page errors: ${copyErrors.join('; ')}`);
+      assert.deepEqual(copyLayout.buttons, ['http://localhost:3000'], `${size.file}: only the loopback http port has a copy button`);
+      assert.ok(copyLayout.card && copyLayout.card.left >= 0 && copyLayout.card.right <= size.width + 1, `${size.file}: ports card stays in frame`);
+      assert.ok(copyLayout.btn && copyLayout.btn.right <= size.width + 1, `${size.file}: copy button stays in frame`);
+      assert.ok(copyLayout.overflow <= 0, `${size.file}: sideways scroll ${copyLayout.overflow}`);
+      await copyPage.locator('#portsList .port-copy').click();
+      await copyPage.waitForFunction(() => document.querySelector('#portsList .port-copy')?.textContent === 'copied');
+      await copyPage.waitForTimeout(240);
+      await copyPage.locator('#portsTool').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · port copy button inside the frame`);
+      await copyPage.close();
+    }
+
     // Round 76: the header update pill and its changelog popover at 1920,
     // 1440 and phone width.
     for (const size of [

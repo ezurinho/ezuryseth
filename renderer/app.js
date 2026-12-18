@@ -4,9 +4,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'open a local port in the browser',
-  'open button on loopback http ports only',
-  'round 78 browser test and renders at three widths',
+  'copy a local port url',
+  'copy only on loopback http ports',
+  'round 79 browser test and renders at three widths',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);

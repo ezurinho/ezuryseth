@@ -2796,10 +2796,11 @@ html[data-theme="rgb"] .theme-strip-track {
 }
 .port-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
 .port-flag { text-transform: lowercase; color: var(--muted); font-weight: 600; }
-.port-open { flex: 0 0 auto; padding: 2px 8px; font-size: 10px; transition: transform 160ms ease, opacity 160ms ease; }
-.port-open:hover { transform: translateY(-1px); }
-.port-open:active { transform: translateY(0) scale(.98); }
-@media (prefers-reduced-motion: reduce) { .port-open { transition: none; } }
+.port-open, .port-copy { flex: 0 0 auto; padding: 2px 8px; font-size: 10px; transition: transform 160ms ease, opacity 160ms ease; }
+.port-open:hover, .port-copy:hover { transform: translateY(-1px); }
+.port-open:active, .port-copy:active { transform: translateY(0) scale(.98); }
+.port-copy.copied { color: #6ee7a8; }
+@media (prefers-reduced-motion: reduce) { .port-open, .port-copy { transition: none; } }
 .port-flag[data-scope="exposed"] { color: var(--amber); }
 .port-row:hover { border-color: var(--line-strong); }
 .port-sort-row { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; flex-wrap: wrap; }

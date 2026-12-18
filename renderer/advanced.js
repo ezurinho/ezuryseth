@@ -2741,6 +2741,41 @@ function portLocalUrl(port) {
   return `http://localhost:${number}`;
 }
 
+// Copy the local URL of a loopback http port. Uses the Electron clipboard
+// bridge first, then the browser clipboard so the browser test can check it.
+async function copyPortUrl(url, btn) {
+  let done = false;
+  if (api?.copyText) {
+    try {
+      await invoke(api.copyText, url);
+      done = true;
+    } catch {
+      done = false;
+    }
+  }
+  if (!done && typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(url);
+      done = true;
+    } catch {
+      done = false;
+    }
+  }
+  if (!done) {
+    showToast(`Could not copy ${url}.`, 'error');
+    return;
+  }
+  showToast(`Copied ${url}.`, 'ok');
+  if (!btn) return;
+  btn.classList.add('copied');
+  btn.textContent = 'copied';
+  clearTimeout(btn._copyTimer);
+  btn._copyTimer = setTimeout(() => {
+    btn.classList.remove('copied');
+    btn.textContent = 'copy';
+  }, 900);
+}
+
 async function openPortUrl(url) {
   if (!api?.openLocalUrl) return;
   try {
@@ -2934,6 +2969,15 @@ function renderPorts() {
       openBtn.setAttribute('aria-label', `Open ${localUrl} in the default browser`);
       openBtn.addEventListener('click', () => openPortUrl(localUrl));
       item.append(openBtn);
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'btn btn-ghost port-copy';
+      copyBtn.dataset.url = localUrl;
+      copyBtn.textContent = 'copy';
+      copyBtn.title = `Copy ${localUrl}`;
+      copyBtn.setAttribute('aria-label', `Copy ${localUrl}`);
+      copyBtn.addEventListener('click', () => copyPortUrl(localUrl, copyBtn));
+      item.append(copyBtn);
     }
     els.portsList.append(item);
   }

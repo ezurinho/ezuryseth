@@ -30,7 +30,7 @@ function stubBridge() {
   return () => {
     const ok = (data) => Promise.resolve({ ok: true, data });
     const current = {
-      state: 'up-to-date', currentVersion: '1.50.0', version: '1.50.0', percent: 0,
+      state: 'up-to-date', currentVersion: '1.51.0', version: '1.51.0', percent: 0,
       message: 'This build is current.', notes: '', notesList: [],
       canCheck: true, canDownload: false, canInstall: false,
     };

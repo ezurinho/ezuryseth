@@ -1,3 +1,10 @@
+## 1.51.0 - 2026-12-18
+
+- **Copy a local port URL**: each loopback listener that speaks HTTP now has a `copy` button next to `open` in the listening ports card. It copies `http://localhost:<port>` with the Electron clipboard and falls back to the browser clipboard, shows `copied` for 900 ms, then returns to `copy`. Hover and press use a 160 ms transform and opacity transition, off under reduce motion.
+- **Copy only on loopback http ports**: exposed listeners and non-web services (`ssh`, `dns`, `rpc`, `smb`, `rdp`, database ports, `steam`) get no copy button.
+- **Round 79 browser test and renders at three widths**: `test/round79.browser.test.js` clicks `copy` on a loopback dev port, checks the clipboard call, the `copied` label and the return to `copy`, and that the button stays inside the frame at 1920, 1440 and 390 px; `tools/render-pages.js` writes `ezuryseth-port-copy-1051-{1920x1080,1440x900,390x844}.png`.
+- Docs: README lists the new button.
+
 ## 1.50.0 - 2026-12-18
 
 - **Open a local port in the browser**: each loopback listener that speaks HTTP (for example a dev server on 3000) now has an `open` button in the listening ports card. It asks the main process to open `http://localhost:<port>` in the default browser; the main process accepts only `http://localhost` or `http://127.0.0.1` with a port.
