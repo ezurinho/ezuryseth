@@ -77,9 +77,14 @@ function stubBridge() {
 
 async function openAdvanced(page, url) {
   await page.goto(url, { waitUntil: 'domcontentloaded' });
+  // Simple is the default view; the tools panel lives in Advanced.
+  await page.locator('#modeToggle').click();
+  await page.waitForFunction(() => document.documentElement.dataset.mode === 'advanced');
   await page.locator('#advancedPanel summary').click();
   await page.waitForSelector('#advancedPanel[open] #installedAppsScan');
   await page.waitForSelector('#themePicks button[data-theme-pick]');
+  // The tools chunk loads lazily on open; wait until its listeners are wired.
+  await page.waitForFunction(() => /^\d+ KB$/.test(document.querySelector('#startupLazy')?.textContent || ''));
 }
 
 test('the themes panel picks each skin and the rgb strip moves unless motion is reduced', { timeout: 90000 }, async () => {

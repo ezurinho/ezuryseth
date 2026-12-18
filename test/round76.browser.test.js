@@ -29,6 +29,11 @@ function serve() {
 function stubBridge() {
   return () => {
     const ok = (data) => Promise.resolve({ ok: true, data });
+    const current = {
+      state: 'up-to-date', currentVersion: '1.49.0', version: '1.49.0', percent: 0,
+      message: 'This build is current.', notes: '', notesList: [],
+      canCheck: true, canDownload: false, canInstall: false,
+    };
     window.__copied = [];
     window.__blobs = [];
     const realCreate = URL.createObjectURL.bind(URL);
@@ -41,6 +46,7 @@ function stubBridge() {
       getPrefs: () => ok({ keepList: [], restorePointPick: false, tempPick: true }),
       savePrefs: (patch) => ok(patch),
       getSmokeTweak: () => Promise.resolve(null),
+      getUpdateState: () => ok(current),
       getListeningPorts: () => ok({
         available: true,
         readable: true,
@@ -83,8 +89,18 @@ function stubBridge() {
 
 async function openAdvanced(page, url) {
   await page.goto(url, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('#modeToggle');
+  // Simple is the default view: the full tools panel is hidden until the
+  // header switch moves the page to Advanced.
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.mode), 'simple');
+  assert.equal(await page.locator('#advancedPanel').isVisible(), false);
+  await page.locator('#modeToggle').click();
+  await page.waitForFunction(() => document.documentElement.dataset.mode === 'advanced');
+  assert.equal(await page.locator('#advancedPanel').isVisible(), true);
   await page.locator('#advancedPanel summary').click();
   await page.waitForSelector('#advancedPanel[open] #portsScan');
+  // The tools chunk loads lazily on open; wait until its listeners are wired.
+  await page.waitForFunction(() => /^\d+ KB$/.test(document.querySelector('#startupLazy')?.textContent || ''));
 }
 
 test('listening ports sorts by port, exposed first and process, and exports the sorted view', { timeout: 120000 }, async () => {
@@ -111,6 +127,11 @@ test('listening ports sorts by port, exposed first and process, and exports the 
       await page.waitForSelector('#portsList .port-row');
       assert.equal(await page.locator('#portsCsv').isDisabled(), false);
       assert.equal(await page.locator('#portsMarkdown').isDisabled(), false);
+      // The summary line above the list counts the shown rows only.
+      assert.equal(await page.locator('#portsSummary').textContent(), '4 ports · 2 exposed · 2 loopback · 4 well known');
+      assert.equal(await page.locator('#portsSummary').isVisible(), true);
+      const summaryAnim = await page.evaluate(() => getComputedStyle(document.querySelector('#portsSummary')).animationName);
+      assert.equal(summaryAnim, 'ports-summary-in');
       const names = () => page.locator('#portsList .port-row strong').allTextContents();
       assert.deepEqual(await names(), ['System :445', 'node :3000', 'steam :27036', 'postgres :5432']);
       const tags = await page.locator('#portsList .port-row .port-service').allTextContents();
@@ -163,6 +184,7 @@ test('listening ports sorts by port, exposed first and process, and exports the 
       await page.locator('#portsScopes button[data-port-scope="exposed"]').click();
       await page.waitForFunction(() => document.querySelectorAll('#portsList .port-row').length === 2);
       assert.deepEqual(await names(), ['steam :27036', 'System :445']);
+      assert.equal(await page.locator('#portsSummary').textContent(), '2 ports · 2 exposed · 0 loopback · 2 well known');
 
       const box = await page.evaluate(() => {
         const card = document.querySelector('#portsTool').getBoundingClientRect();

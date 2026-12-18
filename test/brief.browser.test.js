@@ -100,6 +100,16 @@ function stubBridge() {
         });
       },
       copyText: (text) => { window.__copied = text; return Promise.resolve({ ok: true }); },
+      // A newer release is available so the update pill is visible and the
+      // title bar layout check below still measures it.
+      getUpdateState: () => Promise.resolve({
+        ok: true,
+        data: {
+          state: 'available', currentVersion: '1.40.3', version: '1.41.0', percent: 0,
+          message: 'Version 1.41.0 is available.', notes: 'Panel opens dark',
+          notesList: ['Panel opens dark'], canCheck: false, canDownload: true, canInstall: false,
+        },
+      }),
       onAutoStatus: () => () => {},
       onUpdateStatus: () => () => {},
       window: {

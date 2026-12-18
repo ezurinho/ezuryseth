@@ -2,7 +2,7 @@
 
 Ezuryseth is a local Windows 10/11 maintenance tool. It runs one reversible cleanup pass, shows read-only system facts and keeps the history on this PC.
 
-Current local build: **1.48.0**. The latest published release is [1.47.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.47.0) (2026-12-17) and carries `Ezuryseth-Setup-1.47.0.exe`, `Ezuryseth-Portable-1.47.0.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `RELEASE.md` (see `docs/RELEASE.md` in the repo). Both builds are unsigned, so SmartScreen may warn. The release workflow signs them when the `CSC_LINK` and `CSC_KEY_PASSWORD` secrets are set, and verifies the signature before it uploads the assets; `docs/RELEASE.md` has the certificate steps. The portable file is a self-extracting executable, not a raw binary.
+Current local build: **1.49.0**. The latest published release is [1.47.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.47.0) (2026-12-17) and carries `Ezuryseth-Setup-1.47.0.exe`, `Ezuryseth-Portable-1.47.0.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `RELEASE.md` (see `docs/RELEASE.md` in the repo). Both builds are unsigned, so SmartScreen may warn. The release workflow signs them when the `CSC_LINK` and `CSC_KEY_PASSWORD` secrets are set, and verifies the signature before it uploads the assets; `docs/RELEASE.md` has the certificate steps. The portable file is a self-extracting executable, not a raw binary.
 
 ## Install
 
@@ -66,6 +66,9 @@ The pass saves the registry values and the active power plan before the first ch
 - **Themes panel** in Advanced & restore: pick dark, light or rgb directly with the same saved choice as the header toggle. The rgb option runs a short 2.8 s colour strip (transform only) beside the moving accent hue, and both hold still under reduced motion.
 - **Installed programs** in Advanced & restore: a read-only scan of the Windows uninstall keys lists the programs by estimated size with version, publisher and install date, a filter and **copy list**. Nothing is uninstalled and no administrator rights are needed.
 - **Listening ports** in Advanced & restore: a read-only TCP listener scan lists address, port, process and PID, marks exposed vs loopback with scope chips and a text filter, and copies the visible list; nothing is stopped or changed and no administrator rights are needed.
+- **Ports summary line**: above the listening ports list a single line counts the shown rows (`4 ports · 2 exposed · 2 loopback · 4 well known`); it follows the filter, scope and search, rises in 160 ms with transform and opacity only and stays still under reduced motion.
+- **Simple and Advanced views**: the title bar has a visible `advanced` / `simple` switch. Simple is the default view (the cleanup pass and the key facts); Advanced shows the full tools panel. The choice is saved in `localStorage` (`ezuryseth-mode`) and restored before the first paint.
+- **Update pill only when there is an update**: the header update control and its short changelog appear only when GitHub reports a newer release (available, downloading or downloaded). Up to date, idle and a failed check keep it hidden.
 
 ## Command line
 

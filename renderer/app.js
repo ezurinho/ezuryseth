@@ -4,9 +4,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'well-known port tags on listening ports',
-  'checks the port-service tags on every row at 1920, 1440 and 390 px',
-  'readme lists the new tags',
+  'ports summary line: above the listening ports list',
+  'simple and advanced views',
+  'update pill only when there is an update',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -405,6 +405,7 @@ function cacheElements() {
   els.portsCsv = $('#portsCsv');
   els.portsMarkdown = $('#portsMarkdown');
   els.portsList = $('#portsList');
+  els.portsSummary = $('#portsSummary');
   els.networkAudit = $('#networkAudit');
   els.networkAuditTitle = $('#networkAuditTitle');
   els.networkAuditGrid = $('#networkAuditGrid');
@@ -3877,7 +3878,13 @@ function renderUpdate(status) {
 
   // The pill is the visible path from any page: it names the state, carries
   // the short changelog in its tooltip and runs the same action as the card.
+  // It only shows when a newer release really exists (available, downloading
+  // or downloaded). Up to date, idle and a failed check keep it hidden, so a
+  // visible update control always means an update to install.
   if (els.updatePill) {
+    const hasUpdate = status.state === 'available' || status.state === 'downloading' || status.state === 'downloaded';
+    els.updatePill.hidden = !hasUpdate;
+    if (!hasUpdate && updatePopOpen()) closeUpdatePop(false);
     els.updatePill.dataset.state = status.state || 'idle';
     els.updatePill.disabled = status.state === 'checking' || status.state === 'downloading';
     const firstNote = Array.isArray(status.notesList) && status.notesList.length

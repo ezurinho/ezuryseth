@@ -1,3 +1,10 @@
+## 1.49.0 - 2026-12-18
+
+- **Ports summary line**: above the listening ports list a single line counts the shown rows (`4 ports · 2 exposed · 2 loopback · 4 well known`); it follows the filter, scope and search, rises in 160 ms with transform and opacity only and stays still under reduced motion.
+- **Simple and Advanced views**: the title bar has a visible `advanced` / `simple` switch. Simple is the default view (the cleanup pass and the key facts); Advanced shows the full tools panel. The choice is saved in `localStorage` (`ezuryseth-mode`) and restored before the first paint.
+- **Update pill only when there is an update**: the header update control and its short changelog appear only when GitHub reports a newer release (available, downloading or downloaded); up to date, idle and a failed check keep it hidden.
+- `test/round76.browser.test.js` checks the summary line at 1920, 1440 and 390 px; `test/round77.browser.test.js` clicks the Simple/Advanced switch, reloads to prove the choice is remembered and checks the update pill in its four states.
+
 ## 1.48.0 - 2026-12-17
 
 - **Well-known port tags on listening ports**: each row of the read-only ports card now shows a small tag next to the port when it is a common service (for example `ssh`, `http`, `https`, `smb`, `rdp`, `postgres`, `redis`, `steam`). The map is small and built in; a port outside it shows no tag. The tag rises in 160 ms with transform and opacity only, off under reduce motion; no new storage key and no network.

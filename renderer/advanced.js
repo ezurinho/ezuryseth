@@ -2717,6 +2717,18 @@ function portService(port) {
   return known[Number(port?.port)] || '';
 }
 
+// One line above the list: how many rows are shown and how they split by
+// scope and by well-known service. It counts only the rows the filter, scope
+// and search leave visible, so the line always matches the list under it.
+function portsSummary(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  const exposed = list.filter((port) => portScopeOf(port) === 'exposed').length;
+  const loopback = list.filter((port) => portScopeOf(port) === 'loopback').length;
+  const known = list.filter((port) => portService(port)).length;
+  const total = list.length;
+  return `${total} ${total === 1 ? 'port' : 'ports'} · ${exposed} exposed · ${loopback} loopback · ${known} well known`;
+}
+
 function portMeta(port) {
   return `pid ${port?.pid ?? 0} · ${port?.address || '*'}`;
 }
@@ -2791,6 +2803,11 @@ function renderPorts() {
     exposed: ports.filter((port) => portScopeOf(port) === 'exposed').length,
     loopback: ports.filter((port) => portScopeOf(port) === 'loopback').length,
   };
+
+  if (els.portsSummary) {
+    els.portsSummary.hidden = filtered.length === 0;
+    els.portsSummary.textContent = filtered.length ? portsSummary(filtered) : '';
+  }
 
   if (els.portsTool) {
     els.portsTool.dataset.state = state.portsBusy ? 'loading' : error ? 'warn' : data && Number(data.count) > 0 ? 'ready' : 'empty';

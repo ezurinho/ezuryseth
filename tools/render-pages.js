@@ -36,8 +36,11 @@ function serve() {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 
-function stubBridge(version) {
-  return (appVersion) => {
+function stubBridge() {
+  // addInitScript takes one argument: a version string, or { version, updateState }.
+  return (arg) => {
+    const appVersion = typeof arg === 'string' ? arg : arg.version;
+    const updateState = typeof arg === 'string' ? null : arg.updateState;
     const empty = () => Promise.resolve({});
     const GB = 1024 * 1024 * 1024;
     window.fps = new Proxy({
@@ -45,7 +48,7 @@ function stubBridge(version) {
       getInfo: () => Promise.resolve({ ok: true, data: { isAdmin: true, version: appVersion } }),
       getUpdateState: () => Promise.resolve({
         ok: true,
-        data: {
+        data: updateState || {
           state: 'up-to-date', currentVersion: appVersion, version: appVersion,
           percent: 0, message: 'This build is current.', notes: '', notesList: [],
           canCheck: true, canDownload: false, canInstall: false,
@@ -239,7 +242,7 @@ async function main() {
       const page = await browser.newPage({ viewport: { width: size.width, height: size.height } });
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
-      await page.addInitScript(stubBridge(version), version);
+      await page.addInitScript(stubBridge(), version);
       await page.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
       await page.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
       // The app scrolls inside .main; a full-page photo needs the column to
@@ -271,7 +274,7 @@ async function main() {
     const dialogPage = await browser.newPage({ viewport: { width: 1366, height: 768 } });
     const dialogErrors = [];
     dialogPage.on('pageerror', (error) => dialogErrors.push(error.message));
-    await dialogPage.addInitScript(stubBridge(version), version);
+    await dialogPage.addInitScript(stubBridge(), version);
     await dialogPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
     await dialogPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
     await dialogPage.evaluate(() => document.querySelector('#quickDialog').showModal());
@@ -305,7 +308,7 @@ async function main() {
     const passPage = await browser.newPage({ viewport: { width: 1366, height: 768 } });
     const passErrors = [];
     passPage.on('pageerror', (error) => passErrors.push(error.message));
-    await passPage.addInitScript(stubBridge(version), version);
+    await passPage.addInitScript(stubBridge(), version);
     await passPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
     await passPage.waitForSelector('#passRecentList .pass-recent-row');
     await passPage.locator('#passRecentList .pass-recent-row').first().click();
@@ -341,9 +344,20 @@ async function main() {
     const popPage = await browser.newPage({ viewport: { width: 1366, height: 768 } });
     const popErrors = [];
     popPage.on('pageerror', (error) => popErrors.push(error.message));
-    await popPage.addInitScript(stubBridge(version), version);
+    // The pill only shows when a newer release exists, so this page stubs one.
+    await popPage.addInitScript(stubBridge(), {
+      version,
+      updateState: {
+        state: 'available', currentVersion: version, version: version, percent: 0,
+        message: `Version ${version} is available.`,
+        notes: 'Ports summary line · Simple and Advanced views',
+        notesList: ['Ports summary line', 'Simple and Advanced views'],
+        canCheck: false, canDownload: true, canInstall: false,
+      },
+    });
     await popPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
     await popPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+    await popPage.waitForFunction((v) => document.querySelector('#updatePillLabel')?.textContent === `v${v} ready`, version);
     await popPage.click('#updatePill');
     await popPage.waitForSelector('#updatePop', { state: 'visible' });
     await popPage.waitForTimeout(220);
@@ -371,7 +385,7 @@ async function main() {
     const rgbPage = await browser.newPage({ viewport: { width: 1366, height: 768 } });
     const rgbErrors = [];
     rgbPage.on('pageerror', (error) => rgbErrors.push(error.message));
-    await rgbPage.addInitScript(stubBridge(version), version);
+    await rgbPage.addInitScript(stubBridge(), version);
     await rgbPage.emulateMedia({ reducedMotion: 'no-preference' });
     await rgbPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
     await rgbPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
@@ -402,12 +416,15 @@ async function main() {
       const themePage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
       const themeErrors = [];
       themePage.on('pageerror', (error) => themeErrors.push(error.message));
-      await themePage.addInitScript(stubBridge(version), version);
+      await themePage.addInitScript(stubBridge(), version);
       await themePage.emulateMedia({ reducedMotion: 'no-preference' });
       await themePage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
       await themePage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await themePage.locator('#modeToggle').click();
+      await themePage.waitForFunction(() => document.documentElement.dataset.mode === 'advanced');
       await themePage.locator('#advancedPanel summary').click();
       await themePage.waitForSelector('#advancedPanel[open] #installedAppsScan');
+      await themePage.waitForFunction(() => /^\d+ KB$/.test(document.querySelector('#startupLazy')?.textContent || ''));
       await themePage.locator('#themePicks button[data-theme-pick="rgb"]').click();
       await themePage.waitForFunction(() => document.documentElement.dataset.theme === 'rgb');
       await themePage.locator('#installedAppsScan').click();
@@ -449,7 +466,7 @@ async function main() {
       const historyPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
       const historyErrors = [];
       historyPage.on('pageerror', (error) => historyErrors.push(error.message));
-      await historyPage.addInitScript(stubBridge(version), version);
+      await historyPage.addInitScript(stubBridge(), version);
       await historyPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
       await historyPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
       await historyPage.click('#doctorOpen');
@@ -495,7 +512,7 @@ async function main() {
       const setupPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
       const setupErrors = [];
       setupPage.on('pageerror', (error) => setupErrors.push(error.message));
-      await setupPage.addInitScript(stubBridge(version), version);
+      await setupPage.addInitScript(stubBridge(), version);
       await setupPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
       await setupPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
       await setupPage.click('#doctorOpen');
@@ -526,7 +543,7 @@ async function main() {
       const filesPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
       const filesErrors = [];
       filesPage.on('pageerror', (error) => filesErrors.push(error.message));
-      await filesPage.addInitScript(stubBridge(version), version);
+      await filesPage.addInitScript(stubBridge(), version);
       await filesPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
       await filesPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
       await filesPage.waitForSelector('#largeFilesScan');
@@ -561,7 +578,7 @@ async function main() {
       const bdPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
       const bdErrors = [];
       bdPage.on('pageerror', (error) => bdErrors.push(error.message));
-      await bdPage.addInitScript(stubBridge(version), version);
+      await bdPage.addInitScript(stubBridge(), version);
       await bdPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
       await bdPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
       await bdPage.waitForSelector('#storageBreakdownScan');
@@ -624,11 +641,14 @@ async function main() {
       const portPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
       const portErrors = [];
       portPage.on('pageerror', (error) => portErrors.push(error.message));
-      await portPage.addInitScript(stubBridge(version), version);
+      await portPage.addInitScript(stubBridge(), version);
       await portPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
       await portPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await portPage.locator('#modeToggle').click();
+      await portPage.waitForFunction(() => document.documentElement.dataset.mode === 'advanced');
       await portPage.locator('#advancedPanel summary').click();
       await portPage.waitForSelector('#advancedPanel[open] #portsScan');
+      await portPage.waitForFunction(() => /^\d+ KB$/.test(document.querySelector('#startupLazy')?.textContent || ''));
       await portPage.locator('#portsScan').click();
       await portPage.waitForSelector('#portsList .port-row');
       await portPage.locator('#portsScopes button[data-port-scope="exposed"]').click();
@@ -658,6 +678,51 @@ async function main() {
       await portPage.close();
     }
 
+    // Round 77: the ports summary line above the list and the Simple/Advanced
+    // switch in the title bar at 1920, 1440 and phone width.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-ports-1049-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-ports-1049-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-ports-1049-390x844.png' },
+    ]) {
+      const sumPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const sumErrors = [];
+      sumPage.on('pageerror', (error) => sumErrors.push(error.message));
+      await sumPage.addInitScript(stubBridge(), version);
+      await sumPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await sumPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await sumPage.waitForSelector('#modeToggle');
+      await sumPage.locator('.titlebar').screenshot({ path: path.join(OUT, size.file.replace('ports-1049', 'mode-1049')) });
+      await sumPage.locator('#modeToggle').click();
+      await sumPage.waitForFunction(() => document.documentElement.dataset.mode === 'advanced');
+      await sumPage.locator('#advancedPanel summary').click();
+      await sumPage.waitForSelector('#advancedPanel[open] #portsScan');
+      await sumPage.waitForFunction(() => /^\d+ KB$/.test(document.querySelector('#startupLazy')?.textContent || ''));
+      await sumPage.locator('#portsScan').click();
+      await sumPage.waitForSelector('#portsList .port-row');
+      const sumLayout = await sumPage.evaluate(() => {
+        const card = document.querySelector('#portsTool')?.getBoundingClientRect();
+        const summary = document.querySelector('#portsSummary')?.getBoundingClientRect();
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          text: document.querySelector('#portsSummary')?.textContent || '',
+          hidden: document.querySelector('#portsSummary')?.hidden,
+          card: card ? { left: card.left, right: card.right } : null,
+          summary: summary ? { left: summary.left, right: summary.right } : null,
+        };
+      });
+      assert.equal(sumErrors.length, 0, `${size.file}: page errors: ${sumErrors.join('; ')}`);
+      assert.equal(sumLayout.hidden, false, `${size.file}: summary visible`);
+      assert.equal(sumLayout.text, '4 ports · 2 exposed · 2 loopback · 4 well known', `${size.file}: summary text`);
+      assert.ok(sumLayout.card && sumLayout.card.left >= 0 && sumLayout.card.right <= size.width + 1, `${size.file}: ports card stays in frame`);
+      assert.ok(sumLayout.summary && sumLayout.summary.right <= size.width + 1, `${size.file}: summary stays in frame`);
+      assert.ok(sumLayout.overflow <= 0, `${size.file}: sideways scroll ${sumLayout.overflow}`);
+      await sumPage.waitForTimeout(240);
+      await sumPage.locator('#portsTool').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · ports summary line inside the frame`);
+      await sumPage.close();
+    }
+
     // Round 76: the header update pill and its changelog popover at 1920,
     // 1440 and phone width.
     for (const size of [
@@ -668,7 +733,7 @@ async function main() {
       const upPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
       const upErrors = [];
       upPage.on('pageerror', (error) => upErrors.push(error.message));
-      await upPage.addInitScript(stubBridge(version), version);
+      await upPage.addInitScript(stubBridge(), version);
       await upPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
       await upPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
       await upPage.waitForFunction(() => document.querySelector('#updatePillLabel')?.textContent === 'up to date');
@@ -683,6 +748,7 @@ async function main() {
         };
         const pill = document.querySelector('#updatePill');
         pill.dataset.state = 'available';
+        pill.hidden = false;
         document.querySelector('#updatePillLabel').textContent = 'v1.45.0 ready';
         document.querySelector('#updatePopStatus').textContent = status.message;
         const meta = document.querySelector('#updatePopMeta');
@@ -738,11 +804,14 @@ async function main() {
       const sortPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
       const sortErrors = [];
       sortPage.on('pageerror', (error) => sortErrors.push(error.message));
-      await sortPage.addInitScript(stubBridge(version), version);
+      await sortPage.addInitScript(stubBridge(), version);
       await sortPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
       await sortPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await sortPage.locator('#modeToggle').click();
+      await sortPage.waitForFunction(() => document.documentElement.dataset.mode === 'advanced');
       await sortPage.locator('#advancedPanel summary').click();
       await sortPage.waitForSelector('#advancedPanel[open] #portsScan');
+      await sortPage.waitForFunction(() => /^\d+ KB$/.test(document.querySelector('#startupLazy')?.textContent || ''));
       await sortPage.locator('#portsScan').click();
       await sortPage.waitForSelector('#portsList .port-row');
       await sortPage.locator('#portsSort button[data-port-sort="risk"]').click();

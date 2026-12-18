@@ -2815,4 +2815,58 @@ html[data-theme="rgb"] .theme-strip-track {
   .installed-app-row:hover { transform: none; }
   #portsList .port-row { animation: none; }
   .port-service { animation: none; }
+  .ports-summary { animation: none; }
+}
+
+/* Round 77: the ports summary line, the Simple/Advanced switch and the
+   update pill that only shows when a newer release exists. */
+.ports-summary {
+  margin: 6px 0 2px;
+  color: var(--muted);
+  font: 600 10.5px/1.5 var(--mono);
+  letter-spacing: 0.02em;
+  animation: ports-summary-in 160ms ease both;
+}
+.ports-summary[hidden] { display: none; }
+@keyframes ports-summary-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+
+.update-pill[hidden] { display: none; }
+
+.mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.06);
+  color: var(--muted);
+  font: 600 10px/1 var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: lowercase;
+  cursor: pointer;
+  transition: transform 160ms ease, opacity 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+.mode-toggle:hover {
+  transform: translateY(-1px);
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+.mode-toggle:active { transform: scale(0.96); }
+.mode-toggle[data-mode="advanced"] {
+  color: var(--cyan);
+  border-color: rgba(34, 211, 238, 0.4);
+  background: rgba(34, 211, 238, 0.08);
+}
+
+/* Simple is the default view: the cleanup pass and the key facts. The full
+   tools panel only shows in Advanced. */
+html[data-mode="simple"] .simple-advanced { display: none; }
+
+@media (max-width: 520px) {
+  .mode-toggle { height: 26px; padding: 0 7px; font-size: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mode-toggle { transition: none; }
+  .mode-toggle:hover, .mode-toggle:active { transform: none; }
 }

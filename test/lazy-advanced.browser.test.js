@@ -91,6 +91,9 @@ test('advanced chunk stays off the launch path and loads once on open', { timeou
     assert.equal(await page.locator('#startupBars .startup-bar').count(), 1);
     assert.match(await page.locator('#startupBars').getAttribute('aria-label'), /median \d+ milliseconds/i);
 
+    // Simple is the default view; the tools panel lives in Advanced.
+    await page.locator('#modeToggle').click();
+    await page.waitForFunction(() => document.documentElement.dataset.mode === 'advanced');
     await page.locator('#advancedPanel summary').focus();
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => /^\d+ KB$/.test(document.querySelector('#startupLazy')?.textContent || ''));

@@ -23,10 +23,11 @@ function lazyScriptNames() {
   return names;
 }
 
-// theme.js runs before the stylesheets so the first frame is already the
-// chosen theme. It holds no app logic, so it stays out of the app source the
-// tests read; it is checked here for order and for its own file.
-const PREPAINT = new Set(['theme.js']);
+// theme.js and mode.js run before the stylesheets so the first frame is
+// already the chosen theme and the chosen Simple/Advanced view. They hold no
+// app logic, so they stay out of the app source the tests read; they are
+// checked here for order and for their own files.
+const PREPAINT = new Set(['theme.js', 'mode.js']);
 
 function scriptNames() {
   const html = fs.readFileSync(path.join(RENDERER, 'index.html'), 'utf8');

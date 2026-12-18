@@ -78,8 +78,13 @@ function stubBridge() {
 
 async function openAdvanced(page, url) {
   await page.goto(url, { waitUntil: 'domcontentloaded' });
+  // Simple is the default view; the tools panel lives in Advanced.
+  await page.locator('#modeToggle').click();
+  await page.waitForFunction(() => document.documentElement.dataset.mode === 'advanced');
   await page.locator('#advancedPanel summary').click();
   await page.waitForSelector('#advancedPanel[open] #portsScan');
+  // The tools chunk loads lazily on open; wait until its listeners are wired.
+  await page.waitForFunction(() => /^\d+ KB$/.test(document.querySelector('#startupLazy')?.textContent || ''));
 }
 
 test('listening ports scans, filters, copies and fits desktop and phone widths', { timeout: 120000 }, async () => {
@@ -107,7 +112,7 @@ test('listening ports scans, filters, copies and fits desktop and phone widths',
       assert.match(await page.locator('#portsStatus').textContent(), /^4 listening ports · 2 reachable from the network · 2 loopback\. 4 shown\. Read-only TCP listeners from Windows\. Nothing is changed and no administrator rights are needed\.$/);
       assert.deepEqual(
         await page.locator('#portsList .port-row').allTextContents(),
-        ['System :445pid 4 · 0.0.0.0exposed', 'node :3000pid 4321 · 127.0.0.1loopback', 'steam :27036pid 9012 · 0.0.0.0exposed', 'postgres :5432pid 555 · ::1loopback']
+        ['System :445smbpid 4 · 0.0.0.0exposed', 'node :3000devpid 4321 · 127.0.0.1loopback', 'steam :27036steampid 9012 · 0.0.0.0exposed', 'postgres :5432postgrespid 555 · ::1loopback']
       );
       assert.equal(await page.locator('#portsScan').textContent(), 'scan again');
       assert.deepEqual(
