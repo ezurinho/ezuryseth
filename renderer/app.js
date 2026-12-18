@@ -4,9 +4,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'copy a local port url',
-  'copy only on loopback http ports',
-  'round 79 browser test and renders at three widths',
+  'robust update download',
+  'saved port profiles and report',
+  'round 80 browser test and renders at three widths',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -404,6 +404,9 @@ function cacheElements() {
   els.portsSort = $('#portsSort');
   els.portsCsv = $('#portsCsv');
   els.portsMarkdown = $('#portsMarkdown');
+  els.portsProfile = $('#portsProfile');
+  els.portsReport = $('#portsReport');
+  els.portsProfiles = $('#portsProfiles');
   els.portsList = $('#portsList');
   els.portsSummary = $('#portsSummary');
   els.networkAudit = $('#networkAudit');
@@ -3826,7 +3829,7 @@ function updateActionLabel(status) {
     case 'downloading':
       return 'downloading…';
     case 'error':
-      return 'retry';
+      return status.canDownload ? 'retry download' : 'retry update';
     case 'up-to-date':
       return 'check again';
     default:
@@ -3868,6 +3871,7 @@ function renderUpdate(status) {
   let disabled = !status.canCheck;
   if (status.state === 'available') disabled = !status.canDownload;
   else if (status.state === 'downloaded') disabled = !status.canInstall;
+  else if (status.state === 'error') disabled = !(status.canCheck || status.canDownload);
   else if (status.state === 'checking' || status.state === 'downloading') disabled = true;
   else if (['dev', 'portable', 'unconfigured', 'disabled', 'unsupported'].includes(status.state)) {
     disabled = true;
@@ -4006,8 +4010,11 @@ async function runUpdateAction() {
     return;
   }
 
-  if (status.state === 'available') {
+  // A failed download keeps the pending release, so the same button retries
+  // the download itself; only an error with nothing pending runs a new check.
+  if (status.state === 'available' || (status.state === 'error' && status.canDownload)) {
     els.updateAction.disabled = true;
+    els.updateAction.textContent = 'downloading…';
     try {
       await invoke(api.downloadUpdate);
     } catch (error) {
@@ -4758,6 +4765,7 @@ function loadAdvanced() {
         addLog,
         showToast,
         saveCsv,
+        saveTextFile,
         setAdvStatus,
       });
       advancedModule.wire();

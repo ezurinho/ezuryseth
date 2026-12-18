@@ -66,6 +66,7 @@ class Store {
       keepList: [],
       scanSkip: [],
       restorePointPick: false,
+      portProfiles: [],
     };
   }
 

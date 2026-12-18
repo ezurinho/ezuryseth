@@ -99,6 +99,149 @@ test('a failed HTTP download leaves no partial file', async () => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
+function streamResponse(status, chunks, headers = {}) {
+  const body = chunks && typeof chunks.pipe === 'function' ? chunks : Readable.from(chunks || []);
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    headers: { get: (name) => headers[String(name).toLowerCase()] ?? null },
+    body: Readable.toWeb(body),
+  };
+}
+
+test('a stalled download resumes from the saved bytes with a Range request', async () => {
+  const root = sandbox('resume');
+  const target = path.join(root, 'update.exe');
+  const seen = [];
+  const progress = [];
+  const payload = Buffer.from('helloworld');
+
+  await updater.downloadFile('https://example.test/update.exe', target, {
+    retries: 3,
+    retryDelayMs: 0,
+    idleTimeoutMs: 2000,
+    onProgress: (value) => progress.push(value),
+    fetchImpl: async (url, options) => {
+      seen.push(options.headers.Range || '');
+      if (seen.length === 1) {
+        const partial = new Readable({
+          read() {
+            if (this.sent) return;
+            this.sent = true;
+            this.push(payload.subarray(0, 5));
+            setTimeout(() => this.destroy(new Error('socket hang up')), 10);
+          },
+        });
+        return streamResponse(200, partial, { 'content-length': '10' });
+      }
+      return streamResponse(206, [payload.subarray(5)], {
+        'content-length': '5',
+        'content-range': 'bytes 5-9/10',
+      });
+    },
+  });
+
+  assert.equal(fs.readFileSync(target, 'utf8'), 'helloworld');
+  assert.deepEqual(seen, ['', 'bytes=5-'], 'the second attempt asks for the missing bytes only');
+  assert.equal(progress[progress.length - 1], 100);
+  assert.equal(fs.existsSync(`${target}.part`), false, 'the part file is renamed to the target');
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('a server that ignores the Range header restarts the file from zero', async () => {
+  const root = sandbox('range-ignored');
+  const target = path.join(root, 'update.exe');
+  fs.writeFileSync(`${target}.part`, 'hello');
+  await updater.downloadFile('https://example.test/update.exe', target, {
+    retries: 1,
+    fetchImpl: async (url, options) => {
+      assert.equal(options.headers.Range, 'bytes=5-');
+      return streamResponse(200, [Buffer.from('helloworld')], { 'content-length': '10' });
+    },
+  });
+  assert.equal(fs.readFileSync(target, 'utf8'), 'helloworld');
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('a 503 answer is retried and the second try succeeds', async () => {
+  const root = sandbox('retry');
+  const target = path.join(root, 'update.exe');
+  let calls = 0;
+  const retries = [];
+  await updater.downloadFile('https://example.test/update.exe', target, {
+    retries: 3,
+    retryDelayMs: 0,
+    onRetry: (info) => retries.push(info.attempt),
+    fetchImpl: async () => {
+      calls += 1;
+      if (calls === 1) return { ok: false, status: 503, headers: { get: () => null }, body: null };
+      return streamResponse(200, [Buffer.from('ok')], { 'content-length': '2' });
+    },
+  });
+  assert.equal(calls, 2);
+  assert.deepEqual(retries, [1]);
+  assert.equal(fs.readFileSync(target, 'utf8'), 'ok');
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('a slow download that keeps sending is not killed by a total timeout', async () => {
+  const root = sandbox('slow');
+  const target = path.join(root, 'update.exe');
+  const chunks = ['a', 'b', 'c', 'd', 'e', 'f'];
+  async function* slow() {
+    for (const chunk of chunks) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      yield Buffer.from(chunk);
+    }
+  }
+  await updater.downloadFile('https://example.test/update.exe', target, {
+    retries: 1,
+    idleTimeoutMs: 60,
+    fetchImpl: async () => streamResponse(200, Readable.from(slow()), { 'content-length': '6' }),
+  });
+  assert.equal(fs.readFileSync(target, 'utf8'), 'abcdef');
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('a silent stream is aborted after the idle timeout and reported as stalled', async () => {
+  const root = sandbox('stall');
+  const target = path.join(root, 'update.exe');
+  const silent = new Readable({ read() {} });
+  await assert.rejects(
+    updater.downloadFile('https://example.test/update.exe', target, {
+      retries: 1,
+      idleTimeoutMs: 40,
+      fetchImpl: async (url, options) => {
+        // A real fetch cancels the body when its signal aborts.
+        options.signal.addEventListener('abort', () => silent.destroy(new Error('aborted')));
+        return streamResponse(200, silent, { 'content-length': '10' });
+      },
+    }),
+    /stalled/
+  );
+  assert.equal(fs.existsSync(target), false);
+  silent.destroy();
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('an empty or short body is retried instead of being saved as complete', async () => {
+  const root = sandbox('short');
+  const target = path.join(root, 'update.exe');
+  let calls = 0;
+  await updater.downloadFile('https://example.test/update.exe', target, {
+    retries: 3,
+    retryDelayMs: 0,
+    fetchImpl: async () => {
+      calls += 1;
+      if (calls === 1) return streamResponse(200, [Buffer.from('ab')], { 'content-length': '6' });
+      return streamResponse(200, [Buffer.from('abcdef')], { 'content-length': '6' });
+    },
+  });
+  assert.equal(calls, 2);
+  assert.equal(fs.readFileSync(target, 'utf8'), 'abcdef');
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
 test('the portable swap keeps the old file until the next start', () => {
   const root = sandbox('swap');
   const exe = path.join(root, 'Ezuryseth-Portable.exe');

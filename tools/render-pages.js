@@ -809,6 +809,51 @@ async function main() {
       await copyPage.close();
     }
 
+    // Round 80: saved port profile chip (counts running ports, marks rows) and
+    // the report button in the listening ports card at 1920, 1440 and 390.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-port-profile-1052-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-port-profile-1052-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-port-profile-1052-390x844.png' },
+    ]) {
+      const profPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const profErrors = [];
+      profPage.on('pageerror', (error) => profErrors.push(error.message));
+      await profPage.addInitScript(stubBridge(), version);
+      await profPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await profPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await profPage.locator('#modeToggle').click();
+      await profPage.waitForFunction(() => document.documentElement.dataset.mode === 'advanced');
+      await profPage.locator('#advancedPanel summary').click();
+      await profPage.waitForSelector('#advancedPanel[open] #portsScan');
+      await profPage.waitForFunction(() => /^\d+ KB$/.test(document.querySelector('#startupLazy')?.textContent || ''));
+      await profPage.locator('#portsScan').click();
+      await profPage.waitForSelector('#portsList .port-row');
+      await profPage.locator('#portsProfile').click();
+      await profPage.waitForSelector('#portsProfiles .port-profile');
+      const profLayout = await profPage.evaluate(() => {
+        const card = document.querySelector('#portsTool')?.getBoundingClientRect();
+        const chip = document.querySelector('#portsProfiles .port-profile')?.getBoundingClientRect();
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          chip: document.querySelector('#portsProfiles .port-profile')?.textContent,
+          hits: document.querySelectorAll('#portsList .port-row.profile-hit').length,
+          card: card ? { left: card.left, right: card.right } : null,
+          chipBox: chip ? { left: chip.left, right: chip.right } : null,
+        };
+      });
+      assert.equal(profErrors.length, 0, `${size.file}: page errors: ${profErrors.join('; ')}`);
+      assert.equal(profLayout.chip, 'Profile 1 4/4', `${size.file}: profile chip counts the running ports`);
+      assert.equal(profLayout.hits, 4, `${size.file}: saved port rows are marked`);
+      assert.ok(profLayout.card && profLayout.card.left >= 0 && profLayout.card.right <= size.width + 1, `${size.file}: ports card stays in frame`);
+      assert.ok(profLayout.chipBox && profLayout.chipBox.right <= size.width + 1, `${size.file}: profile chip stays in frame`);
+      assert.ok(profLayout.overflow <= 0, `${size.file}: sideways scroll ${profLayout.overflow}`);
+      await profPage.waitForTimeout(240);
+      await profPage.locator('#portsTool').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · saved port profile chip inside the frame`);
+      await profPage.close();
+    }
+
     // Round 76: the header update pill and its changelog popover at 1920,
     // 1440 and phone width.
     for (const size of [

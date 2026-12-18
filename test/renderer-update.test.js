@@ -78,6 +78,8 @@ function loadUpdate() {
       },
     },
     invoke: async (method) => method(),
+    updatePopOpen: () => false,
+    closeUpdatePop: () => false,
     showToast: (message, type) => toasts.push({ message, type }),
     window: {
       confirm: () => true,
@@ -278,4 +280,33 @@ test('paintUpdateNotes keeps a plain line and reports when there is nothing to s
   assert.equal(container.textContent, 'one line');
   assert.equal(sandbox.paint(container, { notesList: ['first'] }, false), true);
   assert.equal(container.children[0].textContent, "what's new");
+});
+
+test('a failed download shows retry download and the same button retries it', async () => {
+  const app = loadUpdate();
+  app.state.update = {
+    ...app.state.update,
+    state: 'error',
+    message: 'The update server took too long to answer. Check the connection and try again.',
+    canCheck: true,
+    canDownload: true,
+    canInstall: false,
+  };
+  app.renderUpdate(app.state.update);
+  assert.equal(app.els.updateAction.textContent, 'retry download');
+  assert.equal(app.els.updateAction.disabled, false, 'the retry stays clickable after a stall');
+  assert.equal(app.els.updateCard.dataset.state, 'error');
+  assert.equal(app.els.updatePill.hidden, true, 'the pill is still only for a newer release');
+
+  await app.runUpdateAction();
+  assert.equal(app.toasts.length, 1);
+  assert.equal(app.toasts[0].type, 'error');
+  assert.equal(app.els.updateAction.textContent, 'retry download', 'the label returns to retry download');
+  assert.equal(app.els.updateAction.disabled, false);
+
+  // A failed check with nothing pending keeps the old retry label.
+  app.state.update = { ...app.state.update, state: 'error', canCheck: true, canDownload: false };
+  app.renderUpdate(app.state.update);
+  assert.equal(app.els.updateAction.textContent, 'retry update');
+  assert.equal(app.els.updateAction.disabled, false);
 });

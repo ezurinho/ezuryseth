@@ -37,6 +37,7 @@
       addLog,
       showToast,
       saveCsv,
+      saveTextFile,
       setAdvStatus,
     } = ctx;
     let advancedDataPromise = null;
@@ -2483,6 +2484,7 @@ function loadAdvancedData() {
     () => loadPowerThrottlingState(),
     () => loadUltimatePerformanceState(),
     () => loadUpdateState(),
+    () => loadPortProfiles(),
   ]).then(() => undefined);
   return advancedDataPromise;
 }
@@ -2845,6 +2847,184 @@ function portsMarkdown(ports) {
   return [head, rule, ...body].join('\n');
 }
 
+// Saved port profiles: a named set of port numbers taken from the scan and
+// kept in the preferences file. A click shows how many of them are running
+// right now and marks the matching rows; the delete button removes it.
+const MAX_PORT_PROFILES = 8;
+
+function normalizePortProfiles(input) {
+  const list = Array.isArray(input) ? input : [];
+  const clean = [];
+  for (const item of list) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const name = String(item.name == null ? '' : item.name).trim().slice(0, 32);
+    if (!name) continue;
+    if (clean.some((profile) => profile.name.toLowerCase() === name.toLowerCase())) continue;
+    const ports = [...new Set((Array.isArray(item.ports) ? item.ports : [])
+      .map((value) => Math.trunc(Number(value)))
+      .filter((value) => value > 0 && value < 65536))]
+      .sort((a, b) => a - b)
+      .slice(0, 40);
+    if (!ports.length) continue;
+    clean.push({ name, ports });
+    if (clean.length >= MAX_PORT_PROFILES) break;
+  }
+  return clean;
+}
+
+function portProfileSummary(profile, ports) {
+  const list = Array.isArray(ports) ? ports : [];
+  const wanted = new Set((profile && profile.ports) || []);
+  const running = new Set();
+  let exposed = 0;
+  for (const port of list) {
+    const number = Number(port && port.port);
+    if (!wanted.has(number)) continue;
+    running.add(number);
+    if (portScopeOf(port) === 'exposed') exposed += 1;
+  }
+  const total = wanted.size;
+  const missing = total - running.size;
+  return {
+    name: profile.name,
+    total,
+    running: running.size,
+    exposed,
+    missing,
+    text: `${profile.name}: ${running.size} of ${total} ${total === 1 ? 'port' : 'ports'} running`
+      + `${exposed ? ` · ${exposed} exposed` : ''}${missing ? ` · ${missing} closed` : ''}`,
+  };
+}
+
+function buildPortReport(data) {
+  const input = data || {};
+  const ports = Array.isArray(input.ports) ? input.ports : [];
+  const profiles = normalizePortProfiles(input.profiles);
+  const lines = ['Ezuryseth report', `Version: ${input.version || 'unknown'}`, `Generated: ${input.generatedAt || ''}`, ''];
+  lines.push('Listening ports');
+  lines.push(input.portsDetail || 'No port scan yet.');
+  const exposed = ports.filter((port) => portScopeOf(port) === 'exposed').length;
+  lines.push(`${ports.length} ${ports.length === 1 ? 'port' : 'ports'} listed · ${exposed} exposed · ${ports.length - exposed} loopback`);
+  for (const port of ports) {
+    lines.push(`${port.process || 'unknown'} :${port.port} · ${port.address || '*'} · pid ${port.pid ?? 0} · ${portScopeOf(port)}`);
+  }
+  if (profiles.length) {
+    lines.push('');
+    lines.push('Port profiles');
+    for (const profile of profiles) lines.push(portProfileSummary(profile, ports).text);
+  }
+  if (input.battery) {
+    lines.push('');
+    lines.push('Battery');
+    lines.push(`${input.battery.state || 'unknown'} · ${input.battery.percent ?? '—'}% · health ${input.battery.health ?? '—'}%`);
+  }
+  if (input.performance) {
+    lines.push('');
+    lines.push('Performance score');
+    lines.push(`${input.performance.score ?? '—'}/100 ${input.performance.grade || ''} · ${input.performance.summary || ''}`);
+  }
+  lines.push('');
+  lines.push('Read-only report. Nothing was changed.');
+  return lines.join('\n');
+}
+
+function renderPortProfiles(ports) {
+  if (!els.portsProfiles) return;
+  const profiles = normalizePortProfiles(state.portProfiles);
+  els.portsProfiles.replaceChildren();
+  els.portsProfiles.hidden = !profiles.length;
+  for (const profile of profiles) {
+    const info = portProfileSummary(profile, ports);
+    const wrap = document.createElement('span');
+    wrap.className = 'port-profile-chip';
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'large-file-chip port-chip port-profile';
+    chip.dataset.profile = profile.name;
+    chip.setAttribute('aria-pressed', state.portProfileActive === profile.name ? 'true' : 'false');
+    chip.textContent = `${profile.name} ${info.running}/${info.total}`;
+    chip.title = info.text;
+    chip.addEventListener('click', () => {
+      state.portProfileActive = state.portProfileActive === profile.name ? '' : profile.name;
+      renderPorts();
+    });
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'port-profile-x';
+    remove.dataset.profileX = profile.name;
+    remove.textContent = '×';
+    remove.title = `Delete profile ${profile.name}`;
+    remove.setAttribute('aria-label', `Delete profile ${profile.name}`);
+    remove.addEventListener('click', () => {
+      state.portProfiles = normalizePortProfiles(state.portProfiles).filter((item) => item.name !== profile.name);
+      if (state.portProfileActive === profile.name) state.portProfileActive = '';
+      savePortProfiles();
+      renderPorts();
+      showToast(`Deleted ${profile.name}.`);
+    });
+    wrap.append(chip, remove);
+    els.portsProfiles.append(wrap);
+  }
+}
+
+function savePortProfiles() {
+  if (!api || !api.savePrefs) return Promise.resolve();
+  return Promise.resolve(api.savePrefs({ portProfiles: normalizePortProfiles(state.portProfiles) })).catch(() => {});
+}
+
+function loadPortProfiles() {
+  if (!api || !api.getPrefs) return Promise.resolve();
+  return Promise.resolve(api.getPrefs())
+    .then((result) => {
+      const prefs = result && typeof result === 'object' && result.ok !== false
+        ? (Object.prototype.hasOwnProperty.call(result, 'data') ? result.data : result)
+        : null;
+      state.portProfiles = normalizePortProfiles(prefs && prefs.portProfiles);
+      renderPorts();
+    })
+    .catch(() => {});
+}
+
+function saveCurrentPortProfile() {
+  const filtered = visiblePorts();
+  if (!filtered.length) {
+    showToast('Scan ports first.', 'warn');
+    return;
+  }
+  const profiles = normalizePortProfiles(state.portProfiles);
+  if (profiles.length >= MAX_PORT_PROFILES) {
+    showToast('Eight profiles is the limit. Delete one first.', 'warn');
+    return;
+  }
+  const ports = [...new Set(filtered.map((port) => Math.trunc(Number(port.port))).filter((number) => number > 0))].sort((a, b) => a - b);
+  let number = profiles.length + 1;
+  while (profiles.some((profile) => profile.name === `Profile ${number}`)) number += 1;
+  const name = `Profile ${number}`;
+  profiles.push({ name, ports });
+  state.portProfiles = profiles;
+  state.portProfileActive = name;
+  savePortProfiles();
+  renderPorts();
+  showToast(`Saved ${name}: ${ports.length} ${ports.length === 1 ? 'port' : 'ports'}.`);
+}
+
+function savePortReport() {
+  const text = buildPortReport({
+    version: state.info?.version || '',
+    generatedAt: new Date().toISOString(),
+    portsDetail: state.ports?.detail || '',
+    ports: Array.isArray(state.ports?.ports) ? state.ports.ports : [],
+    profiles: state.portProfiles,
+    battery: state.battery || null,
+    performance: state.performance || null,
+  });
+  const filename = `ezuryseth-report-${new Date().toISOString().slice(0, 10)}.txt`;
+  if (typeof saveTextFile === 'function') saveTextFile(filename, text);
+  else saveCsv(filename, text);
+  state.lastReportName = filename;
+  showToast(`Saved ${filename} to Downloads.`);
+}
+
 function renderPorts() {
   if (!els.portsList) return;
   els.portsList.replaceChildren();
@@ -2915,8 +3095,17 @@ function renderPorts() {
       button.setAttribute('aria-pressed', button.dataset.portSort === sort ? 'true' : 'false');
     }
   }
-  for (const button of [els.portsCopy, els.portsCsv, els.portsMarkdown]) {
+  for (const button of [els.portsCopy, els.portsCsv, els.portsMarkdown, els.portsProfile]) {
     if (button) button.disabled = state.portsBusy || !filtered.length;
+  }
+  renderPortProfiles(ports);
+  const profiles = normalizePortProfiles(state.portProfiles);
+  const activeProfile = state.portProfileActive
+    ? profiles.find((profile) => profile.name === state.portProfileActive) : null;
+  if (activeProfile && els.portsSummary) {
+    const info = portProfileSummary(activeProfile, ports);
+    els.portsSummary.hidden = false;
+    els.portsSummary.textContent = info.text;
   }
   if (els.portsScan) {
     els.portsScan.textContent = data && !error ? 'scan again' : 'scan ports';
@@ -2937,6 +3126,10 @@ function renderPorts() {
   for (const port of filtered) {
     const item = document.createElement('div');
     item.className = 'installed-app-row port-row';
+    if (activeProfile && activeProfile.ports.includes(Math.trunc(Number(port.port)))) {
+      item.classList.add('profile-hit');
+      item.dataset.profileHit = '1';
+    }
     const copy = document.createElement('div');
     copy.className = 'installed-app-copy';
     const name = document.createElement('strong');
@@ -3109,6 +3302,8 @@ async function copyPortList() {
     els.installedAppsCopy?.addEventListener('click', copyInstalledAppList);
     els.installedAppsFilter?.addEventListener('input', renderInstalledApps);
     els.portsScan?.addEventListener('click', loadListeningPorts);
+    els.portsProfile?.addEventListener('click', saveCurrentPortProfile);
+    els.portsReport?.addEventListener('click', savePortReport);
     els.portsCopy?.addEventListener('click', copyPortList);
     els.portsFilter?.addEventListener('input', renderPorts);
     els.portsCsv?.addEventListener('click', savePortCsv);

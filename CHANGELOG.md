@@ -1,3 +1,9 @@
+## 1.52.0 - 2026-12-18
+
+- **Robust update download**: downloads retry and resume from the saved bytes with a Range request, the 2-minute total timeout is gone (only silence between chunks times out), the progress bar updates at most every 150 ms, and a stalled or failed download shows "retry download" without breaking the window.
+- **Saved port profiles and report**: the listening ports card can save the shown ports as a named profile; the chip counts how many of its ports are running now and marks their rows; the report button writes one plain-text report with ports, profiles, battery and performance score.
+- **Round 80 browser test and renders at three widths**: `test/round80.browser.test.js` saves a profile, reloads the page with postgres closed, checks the chip and marked rows, the report file and delete; `tools/render-pages.js` writes `ezuryseth-port-profile-1052-{1920x1080,1440x900,390x844}.png`.
+
 ## 1.51.0 - 2026-12-18
 
 - **Copy a local port URL**: each loopback listener that speaks HTTP now has a `copy` button next to `open` in the listening ports card. It copies `http://localhost:<port>` with the Electron clipboard and falls back to the browser clipboard, shows `copied` for 900 ms, then returns to `copy`. Hover and press use a 160 ms transform and opacity transition, off under reduce motion.

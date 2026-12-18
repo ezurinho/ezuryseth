@@ -935,10 +935,13 @@
                   <button class="btn btn-ghost" id="portsCsv" type="button" disabled>save csv</button>
                   <button class="btn btn-ghost" id="portsMarkdown" type="button" disabled>copy table</button>
                   <button class="btn btn-ghost" id="portsCopy" type="button" disabled>copy list</button>
+                  <button class="btn btn-ghost" id="portsProfile" type="button" disabled>save profile</button>
+                  <button class="btn btn-ghost" id="portsReport" type="button">report</button>
                   <button class="btn btn-ghost" id="portsScan" type="button">scan ports</button>
                 </div>
               </div>
               <input class="startup-filter" id="portsFilter" type="search" placeholder="filter ports or processes" aria-label="filter listening ports" autocomplete="off" aria-controls="portsList">
+              <div class="port-chips port-profiles" id="portsProfiles" role="group" aria-label="saved port profiles" hidden></div>
               <div class="port-chips" id="portsScopes" role="group" aria-label="listening port scope">
                 <button class="large-file-chip port-chip" type="button" data-port-scope="all" aria-pressed="true">all 0</button>
                 <button class="large-file-chip port-chip" type="button" data-port-scope="exposed" aria-pressed="false">exposed 0</button>

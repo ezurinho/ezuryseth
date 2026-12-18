@@ -176,43 +176,158 @@ async function readRelease(fetchImpl = fetch) {
   return release;
 }
 
-async function downloadFile(url, destination, options = {}) {
+// A single AbortSignal.timeout(120000) used to cover the whole download: a
+// 110-120 MB installer on a slow line was killed at two minutes, every time,
+// and the partial file was thrown away. The timeout now only measures silence
+// between chunks, the bytes already on disk are resumed with a Range request,
+// and a failed attempt retries a few times before the panel shows the error.
+const DOWNLOAD_RETRIES = 4;
+const DOWNLOAD_RETRY_DELAY_MS = 700;
+const DOWNLOAD_IDLE_TIMEOUT_MS = 45000;
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function headerNumber(headers, name) {
+  if (!headers) return 0;
+  const value = typeof headers.get === 'function' ? headers.get(name) : headers[name];
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? number : 0;
+}
+
+function retryableError(message, status = 0) {
+  const error = new Error(message);
+  error.status = status;
+  error.retryable = true;
+  return error;
+}
+
+function partSize(part) {
+  try {
+    const stat = fs.statSync(part);
+    return stat.isFile() ? stat.size : 0;
+  } catch {
+    return 0;
+  }
+}
+
+async function downloadAttempt(url, part, options) {
   const fetchImpl = options.fetchImpl || fetch;
   const onProgress = options.onProgress;
-  const response = await fetchImpl(url, {
-    headers: {
-      Accept: 'application/octet-stream',
-      'User-Agent': USER_AGENT,
-    },
-    redirect: 'follow',
-    signal: AbortSignal.timeout(120000),
-  });
-  if (!response.ok || !response.body) {
-    throw new Error(`The update download failed with HTTP ${response.status}.`);
+  const idleMs = Number(options.idleTimeoutMs) > 0 ? Number(options.idleTimeoutMs) : DOWNLOAD_IDLE_TIMEOUT_MS;
+  const existing = partSize(part);
+  const headers = {
+    Accept: 'application/octet-stream',
+    'User-Agent': USER_AGENT,
+  };
+  if (existing > 0) headers.Range = `bytes=${existing}-`;
+
+  const controller = new AbortController();
+  let idleTimer = 0;
+  const arm = () => {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => controller.abort(), idleMs);
+  };
+  arm();
+
+  let response;
+  try {
+    response = await fetchImpl(url, { headers, redirect: 'follow', signal: controller.signal });
+  } catch (error) {
+    clearTimeout(idleTimer);
+    const reason = error && error.name === 'AbortError' ? 'The update download stalled.' : '';
+    const wrapped = retryableError(reason || `The update download failed: ${(error && error.message) || 'network error'}.`);
+    wrapped.cause = error;
+    throw wrapped;
   }
 
-  fs.mkdirSync(path.dirname(destination), { recursive: true });
-  const part = `${destination}.part`;
-  const total = Number(response.headers.get('content-length')) || 0;
+  const status = Number(response && response.status) || 0;
+  if (status === 416 && existing > 0) {
+    clearTimeout(idleTimer);
+    // The server cannot resume from this offset: the partial file is stale.
+    fs.rmSync(part, { force: true });
+    throw retryableError('The update download failed with HTTP 416.', 416);
+  }
+  if (!response || response.ok === false || !response.body) {
+    clearTimeout(idleTimer);
+    const retryable = status === 0 || status === 408 || status === 429 || status >= 500;
+    const error = new Error(`The update download failed with HTTP ${status}.`);
+    error.status = status;
+    error.retryable = retryable;
+    throw error;
+  }
+
+  // A 200 answer to a Range request means the server ignored the range:
+  // start again from byte zero instead of appending a second copy.
+  const resumed = response.status === 206 && existing > 0;
+  const offset = resumed ? existing : 0;
+  const length = headerNumber(response.headers, 'content-length');
+  const range = typeof response.headers.get === 'function' ? response.headers.get('content-range') : null;
+  const rangeTotal = range && /\/(\d+)$/.exec(String(range));
+  let total = 0;
+  if (rangeTotal && Number(rangeTotal[1]) > 0) total = Number(rangeTotal[1]);
+  else if (length > 0) total = offset + length;
   let received = 0;
   const source = Readable.fromWeb(response.body);
 
   source.on('data', (chunk) => {
     received += chunk.length;
+    arm();
     if (typeof onProgress === 'function') {
-      onProgress(total > 0 ? (received / total) * 100 : 0);
+      const done = offset + received;
+      onProgress(total > 0 ? Math.min(100, (done / total) * 100) : 0, { received: done, total });
     }
   });
 
   try {
-    await pipeline(source, fs.createWriteStream(part));
-    fs.rmSync(destination, { force: true });
-    fs.renameSync(part, destination);
+    fs.mkdirSync(path.dirname(part), { recursive: true });
+    await pipeline(source, fs.createWriteStream(part, { flags: resumed ? 'a' : 'w' }));
   } catch (error) {
-    fs.rmSync(part, { force: true });
-    throw error;
+    clearTimeout(idleTimer);
+    const aborted = controller.signal.aborted || (error && error.name === 'AbortError');
+    const wrapped = retryableError(aborted ? 'The update download stalled.' : 'The update download stopped early.');
+    wrapped.cause = error;
+    throw wrapped;
   }
-  return destination;
+  clearTimeout(idleTimer);
+
+  const written = partSize(part);
+  if (total > 0 && written < total) {
+    throw retryableError('The update download stopped early.');
+  }
+  return written;
+}
+
+async function downloadFile(url, destination, options = {}) {
+  const retries = Math.max(1, Math.trunc(Number(options.retries)) || DOWNLOAD_RETRIES);
+  const retryDelay = Number.isFinite(Number(options.retryDelayMs))
+    ? Math.max(0, Number(options.retryDelayMs)) : DOWNLOAD_RETRY_DELAY_MS;
+  const part = `${destination}.part`;
+  fs.mkdirSync(path.dirname(destination), { recursive: true });
+  let lastError = null;
+
+  for (let attempt = 1; attempt <= retries; attempt += 1) {
+    try {
+      await downloadAttempt(url, part, options);
+      fs.rmSync(destination, { force: true });
+      fs.renameSync(part, destination);
+      return destination;
+    } catch (error) {
+      lastError = error;
+      const retryable = Boolean(error && error.retryable);
+      if (!retryable || attempt >= retries) break;
+      if (typeof options.onRetry === 'function') {
+        options.onRetry({ attempt, retries, error });
+      }
+      if (retryDelay > 0) await sleep(retryDelay);
+    }
+  }
+
+  // The final failure leaves no target behind. A partial .part file is kept so
+  // the next try (or the next start) resumes from the bytes already saved.
+  fs.rmSync(destination, { force: true });
+  throw lastError || new Error('The update download failed.');
 }
 
 function sha256File(file) {

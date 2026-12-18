@@ -1030,7 +1030,16 @@ function publicUpdateStatus() {
 
 function broadcastUpdateStatus() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
-  mainWindow.webContents.send('updates:status', publicUpdateStatus());
+  const contents = mainWindow.webContents;
+  if (!contents) return;
+  if (typeof contents.isDestroyed === 'function' && contents.isDestroyed()) return;
+  try {
+    contents.send('updates:status', publicUpdateStatus());
+  } catch (error) {
+    // A window that closes in the middle of a download must not take the
+    // main process down with an "Object has been destroyed" throw.
+    console.warn('Updates:', error.message);
+  }
 }
 
 function setUpdateStatus(patch) {
@@ -1041,7 +1050,13 @@ function setUpdateStatus(patch) {
 
 function updateErrorMessage(error) {
   const raw = error instanceof Error ? error.message : String(error || '');
-  if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|net::ERR_/i.test(raw)) {
+  if (/stalled|stopped early|aborted|timeout|timed out|abort/i.test(raw)) {
+    return 'The update server took too long to answer. Check the connection and try again.';
+  }
+  if (/HTTP 5\d\d|HTTP 429|HTTP 408/.test(raw)) {
+    return 'The update server did not answer. Try again in a moment.';
+  }
+  if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|net::ERR_|network error/i.test(raw)) {
     return 'Could not reach the update server.';
   }
   if (/404|latest\.yml|Cannot find app-update/i.test(raw)) {
@@ -1292,8 +1307,15 @@ async function checkForUpdates(manual) {
   return publicUpdateStatus();
 }
 
+// Progress used to broadcast on every chunk (thousands of IPC messages per
+// second) and each one re-rendered the update card. One status every 150 ms
+// keeps the bar smooth without flooding the window.
+const UPDATE_PROGRESS_MIN_MS = 150;
+let updateProgressAt = 0;
+let updateProgressPercent = -1;
+
 async function downloadUpdate() {
-  if (!pendingUpdate || updateStatus.state !== 'available') {
+  if (!pendingUpdate || !pendingUpdate.asset || (updateStatus.state !== 'available' && updateStatus.state !== 'error')) {
     throw new Error('No update is available to download.');
   }
 
@@ -1301,6 +1323,8 @@ async function downloadUpdate() {
     ? `${process.env.PORTABLE_EXECUTABLE_FILE}.new`
     : path.join(app.getPath('temp'), pendingUpdate.asset.name);
 
+  updateProgressAt = 0;
+  updateProgressPercent = -1;
   try {
     setUpdateStatus({
       state: 'downloading',
@@ -1312,16 +1336,37 @@ async function downloadUpdate() {
     });
 
     await githubUpdate.downloadFile(pendingUpdate.asset.url, target, {
-      onProgress: (value) => {
+      onProgress: (value, info) => {
         const percent = downloadPercent(value);
+        const now = Date.now();
+        if (updateProgressPercent === percent && now - updateProgressAt < UPDATE_PROGRESS_MIN_MS) return;
+        if (updateProgressPercent >= 0 && now - updateProgressAt < UPDATE_PROGRESS_MIN_MS) return;
+        updateProgressAt = now;
+        updateProgressPercent = percent;
+        const size = info && info.total > 0
+          ? ` (${Math.round(info.received / 1048576)} of ${Math.round(info.total / 1048576)} MB)`
+          : '';
         setUpdateStatus({
           state: 'downloading',
           percent,
-          message: `Downloading the update… ${percent}%.`,
+          message: `Downloading the update… ${percent}%${size}.`,
+        });
+      },
+      onRetry: ({ attempt, retries }) => {
+        setUpdateStatus({
+          state: 'downloading',
+          message: `Download interrupted. Retrying (${attempt + 1} of ${retries})…`,
         });
       },
     });
-    await githubUpdate.verifySha256(target, pendingUpdate.asset.digest);
+    try {
+      await githubUpdate.verifySha256(target, pendingUpdate.asset.digest);
+    } catch (error) {
+      // A damaged download is never staged: drop it so the retry starts clean.
+      fs.rmSync(target, { force: true });
+      fs.rmSync(`${target}.part`, { force: true });
+      throw error;
+    }
     pendingUpdate.staged = target;
     rememberStagedUpdate();
     setUpdateStatus({
@@ -1334,22 +1379,44 @@ async function downloadUpdate() {
     });
   } catch (error) {
     console.warn('Updates:', error);
+    const message = updateErrorMessage(error);
     setUpdateStatus({
       state: 'error',
-      message: updateErrorMessage(error),
+      message,
       canCheck: true,
-      canDownload: false,
+      canDownload: Boolean(pendingUpdate && pendingUpdate.asset),
       canInstall: false,
     });
-    throw new Error(updateErrorMessage(error));
+    throw new Error(message);
   }
 
   return publicUpdateStatus();
 }
 
-function installUpdate() {
+async function installUpdate() {
   if (!pendingUpdate || !pendingUpdate.staged || updateStatus.state !== 'downloaded') {
     throw new Error('The update has not been downloaded yet.');
+  }
+
+  // The file on disk is checked again just before the swap: a temp folder
+  // cleaned between the download and the restart must not leave the app
+  // spawning a missing installer.
+  try {
+    const stat = fs.statSync(pendingUpdate.staged);
+    if (!stat.isFile() || stat.size === 0) throw new Error('missing');
+    if (pendingUpdate.asset && pendingUpdate.asset.digest) {
+      await githubUpdate.verifySha256(pendingUpdate.staged, pendingUpdate.asset.digest);
+    }
+  } catch (error) {
+    console.warn('Updates:', error);
+    setUpdateStatus({
+      state: 'error',
+      message: 'The downloaded update file is missing or damaged. Download it again.',
+      canCheck: true,
+      canDownload: Boolean(pendingUpdate && pendingUpdate.asset),
+      canInstall: false,
+    });
+    throw new Error('The downloaded update file is missing or damaged. Download it again.');
   }
 
   setImmediate(() => {
@@ -1369,7 +1436,7 @@ function installUpdate() {
         state: 'error',
         message: updateErrorMessage(error),
         canCheck: true,
-        canDownload: false,
+        canDownload: Boolean(pendingUpdate && pendingUpdate.asset),
         canInstall: false,
       });
     }
@@ -1417,7 +1484,32 @@ function sanitizePreferences(input) {
   if (Object.prototype.hasOwnProperty.call(input, 'restorePointPick')) {
     safe.restorePointPick = input.restorePointPick === true;
   }
+  if (Object.prototype.hasOwnProperty.call(input, 'portProfiles')) {
+    safe.portProfiles = normalizePortProfiles(input.portProfiles);
+  }
   return safe;
+}
+
+// Saved port profiles: a name and the port numbers it watches. Eight profiles
+// of forty ports is plenty and keeps a hand-edited settings file bounded.
+function normalizePortProfiles(input) {
+  const list = Array.isArray(input) ? input : [];
+  const clean = [];
+  for (const item of list) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const name = String(item.name == null ? '' : item.name).trim().slice(0, 32);
+    if (!name) continue;
+    if (clean.some((profile) => profile.name.toLowerCase() === name.toLowerCase())) continue;
+    const ports = [...new Set((Array.isArray(item.ports) ? item.ports : [])
+      .map((value) => Math.trunc(Number(value)))
+      .filter((value) => value > 0 && value < 65536))]
+      .sort((a, b) => a - b)
+      .slice(0, 40);
+    if (!ports.length) continue;
+    clean.push({ name, ports });
+    if (clean.length >= 8) break;
+  }
+  return clean;
 }
 
 const readGpuLoadCached = createGpuLoadCache();
