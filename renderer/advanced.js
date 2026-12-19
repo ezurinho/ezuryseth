@@ -2835,6 +2835,154 @@ async function openPortUrl(url) {
   }
 }
 
+// Process details card: one read-only lookup for the pid of a port row.
+// Shows the exe path, command line, owner and parent process, with copy
+// buttons. A failed or finished process shows the reason, never stale data.
+function portDetailWhen(iso) {
+  if (!iso) return '';
+  const when = new Date(iso);
+  if (Number.isNaN(when.getTime())) return '';
+  return when.toLocaleString();
+}
+
+function portDetailRows(detail) {
+  const rows = [];
+  if (!detail || typeof detail !== 'object') return rows;
+  rows.push(['process', detail.name || 'unknown']);
+  rows.push(['pid', String(detail.pid ?? '')]);
+  if (detail.user) rows.push(['owner', detail.user]);
+  if (detail.path) rows.push(['path', detail.path]);
+  if (detail.commandLine) rows.push(['command', detail.commandLine]);
+  if (detail.parentPid) {
+    rows.push(['parent', `${detail.parentName || 'process'} · pid ${detail.parentPid}`]);
+  }
+  const started = portDetailWhen(detail.startedAt);
+  if (started) rows.push(['started', started]);
+  return rows;
+}
+
+function renderPortDetails() {
+  if (!els.portsDetail) return;
+  const pid = Math.trunc(Number(state.portDetailPid)) || 0;
+  els.portsDetail.hidden = !pid;
+  if (!pid) return;
+  const title = `${state.portDetailProcess || 'process'} :${state.portDetailPort || ''} · pid ${pid}`;
+  if (els.portsDetailTitle) els.portsDetailTitle.textContent = title;
+  const detail = state.portDetail && Number(state.portDetail.pid) === pid ? state.portDetail : null;
+  let line = '';
+  let tone = 'ok';
+  if (state.portDetailBusy) {
+    line = 'reading process details…';
+    tone = 'ok';
+  } else if (state.portDetailError) {
+    line = state.portDetailError;
+    tone = 'warn';
+  }
+  if (els.portsDetailStatus) {
+    els.portsDetailStatus.hidden = !line;
+    els.portsDetailStatus.textContent = line;
+    els.portsDetailStatus.dataset.state = tone;
+  }
+  if (els.portsDetailGrid) {
+    els.portsDetailGrid.replaceChildren();
+    for (const [label, value] of portDetailRows(detail)) {
+      const dt = document.createElement('dt');
+      dt.textContent = label;
+      const dd = document.createElement('dd');
+      dd.textContent = value;
+      dd.title = value;
+      dd.dataset.field = label;
+      els.portsDetailGrid.append(dt, dd);
+    }
+  }
+  if (els.portsDetailCopyPath) els.portsDetailCopyPath.disabled = !(detail && detail.path);
+  if (els.portsDetailCopyCmd) els.portsDetailCopyCmd.disabled = !(detail && detail.commandLine);
+  if (els.portsList) {
+    for (const button of els.portsList.querySelectorAll('.port-info')) {
+      const rowPid = Math.trunc(Number(button.dataset.pid)) || 0;
+      button.setAttribute('aria-pressed', rowPid > 0 && rowPid === pid && detail ? 'true' : 'false');
+    }
+  }
+}
+
+async function loadPortDetails(port) {
+  const pid = Math.trunc(Number(port?.pid)) || 0;
+  if (!pid) return;
+  if (state.portDetailPid === pid && state.portDetail && !state.portDetailError) {
+    closePortDetails();
+    return;
+  }
+  state.portDetailPid = pid;
+  state.portDetailPort = Math.trunc(Number(port?.port)) || 0;
+  state.portDetailProcess = String(port?.process || 'unknown');
+  state.portDetail = null;
+  state.portDetailError = '';
+  state.portDetailBusy = true;
+  renderPortDetails();
+  if (!api?.getPortDetails) {
+    state.portDetailBusy = false;
+    state.portDetailError = 'Process details are not available in this build.';
+    renderPortDetails();
+    return;
+  }
+  try {
+    const result = await invoke(api.getPortDetails, { pid });
+    if (state.portDetailPid !== pid) return;
+    if (result && result.readable === true) {
+      state.portDetail = result;
+    } else {
+      state.portDetailError = (result && result.detail) || 'Could not read the process details.';
+    }
+  } catch (error) {
+    if (state.portDetailPid === pid) state.portDetailError = error?.message || 'Could not read the process details.';
+  } finally {
+    if (state.portDetailPid === pid) {
+      state.portDetailBusy = false;
+      renderPortDetails();
+    }
+  }
+}
+
+function closePortDetails() {
+  state.portDetailPid = 0;
+  state.portDetail = null;
+  state.portDetailError = '';
+  state.portDetailBusy = false;
+  renderPortDetails();
+}
+
+async function copyPortDetailField(field, label, btn) {
+  const detail = state.portDetail;
+  const value = detail && typeof detail[field] === 'string' ? detail[field] : '';
+  if (!value) return;
+  let done = false;
+  if (api?.copyText) {
+    try {
+      await invoke(api.copyText, value);
+      done = true;
+    } catch {
+      done = false;
+    }
+  }
+  if (!done && typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(value);
+      done = true;
+    } catch {
+      done = false;
+    }
+  }
+  if (!done) {
+    showToast(`Could not copy the ${label}.`, 'error');
+    return;
+  }
+  showToast(`Copied the ${label}.`, 'ok');
+  if (!btn) return;
+  btn.classList.add('copied');
+  clearTimeout(btn._copyTimer);
+  btn._copyTimer = setTimeout(() => btn.classList.remove('copied'), 900);
+}
+
 function portMeta(port) {
   return `pid ${port?.pid ?? 0} · ${port?.address || '*'}`;
 }
@@ -3286,6 +3434,7 @@ function renderPorts() {
   }
   renderPortProfiles(ports);
   renderPortWatch(ports);
+  renderPortDetails();
   const profiles = normalizePortProfiles(state.portProfiles);
   const activeProfile = state.portProfileActive
     ? profiles.find((profile) => profile.name === state.portProfileActive) : null;
@@ -3350,6 +3499,19 @@ function renderPorts() {
     watchBtn.setAttribute('aria-label', watchBtn.title);
     watchBtn.addEventListener('click', () => togglePortWatch(watchPort));
     item.append(watchBtn);
+    const rowPid = Math.trunc(Number(port.pid)) || 0;
+    const infoBtn = document.createElement('button');
+    infoBtn.type = 'button';
+    infoBtn.className = 'btn btn-ghost port-info';
+    infoBtn.dataset.pid = String(rowPid);
+    const infoOpen = rowPid > 0 && state.portDetailPid === rowPid && !state.portDetailError && !state.portDetailBusy && state.portDetail;
+    infoBtn.setAttribute('aria-pressed', infoOpen ? 'true' : 'false');
+    infoBtn.textContent = 'info';
+    infoBtn.title = `Show the process behind ${port.process || 'this port'} (pid ${rowPid})`;
+    infoBtn.setAttribute('aria-label', infoBtn.title);
+    infoBtn.disabled = !rowPid;
+    infoBtn.addEventListener('click', () => loadPortDetails(port));
+    item.append(infoBtn);
     const localUrl = portLocalUrl(port);
     if (localUrl) {
       const openBtn = document.createElement('button');
@@ -3559,6 +3721,9 @@ async function copyPortList() {
     els.portsReport?.addEventListener('click', savePortReport);
     els.portsRepair?.addEventListener('click', repairExposedPorts);
     els.portsRepairCancel?.addEventListener('click', cancelPortRepair);
+    els.portsDetailClose?.addEventListener('click', closePortDetails);
+    els.portsDetailCopyPath?.addEventListener('click', () => copyPortDetailField('path', 'path', els.portsDetailCopyPath));
+    els.portsDetailCopyCmd?.addEventListener('click', () => copyPortDetailField('commandLine', 'command line', els.portsDetailCopyCmd));
     els.portsCopy?.addEventListener('click', copyPortList);
     els.portsFilter?.addEventListener('input', renderPorts);
     els.portsCsv?.addEventListener('click', savePortCsv);

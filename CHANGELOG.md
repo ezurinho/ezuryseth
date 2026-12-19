@@ -1,3 +1,9 @@
+## 1.56.0 - 2026-12-19
+
+- **Process details card for listening ports**: every row in the listening ports card has an `info` button that reads the process behind the port (name, pid, owner, exe path, command line, parent process and start time) with a read-only Windows CIM lookup; nothing is stopped or changed and no administrator rights are needed. A process that already exited shows the reason (`That process is no longer running.`) with no stale rows, and the card fits at 1920, 1440 and 390 px.
+- **Copy path and command line buttons**: the details card has `copy path` and `copy command` buttons that copy the executable path or the full command line and flash `copied` for 900 ms; they stay disabled when Windows hides the field for a protected process.
+- **Round 83 browser test and renders**: `test/round83.browser.test.js` opens the card in Chromium at three widths, checks the rows, the copy buttons, the finished-process message and no sideways scroll; `tools/render-pages.js` writes `ezuryseth-port-details-1560-{1920x1080,1440x900,390x844}.png`. `test/port-details.test.js` covers the parser, the pid validation and the PowerShell failures.
+
 ## 1.55.0 - 2026-12-19
 
 - **Automatic update checks**: the app checks GitHub when it opens, every 10 minutes while it stays open, and when the window regains focus (at most once a minute). The update pill shows only when a newer release exists, with the short changelog.

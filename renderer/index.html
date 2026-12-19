@@ -966,6 +966,18 @@
               </div>
               <p class="ports-summary" id="portsSummary" aria-live="polite" hidden></p>
               <p class="ports-summary port-repair-result" id="portsRepairResult" aria-live="polite" hidden></p>
+              <div class="port-detail" id="portsDetail" hidden>
+                <div class="port-detail-head">
+                  <strong class="tool-title" id="portsDetailTitle">process details</strong>
+                  <div class="service-actions">
+                    <button class="btn btn-ghost" id="portsDetailCopyPath" type="button">copy path</button>
+                    <button class="btn btn-ghost" id="portsDetailCopyCmd" type="button">copy command</button>
+                    <button class="btn btn-ghost" id="portsDetailClose" type="button">close</button>
+                  </div>
+                </div>
+                <p class="ports-summary" id="portsDetailStatus" aria-live="polite"></p>
+                <dl class="port-detail-grid" id="portsDetailGrid"></dl>
+              </div>
               <div class="startup-list" id="portsList" aria-live="polite">
                 <div class="startup-empty">press scan ports to read the listening TCP ports.</div>
               </div>

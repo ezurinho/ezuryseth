@@ -4,9 +4,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'automatic update checks',
-  'watched ports',
-  'round 82 browser test and renders',
+  'process details card for listening ports',
+  'copy path and command line buttons',
+  'round 83 browser test and renders',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -416,6 +416,13 @@ function cacheElements() {
   els.portsRepairResult = $('#portsRepairResult');
   els.portsProfiles = $('#portsProfiles');
   els.portsWatch = $('#portsWatch');
+  els.portsDetail = $('#portsDetail');
+  els.portsDetailTitle = $('#portsDetailTitle');
+  els.portsDetailStatus = $('#portsDetailStatus');
+  els.portsDetailGrid = $('#portsDetailGrid');
+  els.portsDetailCopyPath = $('#portsDetailCopyPath');
+  els.portsDetailCopyCmd = $('#portsDetailCopyCmd');
+  els.portsDetailClose = $('#portsDetailClose');
   els.portsList = $('#portsList');
   els.portsSummary = $('#portsSummary');
   els.networkAudit = $('#networkAudit');

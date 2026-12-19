@@ -2818,6 +2818,19 @@ html[data-theme="rgb"] .theme-strip-track {
 .port-watch-chip[data-open="0"] .port-chip { color: var(--muted); border-style: dashed; }
 .port-watch-toggle { cursor: pointer; padding: 0 7px; font: inherit; font-size: 12px; line-height: 1; color: var(--muted); background: transparent; border: 1px solid var(--line, #2a3340); border-left: 0; border-radius: 0 999px 999px 0; transition: color 140ms ease, transform 140ms ease; }
 .port-watch-toggle:hover { color: var(--bad, #ef4444); transform: translateY(-1px); }
+/* Round 83: read-only process details card under the ports summary. */
+.port-detail { margin: 8px 0 6px; padding: 10px 12px; border: 1px solid var(--line, #2a3340); border-radius: 12px; background: var(--surface, rgba(255, 255, 255, 0.02)); animation: port-repair-in 180ms ease both; }
+.port-detail[hidden] { display: none; }
+.port-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.port-detail-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 8px 0 0; font-size: 12px; }
+.port-detail-grid dt { color: var(--muted); }
+.port-detail-grid dd { margin: 0; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.port-row .port-info[aria-pressed="true"] { border-color: var(--accent, #3b82f6); color: var(--ink); }
+@media (max-width: 520px) {
+  .port-detail-grid { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .port-detail-grid dd { margin-bottom: 6px; white-space: normal; overflow-wrap: anywhere; }
+}
+@media (prefers-reduced-motion: reduce) { .port-detail { animation: none; } }
 .port-row .port-watch { min-width: 54px; }
 .port-row .port-watch[aria-pressed="true"] { border-color: var(--accent, #3b82f6); color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .port-watch-toggle { transition: none; } .port-watch-toggle:hover { transform: none; } }

@@ -41,6 +41,7 @@ const { readDriveHealth } = require('./src/drive-health');
 const { estimateCleanup } = require('./src/cleanup-estimate');
 const { readInstalledApps } = require('./src/installed-apps');
 const { readListeningPorts } = require('./src/listening-ports');
+const { readPortDetails } = require('./src/port-details');
 const { repairListeners } = require('./src/repair-listeners');
 const {
   REGISTRY_TWEAKS,
@@ -1613,6 +1614,15 @@ function registerIpc() {
   handle('system:power-plan', () => readPowerPlan({ platform: process.platform }));
   handle('system:installed-apps', () => readInstalledApps({ platform: process.platform }));
   handle('system:listening-ports', () => readListeningPorts({ platform: process.platform }));
+  // Read-only details of the process that owns one listening port: exe path,
+  // command line, owner and parent. The renderer sends only a numeric pid.
+  handle('system:port-details', (payload) => {
+    const id = Number(payload && payload.pid);
+    if (!Number.isInteger(id) || id < 1 || id > 4294967295) {
+      return { available: true, readable: false, detail: 'A process id is needed to read the details.' };
+    }
+    return readPortDetails(id, { platform: process.platform });
+  });
   // Repair all reads the listener list again in the main process: the renderer
   // only says which pids it wants, and the fresh scan decides what is flagged
   // and killable. Cancel is checked between processes.

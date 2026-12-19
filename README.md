@@ -2,7 +2,7 @@
 
 Ezuryseth is a local Windows 10/11 maintenance tool. It runs one reversible cleanup pass, shows read-only system facts and keeps the history on this PC.
 
-Current local build: **1.55.0**. The latest published release is [1.55.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.55.0) (2026-12-19): updates are checked automatically when the app opens, every 10 minutes and when the window regains focus, and the pill only appears when a newer release exists; the listening ports card can watch ports and tells you when one opens or closes; the **repair all** button and the English-only installer stay. It carries `Ezuryseth-Setup-1.55.0.exe`, `Ezuryseth-Portable-1.55.0.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `RELEASE.md`.
+Current local build: **1.56.0**. The latest published release is [1.56.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.56.0) (2026-12-19): every listening port row has an `info` button that shows the real process behind the port (owner, exe path, command line, parent, start time) with `copy path` and `copy command`; the watched ports, the automatic update checks (open, every 10 minutes and on focus), the **repair all** button and the English-only installer stay. It carries `Ezuryseth-Setup-1.56.0.exe`, `Ezuryseth-Portable-1.56.0.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `RELEASE.md`.
 
 ## Install
 
@@ -70,6 +70,7 @@ The pass saves the registry values and the active power plan before the first ch
 - **Listening ports** in Advanced & restore: a read-only TCP listener scan lists address, port, process and PID, marks exposed vs loopback with scope chips and a text filter, and copies the visible list; nothing is stopped or changed and no administrator rights are needed.
 - **Port copy and open buttons**: each loopback listener that speaks HTTP has `open` and `copy` buttons in the listening ports card; `open` asks the default browser for `http://localhost:<port>`, `copy` copies the same URL and reads `copied` for 900 ms. Exposed listeners and non-web services get neither button.
 - **Ports summary line**: above the listening ports list a single line counts the shown rows (`4 ports · 2 exposed · 2 loopback · 4 well known`); it follows the filter, scope and search, rises in 160 ms with transform and opacity only and stays still under reduced motion.
+- **Port info**: each listening port row has an `info` button that opens a details card with the process name, pid, owner, executable path, command line, parent process and start time, read through a read-only CIM lookup; `copy path` and `copy command` copy the fields, and a process that already exited shows the reason with no stale rows.
 - **Simple and Advanced views**: the title bar has a visible `advanced` / `simple` switch. Simple is the default view (the cleanup pass and the key facts); Advanced shows the full tools panel. The choice is saved in `localStorage` (`ezuryseth-mode`) and restored before the first paint.
 - **Update pill only when there is an update**: the header update control and its short changelog appear only when GitHub reports a newer release (available, downloading or downloaded). Up to date, idle and a failed check keep it hidden.
 

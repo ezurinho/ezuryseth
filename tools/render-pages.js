@@ -96,6 +96,17 @@ function stubBridge() {
           ],
         },
       }),
+      getPortDetails: (payload) => {
+        const id = Number(payload && payload.pid);
+        const rows = {
+          4321: { name: 'node.exe', path: 'C:/Program Files/nodejs/node.exe', commandLine: 'node server.js --port 3000', parentPid: 1200, parentName: 'pwsh.exe', user: 'ezur', startedAt: '2026-12-19T08:15:02Z' },
+          9012: { name: 'steam.exe', path: 'C:/Program Files (x86)/Steam/steam.exe', commandLine: 'steam.exe -silent', parentPid: 700, parentName: 'explorer.exe', user: 'ezur', startedAt: '2026-12-19T07:02:40Z' },
+          555: { name: 'postgres.exe', path: 'C:/Program Files/PostgreSQL/16/bin/postgres.exe', commandLine: 'postgres -D C:/ProgramData/PostgreSQL/16/data', parentPid: 640, parentName: 'pg_ctl.exe', user: 'postgres', startedAt: '2026-12-19T06:40:11Z' },
+        };
+        const row = rows[id];
+        if (!row) return Promise.resolve({ ok: true, data: { available: true, readable: false, pid: id, detail: 'That process is no longer running.' } });
+        return Promise.resolve({ ok: true, data: { available: true, readable: true, detail: '', pid: id, ...row } });
+      },
       getBattery: () => Promise.resolve({
         ok: true,
         data: {
@@ -900,6 +911,55 @@ async function main() {
       await watchPage.locator('#portsTool').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · watched ports chips inside the frame`);
       await watchPage.close();
+    }
+
+    // Round 83: process details card for a listening port row at 1920, 1440
+    // and phone width.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-port-details-1560-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-port-details-1560-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-port-details-1560-390x844.png' },
+    ]) {
+      const detailPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const detailErrors = [];
+      detailPage.on('pageerror', (error) => detailErrors.push(error.message));
+      await detailPage.addInitScript(stubBridge(), version);
+      await detailPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await detailPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await detailPage.locator('#modeToggle').click();
+      await detailPage.waitForFunction(() => document.documentElement.dataset.mode === 'advanced');
+      await detailPage.locator('#advancedPanel summary').click();
+      await detailPage.waitForSelector('#advancedPanel[open] #portsScan');
+      await detailPage.waitForFunction(() => /^\d+ KB$/.test(document.querySelector('#startupLazy')?.textContent || ''));
+      await detailPage.locator('#portsScan').click();
+      await detailPage.waitForSelector('#portsList .port-info[data-pid="4321"]');
+      await detailPage.locator('#portsList .port-info[data-pid="4321"]').click();
+      await detailPage.waitForSelector('#portsDetail:not([hidden]) #portsDetailGrid dd[data-field="command"]');
+      const detailLayout = await detailPage.evaluate(() => {
+        const card = document.querySelector('#portsDetail')?.getBoundingClientRect();
+        const tool = document.querySelector('#portsTool')?.getBoundingClientRect();
+        const fields = [...document.querySelectorAll('#portsDetailGrid dd')].map((dd) => ({ field: dd.dataset.field, right: dd.getBoundingClientRect().right }));
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          title: document.querySelector('#portsDetailTitle')?.textContent,
+          count: fields.length,
+          maxRight: Math.max(...fields.map((item) => item.right)),
+          card: card ? { left: card.left, right: card.right } : null,
+          tool: tool ? { left: tool.left, right: tool.right } : null,
+          pressed: document.querySelector('#portsList .port-info[data-pid="4321"]')?.getAttribute('aria-pressed'),
+        };
+      });
+      assert.equal(detailErrors.length, 0, `${size.file}: page errors: ${detailErrors.join('; ')}`);
+      assert.equal(detailLayout.title, 'node :3000 · pid 4321', `${size.file}: details title`);
+      assert.equal(detailLayout.count, 7, `${size.file}: seven detail rows`);
+      assert.equal(detailLayout.pressed, 'true', `${size.file}: info button stays pressed`);
+      assert.ok(detailLayout.card && detailLayout.card.left >= 0 && detailLayout.card.right <= size.width + 1, `${size.file}: details card stays in frame`);
+      assert.ok(detailLayout.maxRight <= size.width + 1, `${size.file}: every detail field stays in frame`);
+      assert.ok(detailLayout.overflow <= 0, `${size.file}: sideways scroll ${detailLayout.overflow}`);
+      await detailPage.waitForTimeout(240);
+      await detailPage.locator('#portsTool').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · process details card inside the frame`);
+      await detailPage.close();
     }
 
     // Round 76: the header update pill and its changelog popover at 1920,
