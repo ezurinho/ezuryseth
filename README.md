@@ -2,7 +2,7 @@
 
 Ezuryseth is a local Windows 10/11 maintenance tool. It runs one reversible cleanup pass, shows read-only system facts and keeps the history on this PC.
 
-Current local build: **1.54.1**. The latest published release is [1.54.1](https://github.com/ezurinho/ezuryseth/releases/tag/v1.54.1) (2026-12-19): the listening ports card has a **repair all** button that closes the exposed listeners held by ordinary user processes and never touches Windows services; the update popover shows the four real stages of an update (download, verify, ready, restart); the installer and uninstaller are English only; the lockfile integrity error that blocked CI is fixed. It carries `Ezuryseth-Setup-1.54.1.exe`, `Ezuryseth-Portable-1.54.1.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `RELEASE.md`.
+Current local build: **1.55.0**. The latest published release is [1.55.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.55.0) (2026-12-19): updates are checked automatically when the app opens, every 10 minutes and when the window regains focus, and the pill only appears when a newer release exists; the listening ports card can watch ports and tells you when one opens or closes; the **repair all** button and the English-only installer stay. It carries `Ezuryseth-Setup-1.55.0.exe`, `Ezuryseth-Portable-1.55.0.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `RELEASE.md`.
 
 ## Install
 
@@ -27,6 +27,8 @@ The pass saves the registry values and the active power plan before the first ch
 
 ## Features
 
+- **Watched ports**: each row in the listening ports card has a `watch` toggle. Watched ports appear as chips with their live state (`watching :3000 · open (node)` or `closed`), stay in settings, and the next scan that opens or closes one raises a toast.
+- **Automatic update checks**: on open, every 10 minutes, and when the window regains focus; the pill only shows when a newer release exists.
 - **Listening ports sort and CSV**: the read-only ports card adds `default order`, `exposed first` and `process a–z` chips that reorder rows and both exports, and a `save csv` button writes `ezuryseth-listening-ports-YYYY-MM-DD.csv`.
 - **Setup HTML report**: **save html** in **Check my setup** writes a standalone `ezuryseth-setup-YYYY-MM-DD.html` with the summary line, all checks, the comparison vs the previous check and the startup names; no scripts and no paths.
 - **Disk breakdown** in Storage headroom: a manual read-only scan sums real sizes by file type (videos, images, audio, documents, archives, installers, other) across downloads, documents, desktop and user temp, with flat bars, share, file counts and **save csv** (`category,files,bytes,share_percent`). Every walk is bounded by time, depth and entry count.

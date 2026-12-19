@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { defaultCachePicks, normalizeCachePicks, normalizeTempPick } = require('./cache-picks');
 const { DEFAULT_REMIND_DAYS, normalizeRemindDays } = require('./reminder');
+const { normalizePortWatch } = require('./port-watch');
 const { normalizeKeepList } = require('./keep-list');
 const { normalizeScanSkip } = require('./scan-skip');
 
@@ -67,6 +68,7 @@ class Store {
       scanSkip: [],
       restorePointPick: false,
       portProfiles: [],
+      portWatch: [],
     };
   }
 
@@ -109,6 +111,7 @@ class Store {
         merged.keepList = normalizeKeepList(merged.keepList);
         merged.scanSkip = normalizeScanSkip(merged.scanSkip);
         merged.restorePointPick = merged.restorePointPick === true;
+        merged.portWatch = normalizePortWatch(merged.portWatch);
         merged.history = sanitizeHistory(merged.history);
         return merged;
       }

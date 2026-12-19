@@ -2485,6 +2485,7 @@ function loadAdvancedData() {
     () => loadUltimatePerformanceState(),
     () => loadUpdateState(),
     () => loadPortProfiles(),
+    () => loadPortWatch(),
   ]).then(() => undefined);
   return advancedDataPromise;
 }
@@ -3031,6 +3032,128 @@ function loadPortProfiles() {
     .catch(() => {});
 }
 
+// Watched ports: pinned port numbers kept in prefs. After every scan the app
+// compares which watched ports were listening before and which listen now, and
+// says so in a toast and in the chips under the filter box.
+const MAX_WATCH_PORTS = 24;
+
+function normalizePortWatch(input) {
+  const list = Array.isArray(input) ? input : [];
+  const seen = new Set();
+  for (const item of list) {
+    const number = Math.trunc(Number(item));
+    if (!Number.isFinite(number) || number < 1 || number > 65535) continue;
+    seen.add(number);
+    if (seen.size >= MAX_WATCH_PORTS) break;
+  }
+  return [...seen].sort((a, b) => a - b);
+}
+
+function openPortNames(ports) {
+  const map = new Map();
+  for (const port of Array.isArray(ports) ? ports : []) {
+    const number = Math.trunc(Number(port && port.port));
+    if (!Number.isFinite(number) || number < 1) continue;
+    if (!map.has(number)) map.set(number, String(port.process || 'unknown'));
+  }
+  return map;
+}
+
+// First scan (previous === null) is only a baseline and reports no events.
+function watchDiff(previousPorts, nextPorts, watch) {
+  const wanted = normalizePortWatch(watch);
+  const opened = [];
+  const closed = [];
+  if (previousPorts === null || previousPorts === undefined) return { opened, closed, first: true };
+  const before = openPortNames(previousPorts);
+  const after = openPortNames(nextPorts);
+  for (const number of wanted) {
+    const was = before.has(number);
+    const now = after.has(number);
+    if (now && !was) opened.push({ port: number, process: after.get(number) });
+    if (was && !now) closed.push({ port: number });
+  }
+  return { opened, closed, first: false };
+}
+
+function savePortWatch() {
+  if (!api || !api.savePrefs) return Promise.resolve();
+  return Promise.resolve(api.savePrefs({ portWatch: normalizePortWatch(state.portWatch) })).catch(() => {});
+}
+
+function loadPortWatch() {
+  if (!api || !api.getPrefs) return Promise.resolve();
+  return Promise.resolve(api.getPrefs())
+    .then((result) => {
+      const prefs = result && typeof result === 'object' && result.ok !== false
+        ? (Object.prototype.hasOwnProperty.call(result, 'data') ? result.data : result)
+        : null;
+      state.portWatch = normalizePortWatch(prefs && prefs.portWatch);
+      if (state.portWatch.length) state.portWatchPrev = state.ports && Array.isArray(state.ports.ports) ? state.ports.ports : null;
+      renderPorts();
+    })
+    .catch(() => {});
+}
+
+function togglePortWatch(number) {
+  const port = Math.trunc(Number(number));
+  if (!Number.isFinite(port) || port < 1) return;
+  const list = normalizePortWatch(state.portWatch);
+  if (list.includes(port)) {
+    state.portWatch = list.filter((item) => item !== port);
+    showToast(`Stopped watching port ${port}.`);
+  } else {
+    if (list.length >= MAX_WATCH_PORTS) {
+      showToast(`${MAX_WATCH_PORTS} watched ports is the limit. Remove one first.`, 'warn');
+      return;
+    }
+    state.portWatch = normalizePortWatch([...list, port]);
+    showToast(`Watching port ${port}. You get a notice when it opens or closes.`);
+  }
+  // The next scan compares against this one, so pinning a port that is open
+  // right now does not fire a false "opened" notice.
+  state.portWatchPrev = state.ports && Array.isArray(state.ports.ports) ? state.ports.ports : null;
+  savePortWatch();
+  renderPorts();
+}
+
+function renderPortWatch(ports) {
+  if (!els.portsWatch) return;
+  const watched = normalizePortWatch(state.portWatch);
+  els.portsWatch.replaceChildren();
+  els.portsWatch.hidden = !watched.length;
+  if (!watched.length) return;
+  const open = openPortNames(ports);
+  for (const number of watched) {
+    const isOpen = open.has(number);
+    const wrap = document.createElement('span');
+    wrap.className = 'port-watch-chip';
+    wrap.dataset.open = isOpen ? '1' : '0';
+    wrap.dataset.watchPort = String(number);
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'large-file-chip port-chip';
+    chip.textContent = `watching :${number} · ${isOpen ? `open (${open.get(number)})` : 'closed'}`;
+    chip.title = isOpen
+      ? `Port ${number} is listening (${open.get(number)}). Click to filter the list.`
+      : `Port ${number} is not listening right now. Click to filter the list.`;
+    chip.addEventListener('click', () => {
+      if (els.portsFilter) els.portsFilter.value = String(number);
+      renderPorts();
+    });
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'port-watch-toggle port-profile-x';
+    remove.dataset.watchOff = String(number);
+    remove.textContent = '×';
+    remove.title = `Stop watching port ${number}`;
+    remove.setAttribute('aria-label', `Stop watching port ${number}`);
+    remove.addEventListener('click', () => togglePortWatch(number));
+    wrap.append(chip, remove);
+    els.portsWatch.append(wrap);
+  }
+}
+
 function saveCurrentPortProfile() {
   const filtered = visiblePorts();
   if (!filtered.length) {
@@ -3162,6 +3285,7 @@ function renderPorts() {
     els.portsRepairResult.dataset.state = state.portsRepairError || state.portsRepairResult.includes('failed') ? 'warn' : 'ok';
   }
   renderPortProfiles(ports);
+  renderPortWatch(ports);
   const profiles = normalizePortProfiles(state.portProfiles);
   const activeProfile = state.portProfileActive
     ? profiles.find((profile) => profile.name === state.portProfileActive) : null;
@@ -3214,6 +3338,18 @@ function renderPorts() {
     flag.dataset.scope = portScopeOf(port);
     flag.textContent = portScopeOf(port);
     item.append(copy, flag);
+    const watchPort = Math.trunc(Number(port.port));
+    const watchBtn = document.createElement('button');
+    watchBtn.type = 'button';
+    watchBtn.className = 'btn btn-ghost port-watch';
+    watchBtn.dataset.watch = String(watchPort);
+    const isWatched = normalizePortWatch(state.portWatch).includes(watchPort);
+    watchBtn.setAttribute('aria-pressed', isWatched ? 'true' : 'false');
+    watchBtn.textContent = isWatched ? 'watching' : 'watch';
+    watchBtn.title = isWatched ? `Stop watching port ${watchPort}` : `Get a notice when port ${watchPort} opens or closes`;
+    watchBtn.setAttribute('aria-label', watchBtn.title);
+    watchBtn.addEventListener('click', () => togglePortWatch(watchPort));
+    item.append(watchBtn);
     const localUrl = portLocalUrl(port);
     if (localUrl) {
       const openBtn = document.createElement('button');
@@ -3293,9 +3429,20 @@ async function loadListeningPorts() {
     if (!result || typeof result !== 'object' || !Array.isArray(result.ports)) {
       throw new Error('Windows returned an incomplete port list.');
     }
+    const previous = state.portWatchPrev;
+    const diff = watchDiff(previous, result.ports, state.portWatch);
     state.ports = result;
     state.portsAt = Date.now();
+    state.portWatchPrev = result.ports;
     renderPorts();
+    if (!diff.first) {
+      for (const item of diff.opened) {
+        showToast(`Watched port ${item.port} opened (${item.process}).`);
+      }
+      for (const item of diff.closed) {
+        showToast(`Watched port ${item.port} closed.`, 'warn');
+      }
+    }
   } catch (error) {
     state.portsError = error.message;
     renderPorts();

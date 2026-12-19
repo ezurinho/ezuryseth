@@ -854,6 +854,54 @@ async function main() {
       await profPage.close();
     }
 
+    // Round 82: watched ports (pinned ports with live state chips and the
+    // watch toggle on each row) in the listening ports card at 1920, 1440
+    // and phone width.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-port-watch-1550-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-port-watch-1550-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-port-watch-1550-390x844.png' },
+    ]) {
+      const watchPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const watchErrors = [];
+      watchPage.on('pageerror', (error) => watchErrors.push(error.message));
+      await watchPage.addInitScript(stubBridge(), version);
+      await watchPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await watchPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await watchPage.locator('#modeToggle').click();
+      await watchPage.waitForFunction(() => document.documentElement.dataset.mode === 'advanced');
+      await watchPage.locator('#advancedPanel summary').click();
+      await watchPage.waitForSelector('#advancedPanel[open] #portsScan');
+      await watchPage.waitForFunction(() => /^\d+ KB$/.test(document.querySelector('#startupLazy')?.textContent || ''));
+      await watchPage.locator('#portsScan').click();
+      await watchPage.waitForSelector('#portsList .port-row');
+      await watchPage.locator('#portsList .port-watch[data-watch="3000"]').click();
+      await watchPage.locator('#portsList .port-watch[data-watch="27036"]').click();
+      await watchPage.waitForSelector('#portsWatch .port-watch-chip');
+      const watchLayout = await watchPage.evaluate(() => {
+        const card = document.querySelector('#portsTool')?.getBoundingClientRect();
+        const chips = [...document.querySelectorAll('#portsWatch .port-watch-chip')];
+        const last = chips[chips.length - 1]?.getBoundingClientRect();
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          chips: chips.map((chip) => chip.querySelector('.port-chip')?.textContent),
+          pressed: document.querySelectorAll('#portsList .port-watch[aria-pressed="true"]').length,
+          card: card ? { left: card.left, right: card.right } : null,
+          chipRight: last ? last.right : 0,
+        };
+      });
+      assert.equal(watchErrors.length, 0, `${size.file}: page errors: ${watchErrors.join('; ')}`);
+      assert.deepEqual(watchLayout.chips, ['watching :3000 · open (node)', 'watching :27036 · open (steam)'], `${size.file}: watched chips`);
+      assert.equal(watchLayout.pressed, 2, `${size.file}: two rows marked watching`);
+      assert.ok(watchLayout.card && watchLayout.card.left >= 0 && watchLayout.card.right <= size.width + 1, `${size.file}: ports card stays in frame`);
+      assert.ok(watchLayout.chipRight <= size.width + 1, `${size.file}: watch chip stays in frame`);
+      assert.ok(watchLayout.overflow <= 0, `${size.file}: sideways scroll ${watchLayout.overflow}`);
+      await watchPage.waitForTimeout(240);
+      await watchPage.locator('#portsTool').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · watched ports chips inside the frame`);
+      await watchPage.close();
+    }
+
     // Round 76: the header update pill and its changelog popover at 1920,
     // 1440 and phone width.
     for (const size of [

@@ -2811,6 +2811,16 @@ html[data-theme="rgb"] .theme-strip-track {
 @media (prefers-reduced-motion: reduce) { .port-repair-result { animation: none; } }
 #portsRepairCancel[hidden] { display: none; }
 .port-profiles[hidden] { display: none; }
+.port-watchbar { flex-wrap: wrap; gap: 6px; }
+.port-watch-chip { display: inline-flex; align-items: stretch; }
+.port-watch-chip .port-chip { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.port-watch-chip[data-open="1"] .port-chip { border-color: var(--accent, #3b82f6); color: var(--ink); }
+.port-watch-chip[data-open="0"] .port-chip { color: var(--muted); border-style: dashed; }
+.port-watch-toggle { cursor: pointer; padding: 0 7px; font: inherit; font-size: 12px; line-height: 1; color: var(--muted); background: transparent; border: 1px solid var(--line, #2a3340); border-left: 0; border-radius: 0 999px 999px 0; transition: color 140ms ease, transform 140ms ease; }
+.port-watch-toggle:hover { color: var(--bad, #ef4444); transform: translateY(-1px); }
+.port-row .port-watch { min-width: 54px; }
+.port-row .port-watch[aria-pressed="true"] { border-color: var(--accent, #3b82f6); color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .port-watch-toggle { transition: none; } .port-watch-toggle:hover { transform: none; } }
 .port-profile-chip { display: inline-flex; align-items: stretch; gap: 0; }
 .port-profile-chip .port-profile { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .port-profile-x { cursor: pointer; padding: 0 7px; font: inherit; font-size: 12px; line-height: 1; color: var(--muted); background: transparent; border: 1px solid var(--line); border-left: 0; border-radius: 0 999px 999px 0; transition: color 140ms ease, transform 140ms ease; }

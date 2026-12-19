@@ -1,3 +1,9 @@
+## 1.55.0 - 2026-12-19
+
+- **Automatic update checks**: the app checks GitHub when it opens, every 10 minutes while it stays open, and when the window regains focus (at most once a minute). The update pill shows only when a newer release exists, with the short changelog.
+- **Watched ports**: the listening ports card can pin a port from its row; chips show `watching :3000 · open (node)` or `watching :3000 · closed`, and a later scan that opens or closes a watched port raises a toast. The list is saved in settings.
+- **Round 82 browser test and renders**: watched ports pinned, restored from prefs, opened and closed toasts at 1920, 1440 and 390 px.
+
 ## 1.54.1 - 2026-12-19
 
 - **English-only installer and uninstaller**: the NSIS setup now lists only English (US) as its language, so the wizard, buttons and uninstall prompts never follow a Spanish Windows locale.

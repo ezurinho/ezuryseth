@@ -27,6 +27,7 @@ const { runOptimization, clearShaderCaches } = require('./src/optimizer');
 const { normalizeCachePicks, normalizeTempPick } = require('./src/cache-picks');
 const { normalizeRemindDays } = require('./src/reminder');
 const { normalizeKeepList } = require('./src/keep-list');
+const { normalizePortWatch } = require('./src/port-watch');
 const { scanLargeFiles } = require('./src/large-files');
 const { scanBreakdown } = require('./src/storage-breakdown');
 const { scanDuplicates } = require('./src/duplicates');
@@ -487,6 +488,11 @@ function createWindow() {
 
   mainWindow.on('maximize', notifyState);
   mainWindow.on('unmaximize', notifyState);
+  // Coming back to the window is a natural moment to look for a new release;
+  // the helper rate-limits it to one check a minute.
+  mainWindow.on('focus', () => {
+    checkUpdateOnFocus();
+  });
   mainWindow.on('closed', () => {
     if (showFallback) {
       clearTimeout(showFallback);
@@ -1008,6 +1014,12 @@ function getSystemDiskInfo() {
 /* ---------------- Auto-updates ---------------- */
 
 const UPDATE_CHECK_DELAY_MS = 7000;
+// Automatic re-check while the app stays open, and the minimum gap between
+// focus-triggered checks so alt-tabbing does not hammer the GitHub API.
+const UPDATE_CHECK_INTERVAL_MS = 10 * 60 * 1000;
+const UPDATE_FOCUS_MIN_MS = 60 * 1000;
+let updateIntervalTimer = null;
+let updateLastCheckAt = 0;
 
 // The packaged end-to-end check starts a build whose code is current and tells
 // the updater to treat it as the previous release, so the real release feed
@@ -1055,6 +1067,7 @@ function broadcastUpdateStatus() {
 }
 
 function setUpdateStatus(patch) {
+  if (patch && typeof patch.checkedAt === 'number') updateLastCheckAt = patch.checkedAt;
   updateStatus = { ...updateStatus, ...patch, currentVersion: installedVersion() };
   broadcastUpdateStatus();
   return publicUpdateStatus();
@@ -1233,6 +1246,7 @@ function setupAutoUpdater() {
         updateCheckTimer = setTimeout(() => {
           checkForUpdates(false).catch(() => {});
         }, UPDATE_CHECK_DELAY_MS);
+        startUpdateAutoCheck();
       });
   }
 }
@@ -1317,6 +1331,34 @@ async function checkForUpdates(manual) {
   }
 
   return publicUpdateStatus();
+}
+
+// Automatic update checks: one on open (after UPDATE_CHECK_DELAY_MS), every
+// ten minutes while the app stays open, and when the window regains focus if
+// the last check is older than a minute. A downloaded update waits for the
+// restart and is never re-checked, and a check already running is never
+// started twice.
+function updateAutoCheckBusy() {
+  return updateStatus.state === 'checking'
+    || updateStatus.state === 'downloading'
+    || updateStatus.state === 'installing'
+    || updateStatus.state === 'downloaded';
+}
+
+function startUpdateAutoCheck() {
+  if (isSmokeTest) return;
+  if (updateIntervalTimer) clearInterval(updateIntervalTimer);
+  updateIntervalTimer = setInterval(() => {
+    if (updateAutoCheckBusy() || !updateStatus.feedConfigured) return;
+    checkForUpdates(false).catch(() => {});
+  }, UPDATE_CHECK_INTERVAL_MS);
+  if (updateIntervalTimer.unref) updateIntervalTimer.unref();
+}
+
+function checkUpdateOnFocus() {
+  if (isSmokeTest || updateAutoCheckBusy() || !updateStatus.feedConfigured) return;
+  if (Date.now() - updateLastCheckAt < UPDATE_FOCUS_MIN_MS) return;
+  checkForUpdates(false).catch(() => {});
 }
 
 // Progress used to broadcast on every chunk (thousands of IPC messages per
@@ -1498,6 +1540,9 @@ function sanitizePreferences(input) {
   }
   if (Object.prototype.hasOwnProperty.call(input, 'portProfiles')) {
     safe.portProfiles = normalizePortProfiles(input.portProfiles);
+  }
+  if (Object.prototype.hasOwnProperty.call(input, 'portWatch')) {
+    safe.portWatch = normalizePortWatch(input.portWatch);
   }
   return safe;
 }
@@ -2169,6 +2214,10 @@ if (!hasSingleInstanceLock) {
       clearTimeout(updateCheckTimer);
       updateCheckTimer = null;
     }
+    if (updateIntervalTimer) {
+      clearInterval(updateIntervalTimer);
+      updateIntervalTimer = null;
+    }
     if (autoOptimizer) autoOptimizer.stop();
     if (isSmokeTweak) restoreSmokeTweakSync();
     quitCleanupDone = true;
@@ -2224,6 +2273,12 @@ const testHelpers = {
   ultimatePerformanceBackupPath,
   updateErrorMessage,
   updateReadiness,
+  updateAutoCheckPolicy: () => ({
+    delayMs: UPDATE_CHECK_DELAY_MS,
+    intervalMs: UPDATE_CHECK_INTERVAL_MS,
+    focusMinMs: UPDATE_FOCUS_MIN_MS,
+  }),
+  checkUpdateOnFocus,
   withTimeout,
 };
 
