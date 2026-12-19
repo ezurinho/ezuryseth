@@ -438,7 +438,7 @@ test('the packaged app shows the general optimizer without game profiles',
         () =>
           client.evaluate(`(() => {
             const badge = document.querySelector('#taskbarBadge')?.textContent?.trim();
-            return Boolean(document.querySelector('#taskbarTool')) && Boolean(badge) && badge !== 'Loading';
+            return Boolean(document.querySelector('#taskbarTool')) && Boolean(badge) && !/^loading$/i.test(badge) && !/^working/i.test(badge);
           })()`),
         { label: 'the taskbar layout card', timeout: 10000 }
       );
@@ -481,7 +481,7 @@ test('the packaged app shows the general optimizer without game profiles',
       assert.match(storage.copy, /healthy|warning|unknown|not reported/i);
       assert.match(storage.badge, /\bNo SSD\b|\b\d+ SSD\b|health warn/i);
       assert.match(storage.status, /Last scan/i, 'the storage card did not show its last scan time');
-      assert.notEqual(storage.startupBadge, 'Loading', 'the startup list did not finish loading');
+      assert.ok(storage.startupBadge && !/^loading$/i.test(storage.startupBadge), `the startup list did not finish loading: ${storage.startupBadge}`);
       assert.notEqual(storage.startupBadge, 'Unavailable', 'the startup list could not be read');
       assert.ok(
         storage.startupRows > 0 || /nothing to manage/i.test(storage.startupEmpty),
