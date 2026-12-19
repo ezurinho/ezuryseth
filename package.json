@@ -1,7 +1,7 @@
 {
   "name": "ezuryseth",
   "productName": "Ezuryseth",
-  "version": "1.54.0",
+  "version": "1.54.1",
   "description": "General Windows 10/11 desktop and laptop optimizer: reversible privacy and responsiveness tweaks, Windows rollback, safe cleanup, memory care and network tools.",
   "main": "main.js",
   "author": {
@@ -119,7 +119,11 @@
       "installerIcon": "assets/icon.ico",
       "uninstallerIcon": "assets/icon.ico",
       "installerHeaderIcon": "assets/icon.ico",
-      "artifactName": "Ezuryseth-Setup-${version}.${ext}"
+      "artifactName": "Ezuryseth-Setup-${version}.${ext}",
+      "installerLanguages": [
+        "en_US"
+      ],
+      "language": "1033"
     },
     "portable": {
       "artifactName": "Ezuryseth-Portable-${version}.${ext}"

@@ -1,3 +1,9 @@
+## 1.54.1 - 2026-12-19
+
+- **English-only installer and uninstaller**: the NSIS setup now lists only English (US) as its language, so the wizard, buttons and uninstall prompts never follow a Spanish Windows locale.
+- **Round 75 browser test matches the new ports copy**: the ports card now says Repair all closes exposed listeners held by ordinary user processes, never Windows services; the test expected the old sentence.
+- **CI green end to end**: the lockfile integrity fix plus this test repair let the full CI and the Windows release workflow pass and publish 1.54.1.
+
 ## 1.54.0 - 2026-12-19
 
 - **Repair all button**: the listening ports card now counts the exposed listeners held by ordinary user processes and offers `repair all (N)`. The main process scans the ports again, accepts only pids that are still flagged and never touches Windows services, Explorer or the app itself; cancel stops between processes; a result line and a toast say what closed, failed or got skipped, and the card re-scans afterwards.

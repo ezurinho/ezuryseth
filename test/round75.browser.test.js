@@ -109,7 +109,7 @@ test('listening ports scans, filters, copies and fits desktop and phone widths',
 
       assert.equal(await page.locator('#portsList .port-row').count(), 4);
       assert.equal(await page.locator('#portsBadge').textContent(), '4 ports');
-      assert.match(await page.locator('#portsStatus').textContent(), /^4 listening ports · 2 reachable from the network · 2 loopback\. 4 shown\. Read-only TCP listeners from Windows\. Nothing is changed and no administrator rights are needed\.$/);
+      assert.match(await page.locator('#portsStatus').textContent(), /^4 listening ports · 2 reachable from the network · 2 loopback\. 4 shown\. TCP listeners from Windows\. The scan changes nothing\. Repair all closes exposed listeners held by ordinary user processes, never Windows services\. No admin rights are needed\.$/);
       assert.deepEqual(
         await page.locator('#portsList .port-row').allTextContents(),
         ['System :445smbpid 4 · 0.0.0.0exposed', 'node :3000devpid 4321 · 127.0.0.1loopbackopencopy', 'steam :27036steampid 9012 · 0.0.0.0exposed', 'postgres :5432postgrespid 555 · ::1loopback']

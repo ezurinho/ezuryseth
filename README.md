@@ -2,7 +2,7 @@
 
 Ezuryseth is a local Windows 10/11 maintenance tool. It runs one reversible cleanup pass, shows read-only system facts and keeps the history on this PC.
 
-Current local build: **1.54.0**. The latest published release is [1.54.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.54.0) (2026-12-19): the listening ports card has a **repair all** button that closes the exposed listeners held by ordinary user processes and never touches Windows services; the update popover shows the four real stages of an update (download, verify, ready, restart); the lockfile integrity error that blocked CI is fixed. It carries `Ezuryseth-Setup-1.54.0.exe`, `Ezuryseth-Portable-1.54.0.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `RELEASE.md`.
+Current local build: **1.54.1**. The latest published release is [1.54.1](https://github.com/ezurinho/ezuryseth/releases/tag/v1.54.1) (2026-12-19): the listening ports card has a **repair all** button that closes the exposed listeners held by ordinary user processes and never touches Windows services; the update popover shows the four real stages of an update (download, verify, ready, restart); the installer and uninstaller are English only; the lockfile integrity error that blocked CI is fixed. It carries `Ezuryseth-Setup-1.54.1.exe`, `Ezuryseth-Portable-1.54.1.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `RELEASE.md`.
 
 ## Install
 
