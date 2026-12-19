@@ -2701,6 +2701,52 @@ function portScopeOf(port) {
   return port?.exposed === true ? 'exposed' : 'loopback';
 }
 
+// Same rule as src/repair-listeners.js: exposed listeners owned by an ordinary
+// user process. Windows services, Explorer, the app itself and unknown names
+// are refused there too; this copy only decides the button count and label.
+const PORT_REPAIR_CRITICAL = new Set([
+  'system', 'system idle process', 'idle', 'registry', 'memory compression', 'memcompression',
+  'smss', 'csrss', 'wininit', 'winlogon', 'services', 'lsass', 'lsaiso', 'lsm',
+  'svchost', 'fontdrvhost', 'dwm', 'explorer', 'sihost', 'taskhostw', 'ctfmon',
+  'runtimebroker', 'searchhost', 'startmenuexperiencehost', 'shellexperiencehost',
+  'spoolsv', 'msmpeng', 'msmpsvc', 'nissrv', 'securityhealthservice', 'securityhealthsystray',
+  'wudfhost', 'dashost', 'audiodg', 'conhost', 'wlanext', 'spooler',
+  'antimalware service executable', 'ezuryseth', 'electron',
+]);
+
+function portRepairTargets(ports) {
+  const byPid = new Map();
+  for (const row of Array.isArray(ports) ? ports : []) {
+    if (!row || portScopeOf(row) !== 'exposed') continue;
+    const pid = Number(row.pid) || 0;
+    const name = String(row.process || '').trim();
+    const lower = name.toLowerCase().replace(/\.exe$/, '');
+    if (pid < 8 || !lower || lower === 'unknown' || PORT_REPAIR_CRITICAL.has(lower)) continue;
+    if (!byPid.has(pid)) byPid.set(pid, { pid, process: name, ports: [] });
+    const port = Number(row.port);
+    if (port && !byPid.get(pid).ports.includes(port)) byPid.get(pid).ports.push(port);
+  }
+  return [...byPid.values()].sort((left, right) => (left.ports[0] || 0) - (right.ports[0] || 0) || left.pid - right.pid);
+}
+
+function portRepairLine(result) {
+  if (!result || typeof result !== 'object') return '';
+  const closed = Array.isArray(result.closed) ? result.closed : [];
+  const failed = Array.isArray(result.failed) ? result.failed : [];
+  const skipped = Array.isArray(result.skipped) ? result.skipped : [];
+  const parts = [];
+  parts.push(closed.length
+    ? `closed ${closed.map((item) => `${item.process || 'process'} :${(item.ports || []).join(',')}`).join(', ')}`
+    : 'nothing closed');
+  if (failed.length) parts.push(`${failed.length} failed (${failed.map((item) => item.process || item.pid).join(', ')})`);
+  if (skipped.length) parts.push(`${skipped.length} skipped (protected)`);
+  if (result.cancelled) {
+    const left = Array.isArray(result.remaining) ? result.remaining.length : 0;
+    parts.push(`cancelled · ${left} left`);
+  }
+  return `repair all: ${parts.join(' · ')}.`;
+}
+
 function portMatches(port, query, scope) {
   const wanted = scope === 'exposed' || scope === 'loopback' ? scope : 'all';
   if (wanted !== 'all' && portScopeOf(port) !== wanted) return false;
@@ -3065,7 +3111,7 @@ function renderPorts() {
     }
   }
   if (els.portsStatus) {
-    const base = 'Read-only TCP listeners from Windows. Nothing is changed and no administrator rights are needed.';
+    const base = 'TCP listeners from Windows. The scan changes nothing. Repair all closes exposed listeners held by ordinary user processes, never Windows services. No admin rights are needed.';
     if (error) {
       els.portsStatus.textContent = `Scan failed: ${error}${data ? ' · showing the last read' : ''}. ${base}`;
     } else if (state.portsBusy) {
@@ -3097,6 +3143,23 @@ function renderPorts() {
   }
   for (const button of [els.portsCopy, els.portsCsv, els.portsMarkdown, els.portsProfile]) {
     if (button) button.disabled = state.portsBusy || !filtered.length;
+  }
+  const repairTargets = portRepairTargets(ports);
+  if (els.portsRepair) {
+    els.portsRepair.disabled = state.portsBusy || state.portsRepairBusy || !repairTargets.length;
+    els.portsRepair.textContent = state.portsRepairBusy
+      ? 'repairing…'
+      : `repair all${repairTargets.length ? ` (${repairTargets.length})` : ''}`;
+    els.portsRepair.title = repairTargets.length
+      ? `Close the exposed listeners held by: ${repairTargets.map((t) => `${t.process} :${t.ports.join(',')}`).join(' · ')}. Windows services are never touched.`
+      : 'No exposed port is held by an ordinary user process.';
+  }
+  if (els.portsRepairCancel) els.portsRepairCancel.hidden = !state.portsRepairBusy;
+  if (els.portsRepairResult) {
+    const line = state.portsRepairBusy ? 'Closing exposed listeners…' : state.portsRepairResult;
+    els.portsRepairResult.hidden = !line;
+    els.portsRepairResult.textContent = line || '';
+    els.portsRepairResult.dataset.state = state.portsRepairError || state.portsRepairResult.includes('failed') ? 'warn' : 'ok';
   }
   renderPortProfiles(ports);
   const profiles = normalizePortProfiles(state.portProfiles);
@@ -3173,6 +3236,49 @@ function renderPorts() {
       item.append(copyBtn);
     }
     els.portsList.append(item);
+  }
+}
+
+async function repairExposedPorts() {
+  if (!api?.repairListeners || state.portsBusy || state.portsRepairBusy) return;
+  const ports = Array.isArray(state.ports?.ports) ? state.ports.ports : [];
+  const targets = portRepairTargets(ports);
+  if (!targets.length) {
+    showToast('No exposed port is held by an ordinary user process.', 'warn');
+    return;
+  }
+  state.portsRepairBusy = true;
+  state.portsRepairError = '';
+  state.portsRepairResult = '';
+  renderPorts();
+  try {
+    const result = await invoke(api.repairListeners, { pids: targets.map((target) => target.pid) });
+    state.portsRepairResult = portRepairLine(result);
+    const closed = Array.isArray(result?.closed) ? result.closed.length : 0;
+    showToast(
+      closed
+        ? `Repair all closed ${closed} exposed ${closed === 1 ? 'listener' : 'listeners'}.`
+        : 'Repair all finished with nothing closed.',
+      closed ? 'ok' : 'warn'
+    );
+  } catch (error) {
+    state.portsRepairError = error?.message || 'Repair failed.';
+    state.portsRepairResult = `repair all failed: ${state.portsRepairError}`;
+    showToast(`Repair all failed: ${state.portsRepairError}`, 'error');
+  } finally {
+    state.portsRepairBusy = false;
+    renderPorts();
+  }
+  await loadListeningPorts();
+}
+
+async function cancelPortRepair() {
+  if (!api?.cancelRepair) return;
+  try {
+    await invoke(api.cancelRepair);
+  } catch {
+    // The run can end between the click and the cancel; the result line
+    // already says how many processes were closed.
   }
 }
 
@@ -3304,6 +3410,8 @@ async function copyPortList() {
     els.portsScan?.addEventListener('click', loadListeningPorts);
     els.portsProfile?.addEventListener('click', saveCurrentPortProfile);
     els.portsReport?.addEventListener('click', savePortReport);
+    els.portsRepair?.addEventListener('click', repairExposedPorts);
+    els.portsRepairCancel?.addEventListener('click', cancelPortRepair);
     els.portsCopy?.addEventListener('click', copyPortList);
     els.portsFilter?.addEventListener('input', renderPorts);
     els.portsCsv?.addEventListener('click', savePortCsv);

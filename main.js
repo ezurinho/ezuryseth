@@ -40,6 +40,7 @@ const { readDriveHealth } = require('./src/drive-health');
 const { estimateCleanup } = require('./src/cleanup-estimate');
 const { readInstalledApps } = require('./src/installed-apps');
 const { readListeningPorts } = require('./src/listening-ports');
+const { repairListeners } = require('./src/repair-listeners');
 const {
   REGISTRY_TWEAKS,
   buildRegistryArguments,
@@ -599,6 +600,8 @@ function createIpcHandler(channel, fn, getWindow = () => mainWindow) {
   };
 }
 
+let repairCancelled = false;
+
 function handle(channel, fn) {
   ipcMain.handle(channel, createIpcHandler(channel, fn));
 }
@@ -1005,9 +1008,18 @@ function getSystemDiskInfo() {
 /* ---------------- Auto-updates ---------------- */
 
 const UPDATE_CHECK_DELAY_MS = 7000;
+
+// The packaged end-to-end check starts a build whose code is current and tells
+// the updater to treat it as the previous release, so the real release feed
+// and the real download path run without publishing an old build first.
+function installedVersion() {
+  const fake = String(process.env.EZURYSETH_E2E_INSTALLED_VERSION || '').trim();
+  return /^\d+\.\d+\.\d+$/.test(fake) ? fake : app.getVersion();
+}
+
 let updateStatus = {
   state: 'idle',
-  currentVersion: app.getVersion(),
+  currentVersion: installedVersion(),
   version: null,
   percent: 0,
   message: 'Checking GitHub for a new version…',
@@ -1025,7 +1037,7 @@ let updateCheckTimer = null;
 let updaterInitialized = false;
 
 function publicUpdateStatus() {
-  return { ...updateStatus, currentVersion: app.getVersion() };
+  return { ...updateStatus, currentVersion: installedVersion() };
 }
 
 function broadcastUpdateStatus() {
@@ -1043,7 +1055,7 @@ function broadcastUpdateStatus() {
 }
 
 function setUpdateStatus(patch) {
-  updateStatus = { ...updateStatus, ...patch, currentVersion: app.getVersion() };
+  updateStatus = { ...updateStatus, ...patch, currentVersion: installedVersion() };
   broadcastUpdateStatus();
   return publicUpdateStatus();
 }
@@ -1139,7 +1151,7 @@ async function restoreStagedUpdate() {
   const portableExe = process.env.PORTABLE_EXECUTABLE_FILE;
   if (
     saved.portable !== Boolean(portableExe) ||
-    !githubUpdate.isNewer(saved.version, app.getVersion())
+    !githubUpdate.isNewer(saved.version, installedVersion())
   ) {
     forgetStagedUpdate();
     return false;
@@ -1259,16 +1271,16 @@ async function checkForUpdates(manual) {
 
     const release = await githubUpdate.readRelease();
     const version = String(release.tag_name).replace(/^v/, '');
-    if (!githubUpdate.isNewer(version, app.getVersion())) {
+    if (!githubUpdate.isNewer(version, installedVersion())) {
       pendingUpdate = null;
       forgetStagedUpdate();
       setUpdateStatus({
         state: 'up-to-date',
-        version: app.getVersion(),
+        version: installedVersion(),
         percent: 0,
         checkedAt: Date.now(),
         releaseUrl: githubUpdate.releasePageUrl(release),
-        message: `You are up to date. Installed version: ${app.getVersion()}.`,
+        message: `You are up to date. Installed version: ${installedVersion()}.`,
         canCheck: true,
         canDownload: false,
         canInstall: false,
@@ -1556,6 +1568,28 @@ function registerIpc() {
   handle('system:power-plan', () => readPowerPlan({ platform: process.platform }));
   handle('system:installed-apps', () => readInstalledApps({ platform: process.platform }));
   handle('system:listening-ports', () => readListeningPorts({ platform: process.platform }));
+  // Repair all reads the listener list again in the main process: the renderer
+  // only says which pids it wants, and the fresh scan decides what is flagged
+  // and killable. Cancel is checked between processes.
+  handle('system:repair-listeners', async (payload) => {
+    if (process.platform !== 'win32') {
+      return { ok: false, platform: process.platform, closed: [], failed: [], skipped: [], cancelled: false, remaining: [], detail: 'Repair is only available on Windows.' };
+    }
+    repairCancelled = false;
+    const scan = await readListeningPorts({ platform: process.platform });
+    const pids = payload && Array.isArray(payload.pids) ? payload.pids : null;
+    return repairListeners({
+      ports: scan && Array.isArray(scan.ports) ? scan.ports : [],
+      pids,
+      selfPid: process.pid,
+      platform: process.platform,
+      isCancelled: () => repairCancelled,
+    });
+  });
+  handle('system:repair-cancel', () => {
+    repairCancelled = true;
+    return { cancelled: true };
+  });
   handle('system:facts', () => readSystemFacts());
   handle('system:windows-version', () => readWindowsVersion({ platform: process.platform }));
   // The storage scan spawns PowerShell, so the setup row reuses one answer for
@@ -2159,6 +2193,7 @@ const testHelpers = {
   getAuditCache,
   getDeviceProfile,
   getDiagLog: () => diagLog,
+  installedVersion,
   getGpuCache,
   getGpuInfo,
   getLiveInfo,

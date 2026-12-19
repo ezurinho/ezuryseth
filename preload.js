@@ -21,6 +21,8 @@ contextBridge.exposeInMainWorld('fps', {
   getSystemFacts: () => invoke('system:facts'),
   getInstalledApps: () => invoke('system:installed-apps'),
   getListeningPorts: () => invoke('system:listening-ports'),
+  repairListeners: (payload) => invoke('system:repair-listeners', payload),
+  cancelRepair: () => invoke('system:repair-cancel'),
   getWindowsVersion: () => invoke('system:windows-version'),
   getDriveHealth: () => invoke('system:drive-health'),
   getBottleneck: (payload) => invoke('system:bottleneck', payload),

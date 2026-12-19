@@ -1,3 +1,9 @@
+## 1.54.0 - 2026-12-19
+
+- **Repair all button**: the listening ports card now counts the exposed listeners held by ordinary user processes and offers `repair all (N)`. The main process scans the ports again, accepts only pids that are still flagged and never touches Windows services, Explorer or the app itself; cancel stops between processes; a result line and a toast say what closed, failed or got skipped, and the card re-scans afterwards.
+- **Lockfile integrity fix**: the 1.53.0 bump had rewritten `mime-db` to 1.53.0 with the wrong integrity hash, so `npm ci` failed in CI and the 1.53.0 release never published; `mime-db` is back at 1.52.0 with its real hash.
+- **Round 81 browser test and renders**: `repair all` end to end in Chromium at 1920, 1440 and 390 px, including cancel and a failed repair that keeps the page alive.
+
 ## 1.53.0 - 2026-12-19
 
 - **Update stages rail**: the update card now shows the four real stages of an update (`download`, `verify`, `ready`, `restart`) with the current step highlighted and done steps checked. It follows the live status: available/downloading lights download, downloaded checks download, verify and ready and lights restart. A 1.2 s pulse marks the current step and stops under reduced motion.

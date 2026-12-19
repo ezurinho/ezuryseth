@@ -2804,6 +2804,12 @@ html[data-theme="rgb"] .theme-strip-track {
 .port-flag[data-scope="exposed"] { color: var(--amber); }
 .port-row:hover { border-color: var(--line-strong); }
 .port-profiles { margin: 4px 0 2px; }
+.port-repair-result { margin-top: 6px; animation: port-repair-in 180ms ease both; }
+.port-repair-result[data-state="warn"] { color: var(--amber); }
+.port-repair-result[hidden] { display: none; }
+@keyframes port-repair-in { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .port-repair-result { animation: none; } }
+#portsRepairCancel[hidden] { display: none; }
 .port-profiles[hidden] { display: none; }
 .port-profile-chip { display: inline-flex; align-items: stretch; gap: 0; }
 .port-profile-chip .port-profile { border-top-right-radius: 0; border-bottom-right-radius: 0; }

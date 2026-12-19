@@ -935,7 +935,7 @@
                     listening ports
                     <span class="tool-badge" id="portsBadge" data-state="empty">—</span>
                   </strong>
-                  <small id="portsStatus" aria-live="polite">read-only TCP listeners with address, port and process. nothing is changed and no admin rights are needed.</small>
+                  <small id="portsStatus" aria-live="polite">TCP listeners with address, port and process. the scan changes nothing. repair all closes exposed listeners held by ordinary user processes, never Windows services.</small>
                 </div>
                 <div class="service-actions">
                   <button class="btn btn-ghost" id="portsCsv" type="button" disabled>save csv</button>
@@ -943,6 +943,8 @@
                   <button class="btn btn-ghost" id="portsCopy" type="button" disabled>copy list</button>
                   <button class="btn btn-ghost" id="portsProfile" type="button" disabled>save profile</button>
                   <button class="btn btn-ghost" id="portsReport" type="button">report</button>
+                  <button class="btn btn-ghost" id="portsRepair" type="button" disabled>repair all</button>
+                  <button class="btn btn-ghost" id="portsRepairCancel" type="button" hidden>cancel</button>
                   <button class="btn btn-ghost" id="portsScan" type="button">scan ports</button>
                 </div>
               </div>
@@ -962,6 +964,7 @@
                 </div>
               </div>
               <p class="ports-summary" id="portsSummary" aria-live="polite" hidden></p>
+              <p class="ports-summary port-repair-result" id="portsRepairResult" aria-live="polite" hidden></p>
               <div class="startup-list" id="portsList" aria-live="polite">
                 <div class="startup-empty">press scan ports to read the listening TCP ports.</div>
               </div>
