@@ -175,7 +175,7 @@ test('saved port profiles count running ports, mark rows and the report file is 
       assert.match(download.suggestedFilename(), /^ezuryseth-report-\d{4}-\d{2}-\d{2}\.txt$/);
       const report = fs.readFileSync(await download.path(), 'utf8');
       assert.match(report, /^Ezuryseth report/);
-      assert.match(report, /Version: 1\.52\.0/);
+      assert.match(report, /Version: 1\.53\.0/);
       assert.match(report, /Listening ports/);
       assert.match(report, /node :3000 · 127\.0\.0\.1 · pid 4321 · loopback/);
       assert.match(report, /Port profiles\nProfile 1: 3 of 4 ports running · 2 exposed · 1 closed/);
