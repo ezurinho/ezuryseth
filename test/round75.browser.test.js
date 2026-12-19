@@ -112,7 +112,7 @@ test('listening ports scans, filters, copies and fits desktop and phone widths',
       assert.match(await page.locator('#portsStatus').textContent(), /^4 listening ports · 2 reachable from the network · 2 loopback\. 4 shown\. TCP listeners from Windows\. The scan changes nothing\. Repair all closes exposed listeners held by ordinary user processes, never Windows services\. No admin rights are needed\.$/);
       assert.deepEqual(
         await page.locator('#portsList .port-row').allTextContents(),
-        ['System :445smbpid 4 · 0.0.0.0exposedwatch', 'node :3000devpid 4321 · 127.0.0.1loopbackwatchopencopy', 'steam :27036steampid 9012 · 0.0.0.0exposedwatch', 'postgres :5432postgrespid 555 · ::1loopbackwatch']
+        ['System :445smbpid 4 · 0.0.0.0exposedwatchinfo', 'node :3000devpid 4321 · 127.0.0.1loopbackwatchinfoopencopy', 'steam :27036steampid 9012 · 0.0.0.0exposedwatchinfo', 'postgres :5432postgrespid 555 · ::1loopbackwatchinfo']
       );
       assert.equal(await page.locator('#portsScan').textContent(), 'scan again');
       assert.deepEqual(
