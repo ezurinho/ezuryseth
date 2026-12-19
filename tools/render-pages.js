@@ -976,6 +976,54 @@ async function main() {
       await sortPage.close();
     }
 
+    // The update card with a verified download: the four-stage rail shows
+    // download / verify / ready done and restart as the current step.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-update-steps-1530-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-update-steps-1530-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-update-steps-1530-390x844.png' },
+    ]) {
+      const stepPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const stepErrors = [];
+      stepPage.on('pageerror', (error) => stepErrors.push(error.message));
+      await stepPage.addInitScript(stubBridge(), {
+        version,
+        updateState: {
+          state: 'downloaded', currentVersion: version, version: version, percent: 100,
+          message: `Version ${version} is ready. Restart to install it.`,
+          notes: 'update stages rail',
+          notesList: ['update stages rail'],
+          canCheck: false, canDownload: false, canInstall: true,
+        },
+      });
+      await stepPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await stepPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await stepPage.waitForFunction((v) => document.querySelector('#updatePillLabel')?.textContent === 'restart to update', version);
+      await stepPage.click('#updatePill');
+      await stepPage.waitForSelector('#updatePop', { state: 'visible' });
+      await stepPage.waitForSelector('#updateSteps:not([hidden])');
+      const stepLayout = await stepPage.evaluate(() => {
+        const pop = document.querySelector('#updatePop')?.getBoundingClientRect();
+        const steps = document.querySelector('#updateSteps')?.getBoundingClientRect();
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          states: [...document.querySelectorAll('#updateSteps li')].map((li) => `${li.dataset.step}:${li.dataset.state}`),
+          pop: pop ? { left: pop.left, top: pop.top, right: pop.right, bottom: pop.bottom } : null,
+          steps: steps ? { left: steps.left, right: steps.right } : null,
+          viewport: { width: window.innerWidth, height: window.innerHeight },
+        };
+      });
+      assert.equal(stepErrors.length, 0, `${size.file}: page errors: ${stepErrors.join('; ')}`);
+      assert.deepEqual(stepLayout.states, ['download:done', 'verify:done', 'ready:done', 'restart:now'], `${size.file}: step states`);
+      assert.ok(stepLayout.pop && stepLayout.pop.left >= 0 && stepLayout.pop.right <= size.width + 1 && stepLayout.pop.top >= 0 && stepLayout.pop.bottom <= size.height + 1, `${size.file}: update popover stays in frame`);
+      assert.ok(stepLayout.steps && stepLayout.steps.left >= 0 && stepLayout.steps.right <= size.width + 1, `${size.file}: step rail stays in frame`);
+      assert.ok(stepLayout.overflow <= 0, `${size.file}: sideways scroll ${stepLayout.overflow}`);
+      await stepPage.waitForTimeout(240);
+      await stepPage.locator('#updatePop').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · update stages rail inside the frame`);
+      await stepPage.close();
+    }
+
     await browser.close();
     server.close();
   }

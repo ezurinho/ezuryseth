@@ -48,7 +48,7 @@ function stubBridge(options = {}) {
   {
     const ok = (data) => Promise.resolve({ ok: true, data });
     const current = {
-      state: 'up-to-date', currentVersion: '1.52.0', version: '1.52.0', percent: 0,
+      state: 'up-to-date', currentVersion: '1.53.0', version: '1.53.0', percent: 0,
       message: 'This build is current.', notes: '', notesList: [],
       canCheck: true, canDownload: false, canInstall: false,
     };
@@ -56,7 +56,7 @@ function stubBridge(options = {}) {
     window.__thrown = [];
     window.addEventListener('error', (event) => window.__thrown.push(String(event.message || '')));
     window.fps = new Proxy({
-      getInfo: () => ok({ isAdmin: true, version: '1.52.0' }),
+      getInfo: () => ok({ isAdmin: true, version: '1.53.0' }),
       getPrefs: () => ok(JSON.parse(JSON.stringify(window.__prefs))),
       savePrefs: (patch) => {
         Object.assign(window.__prefs, JSON.parse(JSON.stringify(patch)));

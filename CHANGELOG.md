@@ -1,3 +1,9 @@
+## 1.53.0 - 2026-12-19
+
+- **Update stages rail**: the update card now shows the four real stages of an update (`download`, `verify`, `ready`, `restart`) with the current step highlighted and done steps checked. It follows the live status: available/downloading lights download, downloaded checks download, verify and ready and lights restart. A 1.2 s pulse marks the current step and stops under reduced motion.
+- **Repaired the one red browser test**: `test/round75.browser.test.js` expected the loopback `node :3000` row without the `open`/`copy` buttons added in 1.50 and 1.51. The expectation now matches the real card; all browser tests pass.
+- **Pack and release**: `npm run check` (English gate, lint, 429 tests, e2e) and `npm run test:ui` pass; `npm run renders` writes the new `ezuryseth-update-steps-1530-{1920x1080,1440x900,390x844}.png`; `npm run pack` builds the 1.53.0 unpacked app and the release publishes the NSIS installer, portable exe and `SHA256SUMS.txt`.
+
 ## 1.52.0 - 2026-12-18
 
 - **Robust update download**: downloads retry and resume from the saved bytes with a Range request, the 2-minute total timeout is gone (only silence between chunks times out), the progress bar updates at most every 150 ms, and a stalled or failed download shows "retry download" without breaking the window.

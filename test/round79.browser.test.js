@@ -31,14 +31,14 @@ function stubBridge() {
   return () => {
     const ok = (data) => Promise.resolve({ ok: true, data });
     const current = {
-      state: 'up-to-date', currentVersion: '1.52.0', version: '1.52.0', percent: 0,
+      state: 'up-to-date', currentVersion: '1.53.0', version: '1.53.0', percent: 0,
       message: 'This build is current.', notes: '', notesList: [],
       canCheck: true, canDownload: false, canInstall: false,
     };
     window.__opened = [];
     window.__copied = [];
     window.fps = new Proxy({
-      getInfo: () => ok({ isAdmin: true, version: '1.52.0' }),
+      getInfo: () => ok({ isAdmin: true, version: '1.53.0' }),
       getPrefs: () => ok({ keepList: [], restorePointPick: false, tempPick: true }),
       savePrefs: (patch) => ok(patch),
       getSmokeTweak: () => Promise.resolve(null),

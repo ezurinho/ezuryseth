@@ -2,7 +2,7 @@
 
 Ezuryseth is a local Windows 10/11 maintenance tool. It runs one reversible cleanup pass, shows read-only system facts and keeps the history on this PC.
 
-Current local build: **1.52.0**. The latest published release is [1.52.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.52.0) (2026-12-18) and carries `Ezuryseth-Setup-1.52.0.exe`, `Ezuryseth-Portable-1.52.0.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `RELEASE.md` (see `docs/RELEASE.md` in the repo). Both builds are unsigned, so SmartScreen may warn. The release workflow signs them when the `CSC_LINK` and `CSC_KEY_PASSWORD` secrets are set, and verifies the signature before it uploads the assets; `docs/RELEASE.md` has the certificate steps. The portable file is a self-extracting executable, not a raw binary.
+Current local build: **1.53.0**. The latest published release is [1.53.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.53.0) (2026-12-19): the update popover now shows the four real stages of an update (`download`, `verify`, `ready`, `restart`) with the current step highlighted and finished stages checked; the old red listening-ports browser test is repaired. and carries `Ezuryseth-Setup-1.53.0.exe`, `Ezuryseth-Portable-1.53.0.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `RELEASE.md` (see `docs/RELEASE.md` in the repo). Both builds are unsigned, so SmartScreen may warn. The release workflow signs them when the `CSC_LINK` and `CSC_KEY_PASSWORD` secrets are set, and verifies the signature before it uploads the assets; `docs/RELEASE.md` has the certificate steps. The portable file is a self-extracting executable, not a raw binary.
 
 ## Install
 

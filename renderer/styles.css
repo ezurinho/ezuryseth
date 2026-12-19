@@ -2417,3 +2417,38 @@ html[data-theme="light"] .theme-icon-sun {
     transform: none;
   }
 }
+
+.update-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+.update-steps[hidden] { display: none; }
+.update-steps li {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line, rgba(127, 127, 127, 0.25));
+  color: var(--muted, #8b93a1);
+  transition: color 160ms ease, border-color 160ms ease, opacity 160ms ease, transform 160ms ease;
+}
+.update-steps li[data-state="done"] {
+  color: var(--ok, #59d18d);
+  border-color: currentColor;
+}
+.update-steps li[data-state="now"] {
+  color: var(--ink, inherit);
+  border-color: currentColor;
+  animation: updateStepPulse 1200ms ease-in-out infinite;
+}
+@keyframes updateStepPulse {
+  0%, 100% { opacity: 1; transform: translateY(0); }
+  50% { opacity: 0.65; transform: translateY(-1px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .update-steps li, .update-steps li[data-state="now"] { animation: none; transition: none; transform: none; }
+}

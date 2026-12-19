@@ -43,6 +43,7 @@ function loadUpdate() {
       return item;
     },
   });
+  const stepNodes = [el(), el(), el(), el()];
   const els = {
     updatePill: el(),
     updatePillLabel: el(),
@@ -52,6 +53,7 @@ function loadUpdate() {
     updateStatus: el(),
     updateProgress: el(),
     updateProgressBar: el(),
+    updateSteps: { hidden: true, querySelectorAll: () => stepNodes },
     updateAction: el(),
     updatePopStatus: el(),
     updatePopAction: el(),
@@ -92,6 +94,8 @@ function loadUpdate() {
       ${functionSource('updatePillText')}
       ${functionSource('currentChangelogNotes')}
       ${functionSource('paintUpdateNotes')}
+      ${functionSource('updateSteps')}
+      ${functionSource('renderUpdateSteps')}
       ${functionSource('renderUpdate')}
       ${functionSource('runUpdateAction')}
       this.hooks = { renderUpdate, runUpdateAction };
@@ -132,6 +136,12 @@ test('a downloaded update carries its short changelog to the pill and card', () 
   assert.equal(app.els.updateNotes.textContent, 'faster startup · new startup filter');
   assert.equal(app.els.updateNotes.hidden, false);
   assert.equal(app.els.updateAction.textContent, 'restart & install');
+  assert.equal(app.els.updateSteps.hidden, false, 'the stage rail is shown once an update exists');
+  assert.deepEqual(
+    app.els.updateSteps.querySelectorAll().map((li) => li.dataset.state),
+    ['done', 'done', 'done', 'now'],
+    'download, verify and ready are done; restart is the current stage'
+  );
 });
 
 test('the update card lists the changelog bullets under a short title', () => {

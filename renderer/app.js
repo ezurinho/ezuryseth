@@ -504,6 +504,7 @@ function cacheElements() {
   els.updateStatus = $('#updateStatus');
   els.updateProgress = $('#updateProgress');
   els.updateProgressBar = $('#updateProgressBar');
+  els.updateSteps = $('#updateSteps');
   els.updateAction = $('#updateAction');
   els.updatePop = $('#updatePop');
   els.updatePopStatus = $('#updatePopStatus');
@@ -3856,12 +3857,43 @@ function updatePillText(status) {
   }
 }
 
+// The four stages an update really goes through: download the asset, verify its
+// SHA-256, stage it as ready, then restart and apply it. The card lights the
+// current stage so a user always knows what is happening and what comes next.
+function updateSteps(status) {
+  const state = status?.state || 'idle';
+  if (!['available', 'downloading', 'downloaded'].includes(state)) return null;
+  const order = ['download', 'verify', 'ready', 'restart'];
+  const reached = state === 'downloaded' ? 3 : 0;
+  const nowIndex = state === 'downloaded' ? 3 : 0;
+  return order.map((name, index) => ({
+    name,
+    label: name,
+    state: index < reached ? 'done' : index === nowIndex ? 'now' : 'todo',
+  }));
+}
+
+function renderUpdateSteps(status) {
+  if (!els.updateSteps) return;
+  const steps = updateSteps(status);
+  els.updateSteps.hidden = !steps;
+  if (!steps) return;
+  const items = els.updateSteps.querySelectorAll('li[data-step]');
+  steps.forEach((step, index) => {
+    const li = items[index];
+    if (!li) return;
+    li.dataset.state = step.state;
+    li.textContent = step.state === 'done' ? `${step.label} ✓` : step.label;
+  });
+}
+
 function renderUpdate(status) {
   if (!status || !els.updateCard) return;
   state.update = status;
   els.updateCard.dataset.state = status.state || 'idle';
   els.updateVersion.textContent = `v${status.currentVersion || state.info?.version || '—'}`;
   els.updateStatus.textContent = status.message || 'Check for a new version.';
+  renderUpdateSteps(status);
 
   const percent = Math.max(0, Math.min(100, Number(status.percent) || 0));
   const showProgress = status.state === 'downloading' || status.state === 'downloaded';

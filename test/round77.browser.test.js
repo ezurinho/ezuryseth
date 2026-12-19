@@ -33,7 +33,7 @@ function stubBridge() {
   return (updateState) => {
     const ok = (data) => Promise.resolve({ ok: true, data });
     window.fps = new Proxy({
-      getInfo: () => ok({ isAdmin: true, version: '1.52.0' }),
+      getInfo: () => ok({ isAdmin: true, version: '1.53.0' }),
       getPrefs: () => ok({ keepList: [], restorePointPick: false, tempPick: true }),
       savePrefs: (patch) => ok(patch),
       getSmokeTweak: () => Promise.resolve(null),
@@ -52,23 +52,23 @@ function stubBridge() {
 }
 
 const UP_TO_DATE = {
-  state: 'up-to-date', currentVersion: '1.52.0', version: '1.52.0', percent: 0,
+  state: 'up-to-date', currentVersion: '1.53.0', version: '1.53.0', percent: 0,
   message: 'This build is current.', notes: '', notesList: [],
   canCheck: true, canDownload: false, canInstall: false,
 };
 const AVAILABLE = {
-  state: 'available', currentVersion: '1.52.0', version: '1.52.0', percent: 0,
-  message: 'Version 1.52.0 is available.',
+  state: 'available', currentVersion: '1.53.0', version: '1.53.0', percent: 0,
+  message: 'Version 1.53.0 is available.',
   notes: 'Ports summary line · Simple and Advanced views',
   notesList: ['Ports summary line', 'Simple and Advanced views'],
   canCheck: false, canDownload: true, canInstall: false,
 };
 const FAILED = {
-  state: 'error', currentVersion: '1.52.0', message: 'Could not check for a newer build.',
+  state: 'error', currentVersion: '1.53.0', message: 'Could not check for a newer build.',
   notes: '', notesList: [], canCheck: true, canDownload: false, canInstall: false,
 };
 const DOWNLOADED = {
-  state: 'downloaded', currentVersion: '1.52.0', version: '1.52.0', percent: 100,
+  state: 'downloaded', currentVersion: '1.53.0', version: '1.53.0', percent: 100,
   message: 'Update downloaded. Restart to install it.',
   notes: 'Ports summary line', notesList: ['Ports summary line'],
   canCheck: false, canDownload: false, canInstall: true,
@@ -166,7 +166,7 @@ test('the update pill shows only when a newer release exists', { timeout: 120000
     const newer = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await newer.addInitScript(stubBridge(), AVAILABLE);
     await newer.goto(url, { waitUntil: 'domcontentloaded' });
-    await newer.waitForFunction(() => document.querySelector('#updatePillLabel')?.textContent === 'v1.52.0 ready');
+    await newer.waitForFunction(() => document.querySelector('#updatePillLabel')?.textContent === 'v1.53.0 ready');
     assert.equal(await newer.locator('#updatePill').isVisible(), true);
     assert.equal(await newer.locator('#updatePill').getAttribute('title'), 'Ports summary line');
     await newer.locator('#updatePill').click();
@@ -176,9 +176,15 @@ test('the update pill shows only when a newer release exists', { timeout: 120000
       bullets: [...document.querySelectorAll('#updatePopNotes li')].map((item) => item.textContent),
       action: document.querySelector('#updatePopAction').textContent,
     }));
-    assert.equal(pop.status, 'Version 1.52.0 is available.');
+    assert.equal(pop.status, 'Version 1.53.0 is available.');
     assert.deepEqual(pop.bullets, ['Ports summary line', 'Simple and Advanced views']);
     assert.equal(pop.action, 'download');
+    const openSteps = await newer.evaluate(() => ({
+      hidden: document.querySelector('#updateSteps').hidden,
+      steps: [...document.querySelectorAll('#updateSteps li')].map((li) => `${li.dataset.step}:${li.dataset.state}`),
+    }));
+    assert.equal(openSteps.hidden, false);
+    assert.deepEqual(openSteps.steps, ['download:now', 'verify:todo', 'ready:todo', 'restart:todo']);
     await newer.close();
 
     // Downloaded: the pill stays visible and asks for the restart.
@@ -187,6 +193,12 @@ test('the update pill shows only when a newer release exists', { timeout: 120000
     await ready.goto(url, { waitUntil: 'domcontentloaded' });
     await ready.waitForFunction(() => document.querySelector('#updatePillLabel')?.textContent === 'restart to update');
     assert.equal(await ready.locator('#updatePill').isVisible(), true);
+    const readySteps = await ready.evaluate(() => ({
+      hidden: document.querySelector('#updateSteps').hidden,
+      steps: [...document.querySelectorAll('#updateSteps li')].map((li) => `${li.dataset.step}:${li.dataset.state}`),
+    }));
+    assert.equal(readySteps.hidden, false);
+    assert.deepEqual(readySteps.steps, ['download:done', 'verify:done', 'ready:done', 'restart:now']);
     await ready.close();
   } finally {
     await browser.close();
