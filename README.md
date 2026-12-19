@@ -2,7 +2,7 @@
 
 Ezuryseth is a local Windows 10/11 maintenance tool. It runs one reversible cleanup pass, shows read-only system facts and keeps the history on this PC.
 
-Current local build: **1.56.0**. The latest published release is [1.56.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.56.0) (2026-12-19): every listening port row has an `info` button that shows the real process behind the port (owner, exe path, command line, parent, start time) with `copy path` and `copy command`; the watched ports, the automatic update checks (open, every 10 minutes and on focus), the **repair all** button and the English-only installer stay. It carries `Ezuryseth-Setup-1.56.0.exe`, `Ezuryseth-Portable-1.56.0.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `RELEASE.md`.
+Current local build: **1.57.0**. The latest published release is [1.57.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.57.0) (2026-12-19): the process details card for a listening port now shows the full ancestor chain (`node.exe (4321) ← pwsh.exe (1200) ← explorer.exe (800)`) with up to five parents walked read-only from Windows CIM, loops cut; the `info` button, `copy path` and `copy command`, watched ports, the automatic update checks (open, every 10 minutes and on focus), the **repair all** button and the English-only installer stay. It carries `Ezuryseth-Setup-1.57.0.exe`, `Ezuryseth-Portable-1.57.0.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `RELEASE.md`.
 
 ## Install
 

@@ -1,3 +1,8 @@
+## 1.57.0 - 2026-12-19
+
+- **Ancestor chain in the process details card**: one read-only Windows CIM lookup now walks the parent chain from the port's process upward (up to five ancestors, loops and repeated pids cut, names clipped to 80 characters). The card shows a `chain` row right after `parent` — `node.exe (4321) ← pwsh.exe (1200) ← explorer.exe (800) ← userinit.exe (300)` — so it answers what started the process that holds the port. Rows without a chain (older builds, protected processes) keep the seven rows they had before. Nothing is stopped, started or changed.
+- **Round 84 browser test and renders**: `test/round84.browser.test.js` opens the card in Chromium at 1920, 1440 and 390 px, checks the chain row, its order and its wrapping, and a row without a chain; `tools/render-pages.js` writes `ezuryseth-port-chain-1570-{1920x1080,1440x900,390x844}.png`. `test/port-details.test.js` covers the chain parser (single object, repeats, bad pids, cap, long names) and the bounded script.
+
 ## 1.56.0 - 2026-12-19
 
 - **Process details card for listening ports**: every row in the listening ports card has an `info` button that reads the process behind the port (name, pid, owner, exe path, command line, parent process and start time) with a read-only Windows CIM lookup; nothing is stopped or changed and no administrator rights are needed. A process that already exited shows the reason (`That process is no longer running.`) with no stale rows, and the card fits at 1920, 1440 and 390 px.

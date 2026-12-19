@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
+  CHAIN_MAX,
   CMD_LIMIT,
   PATH_LIMIT,
   detailsScript,
@@ -10,17 +11,22 @@ const {
   readPortDetails,
 } = require('../src/port-details');
 
-const SAMPLE = '\uFEFF{"pid":4321,"name":"node.exe","path":"C:\\\\Program Files\\\\nodejs\\\\node.exe","commandLine":"node server.js --port 3000","parentPid":1200,"parentName":"powershell.exe","user":"ezur","startedAt":"2026-12-19T08:15:02Z"}';
+const SAMPLE = '\uFEFF{"pid":4321,"name":"node.exe","path":"C:\\\\\\\\Program Files\\\\\\\\nodejs\\\\\\\\node.exe","commandLine":"node server.js --port 3000","parentPid":1200,"parentName":"powershell.exe","user":"ezur","startedAt":"2026-12-19T08:15:02Z","chain":[{"name":"powershell.exe","pid":1200},{"name":"explorer.exe","pid":800},{"name":"userinit.exe","pid":300}]}';
 
 test('parses a real Windows process details document', () => {
   const details = parsePortDetails(SAMPLE);
   assert.deepEqual(details, {
     pid: 4321,
     name: 'node.exe',
-    path: 'C:\\Program Files\\nodejs\\node.exe',
+    path: 'C:\\\\Program Files\\\\nodejs\\\\node.exe',
     commandLine: 'node server.js --port 3000',
     parentPid: 1200,
     parentName: 'powershell.exe',
+    chain: [
+      { pid: 1200, name: 'powershell.exe' },
+      { pid: 800, name: 'explorer.exe' },
+      { pid: 300, name: 'userinit.exe' },
+    ],
     user: 'ezur',
     startedAt: '2026-12-19T08:15:02Z',
   });
@@ -93,4 +99,27 @@ test('readPortDetails runs PowerShell hidden and maps results and failures', asy
   const bad = await readPortDetails('nope', { platform: 'win32', runner });
   assert.equal(bad.readable, false);
   assert.match(bad.detail, /process id/);
+});
+
+test('the ancestor chain accepts one object, cuts loops and repeats, and stays capped', () => {
+  const one = parsePortDetails(JSON.stringify({ pid: 9, name: 'node.exe', parentPid: 1200, parentName: 'pwsh.exe', chain: { name: 'pwsh.exe', pid: 1200 } }));
+  assert.deepEqual(one.chain, [{ pid: 1200, name: 'pwsh.exe' }]);
+  const none = parsePortDetails(JSON.stringify({ pid: 9, name: 'node.exe', chain: [] }));
+  assert.deepEqual(none.chain, []);
+  const junk = parsePortDetails(JSON.stringify({ pid: 9, name: 'node.exe', chain: [{ pid: 5, name: 'a.exe' }, { pid: 5, name: 'dup.exe' }, { pid: 0, name: 'zero.exe' }, { pid: '../x', name: 'bad.exe' }, null, 'x', { pid: 6, name: 'b.exe' }] }));
+  assert.deepEqual(junk.chain, [{ pid: 5, name: 'a.exe' }, { pid: 6, name: 'b.exe' }]);
+  const many = Array.from({ length: 9 }, (_, i) => ({ pid: 100 + i, name: `p${i}.exe` }));
+  const capped = parsePortDetails(JSON.stringify({ pid: 9, name: 'node.exe', chain: many }));
+  assert.equal(capped.chain.length, CHAIN_MAX);
+  assert.deepEqual(capped.chain.map((item) => item.pid), [100, 101, 102, 103, 104]);
+  const longName = parsePortDetails(JSON.stringify({ pid: 9, name: 'node.exe', chain: [{ pid: 5, name: 'x'.repeat(200) }] }));
+  assert.equal(longName.chain[0].name.length, 80);
+});
+
+test('the script walks the parent chain a bounded number of steps, read-only', () => {
+  const script = detailsScript(4321);
+  assert.match(script, /\$chain = @\(\)/);
+  assert.match(script, /\$i -lt 5/);
+  assert.match(script, /ConvertTo-Json -Compress -Depth 5/);
+  assert.ok(!script.includes('Stop-Process'));
 });

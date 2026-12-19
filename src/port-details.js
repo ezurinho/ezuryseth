@@ -10,6 +10,7 @@ const { execFile } = require('node:child_process');
 const QUERY_TIMEOUT_MS = 12000;
 const CMD_LIMIT = 400;
 const PATH_LIMIT = 320;
+const CHAIN_MAX = 5;
 
 function validPid(value) {
   const number = Number(value);
@@ -27,9 +28,24 @@ if ($null -eq $p) { Write-Output '{}' } else {
   $parentName = ''
   $parentPid = 0
   if ($null -ne $p.ParentProcessId) { $parentPid = [int]$p.ParentProcessId }
-  if ($parentPid -gt 0) {
-    $parent = Get-CimInstance Win32_Process -Filter "ProcessId=$parentPid" | Select-Object -First 1
-    if ($parent) { $parentName = [string]$parent.Name }
+  $chain = @()
+  $seen = @{}
+  $walkPid = $parentPid
+  $walkName = $parentName
+  if ($walkPid -gt 0) {
+    $parent = Get-CimInstance Win32_Process -Filter "ProcessId=$walkPid" | Select-Object -First 1
+    if ($parent) { $walkName = [string]$parent.Name }
+    $parentName = $walkName
+  }
+  for ($i = 0; $i -lt ${CHAIN_MAX} -and $walkPid -gt 0 -and -not $seen.ContainsKey($walkPid); $i++) {
+    $seen[$walkPid] = $true
+    $chain += [ordered]@{ name = [string]$walkName; pid = [int]$walkPid }
+    $anc = Get-CimInstance Win32_Process -Filter "ProcessId=$walkPid" | Select-Object -First 1
+    if ($null -eq $anc) { break }
+    $nextPid = 0
+    if ($null -ne $anc.ParentProcessId) { $nextPid = [int]$anc.ParentProcessId }
+    $walkPid = $nextPid
+    $walkName = [string]$anc.Name
   }
   $user = ''
   $owner = Invoke-CimMethod -InputObject $p -MethodName GetOwner -ErrorAction SilentlyContinue
@@ -45,9 +61,10 @@ if ($null -eq $p) { Write-Output '{}' } else {
     commandLine = [string]$p.CommandLine
     parentPid = $parentPid
     parentName = $parentName
+    chain = $chain
     user = $user
     startedAt = $started
-  } | ConvertTo-Json -Compress
+  } | ConvertTo-Json -Compress -Depth 5
 }
 `;
 }
@@ -64,6 +81,25 @@ function clipped(value, limit) {
   const clean = text(value).replace(/\s+/g, ' ');
   if (clean.length <= limit) return clean;
   return `${clean.slice(0, limit - 1)}…`;
+}
+
+// Ancestors walked from the CIM parent chain, nearest first. A single item
+// comes back as an object, not an array, so both shapes are accepted. Loops
+// and repeated pids are cut, and the list is capped so a hand-edited or
+// broken document can never grow it forever.
+function ancestorChain(raw) {
+  const list = Array.isArray(raw) ? raw : raw && typeof raw === 'object' ? [raw] : [];
+  const chain = [];
+  const seen = new Set();
+  for (const item of list) {
+    if (chain.length >= CHAIN_MAX) break;
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const pid = validPid(item.pid);
+    if (!pid || seen.has(pid)) continue;
+    seen.add(pid);
+    chain.push({ pid, name: clipped(item.name, 80) || 'process' });
+  }
+  return chain;
 }
 
 function parsePortDetails(stdout) {
@@ -92,6 +128,7 @@ function parsePortDetails(stdout) {
     commandLine: clipped(parsed.commandLine, CMD_LIMIT),
     parentPid,
     parentName: clipped(parsed.parentName, 80),
+    chain: ancestorChain(parsed.chain),
     user: clipped(parsed.user, 80),
     startedAt,
   };
@@ -140,6 +177,7 @@ async function readPortDetails(pid, { platform = process.platform, runner = runP
 }
 
 module.exports = {
+  CHAIN_MAX,
   CMD_LIMIT,
   PATH_LIMIT,
   detailsScript,

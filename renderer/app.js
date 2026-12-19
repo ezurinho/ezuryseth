@@ -4,9 +4,8 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'process details card for listening ports',
-  'copy path and command line buttons',
-  'round 83 browser test and renders',
+  'ancestor chain in the process details card',
+  'round 84 browser test and renders',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);

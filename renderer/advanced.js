@@ -2856,6 +2856,14 @@ function portDetailRows(detail) {
   if (detail.parentPid) {
     rows.push(['parent', `${detail.parentName || 'process'} · pid ${detail.parentPid}`]);
   }
+  // Full ancestry: this process, then its parent, grandparent and so on
+  // (nearest first, capped by the main process). Answers "what started this?"
+  if (Array.isArray(detail.chain) && detail.chain.length) {
+    const steps = [{ name: detail.name || 'unknown', pid: detail.pid }, ...detail.chain]
+      .filter((item) => item && item.pid)
+      .map((item) => `${item.name || 'process'} (${item.pid})`);
+    if (steps.length > 1) rows.push(['chain', steps.join(' ← ')]);
+  }
   const started = portDetailWhen(detail.startedAt);
   if (started) rows.push(['started', started]);
   return rows;

@@ -99,7 +99,7 @@ function stubBridge() {
       getPortDetails: (payload) => {
         const id = Number(payload && payload.pid);
         const rows = {
-          4321: { name: 'node.exe', path: 'C:/Program Files/nodejs/node.exe', commandLine: 'node server.js --port 3000', parentPid: 1200, parentName: 'pwsh.exe', user: 'ezur', startedAt: '2026-12-19T08:15:02Z' },
+          4321: { name: 'node.exe', path: 'C:/Program Files/nodejs/node.exe', commandLine: 'node server.js --port 3000', parentPid: 1200, parentName: 'pwsh.exe', chain: [{ name: 'pwsh.exe', pid: 1200 }, { name: 'explorer.exe', pid: 800 }, { name: 'userinit.exe', pid: 300 }], user: 'ezur', startedAt: '2026-12-19T08:15:02Z' },
           9012: { name: 'steam.exe', path: 'C:/Program Files (x86)/Steam/steam.exe', commandLine: 'steam.exe -silent', parentPid: 700, parentName: 'explorer.exe', user: 'ezur', startedAt: '2026-12-19T07:02:40Z' },
           555: { name: 'postgres.exe', path: 'C:/Program Files/PostgreSQL/16/bin/postgres.exe', commandLine: 'postgres -D C:/ProgramData/PostgreSQL/16/data', parentPid: 640, parentName: 'pg_ctl.exe', user: 'postgres', startedAt: '2026-12-19T06:40:11Z' },
         };
@@ -913,12 +913,12 @@ async function main() {
       await watchPage.close();
     }
 
-    // Round 83: process details card for a listening port row at 1920, 1440
+    // Round 84: process details card with the full parent chain at 1920, 1440
     // and phone width.
     for (const size of [
-      { width: 1920, height: 1080, file: 'ezuryseth-port-details-1560-1920x1080.png' },
-      { width: 1440, height: 900, file: 'ezuryseth-port-details-1560-1440x900.png' },
-      { width: 390, height: 844, file: 'ezuryseth-port-details-1560-390x844.png' },
+      { width: 1920, height: 1080, file: 'ezuryseth-port-chain-1570-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-port-chain-1570-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-port-chain-1570-390x844.png' },
     ]) {
       const detailPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
       const detailErrors = [];
@@ -947,11 +947,15 @@ async function main() {
           card: card ? { left: card.left, right: card.right } : null,
           tool: tool ? { left: tool.left, right: tool.right } : null,
           pressed: document.querySelector('#portsList .port-info[data-pid="4321"]')?.getAttribute('aria-pressed'),
+          chain: document.querySelector('#portsDetailGrid dd[data-field="chain"]')?.textContent || '',
+          labels: [...document.querySelectorAll('#portsDetailGrid dt')].map((dt) => dt.textContent),
         };
       });
       assert.equal(detailErrors.length, 0, `${size.file}: page errors: ${detailErrors.join('; ')}`);
       assert.equal(detailLayout.title, 'node :3000 · pid 4321', `${size.file}: details title`);
-      assert.equal(detailLayout.count, 7, `${size.file}: seven detail rows`);
+      assert.equal(detailLayout.count, 8, `${size.file}: eight detail rows`);
+      assert.deepEqual(detailLayout.labels, ['process', 'pid', 'owner', 'path', 'command', 'parent', 'chain', 'started'], `${size.file}: chain sits after parent`);
+      assert.equal(detailLayout.chain, 'node.exe (4321) ← pwsh.exe (1200) ← explorer.exe (800) ← userinit.exe (300)', `${size.file}: ancestor chain text`);
       assert.equal(detailLayout.pressed, 'true', `${size.file}: info button stays pressed`);
       assert.ok(detailLayout.card && detailLayout.card.left >= 0 && detailLayout.card.right <= size.width + 1, `${size.file}: details card stays in frame`);
       assert.ok(detailLayout.maxRight <= size.width + 1, `${size.file}: every detail field stays in frame`);
