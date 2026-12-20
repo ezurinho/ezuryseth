@@ -102,6 +102,7 @@ const {
 const { downloadPercent } = require('./src/update-feed');
 const githubUpdate = require('./src/github-update');
 const stagedUpdate = require('./src/update-state');
+const installPlan = require('./src/install-plan');
 const { cacheSuccess } = require('./src/release-history');
 const Store = require('./src/store');
 
@@ -1477,14 +1478,24 @@ async function installUpdate() {
   setImmediate(() => {
     setUpdateStatus({ message: 'Restarting to install the update…', canInstall: false });
     try {
+      const portableExe = process.env.PORTABLE_EXECUTABLE_FILE;
       if (pendingUpdate.portable) {
-        const exe = process.env.PORTABLE_EXECUTABLE_FILE;
-        githubUpdate.stagePortable(exe, pendingUpdate.staged);
-        spawn(exe, ['--updated'], { detached: true, stdio: 'ignore' }).unref();
-      } else {
-        spawn(pendingUpdate.staged, ['/S'], { detached: true, stdio: 'ignore' }).unref();
+        githubUpdate.stagePortable(portableExe, pendingUpdate.staged);
       }
-      setTimeout(() => app.quit(), 500);
+      // The old app must be gone before the installer (or the new portable exe)
+      // starts: a single hidden cmd waits two seconds, then starts it with no
+      // console. The setup keeps the folder the app already lives in (/D=).
+      const plan = installPlan.installPlan({
+        portable: Boolean(pendingUpdate.portable),
+        staged: pendingUpdate.staged,
+        exe: portableExe,
+        exePath: app.getPath('exe'),
+      });
+      const line = installPlan.waitAndStartCommand(plan);
+      spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', line], {
+        detached: true, stdio: 'ignore', windowsHide: true,
+      }).unref();
+      setTimeout(() => app.quit(), 400);
     } catch (error) {
       console.warn('Updates:', error);
       setUpdateStatus({

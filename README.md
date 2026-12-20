@@ -2,7 +2,9 @@
 
 Ezuryseth is a local Windows 10/11 maintenance tool. It runs one reversible cleanup pass, shows read-only system facts and keeps the history on this PC.
 
-Current local build: **1.57.0**. The latest published release is [1.57.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.57.0) (2026-12-19): the process details card for a listening port now shows the full ancestor chain (`node.exe (4321) ← pwsh.exe (1200) ← explorer.exe (800)`) with up to five parents walked read-only from Windows CIM, loops cut; the `info` button, `copy path` and `copy command`, watched ports, the automatic update checks (open, every 10 minutes and on focus), the **repair all** button and the English-only installer stay. It carries `Ezuryseth-Setup-1.57.0.exe`, `Ezuryseth-Portable-1.57.0.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `RELEASE.md`.
+[![Download the latest release](https://img.shields.io/badge/Download-Ezuryseth%20Setup-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/ezuryseth/releases/latest)
+
+Current local build: **1.58.0**. The latest published release is [1.58.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.58.0) (2026-12-20): the update install now waits for the old app to quit, then starts the setup silently in the same folder (`/S /D=<folder>`) or the new portable exe with `--updated`, with no console on screen; SHA-256 is checked again before the swap and settings stay. It carries `Ezuryseth-Setup-1.58.0.exe`, `Ezuryseth-Portable-1.58.0.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `RELEASE.md`.
 
 ## Install
 

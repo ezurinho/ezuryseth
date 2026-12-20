@@ -1,3 +1,9 @@
+## 1.58.0 - 2026-12-20
+
+- **Update install path fixed**: the setup used to start while the old app was still quitting, so it saw the old process and the new app could hit the single-instance lock and exit. Now one hidden cmd waits two seconds after the old app quits and then starts the installer silently in the folder the app already lives in (`/S /D=<folder>`), or the new portable exe with `--updated`; no console shows. SHA-256 is verified again right before the swap and settings stay in `%APPDATA%`.
+- **Round 85 tests for the update install path**: `test/round85.test.js` checks that the install leaves through one hidden cmd that waits and starts the installer (or the portable exe with `--updated`), that SHA-256 is verified again before the swap, and that the app quits only after the command is spawned.
+- **Unit tests**: `test/install-plan.test.js` covers the portable and setup plans, the `/D=` rule (last and unquoted), spaces in the folder, the delay bounds and the hidden command line.
+
 ## 1.57.0 - 2026-12-19
 
 - **Ancestor chain in the process details card**: one read-only Windows CIM lookup now walks the parent chain from the port's process upward (up to five ancestors, loops and repeated pids cut, names clipped to 80 characters). The card shows a `chain` row right after `parent` — `node.exe (4321) ← pwsh.exe (1200) ← explorer.exe (800) ← userinit.exe (300)` — so it answers what started the process that holds the port. Rows without a chain (older builds, protected processes) keep the seven rows they had before. Nothing is stopped, started or changed.

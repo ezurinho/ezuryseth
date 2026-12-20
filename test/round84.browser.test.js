@@ -58,12 +58,12 @@ function stubBridge() {
   const ok = (data) => Promise.resolve({ ok: true, data });
   window.addEventListener('error', (event) => (window.__thrown = (window.__thrown || []).concat(String(event.message || ''))));
   window.fps = new Proxy({
-    getInfo: () => ok({ isAdmin: true, version: '1.57.0' }),
+    getInfo: () => ok({ isAdmin: true, version: '1.58.0' }),
     getPrefs: () => ok({ portWatch: [], portProfiles: [] }),
     savePrefs: () => ok({}),
     getSmokeTweak: () => Promise.resolve(null),
     getUpdateState: () => ok({
-      state: 'up-to-date', currentVersion: '1.57.0', version: '1.57.0', percent: 0,
+      state: 'up-to-date', currentVersion: '1.57.0', version: '1.58.0', percent: 0,
       message: 'This build is current.', notes: '', notesList: [],
       canCheck: true, canDownload: false, canInstall: false,
     }),
