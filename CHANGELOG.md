@@ -1,3 +1,8 @@
+## 1.58.1 - 2026-12-20
+
+- **Download speed on the update card**: the progress line now shows the live rate (`Downloading the update… 42% (48 of 114 MB) · 3.2 MB/s.`) from a smoothed byte sample; slow lines read in KB/s and a burst of chunks cannot spike the number.
+- **Update path proven end to end**: `test/update-e2e-159.test.js` covers a dropped connection resuming with a Range request and passing SHA-256, a slow stream that is not killed (idle-only timeout, no 120 s whole-file abort), the 1.57.0 setup plan (`/S /D=` last and unquoted, hidden cmd, quit after spawn) and the real latest release feed whose API SHA-256 matches `SHA256SUMS.txt`.
+
 ## 1.58.0 - 2026-12-20
 
 - **Update install path fixed**: the setup used to start while the old app was still quitting, so it saw the old process and the new app could hit the single-instance lock and exit. Now one hidden cmd waits two seconds after the old app quits and then starts the installer silently in the folder the app already lives in (`/S /D=<folder>`), or the new portable exe with `--updated`; no console shows. SHA-256 is verified again right before the swap and settings stay in `%APPDATA%`.

@@ -39,4 +39,29 @@ function downloadPercent(value) {
   return Math.min(99, Math.floor(number));
 }
 
-module.exports = { parseUpdateFeedUrl, downloadPercent };
+// Bytes per second as a short label for the update card. Below 100 KB/s it
+// reads in KB/s so a slow line still shows movement; zero or bad input gives an
+// empty string and the card keeps its plain percentage text.
+function formatSpeed(bytesPerSecond) {
+  const rate = Number(bytesPerSecond);
+  if (!Number.isFinite(rate) || rate <= 0) return '';
+  if (rate >= 1048576) return `${(rate / 1048576).toFixed(1)} MB/s`;
+  return `${Math.max(1, Math.round(rate / 1024))} KB/s`;
+}
+
+// Keeps a smoothed rate from successive progress samples. Samples closer than
+// 400 ms are ignored so one burst of chunks cannot spike the number.
+function speedSample(state, bytes, now) {
+  const current = { at: Number(state && state.at) || 0, bytes: Number(state && state.bytes) || 0, rate: Number(state && state.rate) || 0 };
+  const stamp = Number(now) || Date.now();
+  const seen = Number(bytes) || 0;
+  if (!current.at) return { at: stamp, bytes: seen, rate: 0 };
+  const elapsed = stamp - current.at;
+  if (elapsed < 400) return current;
+  const instant = ((seen - current.bytes) * 1000) / elapsed;
+  if (instant < 0) return { at: stamp, bytes: seen, rate: 0 };
+  const rate = current.rate > 0 ? current.rate * 0.7 + instant * 0.3 : instant;
+  return { at: stamp, bytes: seen, rate };
+}
+
+module.exports = { parseUpdateFeedUrl, downloadPercent, formatSpeed, speedSample };

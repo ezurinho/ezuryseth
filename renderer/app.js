@@ -4,8 +4,8 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'waits two seconds after the old app quits and then starts the installer silently in the folder the app already lives in',
-  'round 85 tests for the update install path',
+  'the progress line now shows the live rate',
+  'test/update-e2e-159.test.js',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);

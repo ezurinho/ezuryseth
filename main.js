@@ -99,7 +99,7 @@ const {
   runWithSnapshotGate,
   snapshotStateSummary,
 } = require('./src/windows-rollback');
-const { downloadPercent } = require('./src/update-feed');
+const { downloadPercent, formatSpeed, speedSample } = require('./src/update-feed');
 const githubUpdate = require('./src/github-update');
 const stagedUpdate = require('./src/update-state');
 const installPlan = require('./src/install-plan');
@@ -1369,6 +1369,7 @@ function checkUpdateOnFocus() {
 const UPDATE_PROGRESS_MIN_MS = 150;
 let updateProgressAt = 0;
 let updateProgressPercent = -1;
+let updateSpeedState = { at: 0, bytes: 0, rate: 0 };
 
 async function downloadUpdate() {
   if (!pendingUpdate || !pendingUpdate.asset || (updateStatus.state !== 'available' && updateStatus.state !== 'error')) {
@@ -1381,6 +1382,7 @@ async function downloadUpdate() {
 
   updateProgressAt = 0;
   updateProgressPercent = -1;
+  updateSpeedState = { at: 0, bytes: 0, rate: 0 };
   try {
     setUpdateStatus({
       state: 'downloading',
@@ -1395,6 +1397,7 @@ async function downloadUpdate() {
       onProgress: (value, info) => {
         const percent = downloadPercent(value);
         const now = Date.now();
+        if (info && info.received > 0) updateSpeedState = speedSample(updateSpeedState, info.received, now);
         if (updateProgressPercent === percent && now - updateProgressAt < UPDATE_PROGRESS_MIN_MS) return;
         if (updateProgressPercent >= 0 && now - updateProgressAt < UPDATE_PROGRESS_MIN_MS) return;
         updateProgressAt = now;
@@ -1402,10 +1405,11 @@ async function downloadUpdate() {
         const size = info && info.total > 0
           ? ` (${Math.round(info.received / 1048576)} of ${Math.round(info.total / 1048576)} MB)`
           : '';
+        const speed = formatSpeed(updateSpeedState.rate);
         setUpdateStatus({
           state: 'downloading',
           percent,
-          message: `Downloading the update… ${percent}%${size}.`,
+          message: `Downloading the update… ${percent}%${size}${speed ? ` · ${speed}` : ''}.`,
         });
       },
       onRetry: ({ attempt, retries }) => {
