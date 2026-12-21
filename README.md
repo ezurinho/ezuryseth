@@ -4,7 +4,7 @@ Ezuryseth is a local Windows 10/11 maintenance tool. It runs one reversible clea
 
 [![Download the latest release](https://img.shields.io/badge/Download-Ezuryseth%20Setup-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/ezuryseth/releases/latest)
 
-Current local build: **1.62.0**. The latest published release is [1.62.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.62.0) (2026-12-21): the last pass card has a `copy digest` button that copies one plain-text line per saved pass (newest five: day, status, profile, freed, files, in use, duration) to the clipboard. It carries `Ezuryseth-Setup-1.62.0.exe`, `Ezuryseth-Portable-1.62.0.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `RELEASE.md`.
+Current local build: **1.63.0**. The latest published release is [1.63.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.63.0) (2026-12-21): after `measure cleanup`, a `copy preview` button copies the read-only preview of the next pass (summary plus one line per folder, biggest first) to the clipboard. It carries `Ezuryseth-Setup-1.63.0.exe`, `Ezuryseth-Portable-1.63.0.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `RELEASE.md`.
 
 ## Install
 
@@ -12,10 +12,10 @@ Run the setup file and launch Ezuryseth from the Start menu, or double-click the
 
 From source:
 
-```bash
+bash
 npm ci
 npm start
-```
+
 
 `npm test` runs the unit suite. `npm run check` adds the English gate, ESLint and the packaged check. `npm run pack` builds an unpacked app in `dist\win-unpacked`; `npm run test:e2e` runs the packaged smoke test. `npm run install:silent` builds the Windows setup when it is missing and installs it headless with `/S` (no wizard, no console, no popup); a per-user install needs no admin rights, and `docs/RELEASE.md` names the folder argument.
 

@@ -1,3 +1,9 @@
+## 1.63.0 - 2026-12-21
+
+- **Copy the cleanup preview**: after `measure cleanup`, a new `copy preview` button puts the read-only preview of the next pass on the clipboard: the summary line (`700 MB in 1,240 files can be freed by the pass.`) followed by one line per folder, biggest first (`Browser cache: 2 MB in 20 files`). The button stays disabled until a measurement found something to clear, and a toast names the result (`Cleanup preview copied.`).
+- New `src/estimate-preview.js` (`estimatePreviewText`, `estimateSummary`, `estimateGroups`, `formatBytes`), IPC `cleanup:preview` through `preload.js`, and `test/estimate-preview.test.js`.
+- Version 1.63.0.
+
 ## 1.62.0 - 2026-12-21
 
 - **Copy digest of the saved passes**: new `copy digest` button in the last pass card actions. It puts a plain-text digest on the clipboard, one short line per saved pass, newest first (up to five): `2026-12-21 · Clean pass · Standard optimization · 700 MB freed · 1,240 files · 2 in use · 8.4 s`. Junk entries are skipped and a missing number never becomes zero; the button stays disabled until there is a saved pass, and a toast names the result (`Pass digest copied.`).

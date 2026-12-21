@@ -102,6 +102,7 @@ const {
 const { downloadPercent, formatSpeed, formatEta, speedSample, shortDigest } = require('./src/update-feed');
 const { backupText, parseBackup } = require('./src/settings-backup');
 const { passDigest } = require('./src/pass-digest');
+const { estimatePreviewText } = require('./src/estimate-preview');
 const githubUpdate = require('./src/github-update');
 const stagedUpdate = require('./src/update-state');
 const installPlan = require('./src/install-plan');
@@ -2039,6 +2040,8 @@ function registerIpc() {
   });
   // Pass digest: one short plain-text line per saved pass for the clipboard.
   handle('passes:digest', (history) => passDigest(Array.isArray(history) ? history : []));
+  // Cleanup preview: plain-text form of the last read-only measurement.
+  handle('cleanup:preview', (result) => estimatePreviewText(result || null));
   handle('auto:state', () => autoOptimizer.snapshot());
   handle('auto:set-enabled', async (enabled) => {
     const next = enabled === true;

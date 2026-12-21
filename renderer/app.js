@@ -4,7 +4,7 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'copy digest of the saved passes: new copy digest button in the last pass card actions. it puts a plain-text digest on the clipboard, one short line per saved pass, newest first (up to five)',
+  'copy the cleanup preview: after measure cleanup, a new copy preview button puts the read-only preview of the next pass on the clipboard: the summary line (700 MB in 1,240 files can be freed by the pass.) followed by one line per folder, biggest first (browser cache: 2 MB in 20 files). the button stays disabled until a measurement found something to clear, and a toast names the result (cleanup preview copied.).',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -268,6 +268,7 @@ function cacheElements() {
   els.restorePointPick = $('#restorePointPick');
   els.restorePointNote = $('#restorePointNote');
   els.cleanupEstimateBtn = $('#cleanupEstimateBtn');
+  els.cleanupPreviewBtn = $('#cleanupPreviewBtn');
   els.cleanupEstimateNote = $('#cleanupEstimateNote');
   els.cleanupEstimateGroups = $('#cleanupEstimateGroups');
   els.largeFilesScan = $('#largeFilesScan');
@@ -4588,7 +4589,7 @@ function wireKeepList() {
 
 // ---- cleanup estimate: read-only size of the folders the pass would clear ----
 const CLEANUP_ESTIMATE_IDLE = 'read-only measurement of the chosen temp and browser cache folders. nothing is deleted.';
-const cleanupEstimateState = { busy: false };
+const cleanupEstimateState = { busy: false, last: null };
 
 function cleanupEstimateSummary(result) {
   if (!result || typeof result !== 'object') return CLEANUP_ESTIMATE_IDLE;
@@ -4658,6 +4659,8 @@ async function measureCleanupUi() {
     });
     if (els.cleanupEstimateNote) els.cleanupEstimateNote.textContent = cleanupEstimateSummary(result);
     renderCleanupEstimateGroups(result);
+    cleanupEstimateState.last = result && Number(result.files) > 0 ? result : null;
+    if (els.cleanupPreviewBtn) els.cleanupPreviewBtn.disabled = !cleanupEstimateState.last;
     els.cleanupEstimateBtn.textContent = 'measure again';
   } catch {
     if (els.cleanupEstimateNote) {
@@ -4666,14 +4669,36 @@ async function measureCleanupUi() {
     renderCleanupEstimateGroups(null);
     els.cleanupEstimateBtn.textContent = 'measure cleanup';
   } finally {
+    if (els.cleanupEstimateBtn) els.cleanupEstimateBtn.disabled = false;
     cleanupEstimateState.busy = false;
     els.cleanupEstimateBtn.disabled = false;
+  }
+}
+
+// Copy preview: the read-only cleanup estimate as plain text (summary line +
+// one line per folder, biggest first).
+async function copyCleanupPreview() {
+  if (!cleanupEstimateState.last || !api?.estimatePreview || !api?.copyText) {
+    showToast('Measure the cleanup first, then copy the preview.', 'warn');
+    return;
+  }
+  try {
+    const text = await invoke(api.estimatePreview, cleanupEstimateState.last);
+    if (!text) {
+      showToast('Nothing to clear in the chosen folders right now.', 'warn');
+      return;
+    }
+    await invoke(api.copyText, text);
+    showToast('Cleanup preview copied.');
+  } catch {
+    showToast('Could not copy the cleanup preview.', 'error');
   }
 }
 
 function wireCleanupEstimate() {
   if (!els.cleanupEstimateBtn) return;
   els.cleanupEstimateBtn.addEventListener('click', measureCleanupUi);
+  if (els.cleanupPreviewBtn) els.cleanupPreviewBtn.addEventListener('click', copyCleanupPreview);
 }
 
 function wireStaticEvents() {

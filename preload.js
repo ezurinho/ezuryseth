@@ -96,6 +96,7 @@ contextBridge.exposeInMainWorld('fps', {
   },
   copyText: (text) => invoke('clipboard:write', text),
   passDigest: (history) => invoke('passes:digest', Array.isArray(history) ? history : []),
+  estimatePreview: (result) => invoke('cleanup:preview', result || null),
   openLocalUrl: (url) => invoke('shell:open-local-url', url),
   window: {
     minimize: () => ipcRenderer.send('window:minimize'),

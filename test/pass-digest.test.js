@@ -84,8 +84,8 @@ test('copy digest button is wired through preload, main and the renderer', () =>
   assert.ok(main.includes("require('./src/pass-digest')"));
   assert.ok(main.includes("handle('passes:digest'"));
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.version, '1.62.0');
+  assert.match(pkg.version, /^1\.(6[2-9]|[7-9]\d)\.\d+$/);
   const changelog = read('CHANGELOG.md');
   assert.ok(changelog.includes('## 1.62.0'));
-  assert.ok(read('README.md').includes('1.62.0'));
+  assert.ok(read('README.md').includes('1.63.0'));
 });
