@@ -49,6 +49,23 @@ function formatSpeed(bytesPerSecond) {
   return `${Math.max(1, Math.round(rate / 1024))} KB/s`;
 }
 
+// Time left for the update download from the remaining bytes and the smoothed
+// rate. Short labels: `12s left`, `2 min left`, `1h 5m left`. Unknown or zero
+// input gives an empty string so the card keeps its plain text.
+function formatEta(remainingBytes, bytesPerSecond) {
+  const left = Number(remainingBytes);
+  const rate = Number(bytesPerSecond);
+  if (!Number.isFinite(left) || left <= 0 || !Number.isFinite(rate) || rate <= 0) return '';
+  const seconds = left / rate;
+  if (!Number.isFinite(seconds) || seconds <= 0) return '';
+  if (seconds < 59.5) return `${Math.max(1, Math.round(seconds))}s left`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min left`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes - hours * 60;
+  return rest > 0 ? `${hours}h ${rest}m left` : `${hours}h left`;
+}
+
 // Keeps a smoothed rate from successive progress samples. Samples closer than
 // 400 ms are ignored so one burst of chunks cannot spike the number.
 function speedSample(state, bytes, now) {
@@ -64,4 +81,4 @@ function speedSample(state, bytes, now) {
   return { at: stamp, bytes: seen, rate };
 }
 
-module.exports = { parseUpdateFeedUrl, downloadPercent, formatSpeed, speedSample };
+module.exports = { parseUpdateFeedUrl, downloadPercent, formatSpeed, formatEta, speedSample };

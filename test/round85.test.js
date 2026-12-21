@@ -32,8 +32,8 @@ test('the old app quits after the hidden command is spawned, portable is staged 
 
 test('the update card texts mention the restart step and the short changelog is current', () => {
   const app = fs.readFileSync(path.join(ROOT, 'renderer', 'app.js'), 'utf8');
-  assert.ok(app.includes("'the progress line now shows the live rate'"));
+  assert.ok(app.includes("'the progress line now ends with the estimate from the remaining bytes and the smoothed rate'"));
   const changelog = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
   assert.ok(changelog.includes('## 1.58.0 - 2026-12-20'));
-  assert.ok(Number(require('../package.json').version.split('.')[2]) >= 0 && require('../package.json').version.startsWith('1.58.'), '1.58.x stays in every later build');
+  assert.ok(Number(require('../package.json').version.split('.')[2]) >= 0 && require('../package.json').version.startsWith('1.59.'), '1.59.x stays in every later build');
 });

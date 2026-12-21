@@ -99,7 +99,7 @@ const {
   runWithSnapshotGate,
   snapshotStateSummary,
 } = require('./src/windows-rollback');
-const { downloadPercent, formatSpeed, speedSample } = require('./src/update-feed');
+const { downloadPercent, formatSpeed, formatEta, speedSample } = require('./src/update-feed');
 const githubUpdate = require('./src/github-update');
 const stagedUpdate = require('./src/update-state');
 const installPlan = require('./src/install-plan');
@@ -1406,10 +1406,11 @@ async function downloadUpdate() {
           ? ` (${Math.round(info.received / 1048576)} of ${Math.round(info.total / 1048576)} MB)`
           : '';
         const speed = formatSpeed(updateSpeedState.rate);
+        const eta = info && info.total > 0 ? formatEta(info.total - info.received, updateSpeedState.rate) : '';
         setUpdateStatus({
           state: 'downloading',
           percent,
-          message: `Downloading the update… ${percent}%${size}${speed ? ` · ${speed}` : ''}.`,
+          message: `Downloading the update… ${percent}%${size}${speed ? ` · ${speed}` : ''}${eta ? ` · ${eta}` : ''}.`,
         });
       },
       onRetry: ({ attempt, retries }) => {

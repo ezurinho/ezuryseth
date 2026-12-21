@@ -4,7 +4,7 @@ Ezuryseth is a local Windows 10/11 maintenance tool. It runs one reversible clea
 
 [![Download the latest release](https://img.shields.io/badge/Download-Ezuryseth%20Setup-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/ezuryseth/releases/latest)
 
-Current local build: **1.58.1**. The latest published release is [1.58.1](https://github.com/ezurinho/ezuryseth/releases/tag/v1.58.1) (2026-12-20): the update card shows the live download speed next to the percentage and megabytes, and the whole update path is proven end to end in `test/update-e2e-159.test.js` (dropped connection resumed with a Range request, SHA-256 check, idle-only timeout instead of a 120 s whole-file abort, 1.57.0 setup plan in the same folder, hidden command, quit after spawn). It carries `Ezuryseth-Setup-1.58.1.exe`, `Ezuryseth-Portable-1.58.1.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `RELEASE.md`.
+Current local build: **1.59.0**. The latest published release is [1.59.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.59.0) (2026-12-21): the update card shows the live download speed and the time left next to the percentage and megabytes (`· 3.2 MB/s · 21s left`), and the whole update path is proven end to end in `test/update-e2e-159.test.js` (dropped connection resumed with a Range request, SHA-256 check, idle-only timeout instead of a 120 s whole-file abort, 1.57.0 setup plan in the same folder, hidden command, quit after spawn). It carries `Ezuryseth-Setup-1.59.0.exe`, `Ezuryseth-Portable-1.59.0.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `RELEASE.md`.
 
 ## Install
 

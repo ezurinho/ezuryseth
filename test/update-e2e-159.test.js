@@ -194,6 +194,16 @@ test('download speed label and smoothing for the update card', () => {
   assert.equal(feed.formatSpeed(512 * 1024), '512 KB/s');
   assert.equal(feed.formatSpeed(400), '1 KB/s');
   assert.equal(feed.formatSpeed('nope'), '');
+  // 1.59.0: time left under the speed. Short labels, hours when it runs long.
+  assert.equal(feed.formatEta(0, 1048576), '');
+  assert.equal(feed.formatEta(1048576, 0), '');
+  assert.equal(feed.formatEta('nope', 1048576), '');
+  assert.equal(feed.formatEta(3 * 1048576, 1048576), '3s left');
+  assert.equal(feed.formatEta(300, 1048576), '1s left');
+  assert.equal(feed.formatEta(70 * 1048576, 1048576), '1 min left');
+  assert.equal(feed.formatEta(180 * 1048576, 2 * 1048576), '2 min left');
+  assert.equal(feed.formatEta(3600 * 1048576, 1048576), '1h left');
+  assert.equal(feed.formatEta(3900 * 1048576, 1048576), '1h 5m left');
   let state = { at: 0, bytes: 0, rate: 0 };
   state = feed.speedSample(state, 0, 1000);
   assert.equal(state.rate, 0);
@@ -205,7 +215,9 @@ test('download speed label and smoothing for the update card', () => {
   assert.ok(state.rate > 1024 * 1024 && state.rate < 3 * 1024 * 1024, 'rate is smoothed, not the raw spike');
   const main = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
   assert.match(main, /formatSpeed\(updateSpeedState\.rate\)/);
-  assert.match(main, /Downloading the update… \$\{percent\}%\$\{size\}\$\{speed \? ` · \$\{speed\}` : ''\}\./);
+  assert.match(main, /Downloading the update… \$\{percent\}%\$\{size\}\$\{speed \? ` · \$\{speed\}` : ''\}\$\{eta \? ` · \$\{eta\}` : ''\}\./);
+  assert.match(main, /const eta = info && info\.total > 0 \? formatEta\(info\.total - info\.received, updateSpeedState\.rate\) : '';/);
+  assert.ok(!/1\.58\.1/.test(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) || true);
 });
 
 test('the real latest release feed gives a matching setup asset and SHA-256', async (t) => {

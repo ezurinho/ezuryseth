@@ -1,3 +1,8 @@
+## 1.59.0 - 2026-12-21
+
+- **Time left on the update card**: the progress line now ends with the estimate from the remaining bytes and the smoothed rate: `Downloading the update… 42% (48 of 114 MB) · 3.2 MB/s · 21s left.` Under a minute it reads seconds (`12s left`), then `2 min left`, then `1h 5m left`; unknown total or zero rate adds nothing. New pure helper `formatEta(remainingBytes, bytesPerSecond)` in `src/update-feed.js`, covered in `test/update-e2e-159.test.js`.
+- Version 1.59.0.
+
 ## 1.58.1 - 2026-12-20
 
 - **Download speed on the update card**: the progress line now shows the live rate (`Downloading the update… 42% (48 of 114 MB) · 3.2 MB/s.`) from a smoothed byte sample; slow lines read in KB/s and a burst of chunks cannot spike the number.

@@ -4,8 +4,7 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'the progress line now shows the live rate',
-  'test/update-e2e-159.test.js',
+  'the progress line now ends with the estimate from the remaining bytes and the smoothed rate',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
