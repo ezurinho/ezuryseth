@@ -32,8 +32,8 @@ test('the old app quits after the hidden command is spawned, portable is staged 
 
 test('the update card texts mention the restart step and the short changelog is current', () => {
   const app = fs.readFileSync(path.join(ROOT, 'renderer', 'app.js'), 'utf8');
-  assert.ok(app.includes('settings backup on the last pass card: two new buttons, copy settings backup and restore settings.'));
+  assert.ok(app.includes('copy digest of the saved passes: new copy digest button in the last pass card actions.'));
   const changelog = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
   assert.ok(changelog.includes('## 1.58.0 - 2026-12-20'));
-  assert.ok(Number(require('../package.json').version.split('.')[2]) >= 0 && (require('../package.json').version.startsWith('1.59.') || require('../package.json').version.startsWith('1.60.') || require('../package.json').version.startsWith('1.61.')), '1.59.x/1.60.x/1.61.x stay in every later build');
+  assert.ok(Number(require('../package.json').version.split('.')[2]) >= 0 && (require('../package.json').version.startsWith('1.59.') || require('../package.json').version.startsWith('1.60.') || require('../package.json').version.startsWith('1.61.') || require('../package.json').version.startsWith('1.62.')), '1.59.x/1.60.x/1.61.x/1.62.x stay in every later build');
 });

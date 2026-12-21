@@ -4,7 +4,7 @@ Ezuryseth is a local Windows 10/11 maintenance tool. It runs one reversible clea
 
 [![Download the latest release](https://img.shields.io/badge/Download-Ezuryseth%20Setup-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/ezuryseth/releases/latest)
 
-Current local build: **1.61.0**. The latest published release is [1.61.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.61.0) (2026-12-21): the last pass card has `copy settings backup` and `restore settings` — the backup is a small JSON envelope on the clipboard with the choices a person makes (auto optimize, cache picks, reminder interval, keep list, scan skip, restore point pick, port profiles, port watch); saved runs and history stay where they are, junk on the clipboard restores nothing, and a good backup reloads the window with every switch restored. It carries `Ezuryseth-Setup-1.61.0.exe`, `Ezuryseth-Portable-1.61.0.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `RELEASE.md`.
+Current local build: **1.62.0**. The latest published release is [1.62.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.62.0) (2026-12-21): the last pass card has a `copy digest` button that copies one plain-text line per saved pass (newest five: day, status, profile, freed, files, in use, duration) to the clipboard. It carries `Ezuryseth-Setup-1.62.0.exe`, `Ezuryseth-Portable-1.62.0.exe`, `SHA256SUMS.txt`, `RELEASE_NOTES.txt`, `LICENSE`, `SECURITY.md`, `PRIVACY.md` and `RELEASE.md`.
 
 ## Install
 

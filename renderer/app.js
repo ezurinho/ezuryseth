@@ -4,7 +4,7 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'settings backup on the last pass card: two new buttons, copy settings backup and restore settings. the backup is a small json envelope on the clipboard with the choices a person makes',
+  'copy digest of the saved passes: new copy digest button in the last pass card actions. it puts a plain-text digest on the clipboard, one short line per saved pass, newest first (up to five)',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -332,6 +332,7 @@ function cacheElements() {
   els.passDetailCopy = $('#passDetailCopy');
   els.passDetailDone = $('#passDetailDone');
   els.copyReceipt = $('#copyReceipt');
+  els.copyDigest = $('#copyDigest');
   els.saveReport = $('#saveReport');
   els.copySettingsBackup = $('#copySettingsBackup');
   els.restoreSettingsBackup = $('#restoreSettingsBackup');
@@ -1408,6 +1409,26 @@ function renderReceipt(model) {
   if (els.passReceiptBig) els.passReceiptBig.textContent = data.big;
   if (els.passReceiptDetail) els.passReceiptDetail.textContent = data.detail;
   if (els.copyReceipt) els.copyReceipt.disabled = !data.text;
+}
+
+// One saved pass per line, newest first: the same numbers the cards show.
+async function copyDigest() {
+  const list = Array.isArray(state.history) ? state.history : [];
+  if (!api?.passDigest || !api?.copyText || !list.length) {
+    showToast('There is no saved pass to copy yet.', 'warn');
+    return;
+  }
+  try {
+    const text = await invoke(api.passDigest, list);
+    if (!text) {
+      showToast('There is no saved pass to copy yet.', 'warn');
+      return;
+    }
+    await invoke(api.copyText, text);
+    showToast('Pass digest copied.');
+  } catch {
+    showToast('Could not copy the pass digest.', 'error');
+  }
 }
 
 // One cleanup result answers "what did this pass free?". The next question is
@@ -3678,6 +3699,7 @@ function renderHistorySummary() {
       if (els.passAvgDelta) els.passAvgDelta.textContent = historyDeltaText(summary.deltaPct);
     }
   }
+  if (els.copyDigest) els.copyDigest.disabled = !(Array.isArray(state.history) && state.history.length);
   if (!els.passRecent) return;
   const recent = (Array.isArray(state.history) ? state.history : [])
     .filter((entry) => entry && typeof entry === 'object')
@@ -4722,6 +4744,7 @@ function wireStaticEvents() {
   });
   els.copyReport.addEventListener('click', copyReport);
   if (els.copyReceipt) els.copyReceipt.addEventListener('click', copyReceipt);
+  if (els.copyDigest) els.copyDigest.addEventListener('click', copyDigest);
   if (els.saveReport) els.saveReport.addEventListener('click', downloadCleanupReport);
   if (els.copySettingsBackup) els.copySettingsBackup.addEventListener('click', copySettingsBackup);
   if (els.restoreSettingsBackup) els.restoreSettingsBackup.addEventListener('click', restoreSettingsBackup);

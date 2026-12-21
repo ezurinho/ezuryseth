@@ -227,6 +227,7 @@ function stubBridge() {
         ],
       }),
       copyText: (text) => { window.__copied = text; return Promise.resolve({ ok: true }); },
+      passDigest: () => Promise.resolve(''),
       onAutoStatus: () => () => {},
       onUpdateStatus: () => () => {},
       window: { minimize() {}, toggleMaximize() {}, close() {}, onState: () => () => {} },

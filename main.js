@@ -101,6 +101,7 @@ const {
 } = require('./src/windows-rollback');
 const { downloadPercent, formatSpeed, formatEta, speedSample, shortDigest } = require('./src/update-feed');
 const { backupText, parseBackup } = require('./src/settings-backup');
+const { passDigest } = require('./src/pass-digest');
 const githubUpdate = require('./src/github-update');
 const stagedUpdate = require('./src/update-state');
 const installPlan = require('./src/install-plan');
@@ -2036,6 +2037,8 @@ function registerIpc() {
     if (!result.ok) throw new Error(result.error);
     return applyPreferences(result.settings);
   });
+  // Pass digest: one short plain-text line per saved pass for the clipboard.
+  handle('passes:digest', (history) => passDigest(Array.isArray(history) ? history : []));
   handle('auto:state', () => autoOptimizer.snapshot());
   handle('auto:set-enabled', async (enabled) => {
     const next = enabled === true;

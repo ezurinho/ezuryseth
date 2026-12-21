@@ -1,3 +1,9 @@
+## 1.62.0 - 2026-12-21
+
+- **Copy digest of the saved passes**: new `copy digest` button in the last pass card actions. It puts a plain-text digest on the clipboard, one short line per saved pass, newest first (up to five): `2026-12-21 · Clean pass · Standard optimization · 700 MB freed · 1,240 files · 2 in use · 8.4 s`. Junk entries are skipped and a missing number never becomes zero; the button stays disabled until there is a saved pass, and a toast names the result (`Pass digest copied.`).
+- New `src/pass-digest.js` (`passDigest`, `passDigestLine`, `formatBytes`, `formatSeconds`, `formatDay`, `statusLabel`), IPC `passes:digest` through `preload.js`, and `test/pass-digest.test.js`.
+- Version 1.62.0.
+
 ## 1.61.0 - 2026-12-21
 
 - **Settings backup on the last pass card**: two new buttons, `copy settings backup` and `restore settings`. The backup is a small JSON envelope on the clipboard with the choices a person makes (`autoOptimize`, `cachePicks`, `tempPick`, `remindDays`, `keepList`, `scanSkip`, `restorePointPick`, `portProfiles`, `portWatch`); saved runs and history stay where they are. Restore reads the clipboard, validates the text, rejects junk with a short reason, passes the same sanitizing as a normal save, and reloads the window so every switch shows the restored value.
