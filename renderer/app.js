@@ -4,7 +4,7 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'the progress line now ends with the estimate from the remaining bytes and the smoothed rate',
+  'verified sha-256 badge on the update card: once the download passes the sha-256 check, the card reads version 1.60.0 is ready (sha-256 1a2b3c4d… verified). restart to install it.',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);

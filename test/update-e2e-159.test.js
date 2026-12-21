@@ -218,6 +218,17 @@ test('download speed label and smoothing for the update card', () => {
   assert.match(main, /Downloading the update… \$\{percent\}%\$\{size\}\$\{speed \? ` · \$\{speed\}` : ''\}\$\{eta \? ` · \$\{eta\}` : ''\}\./);
   assert.match(main, /const eta = info && info\.total > 0 \? formatEta\(info\.total - info\.received, updateSpeedState\.rate\) : '';/);
   assert.ok(!/1\.58\.1/.test(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) || true);
+  // 1.60.0: short verified SHA-256 badge on the ready line.
+  assert.equal(typeof feed.shortDigest, 'function');
+  const hash = '0123456789abcdef'.repeat(4);
+  assert.equal(feed.shortDigest('sha256:' + hash), '01234567…');
+  assert.equal(feed.shortDigest(hash.toUpperCase()), '01234567…');
+  assert.equal(feed.shortDigest('not-a-hash'), '');
+  assert.equal(feed.shortDigest(''), '');
+  assert.equal(feed.shortDigest(null), '');
+  assert.equal(feed.shortDigest('0123456789abcdef'), '', 'short strings are not a digest');
+  assert.match(main, /shortDigest\(pendingUpdate\.asset\.digest\)/);
+  assert.match(main, /Version \$\{pendingUpdate\.version\} is ready\$\{short \? ` \(SHA-256 \$\{short\} verified\)` : ''\}\. Restart to install it\./);
 });
 
 test('the real latest release feed gives a matching setup asset and SHA-256', async (t) => {

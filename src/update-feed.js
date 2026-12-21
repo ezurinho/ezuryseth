@@ -81,4 +81,13 @@ function speedSample(state, bytes, now) {
   return { at: stamp, bytes: seen, rate };
 }
 
-module.exports = { parseUpdateFeedUrl, downloadPercent, formatSpeed, formatEta, speedSample };
+// Verified SHA-256 badge for the update card: the first 8 hex characters of a
+// digest, from `sha256:<hex>`, `SHA256:<hex>` or a bare 64-char hex string.
+// Anything else gives an empty string so the card keeps its plain text.
+function shortDigest(digest) {
+  const raw = String(digest == null ? '' : digest).trim().toLowerCase().replace(/^sha256:/, '');
+  if (!/^[0-9a-f]{64}$/.test(raw)) return '';
+  return raw.slice(0, 8) + '…';
+}
+
+module.exports = { parseUpdateFeedUrl, downloadPercent, formatSpeed, formatEta, speedSample, shortDigest };

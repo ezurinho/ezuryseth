@@ -1,3 +1,9 @@
+## 1.60.0 - 2026-12-21
+
+- **Verified SHA-256 badge on the update card**: once the download passes the SHA-256 check, the card reads `Version 1.60.0 is ready (SHA-256 1a2b3c4d… verified). Restart to install it.` New pure helper `shortDigest(digest)` in `src/update-feed.js` (first 8 hex characters of the digest, from `sha256:<hex>` or a bare hash, empty for junk); `main.js` appends the badge only when the asset carries a digest.
+- `test/update-e2e-159.test.js`: new `shortDigest` checks (prefixed, bare, upper case, junk, short hash) and the main.js wiring.
+- Version 1.60.0.
+
 ## 1.59.0 - 2026-12-21
 
 - **Time left on the update card**: the progress line now ends with the estimate from the remaining bytes and the smoothed rate: `Downloading the update… 42% (48 of 114 MB) · 3.2 MB/s · 21s left.` Under a minute it reads seconds (`12s left`), then `2 min left`, then `1h 5m left`; unknown total or zero rate adds nothing. New pure helper `formatEta(remainingBytes, bytesPerSecond)` in `src/update-feed.js`, covered in `test/update-e2e-159.test.js`.

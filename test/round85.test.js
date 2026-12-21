@@ -32,8 +32,8 @@ test('the old app quits after the hidden command is spawned, portable is staged 
 
 test('the update card texts mention the restart step and the short changelog is current', () => {
   const app = fs.readFileSync(path.join(ROOT, 'renderer', 'app.js'), 'utf8');
-  assert.ok(app.includes("'the progress line now ends with the estimate from the remaining bytes and the smoothed rate'"));
+  assert.ok(app.includes("'verified sha-256 badge on the update card: once the download passes the sha-256 check, the card reads version 1.60.0 is ready (sha-256 1a2b3c4d… verified). restart to install it.'"));
   const changelog = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
   assert.ok(changelog.includes('## 1.58.0 - 2026-12-20'));
-  assert.ok(Number(require('../package.json').version.split('.')[2]) >= 0 && require('../package.json').version.startsWith('1.59.'), '1.59.x stays in every later build');
+  assert.ok(Number(require('../package.json').version.split('.')[2]) >= 0 && (require('../package.json').version.startsWith('1.59.') || require('../package.json').version.startsWith('1.60.')), '1.59.x/1.60.x stay in every later build');
 });

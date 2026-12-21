@@ -99,7 +99,7 @@ const {
   runWithSnapshotGate,
   snapshotStateSummary,
 } = require('./src/windows-rollback');
-const { downloadPercent, formatSpeed, formatEta, speedSample } = require('./src/update-feed');
+const { downloadPercent, formatSpeed, formatEta, speedSample, shortDigest } = require('./src/update-feed');
 const githubUpdate = require('./src/github-update');
 const stagedUpdate = require('./src/update-state');
 const installPlan = require('./src/install-plan');
@@ -1430,10 +1430,11 @@ async function downloadUpdate() {
     }
     pendingUpdate.staged = target;
     rememberStagedUpdate();
+    const short = shortDigest(pendingUpdate.asset.digest);
     setUpdateStatus({
       state: 'downloaded',
       percent: 100,
-      message: `Version ${pendingUpdate.version} is ready. Restart to install it.`,
+      message: `Version ${pendingUpdate.version} is ready${short ? ` (SHA-256 ${short} verified)` : ''}. Restart to install it.`,
       canCheck: false,
       canDownload: false,
       canInstall: true,
