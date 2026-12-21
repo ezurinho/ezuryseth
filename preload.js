@@ -45,6 +45,8 @@ contextBridge.exposeInMainWorld('fps', {
   clearShaderCaches: () => invoke('cache:clear-shaders'),
   getPrefs: () => invoke('prefs:get'),
   savePrefs: (prefs) => invoke('prefs:save', prefs),
+  exportSettings: () => invoke('settings:export'),
+  restoreSettings: () => invoke('settings:restore'),
   getAutoState: () => invoke('auto:state'),
   setAutoEnabled: (enabled) => invoke('auto:set-enabled', enabled === true),
   onAutoStatus: (callback) => {

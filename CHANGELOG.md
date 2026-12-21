@@ -1,3 +1,9 @@
+## 1.61.0 - 2026-12-21
+
+- **Settings backup on the last pass card**: two new buttons, `copy settings backup` and `restore settings`. The backup is a small JSON envelope on the clipboard with the choices a person makes (`autoOptimize`, `cachePicks`, `tempPick`, `remindDays`, `keepList`, `scanSkip`, `restorePointPick`, `portProfiles`, `portWatch`); saved runs and history stay where they are. Restore reads the clipboard, validates the text, rejects junk with a short reason, passes the same sanitizing as a normal save, and reloads the window so every switch shows the restored value.
+- New `src/settings-backup.js` (`backupText`, `parseBackup`, `pickSettings`), IPC `settings:export` / `settings:restore` and one shared `applyPreferences` save path; `test/settings-backup.test.js` covers the envelope, junk rejection, a store round trip that keeps history, and the wiring.
+- Version 1.61.0.
+
 ## 1.60.0 - 2026-12-21
 
 - **Verified SHA-256 badge on the update card**: once the download passes the SHA-256 check, the card reads `Version 1.60.0 is ready (SHA-256 1a2b3c4d… verified). Restart to install it.` New pure helper `shortDigest(digest)` in `src/update-feed.js` (first 8 hex characters of the digest, from `sha256:<hex>` or a bare hash, empty for junk); `main.js` appends the badge only when the asset carries a digest.

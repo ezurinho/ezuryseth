@@ -4,7 +4,7 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'verified sha-256 badge on the update card: once the download passes the sha-256 check, the card reads version 1.60.0 is ready (sha-256 1a2b3c4d… verified). restart to install it.',
+  'settings backup on the last pass card: two new buttons, copy settings backup and restore settings. the backup is a small json envelope on the clipboard with the choices a person makes',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -333,6 +333,8 @@ function cacheElements() {
   els.passDetailDone = $('#passDetailDone');
   els.copyReceipt = $('#copyReceipt');
   els.saveReport = $('#saveReport');
+  els.copySettingsBackup = $('#copySettingsBackup');
+  els.restoreSettingsBackup = $('#restoreSettingsBackup');
   els.quickCard = $('#quickCard');
   els.quickStatus = $('#quickStatus');
   els.quickSystemState = $('#quickSystemState');
@@ -3485,6 +3487,35 @@ function historyCsv(history) {
   return rows.map((row) => row.map(cell).join(',')).join('\r\n');
 }
 
+// Settings backup: the whole set of choices goes to the clipboard as a small
+// JSON envelope. Restore reads the clipboard back, validates it, and reloads
+// the window so every switch shows the restored value.
+async function copySettingsBackup() {
+  if (!api?.exportSettings || !api?.copyText) return;
+  try {
+    const text = await invoke(api.exportSettings);
+    await invoke(api.copyText, text);
+    showToast('Settings backup copied.');
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function restoreSettingsBackup() {
+  if (!api?.restoreSettings) return;
+  const confirmed = window.confirm(
+    'Restore settings from the clipboard? Saved runs and history stay as they are.'
+  );
+  if (!confirmed) return;
+  try {
+    await invoke(api.restoreSettings);
+    showToast('Settings restored. Reloading…');
+    setTimeout(() => location.reload(), 500);
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
 function downloadHistoryCsv() {
   if (!state.history.length) return;
   saveCsv(`ezuryseth-runs-${new Date().toISOString().slice(0, 10)}.csv`, historyCsv(state.history));
@@ -4692,6 +4723,8 @@ function wireStaticEvents() {
   els.copyReport.addEventListener('click', copyReport);
   if (els.copyReceipt) els.copyReceipt.addEventListener('click', copyReceipt);
   if (els.saveReport) els.saveReport.addEventListener('click', downloadCleanupReport);
+  if (els.copySettingsBackup) els.copySettingsBackup.addEventListener('click', copySettingsBackup);
+  if (els.restoreSettingsBackup) els.restoreSettingsBackup.addEventListener('click', restoreSettingsBackup);
   if (els.exportHistory) els.exportHistory.addEventListener('click', downloadHistoryCsv);
   if (els.remindDays) {
     els.remindDays.addEventListener('change', () => {

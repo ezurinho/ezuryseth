@@ -1136,6 +1136,52 @@ async function main() {
       await stepPage.close();
     }
 
+    // Settings backup (1.61.0): copy and restore buttons sit in the last pass
+    // card and stay inside it at desktop and phone widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-settings-backup-1610-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-settings-backup-1610-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-settings-backup-1610-390x844.png' },
+    ]) {
+      const backupPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const backupErrors = [];
+      backupPage.on('pageerror', (error) => backupErrors.push(error.message));
+      await backupPage.addInitScript(stubBridge(), version);
+      await backupPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await backupPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      const backupLayout = await backupPage.evaluate(() => {
+        const card = document.querySelector('#passReceipt')?.getBoundingClientRect();
+        const copy = document.querySelector('#copySettingsBackup');
+        const restore = document.querySelector('#restoreSettingsBackup');
+        const copyBox = copy?.getBoundingClientRect();
+        const restoreBox = restore?.getBoundingClientRect();
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          copyText: copy?.textContent || '',
+          restoreText: restore?.textContent || '',
+          card: card ? { left: card.left, right: card.right } : null,
+          copy: copyBox ? { left: copyBox.left, right: copyBox.right, top: copyBox.top, bottom: copyBox.bottom } : null,
+          restore: restoreBox ? { left: restoreBox.left, right: restoreBox.right, top: restoreBox.top, bottom: restoreBox.bottom } : null,
+          handlers: [typeof window.fps?.exportSettings, typeof window.fps?.restoreSettings],
+        };
+      });
+      assert.equal(backupErrors.length, 0, `${size.file}: page errors: ${backupErrors.join('; ')}`);
+      assert.equal(backupLayout.copyText, 'copy settings backup', `${size.file}: copy label`);
+      assert.equal(backupLayout.restoreText, 'restore settings', `${size.file}: restore label`);
+      assert.ok(backupLayout.card && backupLayout.card.left >= 0 && backupLayout.card.right <= size.width + 1, `${size.file}: pass card stays in frame`);
+      for (const box of [backupLayout.copy, backupLayout.restore]) {
+        assert.ok(box && box.left >= backupLayout.card.left - 1 && box.right <= backupLayout.card.right + 1, `${size.file}: backup button stays inside the card`);
+      }
+      assert.ok(backupLayout.overflow <= 0, `${size.file}: sideways scroll ${backupLayout.overflow}`);
+      // On a phone the pass card is taller than the window: scroll the two
+      // backup buttons into view so the capture shows them.
+      await backupPage.locator('#restoreSettingsBackup').scrollIntoViewIfNeeded();
+      await backupPage.waitForTimeout(200);
+      await backupPage.locator('#passReceipt').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · settings backup buttons inside the pass card`);
+      await backupPage.close();
+    }
+
     await browser.close();
     server.close();
   }

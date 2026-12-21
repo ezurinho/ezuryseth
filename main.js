@@ -100,6 +100,7 @@ const {
   snapshotStateSummary,
 } = require('./src/windows-rollback');
 const { downloadPercent, formatSpeed, formatEta, speedSample, shortDigest } = require('./src/update-feed');
+const { backupText, parseBackup } = require('./src/settings-backup');
 const githubUpdate = require('./src/github-update');
 const stagedUpdate = require('./src/update-state');
 const installPlan = require('./src/install-plan');
@@ -1565,6 +1566,17 @@ function sanitizePreferences(input) {
   return safe;
 }
 
+// One save path for normal preference changes and for a restored backup.
+function applyPreferences(prefs) {
+  const sanitized = sanitizePreferences(prefs);
+  const saved = store.set(sanitized);
+  if (autoOptimizer && Object.prototype.hasOwnProperty.call(sanitized, 'autoOptimize')) {
+    autoOptimizer.setEnabled(saved.autoOptimize);
+    if (saved.autoOptimize) autoOptimizer.tick().catch(() => {});
+  }
+  return saved;
+}
+
 // Saved port profiles: a name and the port numbers it watches. Eight profiles
 // of forty ports is plenty and keeps a hand-edited settings file bounded.
 function normalizePortProfiles(input) {
@@ -2015,14 +2027,14 @@ function registerIpc() {
     });
   });
   handle('prefs:get', () => store.get());
-  handle('prefs:save', async (prefs) => {
-    const sanitized = sanitizePreferences(prefs);
-    const saved = store.set(sanitized);
-    if (autoOptimizer && Object.prototype.hasOwnProperty.call(sanitized, 'autoOptimize')) {
-      autoOptimizer.setEnabled(saved.autoOptimize);
-      if (saved.autoOptimize) autoOptimizer.tick().catch(() => {});
-    }
-    return saved;
+  handle('prefs:save', async (prefs) => applyPreferences(prefs));
+  // Settings backup: a plain JSON envelope on the clipboard, restored only
+  // after it parses and passes the same sanitizing as a normal save.
+  handle('settings:export', () => backupText(store.get()));
+  handle('settings:restore', async () => {
+    const result = parseBackup(clipboard.readText());
+    if (!result.ok) throw new Error(result.error);
+    return applyPreferences(result.settings);
   });
   handle('auto:state', () => autoOptimizer.snapshot());
   handle('auto:set-enabled', async (enabled) => {
