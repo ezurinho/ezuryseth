@@ -782,7 +782,12 @@ function readElevationHistory() {
   try {
     const raw = window.localStorage.getItem(ELEVATION_HISTORY_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.slice(0, ELEVATION_HISTORY_LIMIT) : [];
+    if (!Array.isArray(parsed)) return [];
+    // A hand-edited or half-written store can hold nulls. Drop them here so
+    // the list and the export never read a property of nothing.
+    return parsed
+      .filter((entry) => entry && typeof entry === 'object')
+      .slice(0, ELEVATION_HISTORY_LIMIT);
   } catch {
     return [];
   }
@@ -832,9 +837,17 @@ function relativeAge(at, now = Date.now()) {
 }
 
 function elevationHistoryCsv(history) {
-  const cell = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+  // A spreadsheet reads a cell that starts with =, +, -, @, a tab or a line
+  // break as a formula. A leading apostrophe keeps the text as text.
+  const cell = (value) => {
+    const text = String(value ?? '');
+    const plainNumber = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(text);
+    const safe = !plainNumber && /^[=+\-@\t\r\n＝＋－＠]/.test(text) ? `'${text}` : text;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
   const rows = [['when', 'result', 'reason']];
   for (const entry of history) {
+    if (!entry || typeof entry !== 'object') continue;
     // An old or hand-edited record may carry no usable timestamp. Unknown is
     // not 1970 and it must not throw: the card and the csv both read it.
     const at = historyTime(entry);
@@ -859,7 +872,10 @@ function saveCsv(filename, text) {
 }
 
 function downloadElevationHistory() {
-  saveCsv('ezuryseth-elevation-history.csv', elevationHistoryCsv(readElevationHistory()));
+  const history = readElevationHistory();
+  saveCsv('ezuryseth-elevation-history.csv', elevationHistoryCsv(history));
+  // A download is silent. Say what was written, or the button looks dead.
+  showToast(`elevation history saved · ${history.length} ${history.length === 1 ? 'attempt' : 'attempts'}`);
 }
 
 function renderElevationHistory() {
@@ -874,9 +890,10 @@ function renderElevationHistory() {
   if (els.exportElevationHistory) els.exportElevationHistory.disabled = history.length === 0;
   if (typeof document.createElement !== 'function') return;
   for (const entry of history) {
+    if (!entry || typeof entry !== 'object') continue;
     const row = document.createElement('li');
     row.className = 'elevation-history-row';
-    row.dataset.result = entry.result;
+    row.dataset.result = entry.result || 'unknown';
     const time = historyTime(entry);
     const at = Number.isFinite(time) ? new Date(time) : null;
     const when = at && !Number.isNaN(at.getTime()) ? at : null;
@@ -3435,10 +3452,8 @@ async function openModeDialog(mode = 'full') {
     els.quickDialogCancel.textContent = 'cancel';
 
     if (!els.quickDialog.open) els.quickDialog.showModal();
-    els.quickDialogConfirm.focus();
-    window.requestAnimationFrame(() => {
-      if (els.quickDialog.open) els.quickDialogConfirm.focus();
-    });
+    els.quickDialog.scrollTop = 0;
+    els.quickDialogClose.focus();
   } catch (error) {
     state.quick = null;
     showToast(error.message, 'error');
@@ -5690,10 +5705,70 @@ function setBootStatus(stateName, text) {
   }
 }
 
+function wireSectionNav() {
+  const nav = $('#sectionNav');
+  if (!nav) return;
+  const links = $$('a[data-section-link]', nav);
+  if (!links.length) return;
+  const items = links
+    .map((link) => ({ link, target: document.getElementById(link.dataset.sectionLink) }))
+    .filter((item) => item.target);
+  if (!items.length) return;
+  const visible = (target) => {
+    if (target.hidden) return false;
+    if (typeof target.getClientRects === 'function' && target.getClientRects().length === 0) return false;
+    const style = window.getComputedStyle(target);
+    return style.display !== 'none' && style.visibility !== 'hidden';
+  };
+  const setActive = (id) => {
+    for (const { link, target } of items) {
+      const active = target.id === id;
+      link.classList.toggle('is-active', active);
+      if (active) link.setAttribute('aria-current', 'true');
+      else link.removeAttribute('aria-current');
+    }
+  };
+  const pick = () => {
+    const main = $('#main');
+    const top = main ? main.getBoundingClientRect().top : 0;
+    let current = null;
+    for (const item of items) {
+      if (!visible(item.target)) continue;
+      if (item.target.getBoundingClientRect().top - top <= 120) current = item;
+    }
+    if (!current) current = items.find((item) => visible(item.target)) || null;
+    if (current) setActive(current.target.id);
+  };
+  let frame = 0;
+  const schedule = () => {
+    if (frame) return;
+    frame = window.requestAnimationFrame(() => {
+      frame = 0;
+      pick();
+    });
+  };
+  const main = $('#main');
+  if (main) main.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', schedule);
+  document.addEventListener('ezuryseth:theme', schedule);
+  const modeButton = $('#modeToggle');
+  if (modeButton) modeButton.addEventListener('click', () => window.setTimeout(schedule, 0));
+  for (const { link, target } of items) {
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+      const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+      setActive(target.id);
+    });
+  }
+  pick();
+}
+
 function start() {
   cacheElements();
   wireWindowControls();
   wireStaticEvents();
+  wireSectionNav();
   renderNextStep();
 
   if (!api) {

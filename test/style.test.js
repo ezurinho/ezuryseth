@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-const sheets = ['styles.css', 'flat.css'];
+const sheets = ['styles.css', 'flat.css', 'redesign.css'];
 
 function readSheet(name) {
   return fs.readFileSync(path.join(root, 'renderer', name), 'utf8');

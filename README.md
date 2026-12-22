@@ -29,6 +29,7 @@ The pass saves the registry values and the active power plan before the first ch
 
 ## Features
 
+- **Section nav**: a sticky strip under the brief jumps to Optimize, Health, Startup, Storage and Advanced, and marks the section in view. The **Ink & Rose** look uses a dark ink base with a rose accent, a light theme with the same tokens, and text no smaller than 11px.
 - **Watched ports**: each row in the listening ports card has a `watch` toggle. Watched ports appear as chips with their live state (`watching :3000 · open (node)` or `closed`), stay in settings, and the next scan that opens or closes one raises a toast.
 - **Automatic update checks**: on open, every 10 minutes, and when the window regains focus; the pill only shows when a newer release exists.
 - **Listening ports sort and CSV**: the read-only ports card adds `default order`, `exposed first` and `process a–z` chips that reorder rows and both exports, and a `save csv` button writes `ezuryseth-listening-ports-YYYY-MM-DD.csv`.
