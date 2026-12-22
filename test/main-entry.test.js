@@ -192,6 +192,7 @@ test('main wires the IPC handlers without opening a window', async () => {
     ['invalidateGpuCache', []],
     ['migrateLegacyUserData', []],
     ['networkBackupPath', []],
+    ['networkTweaksBackupPath', []],
     ['parseRegistryDword', ['', 'x']],
     ['powerBackupPath', []],
     ['powerThrottlingBackupPath', []],

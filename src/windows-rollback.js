@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { DEFAULT_TWEAKS, REGISTRY_TWEAKS, runProcess } = require('./system-tweaks');
+const { isMissingRegistryValue } = require('./registry-result');
 
 const SNAPSHOT_VERSION = 1;
 const SNAPSHOT_FILE_NAME = 'windows-rollback.json';
@@ -349,6 +350,11 @@ async function restoreSystemSnapshot(
     const result = await runner('reg', ['delete', tweak.key, '/v', tweak.name, '/f']);
     if (result.ok) {
       registryRemoved += 1;
+    } else if (isMissingRegistryValue(result)) {
+      // The value is already absent (the tweak never landed or it was removed
+      // by hand): the registry already matches the snapshot, so this is not a
+      // failure and the snapshot can be cleared.
+      registrySkipped += 1;
     } else {
       // A delete Windows refused (access denied, policy) used to count as a
       // quiet skip. The restore then returned ok and the caller deleted the

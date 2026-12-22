@@ -22,13 +22,37 @@ function installerArgs(installDir) {
   return args;
 }
 
+// cmd.exe does not treat \" as an escape. Inside double quotes &, |, <, >, ^
+// and parentheses stay literal, but a %NAME% pair still expands, so each %
+// closes the quote, escapes the sign with ^ and reopens the quote.
+function quoteCmdArg(value) {
+  const text = String(value);
+  if (/[\r\n"]/.test(text)) throw new Error('The update path contains invalid characters.');
+  if (!text.includes('%')) return `"${text}"`;
+  const parts = text.split('%');
+  return parts
+    .map((part, index) => {
+      const quoted = `"${part}"`;
+      return index < parts.length - 1 ? `${quoted}^%` : quoted;
+    })
+    .join('');
+}
+
+// /D= takes the rest of the line, spaces included, and NSIS never accepts
+// quotes around it. Escape every cmd metacharacter instead so a folder like
+// "A&B" cannot split the command or inject a second one.
+function escapeCmdUnquoted(value) {
+  const text = String(value);
+  if (/[\r\n"]/.test(text)) throw new Error('The update path contains invalid characters.');
+  return text.replace(/\^/g, '^^').replace(/[&|<>()%]/g, '^$&');
+}
+
 function waitAndStartCommand({ target, args = [], delaySeconds = 2 }) {
   if (!target || typeof target !== 'string') throw new Error('The update has no file to start.');
   const count = Math.max(1, Math.min(10, Math.trunc(Number(delaySeconds)) || 2)) + 1;
-  const tail = [JSON.stringify(String(target)), ...args.map((arg) => {
+  const tail = [quoteCmdArg(target), ...args.map((arg) => {
     const text = String(arg);
-    // /D= takes the rest of the line, spaces included, and never quotes.
-    return text.startsWith('/D=') ? text : JSON.stringify(text);
+    return text.startsWith('/D=') ? `/D=${escapeCmdUnquoted(text.slice(3))}` : quoteCmdArg(text);
   })].join(' ');
   return `ping -n ${count} 127.0.0.1 >nul & start "" ${tail}`;
 }

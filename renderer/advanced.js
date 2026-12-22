@@ -339,6 +339,7 @@ async function optimizeNetwork() {
   const previousLabel = label ? label.textContent : '';
   els.networkOptimizeBtn.disabled = true;
   els.networkOptimizeBtn.classList.add('is-busy');
+  if (els.networkTweaksRestore) els.networkTweaksRestore.disabled = true;
   if (label) label.textContent = 'Optimizing…';
   els.networkStatus.textContent = 'Applying DNS, TCP and adapter settings…';
 
@@ -367,13 +368,14 @@ async function optimizeNetwork() {
 
     const dnsFlushed = steps.some((step) => step.id === 'network-dns' && step.status === 'ok');
     const warnings = steps.filter((step) => step.status === 'warn' || step.status === 'error').length;
+    const restoreNote = result.backup?.available ? ' Restore is available in the adapter audit.' : '';
     els.networkStatus.textContent = result.limited
       ? dnsFlushed
         ? 'DNS flushed. Elevate to apply the TCP and adapter tweaks.'
         : 'Network tuning needs attention. Elevate and try again.'
       : warnings
         ? 'Network tuning finished with warnings. Check the log for details.'
-        : 'DNS flushed, TCP autotuning verified and active adapters kept awake.';
+        : `DNS flushed, TCP autotuning verified and active adapters kept awake.${restoreNote}`;
     showToast(
       result.limited
         ? 'Network tuned partially. Elevate for all tweaks.'
@@ -391,6 +393,43 @@ async function optimizeNetwork() {
     els.networkOptimizeBtn.disabled = false;
     els.networkOptimizeBtn.classList.remove('is-busy');
     if (label) label.textContent = previousLabel;
+    await loadNetworkAudit();
+  }
+}
+
+async function restoreNetworkTuneUp() {
+  if (!api?.restoreNetworkTweaks || state.networkBusy) return;
+  const confirmed = window.confirm(
+    'Restore the previous network tune-up settings?\n\nThe TCP autotuning level, receive-side scaling and adapter power saving values saved before the last tune-up will be written back.'
+  );
+  if (!confirmed) return;
+
+  state.networkBusy = true;
+  if (els.networkTweaksRestore) els.networkTweaksRestore.disabled = true;
+  try {
+    const result = await invoke(api.restoreNetworkTweaks);
+    const failed = Array.isArray(result.failed) ? result.failed : [];
+    addLog({
+      status: failed.length ? 'warn' : 'ok',
+      title: 'Network tune-up restored',
+      detail: `${result.restored} network setting${result.restored === 1 ? '' : 's'} restored.${
+        failed.length ? ` ${failed.length} could not be restored: ${failed.join(', ')}.` : ''
+      }`,
+    });
+    showToast(
+      failed.length ? 'Some network settings could not be restored.' : 'Network settings restored.',
+      failed.length ? 'warn' : 'ok'
+    );
+    els.networkStatus.textContent = failed.length
+      ? 'Network restore finished with warnings. Check the log for details.'
+      : 'Previous network settings restored.';
+  } catch (error) {
+    addLog({ status: 'error', title: 'Could not restore network settings', detail: error.message });
+    showToast(error.message, 'error');
+    els.networkStatus.textContent = 'Network restore did not finish.';
+  } finally {
+    state.networkBusy = false;
+    await loadNetworkAudit();
   }
 }
 
@@ -428,6 +467,7 @@ function renderNetworkAudit(result) {
 
   const items = Array.isArray(result.items) ? result.items : [];
   const backup = result.backup || { available: false };
+  const tweaksBackup = result.tweaksBackup || { available: false };
   const admin = state.info?.isAdmin === true;
 
   els.networkAudit.dataset.state = result.available ? 'ready' : 'empty';
@@ -472,6 +512,12 @@ function renderNetworkAudit(result) {
     els.tcpRestore.title = backup.available
       ? 'Write the saved TCP values back.'
       : 'No TCP backup is saved.';
+  }
+  if (els.networkTweaksRestore) {
+    els.networkTweaksRestore.disabled = state.networkBusy || !admin || !tweaksBackup.available;
+    els.networkTweaksRestore.title = tweaksBackup.available
+      ? 'Write the previous TCP and adapter settings back.'
+      : 'No network tune-up backup is saved.';
   }
   if (els.tcpToolStatus) {
     els.tcpToolStatus.textContent = !admin
@@ -531,6 +577,7 @@ async function loadNetworkAudit() {
     if (els.networkAuditHint) els.networkAuditHint.textContent = error.message;
     if (els.tcpApply) els.tcpApply.disabled = true;
     if (els.tcpRestore) els.tcpRestore.disabled = true;
+    if (els.networkTweaksRestore) els.networkTweaksRestore.disabled = true;
   } finally {
     state.networkAuditBusy = false;
     if (state.networkAudit) renderNetworkAudit(state.networkAudit);
@@ -3676,6 +3723,7 @@ async function copyPortList() {
 
   function wire() {
     els.networkOptimizeBtn.addEventListener('click', optimizeNetwork);
+    els.networkTweaksRestore?.addEventListener('click', restoreNetworkTuneUp);
     els.latencyTestBtn.addEventListener('click', measureLatency);
     els.networkAuditRefresh.addEventListener('click', loadNetworkAudit);
     els.tcpApply.addEventListener('click', applyTcpLatencyProfile);

@@ -140,6 +140,40 @@ test('requires administrator, saves the original value and restores the previous
   assert.equal(restored.backup.available, false);
 });
 
+test('restoring an absence treats an already missing value as restored', async () => {
+  const root = sandbox('power-throttling-missing-value');
+  const statePath = path.join(root, 'power-throttling-backup.json');
+  const harness = makeHarness();
+
+  await applyPowerThrottling({
+    statePath,
+    runner: harness.runner,
+    isAdmin: true,
+  });
+
+  const restored = await restorePowerThrottling({
+    statePath,
+    isAdmin: true,
+    runner: async (command, args) => {
+      if (command === 'reg' && args[0] === 'query') {
+        return { ok: false, stdout: '', stderr: 'value not found' };
+      }
+      if (command === 'reg' && args[0] === 'delete') {
+        return {
+          ok: false,
+          stdout: '',
+          stderr: 'ERROR: The system was unable to find the specified registry key or value.',
+        };
+      }
+      return { ok: true, stdout: '', stderr: '' };
+    },
+  });
+
+  assert.equal(restored.restored, true);
+  assert.equal(restored.removed, true);
+  assert.equal(restored.backup.available, false);
+});
+
 test('restores an absence by deleting the value and rejects non-existent backups', async () => {
   const root = sandbox('power-throttling-missing');
   const statePath = path.join(root, 'power-throttling-backup.json');

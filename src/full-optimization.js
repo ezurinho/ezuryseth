@@ -68,8 +68,8 @@ function formatMegabytes(bytes) {
 
 /**
  * Run the stronger, confirmed pass. Every mutation here has a local restore
- * path: Windows uses windows-rollback.json, services and TCP save their own
- * backups, and the network tune-up only uses its documented safe commands.
+ * path: Windows uses windows-rollback.json, services, TCP and the network
+ * tune-up save their own backups.
  */
 async function runFullOptimization({
   isAdmin = false,
@@ -77,6 +77,7 @@ async function runFullOptimization({
   // Optional: puts the snapshot back when the Windows pass fails halfway.
   restoreSnapshot = null,
   networkStatePath = null,
+  networkTweaksStatePath = null,
   serviceStatePath = null,
   systemRunner,
   networkRunner,
@@ -152,6 +153,7 @@ async function runFullOptimization({
     networkResult = await applyNetworkTweaks({
       isAdmin,
       runner: networkRunner,
+      statePath: networkTweaksStatePath,
     });
     if (networkResult.skipped) {
       steps.push({

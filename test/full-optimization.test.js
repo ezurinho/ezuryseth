@@ -55,6 +55,13 @@ function makeRunner(events) {
     }
 
     if (command === 'powershell.exe') {
+      if (args.some((arg) => String(arg).includes('AutoTuningLevelLocal'))) {
+        return {
+          ok: true,
+          stdout: 'TCP|Normal|Enabled\r\nPOWER|PCI\\VEN_1|Ethernet|1\r\n',
+          stderr: '',
+        };
+      }
       return { ok: true, stdout: 'ADAPTERS|1|Ethernet\r\n', stderr: '' };
     }
 
@@ -85,6 +92,7 @@ const guid = '11111111-2222-3333-8444-555555555555';
 test('applies the complete flow with snapshot first and local backups', async () => {
   const root = sandbox('full-full');
   const networkStatePath = path.join(root, 'network-backup.json');
+  const networkTweaksStatePath = path.join(root, 'network-tweaks-backup.json');
   const serviceStatePath = path.join(root, 'service-backup.json');
   const events = [];
 
@@ -94,6 +102,7 @@ test('applies the complete flow with snapshot first and local backups', async ()
       events.push('snapshot');
     },
     networkStatePath,
+    networkTweaksStatePath,
     serviceStatePath,
     systemRunner: makeRunner(events),
     networkRunner: makeRunner(events),
@@ -128,6 +137,7 @@ test('applies the complete flow with snapshot first and local backups', async ()
   assert.ok(report.steps.some((step) => step.id === 'full-tcp' && step.status === 'ok'));
   assert.ok(report.steps.some((step) => step.id === 'full-network-sample' && step.status === 'ok'));
   assert.ok(fs.existsSync(networkStatePath));
+  assert.ok(fs.existsSync(networkTweaksStatePath));
   assert.ok(fs.existsSync(serviceStatePath));
   assert.ok(events.some((entry) => entry.startsWith('sc.exe config')));
   assert.ok(events.some((entry) => entry.includes('TcpAckFrequency')));

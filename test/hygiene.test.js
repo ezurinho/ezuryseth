@@ -15,6 +15,7 @@ const {
 const { completeSnapshot } = require('../src/windows-rollback');
 const { parseProcessOutput } = require('../src/process-list');
 const {
+  BACKUP_VERSION: NETWORK_BACKUP_VERSION,
   applyTcpProfile,
   buildNetworkItems,
   buildTcpTargets,
@@ -616,6 +617,34 @@ test('applies and restore TCP profile with backup', async () => {
   assert.equal(values.get(`${targets[0].key}|TcpAckFrequency`), '0x2');
   assert.equal(values.get(`${targets[1].key}|TCPNoDelay`), '0x0');
   assert.equal(values.has(`${targets[2].key}|InitialRto`), false);
+});
+
+test('TCP restore treats an already absent value as restored', async () => {
+  const root = sandbox('tcp-missing');
+  const statePath = path.join(root, 'network-backup.json');
+  fs.writeFileSync(
+    statePath,
+    JSON.stringify({
+      version: NETWORK_BACKUP_VERSION,
+      createdAt: new Date(0).toISOString(),
+      interfaceGuid: '11111111-2222-3333-8444-555555555555',
+      entries: [{ key: 'K', name: 'OldValue', type: 'REG_DWORD', exists: false, data: null }],
+    })
+  );
+
+  const restored = await restoreTcpProfile({
+    isAdmin: true,
+    statePath,
+    runner: async () => ({
+      ok: false,
+      stdout: '',
+      stderr: 'ERROR: The system was unable to find the specified registry key or value.',
+    }),
+  });
+
+  assert.equal(restored.restored, 1);
+  assert.deepEqual(restored.failed, []);
+  assert.equal(restored.backup.available, false);
 });
 
 test('network audit rejects garbled data and invalid GUIDs', () => {
