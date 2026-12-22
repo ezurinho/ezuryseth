@@ -67,6 +67,8 @@ contextBridge.exposeInMainWorld('fps', {
   restoreDns: () => invoke('dns:restore'),
   getStorageState: () => invoke('storage:state'),
   trimStorage: () => invoke('storage:trim'),
+  measureRecycleBin: () => invoke('storage:recycle'),
+  emptyRecycleBin: () => invoke('storage:recycle-empty'),
   scanLargeFiles: (options) => invoke('storage:large-files', options),
   scanStorageBreakdown: (options) => invoke('storage:breakdown', options),
   scanDuplicates: (options) => invoke('storage:duplicates', options),

@@ -2913,3 +2913,19 @@ html[data-mode="simple"] .simple-advanced { display: none; }
   .mode-toggle { transition: none; }
   .mode-toggle:hover, .mode-toggle:active { transform: none; }
 }
+
+/* Round 164: Recycle Bin card. The first click on the danger button only
+   explains the action; the second one clears the bin. */
+.btn-danger {
+  border-color: rgba(248, 113, 113, 0.45);
+  color: var(--danger, #f87171);
+}
+.btn-danger:hover:not(:disabled) {
+  border-color: var(--danger, #f87171);
+  background: rgba(248, 113, 113, 0.1);
+}
+.recycle-note-danger { color: var(--danger, #f87171); }
+.large-files-actions button.btn-danger[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .btn-danger:hover:not(:disabled) { transform: none; }
+}

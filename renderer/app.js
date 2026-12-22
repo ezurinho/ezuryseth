@@ -4,7 +4,8 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'copy the cleanup preview: after measure cleanup, a new copy preview button puts the read-only preview of the next pass on the clipboard: the summary line (700 MB in 1,240 files can be freed by the pass.) followed by one line per folder, biggest first (browser cache: 2 MB in 20 files). the button stays disabled until a measurement found something to clear, and a toast names the result (cleanup preview copied.).',
+  'recycle bin card: storage headroom now shows how many files and how many bytes Windows keeps in the Recycle Bin (largest item named), with a two-click empty button: the first click explains that deleting is permanent, the second clears the bin and reports the space freed.',
+  'new src/recycle-bin.js (parseRecycleSummary, recycleSummaryText, recycleConfirmText, measureRecycleBin, emptyRecycleBin), IPC storage:recycle / storage:recycle-empty through preload.js, a card checked at 1920, 1440 and 390 px, and test/recycle-bin.test.js.',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -297,6 +298,11 @@ function cacheElements() {
   els.storageDuplicatesCount = $('#storageDuplicatesCount');
   els.storageDuplicatesList = $('#storageDuplicatesList');
   els.storageDuplicatesEmpty = $('#storageDuplicatesEmpty');
+  els.storageRecycleNote = $('#storageRecycleNote');
+  els.storageRecycleScan = $('#storageRecycleScan');
+  els.storageRecycleEmptyBtn = $('#storageRecycleEmptyBtn');
+  els.storageRecycleCancel = $('#storageRecycleCancel');
+  els.storageRecycleCount = $('#storageRecycleCount');
   els.scoreWeek = $('#scoreWeek');
   els.networkOptimizeBtn = $('#networkOptimizeBtn');
   els.networkStatus = $('#networkStatus');
@@ -4708,6 +4714,7 @@ function wireStaticEvents() {
   wireScanSkip();
   wireStorageBreakdown();
   wireDuplicates();
+  wireRecycle();
   wireCleanupEstimate();
   els.optimizeBtn.addEventListener('click', () => runOptimization());
   els.copySignatureHash?.addEventListener('click', copyBuildHash);
@@ -5664,6 +5671,149 @@ function wireDuplicates() {
   if (!els.storageDuplicatesScan) return;
   els.storageDuplicatesScan.addEventListener('click', scanDuplicatesUi);
   els.storageDuplicatesSave?.addEventListener('click', downloadDuplicatesCsv);
+}
+
+
+const recycleState = { busy: false, shown: false, confirming: false, result: null };
+
+function recycleItemLabel(count) {
+  return `${count} ${count === 1 ? 'item' : 'items'}`;
+}
+
+function recycleSummaryLine(model) {
+  const count = Math.max(0, Math.round(Number(model && model.count) || 0));
+  if (!count) return 'the Recycle Bin is empty.';
+  const bytes = Math.max(0, Number(model && model.bytes) || 0);
+  const largest = Array.isArray(model && model.largest) && model.largest.length ? model.largest[0] : null;
+  const name = largest ? String(largest.name || 'file').slice(0, 36) : '';
+  const tail = largest && name ? ` · largest: ${name} (${formatBytes(largest.bytes)})` : '';
+  return `${recycleItemLabel(count)} · ${formatBytes(bytes)} in the Recycle Bin${tail}`;
+}
+
+function recycleConfirmLine(model) {
+  const count = Math.max(0, Math.round(Number(model && model.count) || 0));
+  if (!count) return 'the Recycle Bin is empty.';
+  return `this permanently deletes ${recycleItemLabel(count)} (${formatBytes(model && model.bytes)}) from the Recycle Bin. it cannot be undone.`;
+}
+
+function paintRecycle() {
+  const model = recycleState.result;
+  const shown = recycleState.shown && Boolean(model);
+  const count = model ? Math.max(0, Math.round(Number(model.count) || 0)) : 0;
+  if (els.storageRecycleCount) {
+    els.storageRecycleCount.hidden = !shown;
+    els.storageRecycleCount.classList.toggle('recycle-note-danger', recycleState.confirming);
+    if (shown) {
+      els.storageRecycleCount.textContent = recycleState.confirming
+        ? recycleConfirmLine(model)
+        : recycleSummaryLine(model);
+    }
+  }
+  if (els.storageRecycleEmptyBtn) {
+    els.storageRecycleEmptyBtn.hidden = !shown || count === 0;
+    els.storageRecycleEmptyBtn.disabled = recycleState.busy;
+    els.storageRecycleEmptyBtn.textContent = recycleState.busy
+      ? 'emptying…'
+      : recycleState.confirming
+        ? `confirm: delete ${recycleItemLabel(count)}`
+        : 'empty recycle bin';
+  }
+  if (els.storageRecycleCancel) {
+    els.storageRecycleCancel.hidden = !recycleState.confirming;
+    els.storageRecycleCancel.disabled = recycleState.busy;
+  }
+  if (els.storageRecycleScan) {
+    els.storageRecycleScan.disabled = recycleState.busy;
+    els.storageRecycleScan.textContent = recycleState.busy && !recycleState.confirming
+      ? 'checking…'
+      : recycleState.shown ? 'check again' : 'check recycle bin';
+  }
+}
+
+function renderRecycle(result) {
+  recycleState.result = {
+    count: Math.max(0, Math.round(Number(result && result.count) || 0)),
+    bytes: Math.max(0, Math.round(Number(result && result.bytes) || 0)),
+    largest: Array.isArray(result && result.largest) ? result.largest : [],
+  };
+  recycleState.shown = true;
+  recycleState.confirming = false;
+  paintRecycle();
+}
+
+async function scanRecycleUi() {
+  if (recycleState.busy || !els.storageRecycleScan) return;
+  if (!api || !api.measureRecycleBin) {
+    showToast('The Recycle Bin check is not available in this build.', 'warn');
+    return;
+  }
+  recycleState.busy = true;
+  recycleState.confirming = false;
+  paintRecycle();
+  try {
+    const result = await invoke(api.measureRecycleBin);
+    recycleState.busy = false;
+    renderRecycle(result || { count: 0, bytes: 0, largest: [] });
+    if (els.storageRecycleNote) {
+      els.storageRecycleNote.textContent = 'read-only until you confirm. measured from the Windows Recycle Bin.';
+    }
+  } catch (error) {
+    recycleState.busy = false;
+    recycleState.result = null;
+    recycleState.shown = true;
+    recycleState.confirming = false;
+    paintRecycle();
+    if (els.storageRecycleCount) {
+      els.storageRecycleCount.hidden = false;
+      els.storageRecycleCount.textContent = 'the Recycle Bin could not be read. try again.';
+    }
+    showToast(error.message, 'error');
+  }
+}
+
+async function emptyRecycleUi() {
+  const model = recycleState.result;
+  if (recycleState.busy || !model || Number(model.count) <= 0) return;
+  if (!api || !api.emptyRecycleBin) {
+    showToast('Emptying the Recycle Bin is not available in this build.', 'warn');
+    return;
+  }
+  // First click only explains what the second click does.
+  if (!recycleState.confirming) {
+    recycleState.confirming = true;
+    paintRecycle();
+    return;
+  }
+  recycleState.busy = true;
+  paintRecycle();
+  try {
+    const result = await invoke(api.emptyRecycleBin);
+    const freed = Math.max(0, Number(result && result.bytes) || Number(model.bytes) || 0);
+    recycleState.busy = false;
+    recycleState.result = { count: 0, bytes: 0, largest: [] };
+    recycleState.shown = true;
+    recycleState.confirming = false;
+    paintRecycle();
+    showToast(result && result.emptied === false ? 'The Recycle Bin was already empty.' : `Recycle Bin emptied · ${formatBytes(freed)} freed`, 'ok');
+  } catch (error) {
+    recycleState.busy = false;
+    recycleState.confirming = false;
+    paintRecycle();
+    showToast(error.message, 'error');
+  }
+}
+
+function cancelRecycleUi() {
+  if (recycleState.busy) return;
+  recycleState.confirming = false;
+  paintRecycle();
+}
+
+function wireRecycle() {
+  if (!els.storageRecycleScan) return;
+  els.storageRecycleScan.addEventListener('click', scanRecycleUi);
+  els.storageRecycleEmptyBtn?.addEventListener('click', emptyRecycleUi);
+  els.storageRecycleCancel?.addEventListener('click', cancelRecycleUi);
 }
 
 function syncLivePolling() {

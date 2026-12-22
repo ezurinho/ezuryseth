@@ -32,8 +32,8 @@ test('the old app quits after the hidden command is spawned, portable is staged 
 
 test('the update card texts mention the restart step and the short changelog is current', () => {
   const app = fs.readFileSync(path.join(ROOT, 'renderer', 'app.js'), 'utf8');
-  assert.ok(app.includes('copy the cleanup preview: after measure cleanup, a new copy preview button puts the read-only preview of the next pass on the clipboard: the summary line (700 MB in 1,240 files can be freed by the pass.) followed by one line per folder, biggest first (browser cache: 2 MB in 20 files).'));
+  assert.ok(app.includes('recycle bin card: storage headroom now shows how many files and how many bytes Windows keeps in the Recycle Bin (largest item named), with a two-click empty button: the first click explains that deleting is permanent, the second clears the bin and reports the space freed.'));
   const changelog = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
   assert.ok(changelog.includes('## 1.58.0 - 2026-12-20'));
-  assert.ok(Number(require('../package.json').version.split('.')[2]) >= 0 && (require('../package.json').version.startsWith('1.59.') || require('../package.json').version.startsWith('1.60.') || require('../package.json').version.startsWith('1.61.') || require('../package.json').version.startsWith('1.62.') || require('../package.json').version.startsWith('1.63.')), '1.59.x/1.60.x/1.61.x/1.62.x/1.63.x stay in every later build');
+  assert.ok(Number(require('../package.json').version.split('.')[2]) >= 0 && (require('../package.json').version.startsWith('1.59.') || require('../package.json').version.startsWith('1.60.') || require('../package.json').version.startsWith('1.61.') || require('../package.json').version.startsWith('1.62.') || require('../package.json').version.startsWith('1.63.') || require('../package.json').version.startsWith('1.64.')), '1.59.x-1.64.x stay in every later build');
 });

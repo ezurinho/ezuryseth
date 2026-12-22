@@ -1,3 +1,10 @@
+## 1.64.0 - 2026-12-22
+
+- **Recycle Bin card**: storage headroom now shows how many files and how many bytes Windows keeps in the Recycle Bin (largest item named), with a two-click empty button: the first click explains that deleting is permanent, the second clears the bin and reports the space freed. The card sits under duplicate files in Simple and Advanced, reads through the Windows shell namespace (`Shell.Application.NameSpace(10)`), and nothing is deleted on the first click, on cancel or on scan.
+- **New `src/recycle-bin.js`** (`parseRecycleSummary`, `recycleSummaryText`, `recycleConfirmText`, `measureRecycleBin`, `emptyRecycleBin`), IPC `storage:recycle` / `storage:recycle-empty` through `preload.js`, a card checked at 1920, 1440 and 390 px, and `test/recycle-bin.test.js`.
+- Research note `docs/research/round-1.64.0.md` compares Microsoft PC Manager, BleachBit, CCleaner, Wise Disk Cleaner, PrivaZer, Glary Utilities, O&O ShutUp10++ and privacy.sexy; the Recycle Bin was the shared gap.
+- README rewritten shorter with install and download buttons; version 1.64.0.
+
 ## 1.63.0 - 2026-12-21
 
 - **Copy the cleanup preview**: after `measure cleanup`, a new `copy preview` button puts the read-only preview of the next pass on the clipboard: the summary line (`700 MB in 1,240 files can be freed by the pass.`) followed by one line per folder, biggest first (`Browser cache: 2 MB in 20 files`). The button stays disabled until a measurement found something to clear, and a toast names the result (`Cleanup preview copied.`).

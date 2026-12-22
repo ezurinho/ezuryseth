@@ -653,6 +653,20 @@
             <ul class="large-files-list duplicate-list" id="storageDuplicatesList" hidden></ul>
             <p class="large-files-empty" id="storageDuplicatesEmpty" hidden></p>
           </div>
+          <div class="large-files breakdown" id="storageRecycle">
+            <div class="large-files-head">
+              <div>
+                <span class="large-files-title">recycle bin</span>
+                <small id="storageRecycleNote">read-only until you confirm. counts deleted files Windows still keeps in the Recycle Bin.</small>
+              </div>
+              <div class="large-files-actions">
+                <button class="btn btn-ghost" id="storageRecycleCancel" type="button" hidden>cancel</button>
+                <button class="btn btn-danger" id="storageRecycleEmptyBtn" type="button" hidden>empty recycle bin</button>
+                <button class="btn btn-ghost" id="storageRecycleScan" type="button">check recycle bin</button>
+              </div>
+            </div>
+            <p class="large-files-count" id="storageRecycleCount" role="status" aria-live="polite" hidden></p>
+          </div>
           <p class="storage-note" id="storageNote">the card keeps one sample per local day. a full drive can stop Windows updates and temporary files.</p>
         </article>
       </section>
