@@ -39,6 +39,7 @@ const { readSystemFacts } = require('./src/system-facts');
 const { readWindowsVersion } = require('./src/windows-version');
 const { readDriveHealth } = require('./src/drive-health');
 const { estimateCleanup } = require('./src/cleanup-estimate');
+const { measureRecycleBin, emptyRecycleBin } = require('./src/recycle-bin');
 const { readInstalledApps } = require('./src/installed-apps');
 const { readListeningPorts } = require('./src/listening-ports');
 const { readPortDetails } = require('./src/port-details');
@@ -584,6 +585,7 @@ const EXCLUSIVE_IPC_OPERATIONS = new Map([
   ['dns:apply', 'the DNS change'],
   ['dns:restore', 'the DNS restore'],
   ['storage:trim', 'the SSD TRIM'],
+  ['storage:recycle-empty', 'empty the Recycle Bin'],
   ['power:apply', 'the USB/PCIe power change'],
   ['power:restore', 'the USB/PCIe restore'],
   ['experimental:power-throttling-apply', 'the power-throttling change'],
@@ -1901,6 +1903,22 @@ function registerIpc() {
       throw new Error('SSD TRIM is only available on Windows.');
     }
     return trimStorageVolumes({ isAdmin: await getAdminStatus() });
+  });
+  handle('storage:recycle', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('The Recycle Bin card is only available on Windows.');
+    }
+    return measureRecycleBin();
+  });
+  handle('storage:recycle-empty', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('The Recycle Bin is only available on Windows.');
+    }
+    // Measure first: an empty bin makes Clear-RecycleBin fail with a path error.
+    const before = await measureRecycleBin();
+    if (before.count === 0) return { emptied: false, count: 0, bytes: 0 };
+    await emptyRecycleBin();
+    return { emptied: true, count: before.count, bytes: before.bytes };
   });
   const storageScanRoots = () => {
     const roots = [];

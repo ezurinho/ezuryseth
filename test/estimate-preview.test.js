@@ -72,7 +72,7 @@ test('copy preview button is wired through preload, main and the renderer', () =
   assert.ok(main.includes("require('./src/estimate-preview')"));
   assert.ok(main.includes("handle('cleanup:preview'"));
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.version, '1.63.0');
+  assert.equal(pkg.version, '1.64.0');
   assert.ok(read('CHANGELOG.md').includes('## 1.63.0'));
-  assert.ok(read('README.md').includes('1.63.0'));
+  assert.ok(read('README.md').includes('1.64.0'));
 });
