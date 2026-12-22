@@ -24,6 +24,15 @@ read as proof of more than it covers.
 - the shared byte formatter and the split setup check script order
   (`app.js` then `doctor.js`, both read as one source by the tests)
 - the single-instance lock restore after a failed elevation request
+- the device check: present devices only, code 0 and phantom code 45 left out,
+  disabled code 22 named as disabled, the plain meaning of each documented
+  code, the summary, the detail line and the copy text
+- the Windows update card: every `InstalledOn` form, KB entries only, repeats
+  dropped, newest first, the restart state, the summary, the detail line and
+  the copy text
+- the app crash parser: Application Error 1000 only, other providers with
+  Event ID 1000 ignored, top apps and module names, the summary, the detail
+  line, the event rows and the copy text
 
 ## live, opt-in
 

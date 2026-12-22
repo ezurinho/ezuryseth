@@ -457,13 +457,37 @@
             <div class="battery-copy">
               <span class="battery-kicker">stability</span>
               <strong id="stabilityState">not read yet</strong>
-              <small id="stabilityDetail">reads unexpected restarts, blue screens and recent system errors from the Windows event log. read-only and off the boot path.</small>
+              <small id="stabilityDetail">reads unexpected restarts, blue screens, recent system errors and app crashes from the Windows event log. read-only and off the boot path.</small>
               <div class="battery-report-actions">
                 <button class="battery-report-button" id="stabilityLoad" type="button">check stability</button>
                 <button class="battery-report-button" id="stabilityCopy" type="button" disabled>copy summary</button>
               </div>
             </div>
             <ul class="stability-list" id="stabilityList" hidden></ul>
+          </article>
+          <article class="battery-card stability-card device-card" id="deviceCard" data-state="idle" data-tone="ok" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">devices</span>
+              <strong id="deviceState">not read yet</strong>
+              <small id="deviceDetail">reads devices with a problem from Windows and explains the code in plain words. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="deviceLoad" type="button">check devices</button>
+                <button class="battery-report-button" id="deviceCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <ul class="stability-list" id="deviceList" hidden></ul>
+          </article>
+          <article class="battery-card stability-card win-update-card" id="winUpdateCard" data-state="idle" data-tone="ok" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">windows updates</span>
+              <strong id="winUpdateState">not read yet</strong>
+              <small id="winUpdateDetail">reads installed Windows updates and the restart flags. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="winUpdateLoad" type="button">check updates</button>
+                <button class="battery-report-button" id="winUpdateCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <ul class="stability-list" id="winUpdateList" hidden></ul>
           </article>
           <article class="battery-card release-history-card" id="releaseCard" data-state="loading" aria-live="polite">
             <div class="battery-copy">

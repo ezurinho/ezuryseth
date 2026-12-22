@@ -587,3 +587,14 @@ Pass: `test/estimate-preview.test.js` passes. Run `npm test`.
 4. Press `restart & install`: the card locks in `installing…`, one hidden command starts the setup or the new portable exe, and the app quits. A second click does not start a second installer.
 
 Pass: `test/auto-update-flow.test.js`, `test/github-update.test.js`, `test/update-state.test.js`, `test/round85.test.js` and `test/renderer-update.test.js` pass. Run `npm test`.
+
+## Device check, Windows updates and app crashes (1.68.0)
+
+1. Open PC health. The **devices** card reads `not read yet` and `copy summary` is disabled.
+2. Press **check devices**. The card names the present devices with a problem code, for example `1 device needs attention · code 10.` and `checked 221 devices · 1 needs attention.` The list shows the device name, its class, the code and the plain meaning, for example `This device cannot start.` A disabled device (code 22) is named as disabled and does not turn the card amber. A device that is not connected (code 45) is left out.
+3. Press **copy summary**. The clipboard starts with `Ezuryseth device check` and has one line per device.
+4. Press **check updates**. The card shows `last update: KB... on ...` and the detail line names the update count, the security update count and the restart state (`no restart pending` or `restart pending: ...`). The list shows the recent KB updates, newest first. Press **copy summary**: the clipboard starts with `Ezuryseth Windows update check`.
+5. Press **check stability**. The detail line now ends with the app crash count and the top apps, for example `2 app crashes in the last 7 days · top: AOT3.exe (1), test-common.exe (1).` The event list adds rows like `app crash: AOT3.exe (nvwgf2umx.dll)` and the copy text carries them too.
+6. A failed read shows a plain retry line and keeps `copy summary` disabled. Nothing is changed on the PC.
+
+Pass: `test/device-problems.test.js`, `test/update-history.test.js`, `test/stability-report.test.js` and `test/round88.browser.test.js` pass. Run `npm test`.
