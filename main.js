@@ -40,6 +40,8 @@ const { readWindowsVersion } = require('./src/windows-version');
 const { readDriveHealth } = require('./src/drive-health');
 const { estimateCleanup } = require('./src/cleanup-estimate');
 const { measureRecycleBin, emptyRecycleBin } = require('./src/recycle-bin');
+const { readStability } = require('./src/stability-report');
+const { readBootTimes } = require('./src/boot-times');
 const { readInstalledApps } = require('./src/installed-apps');
 const { readListeningPorts } = require('./src/listening-ports');
 const { readPortDetails } = require('./src/port-details');
@@ -1738,6 +1740,14 @@ function registerIpc() {
   });
   handle('system:facts', () => readSystemFacts());
   handle('system:windows-version', () => readWindowsVersion({ platform: process.platform }));
+  handle('system:stability', () => {
+    if (process.platform !== 'win32') throw new Error('The event log is only available on Windows.');
+    return readStability();
+  });
+  handle('system:boot-times', () => {
+    if (process.platform !== 'win32') throw new Error('The boot log is only available on Windows.');
+    return readBootTimes();
+  });
   // The storage scan spawns PowerShell, so the setup row reuses one answer for
   // a minute instead of scanning the same disks again on every Run again.
   handle('system:drive-health', () => {

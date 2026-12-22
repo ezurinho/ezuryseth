@@ -1,3 +1,12 @@
+## 1.66.0 - 2026-12-22
+
+- **Stability card**: the PC health section reads the Windows System event log on demand and shows unexpected restarts (Kernel-Power 41 and EventLog 6008, last 30 days), blue screens with the stop code (BugCheck 1001 and the code inside Kernel-Power 41), and the top system error sources of the last 7 days. One crash logged by several events counts once. A `copy summary` button puts the plain lines on the clipboard. Read-only, no admin rights, off the boot path.
+- **Windows boot card**: the startup budget section reads the last five Windows starts from the Diagnostics-Performance log (event 100) and shows the total boot time, the average, the slowest start, how many starts Windows flagged as slow, and one bar per start. A slow average adds a plain hint to review startup apps. Read-only, no admin rights, off the boot path.
+- **New `src/event-log.js`, `src/stability-report.js` and `src/boot-times.js`**: both cards read the event log through `wevtutil.exe` with no shell and no PowerShell, parse the XML field names that are the same on every Windows language, and merge the 41, 6008 and 1001 records of one crash. IPC `system:stability` and `system:boot-times` through `preload.js`.
+- Research note `docs/research/round-1.66.0.md` compares Event Viewer, Reliability Monitor, WhoCrashed, BlueScreenView and BootRacer; the event log history was the shared gap.
+- New tests `test/stability-report.test.js`, `test/boot-times.test.js` and `test/round87.browser.test.js` cover the parsers, the summaries, the copy text, the IPC wiring and both cards at 1920, 1440 and 390 px. Renders `docs/renders/ezuryseth-stability-1660-*.png` and `docs/renders/ezuryseth-boot-1660-*.png`.
+- Version 1.66.0.
+
 ## 1.65.0 - 2026-12-22
 
 - **Safer auto-update**: the app checks the release tag, the exact asset name, its size, its SHA-256 digest and its GitHub download URL before it downloads anything. A restored update is checked again right before the swap, a wrong size or digest is dropped, and a failed re-check keeps the update that is already available.

@@ -4,9 +4,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'safer auto-update: the app checks the release tag, the exact asset name, its size, its sha-256 digest and its github download url before it downloads anything. a restored update is checked again right before the swap, a wrong size or digest is dropped, and a failed re-check keeps the update that is already available.',
-  'no double install: the update card locks in an installing… state before the hidden command starts, so a second click cannot start a second installer.',
-  'recycle bin card from 1.64.0: storage headroom shows how many files and bytes windows keeps in the recycle bin, the largest item and a two-click empty button; the 1.64.0 release is now part of main.',
+  'stability card: the pc health section reads the windows system event log on demand and shows unexpected restarts (kernel-power 41 and eventlog 6008, last 30 days), blue screens with the stop code (bugcheck 1001 and the code inside kernel-power 41), and the top system error sources of the last 7 days. one crash logged by several events counts once. a copy summary button puts the plain lines on the clipboard. read-only, no admin rights, off the boot path.',
+  'windows boot card: the startup budget section reads the last five windows starts from the diagnostics-performance log (event 100) and shows the total boot time, the average, the slowest start, how many starts windows flagged as slow, and one bar per start. a slow average adds a plain hint to review startup apps. read-only, no admin rights, off the boot path.',
+  'new src/event-log.js, src/stability-report.js and src/boot-times.js: both cards read the event log through wevtutil.exe with no shell and no powershell, parse the xml field names that are the same on every windows language, and merge the 41, 6008 and 1001 records of one crash. ipc system:stability and system:boot-times through preload.js.',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -304,6 +304,23 @@ function cacheElements() {
   els.storageRecycleEmptyBtn = $('#storageRecycleEmptyBtn');
   els.storageRecycleCancel = $('#storageRecycleCancel');
   els.storageRecycleCount = $('#storageRecycleCount');
+  els.stabilityCard = $('#stabilityCard');
+  els.stabilityState = $('#stabilityState');
+  els.stabilityDetail = $('#stabilityDetail');
+  els.stabilityLoad = $('#stabilityLoad');
+  els.stabilityCopy = $('#stabilityCopy');
+  els.stabilityList = $('#stabilityList');
+  els.bootCard = $('#bootCard');
+  els.bootState = $('#bootState');
+  els.bootDetail = $('#bootDetail');
+  els.bootLoad = $('#bootLoad');
+  els.bootLast = $('#bootLast');
+  els.bootAverage = $('#bootAverage');
+  els.bootSlowest = $('#bootSlowest');
+  els.bootFlags = $('#bootFlags');
+  els.bootChartMeta = $('#bootChartMeta');
+  els.bootBars = $('#bootBars');
+  els.bootNote = $('#bootNote');
   els.scoreWeek = $('#scoreWeek');
   els.networkOptimizeBtn = $('#networkOptimizeBtn');
   els.networkTweaksRestore = $('#networkTweaksRestore');
@@ -4749,6 +4766,8 @@ function wireStaticEvents() {
   wireStorageBreakdown();
   wireDuplicates();
   wireRecycle();
+  wireStability();
+  wireBootTimes();
   wireCleanupEstimate();
   els.optimizeBtn.addEventListener('click', () => runOptimization());
   els.copySignatureHash?.addEventListener('click', copyBuildHash);
@@ -5848,6 +5867,202 @@ function wireRecycle() {
   els.storageRecycleScan.addEventListener('click', scanRecycleUi);
   els.storageRecycleEmptyBtn?.addEventListener('click', emptyRecycleUi);
   els.storageRecycleCancel?.addEventListener('click', cancelRecycleUi);
+}
+
+const STABILITY_IDLE_DETAIL = 'reads unexpected restarts, blue screens and recent system errors from the Windows event log. read-only and off the boot path.';
+const BOOT_IDLE_DETAIL = 'reads the last five Windows start times from the event log. read-only and off the boot path.';
+const BOOT_IDLE_NOTE = 'the list comes from the Windows boot performance record. a slow start is not always the app list: updates and disks play a part.';
+const stabilityState = { busy: false, shown: false, report: null, error: '' };
+const bootTimesState = { busy: false, shown: false, report: null, error: '' };
+
+function paintStability() {
+  const report = stabilityState.report;
+  const shown = stabilityState.shown && Boolean(report);
+  if (els.stabilityCard) {
+    els.stabilityCard.dataset.state = stabilityState.busy ? 'loading' : shown ? 'ready' : 'idle';
+    els.stabilityCard.dataset.tone = shown && report.tone === 'warn' ? 'warn' : 'ok';
+  }
+  if (els.stabilityState) {
+    if (stabilityState.busy) els.stabilityState.textContent = 'reading the event log…';
+    else if (shown) els.stabilityState.textContent = report.summary || '';
+    else if (stabilityState.error) els.stabilityState.textContent = stabilityState.error;
+    else els.stabilityState.textContent = 'not read yet';
+  }
+  if (els.stabilityDetail) {
+    if (stabilityState.busy) els.stabilityDetail.textContent = STABILITY_IDLE_DETAIL;
+    else if (shown) els.stabilityDetail.textContent = report.detail || '';
+    else if (stabilityState.error) els.stabilityDetail.textContent = 'the event log could not be read. nothing was changed.';
+    else els.stabilityDetail.textContent = STABILITY_IDLE_DETAIL;
+  }
+  if (els.stabilityLoad) {
+    els.stabilityLoad.disabled = stabilityState.busy;
+    els.stabilityLoad.textContent = stabilityState.busy ? 'checking…' : stabilityState.shown ? 'check again' : 'check stability';
+  }
+  if (els.stabilityCopy) {
+    els.stabilityCopy.disabled = stabilityState.busy || !shown || !report.text;
+  }
+  if (els.stabilityList) {
+    const rows = shown && Array.isArray(report.events) ? report.events : [];
+    els.stabilityList.replaceChildren();
+    els.stabilityList.hidden = rows.length === 0;
+    for (const row of rows) {
+      const item = document.createElement('li');
+      const when = document.createElement('strong');
+      when.textContent = row.when || '';
+      const label = document.createElement('span');
+      label.textContent = row.label || '';
+      item.append(when, label);
+      els.stabilityList.append(item);
+    }
+  }
+}
+
+async function scanStabilityUi() {
+  if (stabilityState.busy || !els.stabilityLoad) return;
+  if (!api || typeof api.getStability !== 'function') {
+    showToast('The stability check is not available in this build.', 'warn');
+    return;
+  }
+  stabilityState.busy = true;
+  stabilityState.error = '';
+  paintStability();
+  try {
+    const report = await invoke(api.getStability);
+    stabilityState.busy = false;
+    stabilityState.report = report || null;
+    stabilityState.shown = true;
+    stabilityState.error = '';
+    paintStability();
+  } catch (error) {
+    stabilityState.busy = false;
+    stabilityState.report = null;
+    stabilityState.shown = true;
+    stabilityState.error = 'windows did not return the stability history. try again.';
+    paintStability();
+    showToast(error.message, 'error');
+  }
+}
+
+async function copyStabilityUi() {
+  const report = stabilityState.report;
+  if (!report || !report.text || !api?.copyText) {
+    showToast('Check stability first, then copy the summary.', 'warn');
+    return;
+  }
+  try {
+    await invoke(api.copyText, report.text);
+    showToast('Stability summary copied.');
+  } catch {
+    showToast('Could not copy the stability summary.', 'error');
+  }
+}
+
+function wireStability() {
+  if (!els.stabilityLoad) return;
+  els.stabilityLoad.addEventListener('click', scanStabilityUi);
+  els.stabilityCopy?.addEventListener('click', copyStabilityUi);
+}
+
+function paintBootTimes() {
+  const report = bootTimesState.report;
+  const shown = bootTimesState.shown && Boolean(report);
+  const summary = shown && report.summary ? report.summary : null;
+  const stats = shown && report.stats ? report.stats : null;
+  if (els.bootCard) {
+    els.bootCard.dataset.state = bootTimesState.busy ? 'loading' : shown ? 'ready' : 'idle';
+    els.bootCard.dataset.tone = summary && summary.tone === 'warn' ? 'warn' : 'ok';
+  }
+  if (els.bootState) {
+    if (bootTimesState.busy) els.bootState.textContent = 'reading the boot log…';
+    else if (summary) els.bootState.textContent = summary.title || '';
+    else if (bootTimesState.error) els.bootState.textContent = bootTimesState.error;
+    else els.bootState.textContent = 'not read yet';
+  }
+  if (els.bootDetail) {
+    if (bootTimesState.busy) els.bootDetail.textContent = BOOT_IDLE_DETAIL;
+    else if (summary) els.bootDetail.textContent = summary.detail || '';
+    else if (bootTimesState.error) els.bootDetail.textContent = 'the boot log could not be read. nothing was changed.';
+    else els.bootDetail.textContent = BOOT_IDLE_DETAIL;
+  }
+  if (els.bootLoad) {
+    els.bootLoad.disabled = bootTimesState.busy;
+    els.bootLoad.textContent = bootTimesState.busy ? 'checking…' : bootTimesState.shown ? 'check again' : 'check boot times';
+  }
+  if (els.bootLast) els.bootLast.textContent = stats ? stats.last : '—';
+  if (els.bootAverage) els.bootAverage.textContent = stats ? stats.average : '—';
+  if (els.bootSlowest) els.bootSlowest.textContent = stats ? stats.slowest : '—';
+  if (els.bootFlags) els.bootFlags.textContent = stats ? stats.flags : '—';
+  if (els.bootChartMeta) {
+    els.bootChartMeta.textContent = shown && Array.isArray(report.boots) && report.boots.length
+      ? `${stats.average} average · ${report.boots.length} ${report.boots.length === 1 ? 'boot' : 'boots'}`
+      : 'not loaded';
+  }
+  if (els.bootNote) {
+    els.bootNote.textContent = summary && summary.hint ? summary.hint : BOOT_IDLE_NOTE;
+  }
+  if (els.bootBars) {
+    const boots = shown && Array.isArray(report.boots) ? report.boots : [];
+    els.bootBars.replaceChildren();
+    if (!boots.length) {
+      const empty = document.createElement('span');
+      empty.className = 'startup-empty';
+      empty.textContent = shown ? 'No boot records found yet.' : 'Press check boot times to read the last five starts.';
+      els.bootBars.append(empty);
+      els.bootBars.setAttribute('aria-label', shown ? 'No boot records found' : 'Windows boot time is not loaded');
+      return;
+    }
+    const chart = [...boots].reverse();
+    const max = Math.max(...chart.map((boot) => boot.bootMs), 1);
+    for (const boot of chart) {
+      const column = document.createElement('span');
+      column.className = 'startup-bar';
+      const value = document.createElement('b');
+      value.textContent = boot.short || '';
+      const bar = document.createElement('i');
+      bar.style.setProperty('--bar', `${Math.max(6, Math.round((boot.bootMs / max) * 100))}%`);
+      bar.setAttribute('aria-hidden', 'true');
+      const day = document.createElement('small');
+      day.textContent = new Date(boot.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      column.title = `${new Date(boot.at).toLocaleString('en-US')} · ${boot.label || ''}`;
+      column.append(value, bar, day);
+      els.bootBars.append(column);
+    }
+    els.bootBars.setAttribute(
+      'aria-label',
+      `Windows boot time by start: ${chart.map((boot) => boot.label || '').join(', ')}.`
+    );
+  }
+}
+
+async function scanBootTimesUi() {
+  if (bootTimesState.busy || !els.bootLoad) return;
+  if (!api || typeof api.getBootTimes !== 'function') {
+    showToast('The boot time check is not available in this build.', 'warn');
+    return;
+  }
+  bootTimesState.busy = true;
+  bootTimesState.error = '';
+  paintBootTimes();
+  try {
+    const report = await invoke(api.getBootTimes);
+    bootTimesState.busy = false;
+    bootTimesState.report = report || null;
+    bootTimesState.shown = true;
+    bootTimesState.error = '';
+    paintBootTimes();
+  } catch (error) {
+    bootTimesState.busy = false;
+    bootTimesState.report = null;
+    bootTimesState.shown = true;
+    bootTimesState.error = 'windows did not return the boot history. try again.';
+    paintBootTimes();
+    showToast(error.message, 'error');
+  }
+}
+
+function wireBootTimes() {
+  if (!els.bootLoad) return;
+  els.bootLoad.addEventListener('click', scanBootTimesUi);
 }
 
 function syncLivePolling() {

@@ -1,7 +1,7 @@
 {
   "name": "ezuryseth",
   "productName": "Ezuryseth",
-  "version": "1.65.0",
+  "version": "1.66.0",
   "description": "General Windows 10/11 desktop and laptop optimizer: reversible privacy and responsiveness tweaks, Windows rollback, safe cleanup, memory care and network tools.",
   "main": "main.js",
   "author": {
@@ -44,7 +44,7 @@
     "predist:portable": "npm test",
     "postdist:portable": "node scripts/publish-local.js",
     "test:e2e": "node --test test/e2e-packaged.test.js",
-    "test:ui": "node --test test/elevation-history.browser.test.js test/battery-card.browser.test.js test/lazy-advanced.browser.test.js test/brief.browser.test.js test/cache-picks.browser.test.js test/update-pill.browser.test.js test/round60.browser.test.js test/round61.browser.test.js test/round62.browser.test.js test/round63.browser.test.js test/round64.browser.test.js test/round65.browser.test.js test/round66.browser.test.js test/round67.browser.test.js test/round68.browser.test.js test/round69.browser.test.js test/round70.browser.test.js test/round71.browser.test.js test/round72.browser.test.js test/round73.browser.test.js test/round74.browser.test.js test/round75.browser.test.js test/round76.browser.test.js test/round77.browser.test.js test/round83.browser.test.js test/round84.browser.test.js",
+    "test:ui": "node --test test/elevation-history.browser.test.js test/battery-card.browser.test.js test/lazy-advanced.browser.test.js test/brief.browser.test.js test/cache-picks.browser.test.js test/update-pill.browser.test.js test/round60.browser.test.js test/round61.browser.test.js test/round62.browser.test.js test/round63.browser.test.js test/round64.browser.test.js test/round65.browser.test.js test/round66.browser.test.js test/round67.browser.test.js test/round68.browser.test.js test/round69.browser.test.js test/round70.browser.test.js test/round71.browser.test.js test/round72.browser.test.js test/round73.browser.test.js test/round74.browser.test.js test/round75.browser.test.js test/round76.browser.test.js test/round77.browser.test.js test/round83.browser.test.js test/round84.browser.test.js test/round87.browser.test.js",
     "check:e2e": "node scripts/run-e2e.mjs",
     "test:coverage": "node scripts/run-tests.mjs --coverage",
     "renders": "node tools/render-pages.js"
