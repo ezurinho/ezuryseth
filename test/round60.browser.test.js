@@ -78,7 +78,7 @@ function stubBridge() {
 
 test('rgb skin, update popover and save report work end to end', { timeout: 90000 }, async () => {
   const server = await serve();
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
   try {
     const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, acceptDownloads: true });
     const errors = [];

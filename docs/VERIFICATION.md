@@ -33,6 +33,10 @@ read as proof of more than it covers.
 - the app crash parser: Application Error 1000 only, other providers with
   Event ID 1000 ignored, top apps and module names, the summary, the detail
   line, the event rows and the copy text
+- the UI polish layer: the redesign sheet loads last, keeps the flat rules
+  (no colour gradients, no coloured shadows, no glow, no box-shadow other
+  than none), keeps every font at 11 px or more, keeps the light token set
+  and stops every new transition under reduced motion
 
 ## live, opt-in
 

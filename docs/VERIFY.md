@@ -598,3 +598,14 @@ Pass: `test/auto-update-flow.test.js`, `test/github-update.test.js`, `test/updat
 6. A failed read shows a plain retry line and keeps `copy summary` disabled. Nothing is changed on the PC.
 
 Pass: `test/device-problems.test.js`, `test/update-history.test.js`, `test/stability-report.test.js` and `test/round88.browser.test.js` pass. Run `npm test`.
+
+## UI polish (1.69.0)
+
+1. Open the app in dark, light and rgb themes. The section nav is a floating pill bar with a solid active tab, the brief facts are tiles, and the next step is a tinted callout with one pill button. The simple/advanced pill in the header is easy to see; simple hides the advanced panel and the advanced nav link, advanced shows them, and a reload keeps the choice.
+2. Hover and press the main action, the copy brief button, the nav tabs and the tool buttons: each has a short colour or lift change and a visible focus ring with the keyboard.
+3. Open PC health. The stability, devices and Windows updates cards show a dashed `nothing read yet` box until you press their button. The bottleneck strip and the storage fill runway show a coloured left edge for their state.
+4. Scroll the storage card: the large files, disk breakdown, duplicate files and recycle bin blocks sit in their own panels, and the free space chart shows one bar per day with rounded tops.
+5. Turn on reduced motion in Windows: the new transitions and the bar and gauge easing stop.
+6. Nothing in the app logic changed: the pass, the cards, the copy buttons and the setup check work as before.
+
+Pass: `test/style.test.js`, `test/redesign.test.js`, `test/theme.test.js`, the browser suite and `npm run renders` pass. Run `npm test` and `npm run test:ui`.

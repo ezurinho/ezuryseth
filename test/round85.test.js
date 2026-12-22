@@ -33,7 +33,7 @@ test('the old app quits after the hidden command is spawned, portable is staged 
 
 test('the update card texts mention the restart step and the short changelog is current', () => {
   const app = fs.readFileSync(path.join(ROOT, 'renderer', 'app.js'), 'utf8');
-  assert.ok(app.includes('device check card: pc health now lists present windows devices with a problem code'));
+  assert.ok(app.includes('new look for the whole app: the ink & rose layer now has a clearer surface scale'));
   const changelog = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
   assert.ok(changelog.includes('## 1.58.0 - 2026-12-20'));
   const [major, minor] = require('../package.json').version.split('.').map(Number);

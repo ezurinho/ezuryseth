@@ -6,14 +6,14 @@ Ezuryseth is a local Windows 10/11 maintenance tool. It runs one reversible clea
 [![Install](https://img.shields.io/badge/Install-Releases-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/ezuryseth/releases/latest)
 [![License](https://img.shields.io/badge/License-MIT-0B1118?style=for-the-badge)](LICENSE)
 
-Current local build: **1.68.0**. The latest published release is [1.68.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.68.0) (2026-12-22): PC health now has a **device check** card that explains device problem codes in plain words, a **Windows updates** card with the last update and the restart state, and the stability card now names the apps that crash. It also keeps the temp age rule and setup check split from 1.67.0, the stability and Windows boot cards from 1.66.0, the safer auto-update from 1.65.0, the **recycle bin** card from 1.64.0 and the pass digest and cleanup preview from 1.62.0 and 1.63.0.
+Current local build: **1.69.0**. The latest published release is [1.69.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.69.0) (2026-12-22): a new look for the whole app with a clearer surface scale, a floating pill section navigator, tile-style brief facts, a tinted next-step callout, a clearer simple/advanced pill in the header and calmer motion, with no change to the logic. It also keeps the device check and Windows updates cards from 1.68.0, the temp age rule and setup check split from 1.67.0, the stability and Windows boot cards from 1.66.0, the safer auto-update from 1.65.0, the **recycle bin** card from 1.64.0 and the pass digest and cleanup preview from 1.62.0 and 1.63.0.
 
 ## Install
 
 Download one of these files from the [releases page](https://github.com/ezurinho/ezuryseth/releases/latest) and verify it against `SHA256SUMS.txt` from the same release:
 
-- `Ezuryseth-Setup-1.68.0.exe` - installs for the current user and adds Start menu and desktop shortcuts.
-- `Ezuryseth-Portable-1.68.0.exe` - one file, no install.
+- `Ezuryseth-Setup-1.69.0.exe` - installs for the current user and adds Start menu and desktop shortcuts.
+- `Ezuryseth-Portable-1.69.0.exe` - one file, no install.
 
 No account and no network call are needed for the main screen. Settings and restore snapshots stay in `%APPDATA%\Ezuryseth`.
 
