@@ -4,7 +4,6 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { Readable } = require('node:stream');
-const { pipeline } = require('node:stream/promises');
 
 const RELEASE_API = 'https://api.github.com/repos/ezurinho/ezuryseth/releases/latest';
 const RELEASES_API = 'https://api.github.com/repos/ezurinho/ezuryseth/releases';
@@ -264,31 +263,46 @@ async function downloadAttempt(url, part, options) {
   const offset = resumed ? existing : 0;
   const length = headerNumber(response.headers, 'content-length');
   const range = typeof response.headers.get === 'function' ? response.headers.get('content-range') : null;
-  const rangeTotal = range && /\/(\d+)$/.exec(String(range));
+  const rangeMatch = range && /^bytes\s+(\d+)-\d+\/(\d+)$/.exec(String(range).trim());
+  if (response.status === 206 && (!rangeMatch || Number(rangeMatch[1]) !== existing)) {
+    clearTimeout(idleTimer);
+    throw new Error('The update download returned an unexpected partial range.');
+  }
+  const rangeTotal = rangeMatch ? Number(rangeMatch[2]) : 0;
   let total = 0;
-  if (rangeTotal && Number(rangeTotal[1]) > 0) total = Number(rangeTotal[1]);
+  if (rangeTotal > 0) total = rangeTotal;
   else if (length > 0) total = offset + length;
   let received = 0;
   const source = Readable.fromWeb(response.body);
-
-  source.on('data', (chunk) => {
-    received += chunk.length;
-    arm();
-    if (typeof onProgress === 'function') {
-      const done = offset + received;
-      onProgress(total > 0 ? Math.min(100, (done / total) * 100) : 0, { received: done, total });
-    }
-  });
-
+  // Write each chunk straight to the part file as it arrives. Streaming
+  // through pipeline() let Node destroy the write stream on abort before the
+  // buffered bytes flushed, so the next attempt resumed from zero. A sync fd
+  // keeps every byte the server sent, which is the whole point of resume.
+  let fd = -1;
   try {
     fs.mkdirSync(path.dirname(part), { recursive: true });
-    await pipeline(source, fs.createWriteStream(part, { flags: resumed ? 'a' : 'w' }));
+    fd = fs.openSync(part, resumed ? 'a' : 'w');
+    for await (const chunk of source) {
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      let written = 0;
+      while (written < buffer.length) {
+        written += fs.writeSync(fd, buffer, written, buffer.length - written);
+      }
+      received += buffer.length;
+      arm();
+      if (typeof onProgress === 'function') {
+        const done = offset + received;
+        onProgress(total > 0 ? Math.min(100, (done / total) * 100) : 0, { received: done, total });
+      }
+    }
   } catch (error) {
     clearTimeout(idleTimer);
     const aborted = controller.signal.aborted || (error && error.name === 'AbortError');
     const wrapped = retryableError(aborted ? 'The update download stalled.' : 'The update download stopped early.');
     wrapped.cause = error;
     throw wrapped;
+  } finally {
+    if (fd !== -1) fs.closeSync(fd);
   }
   clearTimeout(idleTimer);
 
