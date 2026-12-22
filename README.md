@@ -6,14 +6,14 @@ Ezuryseth is a local Windows 10/11 maintenance tool. It runs one reversible clea
 [![Install](https://img.shields.io/badge/Install-Releases-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/ezuryseth/releases/latest)
 [![License](https://img.shields.io/badge/License-MIT-0B1118?style=for-the-badge)](LICENSE)
 
-Current local build: **1.66.0**. The latest published release is [1.66.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.66.0) (2026-12-22): two new read-only cards read the Windows event log on demand. **Stability** shows unexpected restarts, blue screens with the stop code and the top system error sources of the last 7 days, with a copyable summary. **Windows boot** shows the last five Windows start times as bars, the average and the slowest start. It also keeps the safer auto-update from 1.65.0, the **recycle bin** card from 1.64.0 and the pass digest and cleanup preview from 1.62.0 and 1.63.0.
+Current local build: **1.67.0**. The latest published release is [1.67.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.67.0) (2026-12-22): the cleanup pass now keeps temp files newer than 24 hours, the setup check moved to its own script and the byte formatter is shared. It also keeps the stability and Windows boot cards from 1.66.0, the safer auto-update from 1.65.0, the **recycle bin** card from 1.64.0 and the pass digest and cleanup preview from 1.62.0 and 1.63.0.
 
 ## Install
 
 Download one of these files from the [releases page](https://github.com/ezurinho/ezuryseth/releases/latest) and verify it against `SHA256SUMS.txt` from the same release:
 
-- `Ezuryseth-Setup-1.66.0.exe` - installs for the current user and adds Start menu and desktop shortcuts.
-- `Ezuryseth-Portable-1.66.0.exe` - one file, no install.
+- `Ezuryseth-Setup-1.67.0.exe` - installs for the current user and adds Start menu and desktop shortcuts.
+- `Ezuryseth-Portable-1.67.0.exe` - one file, no install.
 
 No account and no network call are needed for the main screen. Settings and restore snapshots stay in `%APPDATA%\Ezuryseth`.
 
@@ -28,7 +28,7 @@ npm start
 
 ## Use
 
-1. Press **optimize pc**, choose which browser caches the pass clears and confirm the pass.
+1. Press **optimize pc**, choose which browser caches the pass clears and confirm the pass. Temp files newer than 24 hours stay.
 2. Read **check my setup** and the **next step** strip.
 3. Press **check stability** in PC health to see unexpected restarts, blue screens and recent system errors, and **check boot times** in startup budget to see the last five Windows starts.
 4. Open **storage headroom** to check the Recycle Bin, large files, disk breakdown or duplicate files (all read-only until you confirm an action).
@@ -38,7 +38,7 @@ npm start
 ## Features
 
 - **Ink & Rose look**: a dark ink base with a rose accent, a light theme with the same tokens, a sticky section nav that jumps to Optimize, Health, Startup, Storage and Advanced, and two-column cards on wide screens. Text stays 11 px or more.
-- Reversible cleanup pass: documented Windows privacy and responsiveness values, temp files and browser caches.
+- Reversible cleanup pass: documented Windows privacy and responsiveness values, temp files older than 24 hours and browser caches.
 - Recycle Bin card: read-only count, size and largest item; two-click empty with a plain warning; reports freed bytes.
 - Stability card: unexpected restarts, blue screens with the stop code, the top system error sources of the last 7 days and a copyable summary, read from the Windows event log on demand.
 - Windows boot card: the last five Windows start times as bars, the average, the slowest start and the slow-start flags from the Windows boot record, read on demand.

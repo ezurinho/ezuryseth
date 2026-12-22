@@ -6,31 +6,23 @@
 // recover, without deleting anything. Junk rows are ignored and a missing
 // number never turns into zero.
 
-function formatBytes(bytes) {
-  const value = Math.max(0, Number(bytes) || 0);
-  if (value < 1024) return `${Math.round(value)} B`;
-  const units = ['KB', 'MB', 'GB', 'TB'];
-  let size = value / 1024;
-  let index = 0;
-  while (size >= 1024 && index < units.length - 1) {
-    size /= 1024;
-    index += 1;
-  }
-  const digits = size >= 100 ? 0 : size >= 10 ? 1 : 2;
-  return `${String(parseFloat(size.toFixed(digits)))} ${units[index]}`;
-}
+const { formatBytes } = require('./format-bytes');
 
 function estimateSummary(result) {
   if (!result || typeof result !== 'object' || Array.isArray(result)) return '';
   const files = Math.max(0, Math.round(Number(result.files) || 0));
   const bytes = Math.max(0, Number(result.bytes) || 0);
-  if (!files) return 'Nothing to clear in the chosen folders right now.';
+  const recent = Math.max(0, Math.round(Number(result.recent) || 0));
+  const recentPart = recent
+    ? ` ${recent.toLocaleString('en-US')} recent ${recent === 1 ? 'item' : 'items'} kept (less than 24 hours old).`
+    : '';
+  if (!files) return `Nothing to clear in the chosen folders right now.${recentPart}`;
   const kept = Math.max(0, Math.round(Number(result.kept) || 0));
   const keptPart = kept
     ? ` ${kept.toLocaleString('en-US')} ${kept === 1 ? 'entry' : 'entries'} kept by the keep list.`
     : '';
   const partial = result.truncated || result.timedOut ? ' Partial scan; the real total may be higher.' : '';
-  return `${formatBytes(bytes)} in ${files.toLocaleString('en-US')} ${files === 1 ? 'file' : 'files'} can be freed by the pass.${keptPart}${partial}`;
+  return `${formatBytes(bytes)} in ${files.toLocaleString('en-US')} ${files === 1 ? 'file' : 'files'} can be freed by the pass.${keptPart}${recentPart}${partial}`;
 }
 
 function estimateGroups(result) {

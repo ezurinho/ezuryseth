@@ -729,6 +729,12 @@ function quotePowerShell(value) {
   return `'${text.replace(/'/g, "''")}'`;
 }
 
+function restoreSingleInstanceLock() {
+  const locked = app.requestSingleInstanceLock();
+  if (!locked) app.quit();
+  return locked;
+}
+
 function relaunchElevated() {
   return new Promise((resolve, reject) => {
     const executable = process.execPath;
@@ -2255,7 +2261,7 @@ function registerIpc() {
     try {
       await relaunchElevated();
     } catch (error) {
-      app.requestSingleInstanceLock();
+      restoreSingleInstanceLock();
       throw new Error(`Could not restart as administrator: ${error.message}`);
     }
 
@@ -2405,6 +2411,7 @@ const testHelpers = {
   quotePowerShell,
   refreshGpuCache,
   readSmokeTweak,
+  restoreSingleInstanceLock,
   restoreSmokeTweak,
   restoreSmokeTweakSync,
   restoreStagedUpdate,

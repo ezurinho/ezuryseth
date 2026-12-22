@@ -8,25 +8,12 @@ const { applySystemTweaks } = require('./system-tweaks');
 const { applyNetworkTweaks } = require('./network-tweaks');
 const { applyCachePicks } = require('./cache-picks');
 const { isKept, normalizeKeepList } = require('./keep-list');
+const { formatBytesWhole: formatBytes } = require('./format-bytes');
 
 const CLEAN_TIME_BUDGET_MS = 120000;
+const TEMP_MIN_AGE_MS = 24 * 60 * 60 * 1000;
 const PC_CARE_PROFILE = Object.freeze({ id: 'pc-care', name: 'PC care', accent: '#22d3ee' });
 const numberFormat = new Intl.NumberFormat('en-US');
-
-function formatBytes(bytes) {
-  const value = Math.round(Number(bytes) || 0);
-  if (value < 1024) return `${numberFormat.format(value)} B`;
-  const units = ['KB', 'MB', 'GB', 'TB'];
-  let scaled = value / 1024;
-  let index = 0;
-  // Rounding can reach 1024 at one unit: 1023.6 MB must read 1 GB, not
-  // 1,024 MB. Step up until the rounded value fits the unit.
-  while (scaled >= 1023.5 && index < units.length - 1) {
-    scaled /= 1024;
-    index += 1;
-  }
-  return `${numberFormat.format(Math.round(scaled))} ${units[index]}`;
-}
 
 function browserCacheTargets(local) {
   const targets = [];
@@ -89,8 +76,8 @@ function getCleanTargetGroups({ includeShaderCaches = false, cachePicks = null, 
       id: 'temp',
       title: 'System temp files',
       targets: [
-        { label: 'User temp files', dir: os.tmpdir(), requiresAdmin: false },
-        { label: 'Windows temp files', dir: windowsTemp, requiresAdmin: true },
+        { label: 'User temp files', dir: os.tmpdir(), requiresAdmin: false, minAgeMs: TEMP_MIN_AGE_MS },
+        { label: 'Windows temp files', dir: windowsTemp, requiresAdmin: true, minAgeMs: TEMP_MIN_AGE_MS },
       ],
     },
     {
@@ -199,8 +186,9 @@ async function measureTree(dirPath) {
   return total;
 }
 
-async function purgeDirectory(dirPath, stats, deadline, depth = 0, rootDir = dirPath, keepList = []) {
+async function purgeDirectory(dirPath, stats, deadline, depth = 0, rootDir = dirPath, keepList = [], minAgeMs = 0) {
   const rules = Array.isArray(keepList) ? keepList : [];
+  const cutoff = Number(minAgeMs) > 0 ? Date.now() - Number(minAgeMs) : 0;
   if (Date.now() > deadline) {
     stats.timedOut = true;
     return;
@@ -229,24 +217,40 @@ async function purgeDirectory(dirPath, stats, deadline, depth = 0, rootDir = dir
 
     try {
       if (entry.isSymbolicLink()) {
+        if (cutoff) {
+          const info = await fs.promises.lstat(fullPath).catch(() => null);
+          if (!info) continue;
+          if (info.mtimeMs > cutoff) {
+            stats.recent = (stats.recent || 0) + 1;
+            continue;
+          }
+        }
         await fs.promises.unlink(fullPath);
         stats.deleted += 1;
         continue;
       }
 
       if (entry.isDirectory()) {
+        if (cutoff) {
+          const info = await fs.promises.lstat(fullPath).catch(() => null);
+          if (!info) continue;
+          if (info.mtimeMs > cutoff) {
+            stats.recent = (stats.recent || 0) + 1;
+            continue;
+          }
+        }
         if (depth >= 18) {
-          if (rules.length) {
-            // With keep rules the subtree cannot be removed in one call: a
-            // kept file may sit anywhere below. Walk it until a hard cap and
-            // leave anything deeper alone instead of deleting it.
+          if (rules.length || cutoff) {
+            // With keep rules or an age rule the subtree cannot be removed in
+            // one call: a kept or recent file may sit anywhere below. Walk it
+            // until a hard cap and leave anything deeper alone.
             if (depth >= 64) continue;
-            await purgeDirectory(fullPath, stats, deadline, depth + 1, rootDir, rules);
+            await purgeDirectory(fullPath, stats, deadline, depth + 1, rootDir, rules, minAgeMs);
             try {
               await fs.promises.rmdir(fullPath);
               stats.folders = (stats.folders || 0) + 1;
             } catch {
-              // A kept or locked file holds the folder; the counters report it.
+              // A kept, recent or locked file holds the folder; the counters report it.
             }
             continue;
           }
@@ -260,7 +264,7 @@ async function purgeDirectory(dirPath, stats, deadline, depth = 0, rootDir = dir
           stats.folders = (stats.folders || 0) + nested.folders;
           continue;
         }
-        await purgeDirectory(fullPath, stats, deadline, depth + 1, rootDir, rules);
+        await purgeDirectory(fullPath, stats, deadline, depth + 1, rootDir, rules, minAgeMs);
         try {
           await fs.promises.rmdir(fullPath);
           stats.folders = (stats.folders || 0) + 1;
@@ -272,10 +276,17 @@ async function purgeDirectory(dirPath, stats, deadline, depth = 0, rootDir = dir
 
       if (entry.isFile()) {
         let size = 0;
+        let mtimeMs = 0;
         try {
-          size = (await fs.promises.stat(fullPath)).size;
+          const info = await fs.promises.lstat(fullPath);
+          size = info.size;
+          mtimeMs = info.mtimeMs;
         } catch {
           size = 0;
+        }
+        if (cutoff && mtimeMs > cutoff) {
+          stats.recent = (stats.recent || 0) + 1;
+          continue;
         }
         try {
           await fs.promises.unlink(fullPath);
@@ -350,7 +361,7 @@ async function runOptimization({
   }
 
   const deadline = Date.now() + CLEAN_TIME_BUDGET_MS;
-  const totals = { deleted: 0, bytes: 0, failed: 0, folders: 0, kept: 0, timedOut: false };
+  const totals = { deleted: 0, bytes: 0, failed: 0, folders: 0, kept: 0, recent: 0, timedOut: false };
   const groups = Array.isArray(cleanGroups) ? cleanGroups : getCleanTargetGroups({ cachePicks, tempPick });
 
   for (const group of groups) {
@@ -359,6 +370,7 @@ async function runOptimization({
     let groupFailed = 0;
     let groupFolders = 0;
     let groupKept = 0;
+    let groupRecent = 0;
     let groupTimedOut = false;
     let adminNeeded = false;
     let scanned = 0;
@@ -373,9 +385,9 @@ async function runOptimization({
       if (!isDirectory) continue;
       scanned += 1;
 
-      const stats = { deleted: 0, bytes: 0, failed: 0, folders: 0, kept: 0, timedOut: false };
+      const stats = { deleted: 0, bytes: 0, failed: 0, folders: 0, kept: 0, recent: 0, timedOut: false };
       try {
-        await purgeDirectory(target.dir, stats, deadline, 0, target.dir, rules);
+        await purgeDirectory(target.dir, stats, deadline, 0, target.dir, rules, target.minAgeMs || 0);
       } catch {
         stats.failed += 1;
       }
@@ -385,6 +397,7 @@ async function runOptimization({
       groupFailed += stats.failed;
       groupFolders += stats.folders;
       groupKept += stats.kept || 0;
+      groupRecent += stats.recent || 0;
       groupTimedOut = groupTimedOut || stats.timedOut;
       if (target.requiresAdmin && !isAdmin && stats.failed > 0) adminNeeded = true;
     }
@@ -394,6 +407,7 @@ async function runOptimization({
     totals.failed += groupFailed;
     totals.folders += groupFolders;
     totals.kept += groupKept;
+    totals.recent += groupRecent;
     totals.timedOut = totals.timedOut || groupTimedOut;
 
     if (!scanned) {
@@ -413,6 +427,7 @@ async function runOptimization({
     if (groupFolders) detailParts.push(`${numberFormat.format(groupFolders)} folder${groupFolders === 1 ? '' : 's'} removed`);
     if (groupFailed) detailParts.push(`${numberFormat.format(groupFailed)} in use`);
     if (groupKept) detailParts.push(`${numberFormat.format(groupKept)} kept by keep list`);
+    if (groupRecent) detailParts.push(`${numberFormat.format(groupRecent)} recent item${groupRecent === 1 ? '' : 's'} kept`);
     if (adminNeeded) detailParts.push('C:\\Windows\\Temp requires administrator');
     if (groupTimedOut) detailParts.push('time limit reached');
 
@@ -443,6 +458,7 @@ async function runOptimization({
       failedFiles: totals.failed,
       foldersRemoved: totals.folders,
       keptFiles: totals.kept,
+      recentItems: totals.recent,
       timedOut: totals.timedOut,
       admin: Boolean(isAdmin),
       systemTweaks: {
@@ -460,4 +476,5 @@ module.exports = {
   getCleanTargetGroups,
   purgeDirectory,
   formatBytes,
+  TEMP_MIN_AGE_MS,
 };

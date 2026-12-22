@@ -1,3 +1,11 @@
+## 1.67.0 - 2026-12-22
+
+- **Temp age rule**: the cleanup pass now keeps temp files newer than 24 hours in the user temp folder and Windows Temp. Old files are cleared as before, browser caches and shader caches have no age rule, and the cleanup estimate shows how many recent items were kept. The temp chip note names the rule.
+- **Setup check split**: the setup check, its history, the HTML and JSON export and the next step strip now live in `renderer/doctor.js` instead of the 6,300-line `renderer/app.js`. The page loads `doctor.js` after `app.js`, both share the global scope, and the tests read them as one source.
+- **One byte formatter**: the five copies of `formatBytes` in `src/` now share `src/format-bytes.js` with the same rounding rules, and the single-instance lock is restored (or the app quits) when an elevation request fails.
+- **Tests and docs**: new `test/format-bytes.test.js`, `test/temp-age.test.js` and `test/doctor-split.test.js` cover the shared formatter, the 24-hour temp rule, the estimate, the split script order and the lock restore; `docs/research/round-1.67.0.md` lists the sources.
+- Version 1.67.0.
+
 ## 1.66.0 - 2026-12-22
 
 - **Stability card**: the PC health section reads the Windows System event log on demand and shows unexpected restarts (Kernel-Power 41 and EventLog 6008, last 30 days), blue screens with the stop code (BugCheck 1001 and the code inside Kernel-Power 41), and the top system error sources of the last 7 days. One crash logged by several events counts once. A `copy summary` button puts the plain lines on the clipboard. Read-only, no admin rights, off the boot path.

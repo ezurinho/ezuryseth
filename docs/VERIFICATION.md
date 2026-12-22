@@ -18,6 +18,12 @@ read as proof of more than it covers.
   the import or the copy fails after a partial restore
 - the Explorer restart command, including its failure reason, without running
   PowerShell
+- the 24-hour temp rule: old temp files are removed, recent files and folders
+  stay, the estimate counts the same files and names recent items, and browser
+  and shader caches have no age rule
+- the shared byte formatter and the split setup check script order
+  (`app.js` then `doctor.js`, both read as one source by the tests)
+- the single-instance lock restore after a failed elevation request
 
 ## live, opt-in
 
