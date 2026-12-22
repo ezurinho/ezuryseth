@@ -49,5 +49,5 @@ test('the real changelog has a section for the package version', () => {
   const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
   const section = changelogSection(changelog, pkg.version);
   assert.ok(section.length > 0, `CHANGELOG.md has no section for ${pkg.version}`);
-  assert.match(section, /auto-update/i);
+  assert.match(section, /^- \*\*/m, 'the newest section has at least one bullet');
 });

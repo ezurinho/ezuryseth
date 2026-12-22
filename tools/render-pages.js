@@ -154,6 +154,46 @@ function stubBridge() {
           { name: 'Discord', disabled: false },
         ],
       }),
+      getStability: () => Promise.resolve({
+        ok: true,
+        data: {
+          restarts: [
+            { at: '2026-12-18T21:14:00.000Z', code: '0x0000009f', powerButton: false },
+            { at: '2026-12-10T10:00:00.000Z', code: '', powerButton: true },
+          ],
+          bugchecks: [
+            { at: '2026-12-18T21:14:00.000Z', code: '0x0000009f' },
+            { at: '2026-12-01T08:00:00.000Z', code: '0x000000d1' },
+          ],
+          errors: { total: 5, capped: false, sources: [{ source: 'Devices-AccessBroker', count: 2 }] },
+          summary: '2 unexpected restarts in the last 30 days · last: Dec 18, 9:14 PM · 2 blue screens (0x0000009f).',
+          detail: '5 system errors in the last 7 days · top: Devices-AccessBroker (2), Dhcp-Client (1), Service Control Manager (1).',
+          events: [
+            { at: '2026-12-18T21:14:00.000Z', when: 'Dec 18, 9:14 PM', label: 'unexpected restart · blue screen 0x0000009f' },
+            { at: '2026-12-10T10:00:00.000Z', when: 'Dec 10, 10:00 AM', label: 'unexpected restart · power button held' },
+            { at: '2026-12-01T08:00:00.000Z', when: 'Dec 1, 8:00 AM', label: 'blue screen 0x000000d1' },
+          ],
+          text: 'Ezuryseth stability check',
+          tone: 'warn',
+        },
+      }),
+      getBootTimes: () => Promise.resolve({
+        ok: true,
+        data: {
+          boots: [
+            { at: '2026-10-20T20:00:36.473Z', bootMs: 64747, mainMs: 9747, postMs: 55000, startupApps: 9, degraded: true, label: '1 min 5 s', short: '1m 5s' },
+            { at: '2026-10-19T20:03:33.855Z', bootMs: 44470, mainMs: 8970, postMs: 35500, startupApps: 9, degraded: true, label: '44 s', short: '44s' },
+            { at: '2026-10-19T03:20:39.648Z', bootMs: 142709, mainMs: 108109, postMs: 34600, startupApps: 16, degraded: false, label: '2 min 23 s', short: '2m 23s' },
+          ],
+          summary: {
+            tone: 'warn',
+            title: 'last boot: 1 min 5 s',
+            detail: 'last record Oct 20 · average 1 min 24 s over 3 boots · slowest 2 min 23 s · Windows flagged 2 of 3 as slow.',
+            hint: 'slow starts: review startup apps in Advanced.',
+          },
+          stats: { last: '1 min 5 s', average: '1 min 24 s', slowest: '2 min 23 s', flags: '2 of 3' },
+        },
+      }),
       scanStorageBreakdown: () => Promise.resolve({
         ok: true,
         data: {
@@ -1181,6 +1221,49 @@ async function main() {
       await backupPage.locator('#passReceipt').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · settings backup buttons inside the pass card`);
       await backupPage.close();
+    }
+
+    // Stability and Windows boot cards (1.66.0): one click reads the event log
+    // and the boot record; both cards stay inside the frame at three widths.
+    for (const size of [
+      { width: 1920, height: 1080, stability: 'ezuryseth-stability-1660-1920x1080.png', boot: 'ezuryseth-boot-1660-1920x1080.png' },
+      { width: 1440, height: 900, stability: 'ezuryseth-stability-1660-1440x900.png', boot: 'ezuryseth-boot-1660-1440x900.png' },
+      { width: 390, height: 844, stability: 'ezuryseth-stability-1660-390x844.png', boot: 'ezuryseth-boot-1660-390x844.png' },
+    ]) {
+      const eventPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const eventErrors = [];
+      eventPage.on('pageerror', (error) => eventErrors.push(error.message));
+      await eventPage.addInitScript(stubBridge(), version);
+      await eventPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await eventPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await eventPage.locator('#stabilityLoad').click();
+      await eventPage.waitForFunction(() => /unexpected restarts/.test(document.querySelector('#stabilityState')?.textContent || ''));
+      await eventPage.locator('#bootLoad').click();
+      await eventPage.waitForFunction(() => document.querySelector('#bootState')?.textContent === 'last boot: 1 min 5 s');
+      await eventPage.waitForTimeout(200);
+      const eventLayout = await eventPage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          stability: box('#stabilityCard'),
+          boot: box('#bootCard'),
+          rows: document.querySelectorAll('#stabilityList li').length,
+          bars: document.querySelectorAll('#bootBars .startup-bar').length,
+        };
+      });
+      assert.equal(eventErrors.length, 0, `${size.stability}: page errors: ${eventErrors.join('; ')}`);
+      assert.equal(eventLayout.rows, 3, `${size.stability}: stability rows`);
+      assert.equal(eventLayout.bars, 3, `${size.stability}: boot bars`);
+      assert.ok(eventLayout.stability.left >= 0 && eventLayout.stability.right <= size.width + 1, `${size.stability}: stability card leaves the frame`);
+      assert.ok(eventLayout.boot.left >= 0 && eventLayout.boot.right <= size.width + 1, `${size.boot}: boot card leaves the frame`);
+      assert.ok(eventLayout.overflow <= 0, `${size.stability}: sideways scroll ${eventLayout.overflow}`);
+      await eventPage.locator('#stabilityCard').screenshot({ path: path.join(OUT, size.stability) });
+      await eventPage.locator('#bootCard').screenshot({ path: path.join(OUT, size.boot) });
+      console.log(`render: ${size.stability} and ${size.boot} · stability and boot cards inside the frame`);
+      await eventPage.close();
     }
 
     await browser.close();

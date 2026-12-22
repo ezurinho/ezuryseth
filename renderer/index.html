@@ -453,6 +453,18 @@
               <button class="signature-copy" id="copySignatureHash" type="button" disabled>copy hash</button>
             </div>
           </article>
+          <article class="battery-card stability-card" id="stabilityCard" data-state="idle" data-tone="ok" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">stability</span>
+              <strong id="stabilityState">not read yet</strong>
+              <small id="stabilityDetail">reads unexpected restarts, blue screens and recent system errors from the Windows event log. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="stabilityLoad" type="button">check stability</button>
+                <button class="battery-report-button" id="stabilityCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <ul class="stability-list" id="stabilityList" hidden></ul>
+          </article>
           <article class="battery-card release-history-card" id="releaseCard" data-state="loading" aria-live="polite">
             <div class="battery-copy">
               <span class="battery-kicker">build history</span>
@@ -506,6 +518,32 @@
           </div>
           <div class="startup-bars" id="startupBars" role="img" aria-label="renderer ready time for recent launches"></div>
           <p class="startup-note">bars use the five saved launches on this PC. the advanced panel code loads only when you open it.</p>
+        </article>
+        <article class="startup-budget boot-card" id="bootCard" data-state="idle" data-tone="ok">
+          <div class="startup-budget-top">
+            <div class="startup-budget-copy">
+              <span class="battery-kicker">windows boot</span>
+              <strong id="bootState">not read yet</strong>
+              <small id="bootDetail">reads the last five Windows start times from the event log. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="bootLoad" type="button">check boot times</button>
+              </div>
+            </div>
+            <div class="startup-budget-stats">
+              <span><small>last boot</small><strong id="bootLast">—</strong></span>
+              <span><small>average</small><strong id="bootAverage">—</strong></span>
+              <span><small>slowest</small><strong id="bootSlowest">—</strong></span>
+              <span><small>slow flags</small><strong id="bootFlags">—</strong></span>
+            </div>
+          </div>
+          <div class="startup-chart-head">
+            <span>recent Windows starts · total boot time</span>
+            <span id="bootChartMeta">not loaded</span>
+          </div>
+          <div class="startup-bars" id="bootBars" role="img" aria-label="Windows boot time is not loaded.">
+            <span class="startup-empty">Press check boot times to read the last five starts.</span>
+          </div>
+          <p class="startup-note" id="bootNote">the list comes from the Windows boot performance record. a slow start is not always the app list: updates and disks play a part.</p>
         </article>
       </section>
 
