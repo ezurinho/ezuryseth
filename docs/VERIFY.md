@@ -444,3 +444,137 @@ an injected powercfg runner and stub bridge).
 3. Press **scan breakdown**: the first scan reads `first saved scan · the next scan shows what changed`. Change files in downloads or documents, press **scan again**, and the line becomes `vs last scan (YYYY-MM-DD): +size category · -size category`.
 4. Sources compared: WizTree duplicate view (name/size/date, no content hash), WinDirStat duplicate detection with content hashes, and TreeSize duplicate search plus disk usage comparison against saved scans. This card hashes by content and compares only local snapshots already on this PC.
 5. `test/duplicates.test.js` and `test/round74.browser.test.js` cover the scan, the CSV, the saved comparison and the 1366/390 px layout with no sideways scroll.
+
+## Listening ports sort chips and CSV (1.46.0)
+
+1. Open the listening ports card. Three chips sit above the rows: `default order`, `exposed first`, `process a-z`. Click one: the rows re-render, the chip shows `aria-pressed="true"` and the order stays chosen after a reload.
+2. Click `save csv`: `ezuryseth-listening-ports-YYYY-MM-DD.csv` downloads with the visible rows (process, port, address, pid, scope) in the sorted order. A process name with a comma or quote is quoted.
+3. Filter, search and `copy list` all keep the chosen order.
+
+Pass: `test/listening-ports.test.js` and `test/round75.browser.test.js` cover the chips, the CSV quoting and the sorted copy. Run `npm run lint` and `npm test`.
+
+## Copy ports as a Markdown table (1.47.0)
+
+1. Open the listening ports card and click `copy table`: the clipboard holds a GitHub-flavoured table with the columns `process | port | address | pid | scope`, in the visible order.
+2. A process name with a pipe or newline is escaped so the table stays valid.
+
+Pass: `test/listening-ports.test.js` covers the escape and the visible-row selection. Run `npm test`.
+
+## Well-known port tags (1.48.0)
+
+1. Open the listening ports card: common ports show a small tag next to the port (`ssh`, `http`, `https`, `smb`, `rdp`, `postgres`, `redis`, `steam`).
+2. A port outside the built-in map shows no tag. No new storage key and no network call.
+
+Pass: `test/listening-ports.test.js` covers the map and the no-tag case. Run `npm test`.
+
+## Ports summary and Simple view (1.49.0)
+
+1. Above the listening ports list one line counts the shown rows: `4 ports - 2 exposed - 2 loopback - 4 well known`, and follows the filter, scope and search.
+2. The title bar has a visible `advanced` / `simple` switch. Simple is the default view; Advanced shows the full tools panel. The choice is saved in `localStorage` under `ezuryseth-mode` and restored before the first paint.
+3. The header update control and its short changelog appear only when GitHub reports a newer release.
+
+Pass: `test/listening-ports.test.js`, `test/update-state.test.js` and `test/round76.browser.test.js` cover the summary, the view switch and the hidden pill. Run `npm run test:ui`.
+
+## Open a local port in the browser (1.50.0)
+
+1. With a loopback HTTP dev port listed, click `open`: the default browser opens `http://localhost:<port>`.
+2. An exposed listener or a non-web service (`ssh`, `dns`, `rpc`, `smb`, `rdp`, database ports, `steam`) shows no `open` button.
+3. The main process accepts only `http://localhost` or `http://127.0.0.1` with a port.
+
+Pass: `test/round78.browser.test.js` and the main-process URL check pass. Run `npm run test:ui`.
+
+## Copy a local port URL (1.51.0)
+
+1. On a loopback HTTP port row click `copy`: `http://localhost:<port>` lands on the clipboard, the label reads `copied` for 900 ms and returns to `copy`.
+2. Exposed listeners and non-web services show no `copy` button.
+
+Pass: `test/round79.browser.test.js` covers the clipboard call, the label and the fit at 1920, 1440 and 390 px. Run `npm run test:ui`.
+
+## Saved port profiles and report (1.52.0)
+
+1. Save the shown ports as a named profile: its chip counts how many of its ports are running now and marks their rows.
+2. Reload the page with one saved port closed: the chip count drops and the closed port is not marked.
+3. Press the report button: one plain-text report is written with ports, profiles, battery and performance score. Delete the profile: the chip goes.
+
+Pass: `test/round80.browser.test.js` passes. Run `npm run test:ui`.
+
+## Update stages rail (1.53.0)
+
+1. Force an available update: the update card shows four stages, `download`, `verify`, `ready`, `restart`, with the current step highlighted and done steps checked.
+2. While downloading only `download` lights; after download `verify` and `ready` are checked and `restart` lights. Under reduced motion the 1.2 s pulse stays still.
+
+Pass: `test/update-pill.browser.test.js` and `test/update-state.test.js` pass. Run `npm run test:ui`.
+
+## Repair all exposed listeners (1.54.0)
+
+1. With an exposed listener held by an ordinary user process, the listening ports card offers `repair all (N)`.
+2. Confirm: only pids still flagged are closed, Windows services, Explorer and the app itself are never touched, cancel stops between processes, and the card re-scans afterwards.
+3. The card copy says the button closes exposed listeners held by ordinary user processes, never Windows services.
+
+Pass: `test/round81.browser.test.js` and the main-process repair test pass. Run `npm run test:ui`.
+
+## English-only installer (1.54.1)
+
+1. Run the NSIS setup on a Spanish Windows locale: the wizard buttons and uninstall prompts stay in English.
+
+Pass: `package.json` lists `en_US` as the only installer language. Run `npm run pack`.
+
+## Automatic update checks and watched ports (1.55.0)
+
+1. Open the app: it checks GitHub on open, every 10 minutes and when the window regains focus (at most once a minute). The update pill shows only when a newer release exists.
+2. Pin a port from its listening-ports row: a chip reads `watching :3000 - open (node)` or `watching :3000 - closed`.
+3. Close or open that port and scan again: a toast fires and the chip changes. The pinned list survives a reload.
+
+Pass: `test/round82.browser.test.js` and the unit tests listed in the changelog pass. Run `npm run test:ui`.
+
+## Process details card (1.56.0)
+
+1. Click `info` on a listening-ports row: the card shows name, pid, owner, exe path, command line, parent process and start time. Nothing is stopped or changed; no administrator rights are needed.
+2. A process that already exited shows `That process is no longer running.` with no stale fields.
+3. `copy path` and `copy command` copy the field and flash `copied` for 900 ms; a protected process leaves the field disabled.
+
+Pass: `test/round83.browser.test.js` and `test/port-details.test.js` pass. Run `npm run test:ui`.
+
+## Ancestor chain in the process details card (1.57.0)
+
+1. Open the details card on a port owned by a child process: a `chain` row follows `parent` and walks up to five ancestors, for example `node.exe (4321) - pwsh.exe (1200) - explorer.exe (800) - userinit.exe (300)`.
+2. Repeats and loops are cut and long names clip at 80 characters. A process without a parent shows no chain row.
+
+Pass: `test/round84.browser.test.js` and `test/port-details.test.js` pass. Run `npm run test:ui`.
+
+## Update install path and download speed (1.58.0-1.58.1)
+
+1. Start an update download: the progress line shows the live rate (`Downloading the update. 42% (48 of 114 MB) - 3.2 MB/s.`), smoothed so a burst of chunks cannot spike it.
+2. Drop the connection mid-download: it resumes with a Range request and still passes SHA-256. A stalled stream times out; a slow stream is not killed.
+3. Install: one hidden cmd waits two seconds after the app quits, then starts the setup silently in the app folder (`/S /D=<folder>`), or the portable exe with `--updated`. No console shows.
+
+Pass: `test/update-e2e-159.test.js`, `test/round85.test.js` and `test/install-plan.test.js` pass. Run `npm test`.
+
+## Time left and SHA-256 badge on the update card (1.59.0-1.60.0)
+
+1. While downloading, the progress line ends with `- 21s left` (seconds under a minute, then `2 min left`, then `1h 5m left`; unknown total or zero rate adds nothing).
+2. After the digest passes, the card reads `Version 1.60.0 is ready (SHA-256 1a2b3c4d. verified). Restart to install it.`
+
+Pass: the `formatEta` and `shortDigest` tests in `test/update-e2e-159.test.js` and `test/app.test.js` pass. Run `npm test`.
+
+## Settings backup (1.61.0)
+
+1. On the last pass card click `copy settings backup`: the clipboard holds a small JSON envelope with `autoOptimize`, `cachePicks`, `tempPick`, `remindDays`, `keepList`, `scanSkip`, `restorePointPick`, `portProfiles` and `portWatch`; saved runs and history are not in it.
+2. Change a choice, click `restore settings` with the backup on the clipboard: the choices come back and a toast names the result. Junk on the clipboard changes nothing.
+3. The buttons stay disabled until there is a saved pass or valid clipboard text.
+
+Pass: `test/settings-backup.test.js` passes. Run `npm test`.
+
+## Copy digest of saved passes (1.62.0)
+
+1. On the last pass card click `copy digest`: the clipboard holds one short line per saved pass, newest first (up to five): `2026-12-21 - Clean pass - Standard optimization - 700 MB freed - 1,240 files - 2 in use - 8.4 s`.
+2. Junk entries are skipped and a missing number never becomes zero; the button stays disabled until there is a saved pass.
+
+Pass: `test/pass-digest.test.js` passes. Run `npm test`.
+
+## Copy the cleanup preview (1.63.0)
+
+1. Press `measure cleanup`, then click `copy preview`: the clipboard holds the summary line (`700 MB in 1,240 files can be freed by the pass.`) followed by one line per folder, biggest first (`Browser cache: 2 MB in 20 files`).
+2. The button stays disabled until a measurement found something to clear and the toast reads `Cleanup preview copied.`
+
+Pass: `test/estimate-preview.test.js` passes. Run `npm test`.
