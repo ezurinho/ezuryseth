@@ -88,7 +88,7 @@ test('temp pick and battery report save work end to end', { timeout: 90000 }, as
     await page.waitForSelector('#tempPickGroup', { state: 'visible' });
     assert.equal(await page.locator('#tempPick').isChecked(), true, 'temp cleanup starts on');
     assert.equal(await page.locator('#tempPickNote').textContent(),
-      'User and Windows temp files are cleared in the pass. Windows Temp needs admin.');
+      'User and Windows temp files older than 24 hours are cleared in the pass. Newer files stay. Windows Temp needs admin.');
     await page.locator('#tempPick').uncheck();
     await page.waitForFunction(() => document.querySelector('#tempPickNote').textContent
       === 'System temp files stay in place during the pass.');

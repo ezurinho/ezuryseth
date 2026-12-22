@@ -12,7 +12,8 @@ const DEFAULT_TIME_BUDGET_MS = 1500;
 const DEFAULT_MAX_ENTRIES = 20000;
 const MAX_DEPTH = 64;
 
-async function measureTarget(rootDir, rules, state) {
+async function measureTarget(rootDir, rules, state, minAgeMs = 0) {
+  const cutoff = Number(minAgeMs) > 0 ? Date.now() - Number(minAgeMs) : 0;
   const stack = [{ dir: rootDir, depth: 0 }];
   let files = 0;
   let bytes = 0;
@@ -43,20 +44,45 @@ async function measureTarget(rootDir, rules, state) {
       }
       try {
         if (entry.isSymbolicLink()) {
+          if (cutoff) {
+            const info = await fs.promises.lstat(full).catch(() => null);
+            if (!info) continue;
+            if (info.mtimeMs > cutoff) {
+              state.recent += 1;
+              continue;
+            }
+          }
           files += 1;
           continue;
         }
         if (entry.isDirectory()) {
+          if (cutoff) {
+            const info = await fs.promises.lstat(full).catch(() => null);
+            if (!info) continue;
+            if (info.mtimeMs > cutoff) {
+              state.recent += 1;
+              continue;
+            }
+          }
           if (current.depth < MAX_DEPTH) stack.push({ dir: full, depth: current.depth + 1 });
           continue;
         }
         if (!entry.isFile()) continue;
-        files += 1;
+        let size = 0;
+        let mtimeMs = 0;
         try {
-          bytes += (await fs.promises.stat(full)).size;
+          const info = await fs.promises.lstat(full);
+          size = info.size;
+          mtimeMs = info.mtimeMs;
         } catch {
           // The file vanished while the folder was measured.
         }
+        if (cutoff && mtimeMs > cutoff) {
+          state.recent += 1;
+          continue;
+        }
+        files += 1;
+        bytes += size;
       } catch {
         // A locked or vanished entry stays out of the estimate.
       }
@@ -75,11 +101,12 @@ async function measureCleanTargets({
   const deadline = startedAt + Math.max(50, Number(timeBudgetMs) || DEFAULT_TIME_BUDGET_MS);
   const entryCap = Math.max(1, Number(maxEntries) || DEFAULT_MAX_ENTRIES);
   const rules = normalizeKeepList(keepList);
-  const state = { deadline, entries: 0, maxEntries: entryCap, kept: 0 };
+  const state = { deadline, entries: 0, maxEntries: entryCap, kept: 0, recent: 0 };
   const result = {
     bytes: 0,
     files: 0,
     kept: 0,
+    recent: 0,
     groups: [],
     truncated: false,
     timedOut: false,
@@ -92,6 +119,7 @@ async function measureCleanTargets({
     let groupBytes = 0;
     let targets = 0;
     const keptBefore = state.kept;
+    const recentBefore = state.recent;
     for (const target of group.targets) {
       if (!target || typeof target.dir !== 'string' || !target.dir) continue;
       if (Date.now() >= deadline || state.entries >= entryCap) {
@@ -100,29 +128,32 @@ async function measureCleanTargets({
       }
       let isDirectory = false;
       try {
-        isDirectory = (await fs.promises.stat(target.dir)).isDirectory();
+        isDirectory = (await fs.promises.lstat(target.dir)).isDirectory();
       } catch {
         isDirectory = false;
       }
       if (!isDirectory) continue;
       targets += 1;
-      const measured = await measureTarget(target.dir, rules, state);
+      const measured = await measureTarget(target.dir, rules, state, target.minAgeMs || 0);
       groupFiles += measured.files;
       groupBytes += measured.bytes;
       if (measured.truncated) result.truncated = true;
     }
     const groupKept = state.kept - keptBefore;
+    const groupRecent = state.recent - recentBefore;
     result.groups.push({
       id: group.id || '',
       title: group.title || '',
       bytes: groupBytes,
       files: groupFiles,
       kept: groupKept,
+      recent: groupRecent,
       targets,
     });
     result.files += groupFiles;
     result.bytes += groupBytes;
     result.kept += groupKept;
+    result.recent += groupRecent;
   }
 
   result.timedOut = Date.now() >= deadline;

@@ -1155,7 +1155,7 @@
     <fieldset class="cache-picks temp-pick" id="tempPickGroup" aria-label="system temp files">
       <legend>system temp files</legend>
       <label><input type="checkbox" id="tempPick" data-temp-pick checked><span>system temp</span></label>
-      <small id="tempPickNote">user and Windows temp files are cleared in the pass. Windows temp needs admin.</small>
+      <small id="tempPickNote">user and Windows temp files older than 24 hours are cleared in the pass. newer files stay. Windows temp needs admin.</small>
     </fieldset>
     <fieldset class="cache-picks keep-list" id="keepListGroup" aria-label="keep list">
       <legend>keep list</legend>
@@ -1220,5 +1220,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="app.js"></script>
+  <script src="doctor.js"></script>
 </body>
 </html>

@@ -6,6 +6,7 @@
 // the current user. EstimatedSize is the value Windows writes in KB; it is
 // named as an estimate everywhere because an installer may not write it.
 const { execFile } = require('node:child_process');
+const { formatBytesWhole: formatBytes } = require('./format-bytes');
 
 const QUERY_TIMEOUT_MS = 15000;
 const LIST_LIMIT = 60;
@@ -120,19 +121,6 @@ function parseInstalledApps(stdout) {
     if (!existing || row.size > existing.size) rows.set(key, row);
   }
   return [...rows.values()].sort((left, right) => right.size - left.size || left.name.localeCompare(right.name));
-}
-
-function formatBytes(value) {
-  const number = Number(value) || 0;
-  if (number < 1024) return `${Math.round(number)} B`;
-  const units = ['KB', 'MB', 'GB', 'TB'];
-  let scaled = number / 1024;
-  let index = 0;
-  while (scaled >= 1023.5 && index < units.length - 1) {
-    scaled /= 1024;
-    index += 1;
-  }
-  return `${scaled.toLocaleString('en-US', { maximumFractionDigits: 0 })} ${units[index]}`;
 }
 
 // One summary for the card and the badge: the real count, the estimated total

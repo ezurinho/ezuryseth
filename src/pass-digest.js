@@ -5,21 +5,9 @@
 // on the clipboard says exactly what the app shows. Junk entries are skipped
 // and missing numbers never become zero.
 
-const LIMIT = 5;
+const { formatBytes } = require('./format-bytes');
 
-function formatBytes(bytes) {
-  const value = Math.max(0, Number(bytes) || 0);
-  if (value < 1024) return `${Math.round(value)} B`;
-  const units = ['KB', 'MB', 'GB', 'TB'];
-  let size = value / 1024;
-  let index = 0;
-  while (size >= 1024 && index < units.length - 1) {
-    size /= 1024;
-    index += 1;
-  }
-  const digits = size >= 100 ? 0 : size >= 10 ? 1 : 2;
-  return `${String(parseFloat(size.toFixed(digits)))} ${units[index]}`;
-}
+const LIMIT = 5;
 
 function formatSeconds(ms) {
   const value = Number(ms);

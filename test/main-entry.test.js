@@ -21,6 +21,8 @@ test('main wires the IPC handlers without opening a window', async () => {
   const powerEvents = new Map();
   const dialogs = [];
   let reloads = 0;
+  let lockResult = false;
+  let quitCalls = 0;
   const webContents = {
     mainFrame: frame,
     on(name, fn) { webEvents.set(name, fn); },
@@ -34,8 +36,8 @@ test('main wires the IPC handlers without opening a window', async () => {
       setName() {},
       setAppUserModelId() {},
       getVersion: () => '1.38.42',
-      requestSingleInstanceLock: () => false,
-      quit() {},
+      requestSingleInstanceLock: () => lockResult,
+      quit() { quitCalls += 1; },
       on() {},
       getPath: () => userData,
       whenReady: () => ({ then: () => ({ catch() {} }) }),
@@ -86,6 +88,18 @@ test('main wires the IPC handlers without opening a window', async () => {
   assert.ok(main.testHelpers.getDiagLog(), 'the main log is created at startup');
   assert.ok(handlers.has('app:info'));
   assert.ok(handlers.has('app:release-history'));
+
+  // A failed elevation gives the lock back. If another window took it in the
+  // meantime, this copy must quit instead of running without a lock.
+  const quitBefore = quitCalls;
+  lockResult = true;
+  assert.equal(main.testHelpers.restoreSingleInstanceLock(), true);
+  assert.equal(quitCalls, quitBefore, 'a lock that comes back does not quit');
+  lockResult = false;
+  assert.equal(main.testHelpers.restoreSingleInstanceLock(), false);
+  assert.equal(quitCalls, quitBefore + 1, 'a lost lock quits the app');
+  const mainSource = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  assert.match(mainSource, /restoreSingleInstanceLock\(\);\s*\n\s*throw new Error\(`Could not restart as administrator/);
 
   assert.ok(handlers.has('system:battery-report'));
 

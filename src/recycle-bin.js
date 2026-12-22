@@ -7,6 +7,7 @@
 
 const path = require('node:path');
 const { execFile } = require('node:child_process');
+const { formatBytes } = require('./format-bytes');
 
 const POWERSHELL_TIMEOUT_MS = 20000;
 const LIST_LIMIT = 3;
@@ -25,20 +26,6 @@ const MEASURE_SCRIPT = [
 ].join('; ');
 
 const EMPTY_SCRIPT = 'try { Clear-RecycleBin -Force -Confirm:$false -ErrorAction Stop; exit 0 } catch { if ($_.Exception.Message -match "empty|cannot find the path") { exit 0 }; Write-Output $_.Exception.Message; exit 1 }';
-
-function formatBytes(bytes) {
-  const value = Math.max(0, Number(bytes) || 0);
-  if (value < 1024) return `${Math.round(value)} B`;
-  const units = ['KB', 'MB', 'GB', 'TB'];
-  let size = value / 1024;
-  let index = 0;
-  while (size >= 1024 && index < units.length - 1) {
-    size /= 1024;
-    index += 1;
-  }
-  const digits = size >= 100 ? 0 : size >= 10 ? 1 : 2;
-  return `${String(parseFloat(size.toFixed(digits)))} ${units[index]}`;
-}
 
 function clipName(name) {
   const text = String(name === undefined || name === null ? '' : name).replace(/\s+/g, ' ').trim();

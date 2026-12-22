@@ -4,11 +4,10 @@
 // last two saved read-only checks.
 
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
+const { rendererSource } = require('../tools/renderer-source');
 
-const source = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'app.js'), 'utf8');
+const source = rendererSource();
 
 function extract(name) {
   const start = source.indexOf(`function ${name}(`);
