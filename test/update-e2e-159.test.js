@@ -227,11 +227,13 @@ test('download speed label and smoothing for the update card', () => {
   assert.equal(feed.shortDigest(''), '');
   assert.equal(feed.shortDigest(null), '');
   assert.equal(feed.shortDigest('0123456789abcdef'), '', 'short strings are not a digest');
-  assert.match(main, /shortDigest\(pendingUpdate\.asset\.digest\)/);
+  assert.match(main, /shortDigest\(pendingUpdate\.digest\)/);
   assert.match(main, /Version \$\{pendingUpdate\.version\} is ready\$\{short \? ` \(SHA-256 \$\{short\} verified\)` : ''\}\. Restart to install it\./);
 });
 
-test('the real latest release feed gives a matching setup asset and SHA-256', async (t) => {
+test('the real latest release feed gives a matching setup asset and SHA-256', {
+  skip: process.env.EZURYSETH_LIVE_FEED === '1' ? false : 'set EZURYSETH_LIVE_FEED=1 to check the live release',
+}, async (t) => {
   let release;
   try {
     release = await updater.readRelease();

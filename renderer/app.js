@@ -4,8 +4,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'recycle bin card: storage headroom now shows how many files and how many bytes Windows keeps in the Recycle Bin (largest item named), with a two-click empty button: the first click explains that deleting is permanent, the second clears the bin and reports the space freed.',
-  'new src/recycle-bin.js (parseRecycleSummary, recycleSummaryText, recycleConfirmText, measureRecycleBin, emptyRecycleBin), IPC storage:recycle / storage:recycle-empty through preload.js, a card checked at 1920, 1440 and 390 px, and test/recycle-bin.test.js.',
+  'safer auto-update: the app checks the release tag, the exact asset name, its size, its sha-256 digest and its github download url before it downloads anything. a restored update is checked again right before the swap, a wrong size or digest is dropped, and a failed re-check keeps the update that is already available.',
+  'no double install: the update card locks in an installing… state before the hidden command starts, so a second click cannot start a second installer.',
+  'recycle bin card from 1.64.0: storage headroom shows how many files and bytes windows keeps in the recycle bin, the largest item and a two-click empty button; the 1.64.0 release is now part of main.',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -3919,6 +3920,8 @@ function updateActionLabel(status) {
       return 'checking…';
     case 'downloading':
       return 'downloading…';
+    case 'installing':
+      return 'installing…';
     case 'error':
       return status.canDownload ? 'retry download' : 'retry update';
     case 'up-to-date':
@@ -3938,6 +3941,8 @@ function updatePillText(status) {
       return `${Math.max(0, Math.min(100, Number(status.percent) || 0))}%`;
     case 'downloaded':
       return 'restart to update';
+    case 'installing':
+      return 'installing…';
     case 'up-to-date':
       return 'up to date';
     case 'error':
@@ -3952,10 +3957,10 @@ function updatePillText(status) {
 // current stage so a user always knows what is happening and what comes next.
 function updateSteps(status) {
   const state = status?.state || 'idle';
-  if (!['available', 'downloading', 'downloaded'].includes(state)) return null;
+  if (!['available', 'downloading', 'downloaded', 'installing'].includes(state)) return null;
   const order = ['download', 'verify', 'ready', 'restart'];
-  const reached = state === 'downloaded' ? 3 : 0;
-  const nowIndex = state === 'downloaded' ? 3 : 0;
+  const reached = state === 'downloaded' || state === 'installing' ? 3 : 0;
+  const nowIndex = state === 'downloaded' || state === 'installing' ? 3 : 0;
   return order.map((name, index) => ({
     name,
     label: name,
@@ -3986,7 +3991,7 @@ function renderUpdate(status) {
   renderUpdateSteps(status);
 
   const percent = Math.max(0, Math.min(100, Number(status.percent) || 0));
-  const showProgress = status.state === 'downloading' || status.state === 'downloaded';
+  const showProgress = status.state === 'downloading' || status.state === 'downloaded' || status.state === 'installing';
   els.updateProgress.hidden = !showProgress;
   els.updateProgressBar.style.width = `${percent}%`;
 
@@ -3994,7 +3999,7 @@ function renderUpdate(status) {
   if (status.state === 'available') disabled = !status.canDownload;
   else if (status.state === 'downloaded') disabled = !status.canInstall;
   else if (status.state === 'error') disabled = !(status.canCheck || status.canDownload);
-  else if (status.state === 'checking' || status.state === 'downloading') disabled = true;
+  else if (status.state === 'checking' || status.state === 'downloading' || status.state === 'installing') disabled = true;
   else if (['dev', 'portable', 'unconfigured', 'disabled', 'unsupported'].includes(status.state)) {
     disabled = true;
   }
@@ -4008,11 +4013,12 @@ function renderUpdate(status) {
   // or downloaded). Up to date, idle and a failed check keep it hidden, so a
   // visible update control always means an update to install.
   if (els.updatePill) {
-    const hasUpdate = status.state === 'available' || status.state === 'downloading' || status.state === 'downloaded';
+    const hasUpdate = status.state === 'available' || status.state === 'downloading'
+      || status.state === 'downloaded' || status.state === 'installing';
     els.updatePill.hidden = !hasUpdate;
     if (!hasUpdate && updatePopOpen()) closeUpdatePop(false);
     els.updatePill.dataset.state = status.state || 'idle';
-    els.updatePill.disabled = status.state === 'checking' || status.state === 'downloading';
+    els.updatePill.disabled = status.state === 'checking' || status.state === 'downloading' || status.state === 'installing';
     const firstNote = Array.isArray(status.notesList) && status.notesList.length
       ? status.notesList[0]
       : status.notes;
@@ -4086,18 +4092,30 @@ function paintUpdateNotes(container, status, useFallback) {
   return false;
 }
 
+let lastUpdateNotice = '';
+
 function handleUpdateStatus(status) {
   const previous = state.update?.state;
   renderUpdate(status);
-  if (status.state === 'available' && previous !== 'available') {
-    showToast(`New version ${status.version || ''} available.`, 'warn');
+  if (status.state === 'available') {
+    const version = status.version || '';
+    if (version && version !== lastUpdateNotice) {
+      lastUpdateNotice = version;
+      showToast(`New version ${version} available.`, 'warn');
+    }
   }
   if (status.state === 'downloaded' && previous !== 'downloaded') {
+    lastUpdateNotice = '';
     showToast('Update downloaded. Restart to install it.');
   }
   if (status.state === 'error' && previous === 'checking') {
-    showToast(status.message, 'error');
+    const message = status.message || '';
+    if (message && message !== lastUpdateNotice) {
+      lastUpdateNotice = message;
+      showToast(message, 'error');
+    }
   }
+  if (status.state === 'up-to-date') lastUpdateNotice = '';
 }
 
 async function loadUpdateState() {

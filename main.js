@@ -1100,11 +1100,17 @@ function updateErrorMessage(error) {
   if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|net::ERR_|network error/i.test(raw)) {
     return 'Could not reach the update server.';
   }
-  if (/404|latest\.yml|Cannot find app-update/i.test(raw)) {
+  if (/update check failed with HTTP 404|latest\.yml|Cannot find app-update/i.test(raw)) {
     return 'The update feed has no published version.';
   }
-  if (/sha512|sha-256|checksum|digest|integrity/i.test(raw)) {
+  if (/update download failed with HTTP 404/i.test(raw)) {
+    return 'The update file is missing from the release. Try again later.';
+  }
+  if (/sha512|sha-256|checksum|digest|integrity|size check|larger than expected|does not match the release/i.test(raw)) {
     return 'The update failed the integrity check.';
+  }
+  if (/left HTTPS|not hosted on this GitHub repository|not a valid version|draft|pre-release|not uploaded|no size|no setup executable|no portable executable|does not match release/i.test(raw)) {
+    return 'The update release is not safe to install.';
   }
   return 'Could not check for updates. Try again.';
 }
@@ -1143,12 +1149,14 @@ function updateStateFile() {
 function rememberStagedUpdate() {
   if (!pendingUpdate || !pendingUpdate.staged || !pendingUpdate.asset) return false;
   try {
-    return stagedUpdate.writeStagedUpdate(updateStateFile(), {
+    const record = {
       version: pendingUpdate.version,
-      digest: pendingUpdate.asset.digest,
+      digest: pendingUpdate.digest,
       portable: pendingUpdate.portable,
       name: pendingUpdate.asset.name,
-    });
+    };
+    if (Number(pendingUpdate.bytes) > 0) record.bytes = Number(pendingUpdate.bytes);
+    return stagedUpdate.writeStagedUpdate(updateStateFile(), record);
   } catch (error) {
     console.warn('Updates:', error.message);
     return false;
@@ -1194,7 +1202,7 @@ async function restoreStagedUpdate() {
     try {
       const stat = fs.statSync(file);
       usable = stat.isFile() && stat.size > 0;
-      if (usable) await githubUpdate.verifySha256(file, saved.digest);
+      if (usable) await githubUpdate.verifySha256(file, saved.digest, saved.bytes);
     } catch {
       usable = false;
     }
@@ -1207,6 +1215,8 @@ async function restoreStagedUpdate() {
   pendingUpdate = {
     version: saved.version,
     asset: null,
+    digest: saved.digest,
+    bytes: Number(saved.bytes) || 0,
     portable: saved.portable,
     staged: file,
   };
@@ -1268,7 +1278,7 @@ function setupAutoUpdater() {
 }
 
 async function checkForUpdates(manual) {
-  if (updateStatus.state === 'downloaded') return publicUpdateStatus();
+  if (updateStatus.state === 'downloaded' || updateStatus.state === 'installing') return publicUpdateStatus();
 
   const readiness = updateReadiness();
   if (!readiness.ok) {
@@ -1300,7 +1310,7 @@ async function checkForUpdates(manual) {
     });
 
     const release = await githubUpdate.readRelease();
-    const version = String(release.tag_name).replace(/^v/, '');
+    const version = githubUpdate.releaseVersion(release);
     if (!githubUpdate.isNewer(version, installedVersion())) {
       pendingUpdate = null;
       forgetStagedUpdate();
@@ -1319,7 +1329,14 @@ async function checkForUpdates(manual) {
     }
 
     const asset = githubUpdate.releaseAsset(release, readiness.portable);
-    pendingUpdate = { version, asset, portable: readiness.portable, staged: null };
+    pendingUpdate = {
+      version,
+      asset,
+      digest: asset.digest,
+      bytes: asset.bytes,
+      portable: readiness.portable,
+      staged: null,
+    };
     setUpdateStatus({
       state: 'available',
       version,
@@ -1335,15 +1352,32 @@ async function checkForUpdates(manual) {
     });
   } catch (error) {
     console.warn('Updates:', error);
+    const message = updateErrorMessage(error);
+    // A failed re-check must not throw away an update that is already known
+    // and ready to download. Keep it on the card and let the user retry.
+    if (pendingUpdate && pendingUpdate.asset && pendingUpdate.version) {
+      setUpdateStatus({
+        state: 'available',
+        version: pendingUpdate.version,
+        percent: 0,
+        message: `Version ${pendingUpdate.version} is available.`,
+        checkedAt: Date.now(),
+        canCheck: false,
+        canDownload: true,
+        canInstall: false,
+      });
+      if (manual) throw new Error(message);
+      return publicUpdateStatus();
+    }
     setUpdateStatus({
       state: 'error',
-      message: updateErrorMessage(error),
+      message,
       checkedAt: Date.now(),
       canCheck: true,
       canDownload: false,
       canInstall: false,
     });
-    if (manual) throw new Error(updateErrorMessage(error));
+    if (manual) throw new Error(message);
   }
 
   return publicUpdateStatus();
@@ -1389,6 +1423,7 @@ async function downloadUpdate() {
   if (!pendingUpdate || !pendingUpdate.asset || (updateStatus.state !== 'available' && updateStatus.state !== 'error')) {
     throw new Error('No update is available to download.');
   }
+  if (!pendingUpdate.digest) throw new Error('The update has no digest.');
 
   const target = pendingUpdate.portable
     ? `${process.env.PORTABLE_EXECUTABLE_FILE}.new`
@@ -1408,6 +1443,7 @@ async function downloadUpdate() {
     });
 
     await githubUpdate.downloadFile(pendingUpdate.asset.url, target, {
+      maxBytes: pendingUpdate.bytes,
       onProgress: (value, info) => {
         const percent = downloadPercent(value);
         const now = Date.now();
@@ -1435,7 +1471,7 @@ async function downloadUpdate() {
       },
     });
     try {
-      await githubUpdate.verifySha256(target, pendingUpdate.asset.digest);
+      await githubUpdate.verifySha256(target, pendingUpdate.digest, pendingUpdate.bytes);
     } catch (error) {
       // A damaged download is never staged: drop it so the retry starts clean.
       fs.rmSync(target, { force: true });
@@ -1444,7 +1480,7 @@ async function downloadUpdate() {
     }
     pendingUpdate.staged = target;
     rememberStagedUpdate();
-    const short = shortDigest(pendingUpdate.asset.digest);
+    const short = shortDigest(pendingUpdate.digest);
     setUpdateStatus({
       state: 'downloaded',
       percent: 100,
@@ -1476,27 +1512,40 @@ async function installUpdate() {
 
   // The file on disk is checked again just before the swap: a temp folder
   // cleaned between the download and the restart must not leave the app
-  // spawning a missing installer.
+  // spawning a missing installer. A restored update carries its digest in
+  // pendingUpdate.digest, so this check runs for it too.
   try {
     const stat = fs.statSync(pendingUpdate.staged);
     if (!stat.isFile() || stat.size === 0) throw new Error('missing');
-    if (pendingUpdate.asset && pendingUpdate.asset.digest) {
-      await githubUpdate.verifySha256(pendingUpdate.staged, pendingUpdate.asset.digest);
-    }
+    if (!pendingUpdate.digest) throw new Error('missing digest');
+    await githubUpdate.verifySha256(pendingUpdate.staged, pendingUpdate.digest, pendingUpdate.bytes);
   } catch (error) {
     console.warn('Updates:', error);
+    const canDownload = Boolean(pendingUpdate && pendingUpdate.asset);
+    const message = canDownload
+      ? 'The downloaded update file is missing or damaged. Download it again.'
+      : 'The downloaded update file is missing or damaged. Check for updates again.';
+    forgetStagedUpdate();
+    pendingUpdate.staged = null;
+    if (!canDownload) pendingUpdate = null;
     setUpdateStatus({
       state: 'error',
-      message: 'The downloaded update file is missing or damaged. Download it again.',
+      message,
       canCheck: true,
-      canDownload: Boolean(pendingUpdate && pendingUpdate.asset),
+      canDownload,
       canInstall: false,
     });
-    throw new Error('The downloaded update file is missing or damaged. Download it again.');
+    throw new Error(message);
   }
 
+  setUpdateStatus({
+    state: 'installing',
+    message: 'Restarting to install the update…',
+    canCheck: false,
+    canDownload: false,
+    canInstall: false,
+  });
   setImmediate(() => {
-    setUpdateStatus({ message: 'Restarting to install the update…', canInstall: false });
     try {
       const portableExe = process.env.PORTABLE_EXECUTABLE_FILE;
       if (pendingUpdate.portable) {
@@ -2311,6 +2360,7 @@ const testHelpers = {
   broadcastAutoStatus,
   broadcastUpdateStatus,
   cacheFilePath,
+  checkForUpdates,
   computeGpuInfo,
   computeGpuInfoSlow,
   copyText,
@@ -2319,6 +2369,7 @@ const testHelpers = {
   currentDisplayInfo,
   detectAdmin,
   dnsBackupPath,
+  downloadUpdate,
   getAdminStatus,
   getAuditCache,
   getDeviceProfile,
@@ -2333,6 +2384,7 @@ const testHelpers = {
   gpuCacheKey,
   invalidateAuditCache,
   invalidateGpuCache,
+  installUpdate,
   migrateLegacyUserData,
   networkBackupPath,
   networkTweaksBackupPath,

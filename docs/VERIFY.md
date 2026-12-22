@@ -578,3 +578,12 @@ Pass: `test/pass-digest.test.js` passes. Run `npm test`.
 2. The button stays disabled until a measurement found something to clear and the toast reads `Cleanup preview copied.`
 
 Pass: `test/estimate-preview.test.js` passes. Run `npm test`.
+
+## Safer auto-update (1.65.0)
+
+1. Open the app with a newer release on GitHub: the update card shows the version, the short changelog and `download`.
+2. Start the download: the card shows the percent, the speed and the time left. A wrong size or digest deletes the file and shows `The update failed the integrity check.` with `retry download`.
+3. Close the app after the download and open it again: the card shows `restart & install` without a new download. If the file was changed on disk, the install stops and asks for a new check or download.
+4. Press `restart & install`: the card locks in `installing…`, one hidden command starts the setup or the new portable exe, and the app quits. A second click does not start a second installer.
+
+Pass: `test/auto-update-flow.test.js`, `test/github-update.test.js`, `test/update-state.test.js`, `test/round85.test.js` and `test/renderer-update.test.js` pass. Run `npm test`.

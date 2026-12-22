@@ -72,14 +72,8 @@ jobs:
             if (-not (Test-Path $file)) { throw "Missing expected artifact: $file" }
             if ((Get-Item $file).Length -lt 1MB) { throw "Artifact is too small: $file" }
           }
-          $notes = @"
-          Unsigned Windows preview build for Ezuryseth $version.
-
-          This is a working .exe release, not a signed stable release. Windows SmartScreen may warn because no trusted code-signing certificate is configured. Verify downloads against SHA256SUMS.txt, and use the signed release process in docs/RELEASE.md before calling a build production-ready.
-
-          The portable build is a self-extracting executable that needs no installer; it is not a raw application binary. The setup executable installs per-user, lets you choose the destination and creates Start Menu and desktop shortcuts.
-          "@
-          $notes | Set-Content -Encoding utf8 dist/RELEASE_NOTES.txt
+          node scripts/release-notes.js
+          if ($LASTEXITCODE -ne 0) { throw "release-notes failed with $LASTEXITCODE" }
           $hashes = foreach ($file in @(
             $installer,
             $portable,

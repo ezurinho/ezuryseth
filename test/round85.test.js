@@ -11,8 +11,9 @@ const main = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
 const install = main.slice(main.indexOf('async function installUpdate()'), main.indexOf('function copyText('));
 
 test('install verifies SHA-256 again right before the swap', () => {
-  assert.match(install, /verifySha256\(pendingUpdate\.staged, pendingUpdate\.asset\.digest\)/);
+  assert.match(install, /verifySha256\(pendingUpdate\.staged, pendingUpdate\.digest, pendingUpdate\.bytes\)/);
   assert.ok(install.indexOf('verifySha256') < install.indexOf('installPlan.installPlan'), 'hash check comes before the spawn');
+  assert.ok(install.indexOf("state: 'installing'") < install.indexOf('setImmediate('), 'the card locks while the install starts');
 });
 
 test('install uses the shared plan and a hidden cmd, never a visible console', () => {
@@ -32,8 +33,9 @@ test('the old app quits after the hidden command is spawned, portable is staged 
 
 test('the update card texts mention the restart step and the short changelog is current', () => {
   const app = fs.readFileSync(path.join(ROOT, 'renderer', 'app.js'), 'utf8');
-  assert.ok(app.includes('recycle bin card: storage headroom now shows how many files and how many bytes Windows keeps in the Recycle Bin (largest item named), with a two-click empty button: the first click explains that deleting is permanent, the second clears the bin and reports the space freed.'));
+  assert.ok(app.includes('safer auto-update: the app checks the release tag, the exact asset name, its size, its sha-256 digest and its github download url before it downloads anything.'));
   const changelog = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
   assert.ok(changelog.includes('## 1.58.0 - 2026-12-20'));
-  assert.ok(Number(require('../package.json').version.split('.')[2]) >= 0 && (require('../package.json').version.startsWith('1.59.') || require('../package.json').version.startsWith('1.60.') || require('../package.json').version.startsWith('1.61.') || require('../package.json').version.startsWith('1.62.') || require('../package.json').version.startsWith('1.63.') || require('../package.json').version.startsWith('1.64.')), '1.59.x-1.64.x stay in every later build');
+  const [major, minor] = require('../package.json').version.split('.').map(Number);
+  assert.ok(major === 1 && minor >= 59, '1.59.x and later builds keep the update path');
 });

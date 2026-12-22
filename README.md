@@ -6,14 +6,14 @@ Ezuryseth is a local Windows 10/11 maintenance tool. It runs one reversible clea
 [![Install](https://img.shields.io/badge/Install-Releases-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/ezuryseth/releases/latest)
 [![License](https://img.shields.io/badge/License-MIT-0B1118?style=for-the-badge)](LICENSE)
 
-Current local build: **1.64.0**. The latest published release is [1.64.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.64.0) (2026-12-22): storage headroom gains a **recycle bin** card that shows how many files and how many bytes Windows still keeps in the Recycle Bin, the largest item by name, and an empty button that asks twice before it clears the bin and reports the space freed. Under it: read-only scans for large files, disk breakdown and duplicate files, and the pasteable pass digest and cleanup preview from 1.62.0 and 1.63.0.
+Current local build: **1.65.0**. The latest published release is [1.65.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.65.0) (2026-12-22): the auto-update path is safer and fully tested offline. It checks the release tag, the exact asset name, the size, the SHA-256 digest and the GitHub download URL before it downloads anything, checks a restored update again before the swap, and locks the card while the installer starts. It also keeps the **recycle bin** card from 1.64.0 (count, size, largest item, two-click empty) and the pasteable pass digest and cleanup preview from 1.62.0 and 1.63.0.
 
 ## Install
 
 Download one of these files from the [releases page](https://github.com/ezurinho/ezuryseth/releases/latest) and verify it against `SHA256SUMS.txt` from the same release:
 
-- `Ezuryseth-Setup-1.64.0.exe` - installs for the current user and adds Start menu and desktop shortcuts.
-- `Ezuryseth-Portable-1.64.0.exe` - one file, no install.
+- `Ezuryseth-Setup-1.65.0.exe` - installs for the current user and adds Start menu and desktop shortcuts.
+- `Ezuryseth-Portable-1.65.0.exe` - one file, no install.
 
 No account and no network call are needed for the main screen. Settings and restore snapshots stay in `%APPDATA%\Ezuryseth`.
 
@@ -36,6 +36,7 @@ npm start
 
 ## Features
 
+- **Ink & Rose look**: a dark ink base with a rose accent, a light theme with the same tokens, a sticky section nav that jumps to Optimize, Health, Startup, Storage and Advanced, and two-column cards on wide screens. Text stays 11 px or more.
 - Reversible cleanup pass: documented Windows privacy and responsiveness values, temp files and browser caches.
 - Recycle Bin card: read-only count, size and largest item; two-click empty with a plain warning; reports freed bytes.
 - Simple and Advanced views, dark and light themes, an RGB accent option, 120-220 ms motion with reduced-motion support, checked from 390 px to 1920 px.
@@ -43,7 +44,18 @@ npm start
 - Check my setup: PASS/WARN/FAIL rows, history, comparison with the previous check and a standalone HTML report.
 - Storage headroom: large files, disk breakdown, duplicate files, skip folders and the Recycle Bin card.
 - Pass history: saved passes, weekly summary, pass digest, cleanup preview and reports.
-- Updates only appear when a newer release exists; the pill shows a short changelog and the build checks the SHA-256 of the downloaded file before install.
+- Updates only appear when a newer release exists; the pill shows a short changelog and the build checks the size and SHA-256 of the downloaded file before install.
+
+## Updates
+
+The app checks the latest GitHub release when it opens, every 10 minutes and when the window regains focus. A newer release shows the update pill and the update card.
+
+1. **Check**: the release tag must be a valid version, the release must not be a draft or a pre-release, and the asset must be the exact setup or portable file for that version.
+2. **Download**: the asset must be uploaded, have a size, have a SHA-256 digest and live on this GitHub repository over HTTPS. The download stops if the size does not match or if it leaves HTTPS.
+3. **Verify**: the file must match the release size and SHA-256 digest. A wrong file is deleted and never runs.
+4. **Install**: the digest is checked again right before the swap. A portable build keeps the old file as `.old` until the next start. An installed build runs the setup silently in the same folder. The card locks in `installing…` so a second click cannot start a second installer.
+
+A downloaded update is remembered across a restart. If the file is damaged or missing, the app drops it and asks for a new check or download.
 
 ## Command line
 

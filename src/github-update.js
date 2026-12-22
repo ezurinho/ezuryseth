@@ -7,12 +7,35 @@ const { Readable } = require('node:stream');
 
 const RELEASE_API = 'https://api.github.com/repos/ezurinho/ezuryseth/releases/latest';
 const RELEASES_API = 'https://api.github.com/repos/ezurinho/ezuryseth/releases';
+const RELEASE_DOWNLOAD_PREFIX = '/ezurinho/ezuryseth/releases/download/';
 const USER_AGENT = 'Ezuryseth-updater';
 
 function parseVersion(value) {
   const match = String(value || '').trim().match(/^v?(\d+)\.(\d+)\.(\d+)$/);
   if (!match) return null;
   return [Number(match[1]), Number(match[2]), Number(match[3])];
+}
+
+// A release tag must be a real three-part version. A broken tag is an error,
+// not "up to date": the app must not hide a release it cannot read.
+function releaseVersion(release) {
+  const raw = String((release && release.tag_name) || '').trim();
+  const match = raw.match(/^v?(\d+\.\d+\.\d+)$/);
+  if (!match) throw new Error('The release tag is not a valid version.');
+  return match[1];
+}
+
+function isSecureDownloadUrl(raw) {
+  let parsed;
+  try {
+    parsed = new URL(String(raw || ''));
+  } catch {
+    return false;
+  }
+  if (parsed.username || parsed.password) return false;
+  if (parsed.protocol === 'https:') return true;
+  const hostname = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  return parsed.protocol === 'http:' && ['localhost', '127.0.0.1', '::1'].includes(hostname);
 }
 
 function isNewer(latest, current) {
@@ -27,7 +50,7 @@ function isNewer(latest, current) {
 
 function releaseAsset(release, portable) {
   const prefix = portable ? 'Ezuryseth-Portable-' : 'Ezuryseth-Setup-';
-  const version = String(release && release.tag_name || '').trim().replace(/^v/, '');
+  const version = releaseVersion(release);
   const assets = Array.isArray(release && release.assets) ? release.assets : [];
   const candidates = assets.filter((item) => (
     item
@@ -43,20 +66,40 @@ function releaseAsset(release, portable) {
     }
     throw new Error(`The release has no ${portable ? 'portable' : 'setup'} executable.`);
   }
+  if (asset.state && asset.state !== 'uploaded') {
+    throw new Error('The release asset is not uploaded yet.');
+  }
+
+  const bytes = Number(asset.size);
+  if (!Number.isFinite(bytes) || bytes <= 0) {
+    throw new Error('The release asset has no size.');
+  }
 
   const digest = String(asset.digest || '').toLowerCase();
   const match = digest.match(/^sha256:([0-9a-f]{64})$/);
   if (!match) throw new Error('The release asset has no SHA-256 digest.');
 
   const url = String(asset.browser_download_url || '');
-  if (!/^https:\/\//i.test(url)) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
     throw new Error('The release asset has no HTTPS download URL.');
+  }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+    throw new Error('The release asset has no HTTPS download URL.');
+  }
+  if (parsed.hostname.toLowerCase() !== 'github.com' || !parsed.pathname.startsWith(RELEASE_DOWNLOAD_PREFIX)) {
+    throw new Error('The release asset is not hosted on this GitHub repository.');
+  }
+  if (parsed.search || parsed.hash) {
+    throw new Error('The release asset URL has extra parts.');
   }
 
   return {
     name: asset.name,
-    url,
-    bytes: Number(asset.size) || 0,
+    url: parsed.toString(),
+    bytes,
     digest: match[1],
   };
 }
@@ -172,6 +215,8 @@ async function readRelease(fetchImpl = fetch) {
   if (!release || typeof release !== 'object' || !release.tag_name) {
     throw new Error('The update check returned no release.');
   }
+  if (release.draft === true) throw new Error('The latest release is a draft.');
+  if (release.prerelease === true) throw new Error('The latest release is a pre-release.');
   return release;
 }
 
@@ -218,6 +263,7 @@ async function downloadAttempt(url, part, options) {
   const existing = partSize(part);
   const headers = {
     Accept: 'application/octet-stream',
+    'Accept-Encoding': 'identity',
     'User-Agent': USER_AGENT,
   };
   if (existing > 0) headers.Range = `bytes=${existing}-`;
@@ -256,6 +302,12 @@ async function downloadAttempt(url, part, options) {
     error.retryable = retryable;
     throw error;
   }
+  if (response.url && !isSecureDownloadUrl(response.url)) {
+    clearTimeout(idleTimer);
+    const error = new Error('The update download left HTTPS.');
+    error.retryable = false;
+    throw error;
+  }
 
   // A 200 answer to a Range request means the server ignored the range:
   // start again from byte zero instead of appending a second copy.
@@ -269,9 +321,18 @@ async function downloadAttempt(url, part, options) {
     throw new Error('The update download returned an unexpected partial range.');
   }
   const rangeTotal = rangeMatch ? Number(rangeMatch[2]) : 0;
+  const maxBytes = Number(options.maxBytes) > 0 ? Math.trunc(Number(options.maxBytes)) : 0;
   let total = 0;
   if (rangeTotal > 0) total = rangeTotal;
   else if (length > 0) total = offset + length;
+  if (total === 0 && maxBytes > 0) total = maxBytes;
+  if (maxBytes > 0 && total > 0 && total !== maxBytes) {
+    clearTimeout(idleTimer);
+    const error = new Error('The update file size does not match the release.');
+    error.retryable = false;
+    error.discardPart = true;
+    throw error;
+  }
   let received = 0;
   const source = Readable.fromWeb(response.body);
   // Write each chunk straight to the part file as it arrives. Streaming
@@ -284,6 +345,12 @@ async function downloadAttempt(url, part, options) {
     fd = fs.openSync(part, resumed ? 'a' : 'w');
     for await (const chunk of source) {
       const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      if (maxBytes > 0 && offset + received + buffer.length > maxBytes) {
+        const error = new Error('The update file is larger than expected.');
+        error.retryable = false;
+        error.discardPart = true;
+        throw error;
+      }
       let written = 0;
       while (written < buffer.length) {
         written += fs.writeSync(fd, buffer, written, buffer.length - written);
@@ -297,6 +364,7 @@ async function downloadAttempt(url, part, options) {
     }
   } catch (error) {
     clearTimeout(idleTimer);
+    if (error && error.retryable === false) throw error;
     const aborted = controller.signal.aborted || (error && error.name === 'AbortError');
     const wrapped = retryableError(aborted ? 'The update download stalled.' : 'The update download stopped early.');
     wrapped.cause = error;
@@ -310,6 +378,12 @@ async function downloadAttempt(url, part, options) {
   if (total > 0 && written < total) {
     throw retryableError('The update download stopped early.');
   }
+  if (maxBytes > 0 && written !== maxBytes) {
+    const error = new Error('The update file size does not match the release.');
+    error.retryable = false;
+    error.discardPart = true;
+    throw error;
+  }
   return written;
 }
 
@@ -317,9 +391,22 @@ async function downloadFile(url, destination, options = {}) {
   const retries = Math.max(1, Math.trunc(Number(options.retries)) || DOWNLOAD_RETRIES);
   const retryDelay = Number.isFinite(Number(options.retryDelayMs))
     ? Math.max(0, Number(options.retryDelayMs)) : DOWNLOAD_RETRY_DELAY_MS;
+  const maxBytes = Number(options.maxBytes) > 0 ? Math.trunc(Number(options.maxBytes)) : 0;
   const part = `${destination}.part`;
   fs.mkdirSync(path.dirname(destination), { recursive: true });
   let lastError = null;
+
+  if (maxBytes > 0) {
+    const saved = partSize(part);
+    if (saved > maxBytes) fs.rmSync(part, { force: true });
+    if (saved === maxBytes) {
+      // Every byte expected is already on disk. Promote it and let the caller
+      // run the SHA-256 check again instead of asking the server for a range.
+      fs.rmSync(destination, { force: true });
+      fs.renameSync(part, destination);
+      return destination;
+    }
+  }
 
   for (let attempt = 1; attempt <= retries; attempt += 1) {
     try {
@@ -330,7 +417,11 @@ async function downloadFile(url, destination, options = {}) {
     } catch (error) {
       lastError = error;
       const retryable = Boolean(error && error.retryable);
-      if (!retryable || attempt >= retries) break;
+      if (!retryable) {
+        if (error && error.discardPart) fs.rmSync(part, { force: true });
+        break;
+      }
+      if (attempt >= retries) break;
       if (typeof options.onRetry === 'function') {
         options.onRetry({ attempt, retries, error });
       }
@@ -354,7 +445,14 @@ function sha256File(file) {
   });
 }
 
-async function verifySha256(file, digest) {
+async function verifySha256(file, digest, expectedBytes) {
+  const expected = Number(expectedBytes);
+  if (Number.isFinite(expected) && expected > 0) {
+    const stat = fs.statSync(file);
+    if (!stat.isFile() || stat.size !== expected) {
+      throw new Error('The update failed the size check.');
+    }
+  }
   const actual = await sha256File(file);
   if (actual !== String(digest).toLowerCase()) {
     throw new Error('The update failed the SHA-256 check.');
@@ -365,7 +463,13 @@ async function verifySha256(file, digest) {
 function removeOldApp(exePath) {
   if (!exePath) return false;
   const old = `${exePath}.old`;
-  if (!fs.existsSync(old)) return false;
+  let stat;
+  try {
+    stat = fs.statSync(old);
+  } catch {
+    return false;
+  }
+  if (!stat.isFile()) return false;
   fs.rmSync(old, { force: true });
   return true;
 }
@@ -440,8 +544,10 @@ module.exports = {
   downloadFile,
   isNewer,
   listReleases,
+  isSecureDownloadUrl,
   parseVersion,
   pickRelease,
+  releaseVersion,
   releasePageUrl,
   rememberedCheck,
   updateCheckSummary,

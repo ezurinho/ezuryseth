@@ -341,3 +341,145 @@ test('reads the latest release from the GitHub API', async () => {
     /HTTP 403/
   );
 });
+
+test('releaseVersion accepts v-prefixed versions and rejects broken tags', () => {
+  assert.equal(updater.releaseVersion({ tag_name: 'v1.66.0' }), '1.66.0');
+  assert.equal(updater.releaseVersion({ tag_name: '1.66.0' }), '1.66.0');
+  assert.throws(() => updater.releaseVersion({ tag_name: 'v1.66' }), /not a valid version/);
+  assert.throws(() => updater.releaseVersion({ tag_name: 'vv1.66.0' }), /not a valid version/);
+  assert.throws(() => updater.releaseVersion({ tag_name: '' }), /not a valid version/);
+  assert.throws(() => updater.releaseVersion(null), /not a valid version/);
+});
+
+test('releaseAsset rejects an asset that is not uploaded, has no size or lives off GitHub', () => {
+  const digest = `sha256:${'a'.repeat(64)}`;
+  const base = {
+    name: 'Ezuryseth-Setup-1.66.0.exe',
+    size: 10,
+    state: 'uploaded',
+    digest,
+    browser_download_url: 'https://github.com/ezurinho/ezuryseth/releases/download/v1.66.0/Ezuryseth-Setup-1.66.0.exe',
+  };
+  const make = (patch) => ({ tag_name: 'v1.66.0', assets: [{ ...base, ...patch }] });
+  assert.equal(updater.releaseAsset(make({}), false).bytes, 10);
+  assert.throws(() => updater.releaseAsset(make({ state: 'starter' }), false), /not uploaded/);
+  assert.throws(() => updater.releaseAsset(make({ size: 0 }), false), /no size/);
+  assert.throws(() => updater.releaseAsset(make({ size: undefined }), false), /no size/);
+  assert.throws(
+    () => updater.releaseAsset(make({ browser_download_url: 'https://example.test/Ezuryseth-Setup-1.66.0.exe' }), false),
+    /not hosted on this GitHub repository/
+  );
+  assert.throws(
+    () => updater.releaseAsset(make({ browser_download_url: 'https://github.com/other/repo/releases/download/v1.66.0/Ezuryseth-Setup-1.66.0.exe' }), false),
+    /not hosted on this GitHub repository/
+  );
+  assert.throws(
+    () => updater.releaseAsset(make({ browser_download_url: `${base.browser_download_url}?token=1` }), false),
+    /extra parts/
+  );
+  assert.throws(
+    () => updater.releaseAsset(make({ browser_download_url: 'https://user:pass@github.com/ezurinho/ezuryseth/releases/download/v1.66.0/Ezuryseth-Setup-1.66.0.exe' }), false),
+    /no HTTPS/
+  );
+});
+
+test('readRelease rejects a draft or a pre-release', async () => {
+  await assert.rejects(
+    updater.readRelease(async () => ({ ok: true, status: 200, json: async () => ({ tag_name: 'v1.66.0', draft: true }) })),
+    /draft/
+  );
+  await assert.rejects(
+    updater.readRelease(async () => ({ ok: true, status: 200, json: async () => ({ tag_name: 'v1.66.0', prerelease: true }) })),
+    /pre-release/
+  );
+});
+
+test('isSecureDownloadUrl allows HTTPS and local test servers only', () => {
+  assert.equal(updater.isSecureDownloadUrl('https://github.com/ezurinho/ezuryseth/releases/download/v1.66.0/a.exe'), true);
+  assert.equal(updater.isSecureDownloadUrl('http://127.0.0.1:8788/a.exe'), true);
+  assert.equal(updater.isSecureDownloadUrl('http://localhost:8788/a.exe'), true);
+  assert.equal(updater.isSecureDownloadUrl('http://example.test/a.exe'), false);
+  assert.equal(updater.isSecureDownloadUrl('https://user:pass@github.com/a.exe'), false);
+  assert.equal(updater.isSecureDownloadUrl('not a url'), false);
+});
+
+test('a download that redirects off HTTPS is refused', async () => {
+  const root = sandbox('downgrade');
+  const target = path.join(root, 'update.exe');
+  await assert.rejects(
+    updater.downloadFile('https://github.com/ezurinho/ezuryseth/releases/download/v1.66.0/a.exe', target, {
+      retries: 1,
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        url: 'http://example.test/a.exe',
+        headers: { get: () => '2' },
+        body: Readable.toWeb(Readable.from([Buffer.from('ok')])),
+      }),
+    }),
+    /left HTTPS/
+  );
+  assert.equal(fs.existsSync(target), false);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('maxBytes refuses an oversized or mismatched file and drops the part', async () => {
+  const root = sandbox('max-bytes');
+  const target = path.join(root, 'update.exe');
+  await assert.rejects(
+    updater.downloadFile('https://example.test/update.exe', target, {
+      retries: 1,
+      maxBytes: 4,
+      fetchImpl: async () => streamResponse(200, [Buffer.from('abcdef')], { 'content-length': '6' }),
+    }),
+    /size does not match the release/
+  );
+  assert.equal(fs.existsSync(target), false);
+  assert.equal(fs.existsSync(`${target}.part`), false, 'a wrong-size part is not kept for resume');
+
+  await assert.rejects(
+    updater.downloadFile('https://example.test/update.exe', target, {
+      retries: 1,
+      maxBytes: 4,
+      fetchImpl: async () => streamResponse(200, [Buffer.from('abc'), Buffer.from('def')]),
+    }),
+    /larger than expected/
+  );
+  assert.equal(fs.existsSync(target), false);
+  assert.equal(fs.existsSync(`${target}.part`), false);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('a complete part file is promoted without a network call', async () => {
+  const root = sandbox('complete-part');
+  const target = path.join(root, 'update.exe');
+  fs.writeFileSync(`${target}.part`, 'done');
+  let calls = 0;
+  await updater.downloadFile('https://example.test/update.exe', target, {
+    maxBytes: 4,
+    fetchImpl: async () => { calls += 1; throw new Error('should not fetch'); },
+  });
+  assert.equal(calls, 0);
+  assert.equal(fs.readFileSync(target, 'utf8'), 'done');
+  assert.equal(fs.existsSync(`${target}.part`), false);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('verifySha256 checks the size when the release gives one', async () => {
+  const root = sandbox('size-check');
+  const file = path.join(root, 'update.exe');
+  fs.writeFileSync(file, 'hello');
+  const digest = crypto.createHash('sha256').update('hello').digest('hex');
+  assert.equal(await updater.verifySha256(file, digest, 5), digest);
+  await assert.rejects(updater.verifySha256(file, digest, 6), /size check/);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('removeOldApp leaves a folder named .old alone', () => {
+  const root = sandbox('old-dir');
+  const exe = path.join(root, 'Ezuryseth.exe');
+  fs.mkdirSync(`${exe}.old`);
+  assert.equal(updater.removeOldApp(exe), false);
+  assert.equal(fs.existsSync(`${exe}.old`), true);
+  fs.rmSync(root, { recursive: true, force: true });
+});
