@@ -42,6 +42,8 @@ const { estimateCleanup } = require('./src/cleanup-estimate');
 const { measureRecycleBin, emptyRecycleBin } = require('./src/recycle-bin');
 const { readStability } = require('./src/stability-report');
 const { readBootTimes } = require('./src/boot-times');
+const { readDeviceProblems } = require('./src/device-problems');
+const { readUpdateHistory } = require('./src/update-history');
 const { readInstalledApps } = require('./src/installed-apps');
 const { readListeningPorts } = require('./src/listening-ports');
 const { readPortDetails } = require('./src/port-details');
@@ -1753,6 +1755,14 @@ function registerIpc() {
   handle('system:boot-times', () => {
     if (process.platform !== 'win32') throw new Error('The boot log is only available on Windows.');
     return readBootTimes();
+  });
+  handle('system:device-problems', () => {
+    if (process.platform !== 'win32') throw new Error('The device check is only available on Windows.');
+    return readDeviceProblems();
+  });
+  handle('system:update-history', () => {
+    if (process.platform !== 'win32') throw new Error('The update history is only available on Windows.');
+    return readUpdateHistory();
   });
   // The storage scan spawns PowerShell, so the setup row reuses one answer for
   // a minute instead of scanning the same disks again on every Run again.

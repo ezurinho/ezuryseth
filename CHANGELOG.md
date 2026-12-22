@@ -1,3 +1,12 @@
+## 1.68.0 - 2026-12-22
+
+- **Device check card**: PC health now lists present Windows devices with a problem code, with the plain meaning of each code from the Microsoft Learn Device Manager table (for example code 10 "This device cannot start." and code 28 "The drivers for this device are not installed."). Disabled devices are named as disabled, devices that are not connected are left out, and a `copy summary` button puts the plain lines on the clipboard. Read-only, no admin rights, off the boot path.
+- **Windows updates card**: PC health now shows the last installed update, the recent KB updates with their dates, how many are security updates and whether Windows asked for a restart. It reads `Win32_QuickFixEngineering` and the existing restart flags, and a `copy summary` button puts the lines on the clipboard. Read-only, no admin rights, off the boot path.
+- **App crashes in the stability card**: the stability card now also reads Application Error events (Event ID 1000) from the Application log, names the top apps that crashed in the last 7 days and the module that failed, and adds them to the event list and the copy text.
+- **New `src/device-problems.js`, `src/update-history.js` and `src/stability-report.js` app crash parser**: IPC `system:device-problems` and `system:update-history` through `preload.js`; the stability card runs a third `wevtutil` query on the Application log and still shows restarts and errors if that log cannot be read.
+- **Tests and docs**: new `test/device-problems.test.js`, `test/update-history.test.js` and `test/round88.browser.test.js` cover the parsers, the plain lines, the copy text, the IPC wiring and both cards at 1920, 1440 and 390 px; `docs/research/round-1.68.0.md` lists the sources. Renders `docs/renders/ezuryseth-devices-1680-*.png` and `docs/renders/ezuryseth-win-updates-1680-*.png`.
+- Version 1.68.0.
+
 ## 1.67.0 - 2026-12-22
 
 - **Temp age rule**: the cleanup pass now keeps temp files newer than 24 hours in the user temp folder and Windows Temp. Old files are cleared as before, browser caches and shader caches have no age rule, and the cleanup estimate shows how many recent items were kept. The temp chip note names the rule.

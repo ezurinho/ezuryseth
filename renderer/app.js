@@ -6,9 +6,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'temp age rule: the cleanup pass now keeps temp files newer than 24 hours in the user temp folder and windows temp. old files are cleared as before, browser caches and shader caches have no age rule, and the cleanup estimate shows how many recent items were kept. the temp chip note names the rule.',
-  'setup check split: the setup check, its history, the html and json export and the next step strip now live in renderer/doctor.js instead of the 6,300-line renderer/app.js. the page loads doctor.js after app.js, both share the global scope, and the tests read them as one source.',
-  'one byte formatter: the five copies of formatbytes in src/ now share src/format-bytes.js with the same rounding rules, and the single-instance lock is restored (or the app quits) when an elevation request fails.',
+  'device check card: pc health now lists present windows devices with a problem code, with the plain meaning of each code from the microsoft learn device manager table (for example code 10 "this device cannot start." and code 28 "the drivers for this device are not installed."). disabled devices are named as disabled, devices that are not connected are left out, and a copy summary button puts the plain lines on the clipboard. read-only, no admin rights, off the boot path.',
+  'windows updates card: pc health now shows the last installed update, the recent kb updates with their dates, how many are security updates and whether windows asked for a restart. it reads win32_quickfixengineering and the existing restart flags, and a copy summary button puts the lines on the clipboard. read-only, no admin rights, off the boot path.',
+  'app crashes in the stability card: the stability card now also reads application error events (event id 1000) from the application log, names the top apps that crashed in the last 7 days and the module that failed, and adds them to the event list and the copy text.',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -308,6 +308,18 @@ function cacheElements() {
   els.stabilityLoad = $('#stabilityLoad');
   els.stabilityCopy = $('#stabilityCopy');
   els.stabilityList = $('#stabilityList');
+  els.deviceCard = $('#deviceCard');
+  els.deviceState = $('#deviceState');
+  els.deviceDetail = $('#deviceDetail');
+  els.deviceLoad = $('#deviceLoad');
+  els.deviceCopy = $('#deviceCopy');
+  els.deviceList = $('#deviceList');
+  els.winUpdateCard = $('#winUpdateCard');
+  els.winUpdateState = $('#winUpdateState');
+  els.winUpdateDetail = $('#winUpdateDetail');
+  els.winUpdateLoad = $('#winUpdateLoad');
+  els.winUpdateCopy = $('#winUpdateCopy');
+  els.winUpdateList = $('#winUpdateList');
   els.bootCard = $('#bootCard');
   els.bootState = $('#bootState');
   els.bootDetail = $('#bootDetail');
@@ -4081,6 +4093,8 @@ function wireStaticEvents() {
   wireDuplicates();
   wireRecycle();
   wireStability();
+  wireDeviceCheck();
+  wireWinUpdates();
   wireBootTimes();
   wireCleanupEstimate();
   els.optimizeBtn.addEventListener('click', () => runOptimization());
@@ -5274,6 +5288,187 @@ function wireStability() {
   if (!els.stabilityLoad) return;
   els.stabilityLoad.addEventListener('click', scanStabilityUi);
   els.stabilityCopy?.addEventListener('click', copyStabilityUi);
+}
+
+const DEVICE_IDLE_DETAIL = 'reads devices with a problem from Windows and explains the code in plain words. read-only and off the boot path.';
+const WIN_UPDATE_IDLE_DETAIL = 'reads installed Windows updates and the restart flags. read-only and off the boot path.';
+const deviceCheckState = { busy: false, shown: false, report: null, error: '' };
+const winUpdateCheckState = { busy: false, shown: false, report: null, error: '' };
+
+function paintDeviceCheck() {
+  const report = deviceCheckState.report;
+  const shown = deviceCheckState.shown && Boolean(report);
+  if (els.deviceCard) {
+    els.deviceCard.dataset.state = deviceCheckState.busy ? 'loading' : shown ? 'ready' : 'idle';
+    els.deviceCard.dataset.tone = shown && report.tone === 'warn' ? 'warn' : 'ok';
+  }
+  if (els.deviceState) {
+    if (deviceCheckState.busy) els.deviceState.textContent = 'reading devices…';
+    else if (shown) els.deviceState.textContent = report.summary || '';
+    else if (deviceCheckState.error) els.deviceState.textContent = deviceCheckState.error;
+    else els.deviceState.textContent = 'not read yet';
+  }
+  if (els.deviceDetail) {
+    if (deviceCheckState.busy) els.deviceDetail.textContent = DEVICE_IDLE_DETAIL;
+    else if (shown) els.deviceDetail.textContent = report.detail || '';
+    else if (deviceCheckState.error) els.deviceDetail.textContent = 'the device list could not be read. nothing was changed.';
+    else els.deviceDetail.textContent = DEVICE_IDLE_DETAIL;
+  }
+  if (els.deviceLoad) {
+    els.deviceLoad.disabled = deviceCheckState.busy;
+    els.deviceLoad.textContent = deviceCheckState.busy ? 'checking…' : deviceCheckState.shown ? 'check again' : 'check devices';
+  }
+  if (els.deviceCopy) {
+    els.deviceCopy.disabled = deviceCheckState.busy || !shown || !report.text;
+  }
+  if (els.deviceList) {
+    const rows = shown && Array.isArray(report.problems) ? report.problems : [];
+    els.deviceList.replaceChildren();
+    els.deviceList.hidden = rows.length === 0;
+    for (const row of rows) {
+      const item = document.createElement('li');
+      const name = document.createElement('strong');
+      name.textContent = row.name || '';
+      const label = document.createElement('span');
+      label.textContent = `${row.deviceClass || 'Unknown class'} · code ${row.code} · ${row.meaning || ''}`;
+      item.append(name, label);
+      els.deviceList.append(item);
+    }
+  }
+}
+
+async function scanDeviceCheckUi() {
+  if (deviceCheckState.busy || !els.deviceLoad) return;
+  if (!api || typeof api.getDeviceProblems !== 'function') {
+    showToast('The device check is not available in this build.', 'warn');
+    return;
+  }
+  deviceCheckState.busy = true;
+  deviceCheckState.error = '';
+  paintDeviceCheck();
+  try {
+    const report = await invoke(api.getDeviceProblems);
+    deviceCheckState.busy = false;
+    deviceCheckState.report = report || null;
+    deviceCheckState.shown = true;
+    deviceCheckState.error = '';
+    paintDeviceCheck();
+  } catch (error) {
+    deviceCheckState.busy = false;
+    deviceCheckState.report = null;
+    deviceCheckState.shown = true;
+    deviceCheckState.error = 'windows did not return the device list. try again.';
+    paintDeviceCheck();
+    showToast(error.message, 'error');
+  }
+}
+
+async function copyDeviceCheckUi() {
+  const report = deviceCheckState.report;
+  if (!report || !report.text || !api?.copyText) {
+    showToast('Check devices first, then copy the summary.', 'warn');
+    return;
+  }
+  try {
+    await invoke(api.copyText, report.text);
+    showToast('Device summary copied.');
+  } catch {
+    showToast('Could not copy the device summary.', 'error');
+  }
+}
+
+function wireDeviceCheck() {
+  if (!els.deviceLoad) return;
+  els.deviceLoad.addEventListener('click', scanDeviceCheckUi);
+  els.deviceCopy?.addEventListener('click', copyDeviceCheckUi);
+}
+
+function paintWinUpdates() {
+  const report = winUpdateCheckState.report;
+  const shown = winUpdateCheckState.shown && Boolean(report);
+  if (els.winUpdateCard) {
+    els.winUpdateCard.dataset.state = winUpdateCheckState.busy ? 'loading' : shown ? 'ready' : 'idle';
+    els.winUpdateCard.dataset.tone = shown && report.tone === 'warn' ? 'warn' : 'ok';
+  }
+  if (els.winUpdateState) {
+    if (winUpdateCheckState.busy) els.winUpdateState.textContent = 'reading updates…';
+    else if (shown) els.winUpdateState.textContent = report.summary || '';
+    else if (winUpdateCheckState.error) els.winUpdateState.textContent = winUpdateCheckState.error;
+    else els.winUpdateState.textContent = 'not read yet';
+  }
+  if (els.winUpdateDetail) {
+    if (winUpdateCheckState.busy) els.winUpdateDetail.textContent = WIN_UPDATE_IDLE_DETAIL;
+    else if (shown) els.winUpdateDetail.textContent = report.detail || '';
+    else if (winUpdateCheckState.error) els.winUpdateDetail.textContent = 'the update list could not be read. nothing was changed.';
+    else els.winUpdateDetail.textContent = WIN_UPDATE_IDLE_DETAIL;
+  }
+  if (els.winUpdateLoad) {
+    els.winUpdateLoad.disabled = winUpdateCheckState.busy;
+    els.winUpdateLoad.textContent = winUpdateCheckState.busy ? 'checking…' : winUpdateCheckState.shown ? 'check again' : 'check updates';
+  }
+  if (els.winUpdateCopy) {
+    els.winUpdateCopy.disabled = winUpdateCheckState.busy || !shown || !report.text;
+  }
+  if (els.winUpdateList) {
+    const rows = shown && Array.isArray(report.rows) ? report.rows : [];
+    els.winUpdateList.replaceChildren();
+    els.winUpdateList.hidden = rows.length === 0;
+    for (const row of rows) {
+      const item = document.createElement('li');
+      const when = document.createElement('strong');
+      when.textContent = row.when || '';
+      const label = document.createElement('span');
+      label.textContent = row.label || '';
+      item.append(when, label);
+      els.winUpdateList.append(item);
+    }
+  }
+}
+
+async function scanWinUpdatesUi() {
+  if (winUpdateCheckState.busy || !els.winUpdateLoad) return;
+  if (!api || typeof api.getUpdateHistory !== 'function') {
+    showToast('The update history is not available in this build.', 'warn');
+    return;
+  }
+  winUpdateCheckState.busy = true;
+  winUpdateCheckState.error = '';
+  paintWinUpdates();
+  try {
+    const report = await invoke(api.getUpdateHistory);
+    winUpdateCheckState.busy = false;
+    winUpdateCheckState.report = report || null;
+    winUpdateCheckState.shown = true;
+    winUpdateCheckState.error = '';
+    paintWinUpdates();
+  } catch (error) {
+    winUpdateCheckState.busy = false;
+    winUpdateCheckState.report = null;
+    winUpdateCheckState.shown = true;
+    winUpdateCheckState.error = 'windows did not return the update list. try again.';
+    paintWinUpdates();
+    showToast(error.message, 'error');
+  }
+}
+
+async function copyWinUpdatesUi() {
+  const report = winUpdateCheckState.report;
+  if (!report || !report.text || !api?.copyText) {
+    showToast('Check updates first, then copy the summary.', 'warn');
+    return;
+  }
+  try {
+    await invoke(api.copyText, report.text);
+    showToast('Update summary copied.');
+  } catch {
+    showToast('Could not copy the update summary.', 'error');
+  }
+}
+
+function wireWinUpdates() {
+  if (!els.winUpdateLoad) return;
+  els.winUpdateLoad.addEventListener('click', scanWinUpdatesUi);
+  els.winUpdateCopy?.addEventListener('click', copyWinUpdatesUi);
 }
 
 function paintBootTimes() {

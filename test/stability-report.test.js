@@ -13,12 +13,15 @@ const { wevtutilPath, parseEventBlocks, decodeXml, attribute } = require('../src
 const {
   CRASH_QUERY,
   ERROR_QUERY,
+  APP_QUERY,
   crashArgs,
   errorArgs,
+  appArgs,
   formatStopCode,
   stopCodeFromParam,
   parseCrashEvents,
   parseErrorEvents,
+  parseAppCrashes,
   formatWhen,
   stabilitySummary,
   stabilityDetail,
@@ -100,6 +103,44 @@ const ERROR_XML = [
   eventXml({ provider: 'Service Control Manager', id: 7000, level: 1, at: '2026-12-21T09:00:00.0000000Z' }),
   eventXml({ provider: 'Microsoft-Windows-Dhcp-Client', id: 1001, level: 2, at: '2026-12-20T09:00:00.0000000Z' }),
   eventXml({ provider: 'Service Control Manager', id: 7036, level: 4, at: '2026-12-20T09:00:00.0000000Z' }),
+].join('');
+
+const APP_XML = [
+  eventXml({
+    provider: 'Application Error',
+    id: 1000,
+    level: 2,
+    at: '2026-12-22T15:40:52.0000000Z',
+    data: { AppName: 'test-common.exe', ModuleName: 'ntdll.dll' },
+  }),
+  eventXml({
+    provider: 'Application Error',
+    id: 1000,
+    level: 2,
+    at: '2026-12-22T06:51:38.0000000Z',
+    data: { AppName: 'AOT3.exe', ModuleName: 'nvwgf2umx.dll' },
+  }),
+  eventXml({
+    provider: 'Application Error',
+    id: 1000,
+    level: 2,
+    at: '2026-12-21T10:00:00.0000000Z',
+    data: { AppName: 'AOT3.exe', ModuleName: 'nvwgf2umx.dll' },
+  }),
+  eventXml({
+    provider: 'CodexSandboxService.OpenAI.Codex',
+    id: 1000,
+    level: 4,
+    at: '2026-12-20T05:59:59.0000000Z',
+    data: { note: 'service started' },
+  }),
+  eventXml({
+    provider: 'Application Error',
+    id: 1000,
+    level: 2,
+    at: '2026-12-19T05:00:00.0000000Z',
+    data: { AppName: '', ModuleName: 'ntdll.dll' },
+  }),
 ].join('');
 
 test('the event parser reads provider, id, level, time and data fields', () => {
@@ -236,28 +277,85 @@ test('the copy text carries the summary, the detail and the events', () => {
   assert.equal(stabilityText({ restarts: [], bugchecks: [], errors: { total: 0 } }, UTC).split('\n').length, 3);
 });
 
-test('the read queries the crash records and the recent errors through wevtutil', async () => {
+test('app crashes group by app and keep the module that failed', () => {
+  const apps = parseAppCrashes(APP_XML);
+  assert.equal(apps.total, 3);
+  assert.equal(apps.capped, false);
+  assert.deepEqual(apps.apps, [
+    { app: 'AOT3.exe', count: 2 },
+    { app: 'test-common.exe', count: 1 },
+  ]);
+  assert.deepEqual(apps.crashes.map((item) => item.app), ['test-common.exe', 'AOT3.exe', 'AOT3.exe']);
+  assert.equal(apps.crashes[0].module, 'ntdll.dll');
+  assert.equal(apps.crashes[0].at, '2026-12-22T15:40:52.000Z');
+  assert.deepEqual(parseAppCrashes(''), { total: 0, capped: false, apps: [], crashes: [] });
+});
+
+test('the detail, summary and events name app crashes when the Application log is read', () => {
+  const apps = parseAppCrashes(APP_XML);
+  assert.equal(
+    stabilityDetail({ errors: { total: 0, sources: [] }, apps }),
+    'no system errors in the last 7 days. 3 app crashes in the last 7 days · top: AOT3.exe (2), test-common.exe (1).'
+  );
+  assert.equal(
+    stabilityDetail({ errors: parseErrorEvents(ERROR_XML), apps }),
+    '5 system errors in the last 7 days · top: Devices-AccessBroker (2), Dhcp-Client (1), Service Control Manager (1). 3 app crashes in the last 7 days · top: AOT3.exe (2), test-common.exe (1).'
+  );
+  assert.equal(
+    stabilityDetail({ errors: { total: 0, sources: [] }, apps: { total: 0, capped: false, apps: [], crashes: [] } }),
+    'no system errors in the last 7 days. no app crashes in the last 7 days.'
+  );
+  assert.equal(
+    stabilitySummary({ restarts: [], bugchecks: [], apps }, UTC),
+    'no unexpected restarts in the last 30 days · 3 app crashes in the last 7 days.'
+  );
+  assert.equal(
+    stabilitySummary({ restarts: [], bugchecks: [], apps: { total: 1, apps: [{ app: 'AOT3.exe', count: 1 }] } }, UTC),
+    'no unexpected restarts in the last 30 days · 1 app crash in the last 7 days.'
+  );
+  const rows = stabilityEvents({ restarts: [], bugchecks: [], apps }, UTC);
+  assert.deepEqual(rows, [
+    { at: '2026-12-22T15:40:52.000Z', when: 'Dec 22, 3:40 PM', label: 'app crash: test-common.exe (ntdll.dll)' },
+    { at: '2026-12-22T06:51:38.000Z', when: 'Dec 22, 6:51 AM', label: 'app crash: AOT3.exe (nvwgf2umx.dll)' },
+    { at: '2026-12-21T10:00:00.000Z', when: 'Dec 21, 10:00 AM', label: 'app crash: AOT3.exe (nvwgf2umx.dll)' },
+  ]);
+  const report = buildStabilityReport({ crashXml: CRASH_XML, errorXml: ERROR_XML, appXml: APP_XML }, UTC);
+  assert.equal(report.apps.total, 3);
+  assert.equal(report.events.length, 5);
+  assert.equal(report.events[0].label, 'app crash: test-common.exe (ntdll.dll)');
+  assert.match(report.text, /3 app crashes in the last 7 days · top: AOT3\.exe \(2\), test-common\.exe \(1\)\./);
+});
+
+test('the read queries the crash records, the recent errors and the app crashes through wevtutil', async () => {
   const calls = [];
   const report = await readStability({
     options: UTC,
     run: async (args) => {
       calls.push(args);
-      return args[2] === `/q:${CRASH_QUERY}` ? CRASH_XML : ERROR_XML;
+      if (args[2] === `/q:${CRASH_QUERY}`) return CRASH_XML;
+      if (args[2] === `/q:${APP_QUERY}`) return APP_XML;
+      return ERROR_XML;
     },
   });
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
   assert.deepEqual(calls[0], crashArgs());
   assert.deepEqual(calls[1], errorArgs());
+  assert.deepEqual(calls[2], appArgs());
   assert.equal(calls[0][0], 'qe');
   assert.equal(calls[0][1], 'System');
   assert.equal(calls[0][3], '/c:50');
   assert.equal(calls[1][3], '/c:200');
+  assert.equal(calls[2][1], 'Application');
+  assert.equal(calls[2][3], '/c:100');
   assert.match(CRASH_QUERY, /EventID=41 or EventID=6008 or EventID=1001/);
   assert.match(CRASH_QUERY, /2592000000/);
   assert.match(ERROR_QUERY, /Level=1 or Level=2/);
   assert.match(ERROR_QUERY, /604800000/);
+  assert.match(APP_QUERY, /EventID=1000/);
+  assert.match(APP_QUERY, /604800000/);
   assert.match(wevtutilPath(), /wevtutil\.exe$/i);
   assert.equal(report.restarts.length, 2);
+  assert.equal(report.apps.total, 3);
   await assert.rejects(
     () => readStability({ run: async () => { throw new Error('denied'); } }),
     /did not return the stability history/

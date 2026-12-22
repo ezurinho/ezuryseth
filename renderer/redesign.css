@@ -1363,6 +1363,11 @@ input[type="radio"] {
   display: none;
 }
 
+.device-card .stability-list,
+.win-update-card .stability-list {
+  width: min(380px, 100%);
+}
+
 .stability-list li {
   display: grid;
   gap: 1px;

@@ -166,15 +166,74 @@ function stubBridge() {
             { at: '2026-12-01T08:00:00.000Z', code: '0x000000d1' },
           ],
           errors: { total: 5, capped: false, sources: [{ source: 'Devices-AccessBroker', count: 2 }] },
+          apps: {
+            total: 3,
+            capped: false,
+            apps: [{ app: 'AOT3.exe', count: 2 }, { app: 'test-common.exe', count: 1 }],
+            crashes: [
+              { at: '2026-12-22T15:40:52.000Z', app: 'test-common.exe', module: 'ntdll.dll' },
+              { at: '2026-12-22T06:51:38.000Z', app: 'AOT3.exe', module: 'nvwgf2umx.dll' },
+              { at: '2026-12-21T10:00:00.000Z', app: 'AOT3.exe', module: 'nvwgf2umx.dll' },
+            ],
+          },
           summary: '2 unexpected restarts in the last 30 days · last: Dec 18, 9:14 PM · 2 blue screens (0x0000009f).',
-          detail: '5 system errors in the last 7 days · top: Devices-AccessBroker (2), Dhcp-Client (1), Service Control Manager (1).',
+          detail: '5 system errors in the last 7 days · top: Devices-AccessBroker (2), Dhcp-Client (1), Service Control Manager (1). 3 app crashes in the last 7 days · top: AOT3.exe (2), test-common.exe (1).',
           events: [
+            { at: '2026-12-22T15:40:52.000Z', when: 'Dec 22, 3:40 PM', label: 'app crash: test-common.exe (ntdll.dll)' },
+            { at: '2026-12-22T06:51:38.000Z', when: 'Dec 22, 6:51 AM', label: 'app crash: AOT3.exe (nvwgf2umx.dll)' },
+            { at: '2026-12-21T10:00:00.000Z', when: 'Dec 21, 10:00 AM', label: 'app crash: AOT3.exe (nvwgf2umx.dll)' },
             { at: '2026-12-18T21:14:00.000Z', when: 'Dec 18, 9:14 PM', label: 'unexpected restart · blue screen 0x0000009f' },
             { at: '2026-12-10T10:00:00.000Z', when: 'Dec 10, 10:00 AM', label: 'unexpected restart · power button held' },
-            { at: '2026-12-01T08:00:00.000Z', when: 'Dec 1, 8:00 AM', label: 'blue screen 0x000000d1' },
           ],
           text: 'Ezuryseth stability check',
           tone: 'warn',
+        },
+      }),
+      getDeviceProblems: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          readable: true,
+          total: 221,
+          problems: [
+            {
+              name: 'XBOX Synthetic Gamepad Bus',
+              deviceClass: 'HIDClass',
+              code: 10,
+              meaning: 'This device cannot start.',
+              status: 'Error',
+              id: 'SWD\\SYNTHETICGAMEPADENUM\\SYNTHETICGAMEPAD0',
+            },
+          ],
+          summary: '1 device needs attention · code 10.',
+          detail: 'checked 221 devices · 1 needs attention.',
+          text: 'Ezuryseth device check\n1 device needs attention · code 10.\nchecked 221 devices · 1 needs attention.\nXBOX Synthetic Gamepad Bus (HIDClass) · code 10 · This device cannot start.',
+          tone: 'warn',
+        },
+      }),
+      getUpdateHistory: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          readable: true,
+          updates: [
+            { id: 'KB5127690', description: 'Update', installedMs: 1793509200000, installedAt: '2026-11-01T05:00:00.000Z' },
+            { id: 'KB5054156', description: 'Update', installedMs: 1792386000000, installedAt: '2026-10-19T05:00:00.000Z' },
+            { id: 'KB5127648', description: 'Security Update', installedMs: 1792386000000, installedAt: '2026-10-19T05:00:00.000Z' },
+            { id: 'KB5127647', description: 'Security Update', installedMs: 1792386000000, installedAt: '2026-10-19T05:00:00.000Z' },
+          ],
+          pendingRestart: false,
+          reasons: [],
+          summary: 'last update: KB5127690 on Nov 1, 2026.',
+          detail: '4 updates listed · 2 security updates · no restart pending.',
+          rows: [
+            { id: 'KB5127690', description: 'Update', when: 'Nov 1, 2026', label: 'KB5127690 · Update' },
+            { id: 'KB5054156', description: 'Update', when: 'Oct 19, 2026', label: 'KB5054156 · Update' },
+            { id: 'KB5127648', description: 'Security Update', when: 'Oct 19, 2026', label: 'KB5127648 · Security Update' },
+            { id: 'KB5127647', description: 'Security Update', when: 'Oct 19, 2026', label: 'KB5127647 · Security Update' },
+          ],
+          text: 'Ezuryseth Windows update check',
+          tone: 'ok',
         },
       }),
       getBootTimes: () => Promise.resolve({
@@ -1255,7 +1314,7 @@ async function main() {
         };
       });
       assert.equal(eventErrors.length, 0, `${size.stability}: page errors: ${eventErrors.join('; ')}`);
-      assert.equal(eventLayout.rows, 3, `${size.stability}: stability rows`);
+      assert.equal(eventLayout.rows, 5, `${size.stability}: stability rows`);
       assert.equal(eventLayout.bars, 3, `${size.stability}: boot bars`);
       assert.ok(eventLayout.stability.left >= 0 && eventLayout.stability.right <= size.width + 1, `${size.stability}: stability card leaves the frame`);
       assert.ok(eventLayout.boot.left >= 0 && eventLayout.boot.right <= size.width + 1, `${size.boot}: boot card leaves the frame`);
@@ -1264,6 +1323,50 @@ async function main() {
       await eventPage.locator('#bootCard').screenshot({ path: path.join(OUT, size.boot) });
       console.log(`render: ${size.stability} and ${size.boot} · stability and boot cards inside the frame`);
       await eventPage.close();
+    }
+
+    // Device check and Windows updates cards (1.68.0): one click reads the
+    // device list and the update list; both cards stay inside the frame at
+    // three widths.
+    for (const size of [
+      { width: 1920, height: 1080, devices: 'ezuryseth-devices-1680-1920x1080.png', updates: 'ezuryseth-win-updates-1680-1920x1080.png' },
+      { width: 1440, height: 900, devices: 'ezuryseth-devices-1680-1440x900.png', updates: 'ezuryseth-win-updates-1680-1440x900.png' },
+      { width: 390, height: 844, devices: 'ezuryseth-devices-1680-390x844.png', updates: 'ezuryseth-win-updates-1680-390x844.png' },
+    ]) {
+      const cardPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const cardErrors = [];
+      cardPage.on('pageerror', (error) => cardErrors.push(error.message));
+      await cardPage.addInitScript(stubBridge(), version);
+      await cardPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await cardPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await cardPage.locator('#deviceLoad').click();
+      await cardPage.waitForFunction(() => /device needs attention/.test(document.querySelector('#deviceState')?.textContent || ''));
+      await cardPage.locator('#winUpdateLoad').click();
+      await cardPage.waitForFunction(() => /last update: KB5127690/.test(document.querySelector('#winUpdateState')?.textContent || ''));
+      await cardPage.waitForTimeout(200);
+      const cardLayout = await cardPage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          devices: box('#deviceCard'),
+          updates: box('#winUpdateCard'),
+          deviceRows: document.querySelectorAll('#deviceList li').length,
+          updateRows: document.querySelectorAll('#winUpdateList li').length,
+        };
+      });
+      assert.equal(cardErrors.length, 0, `${size.devices}: page errors: ${cardErrors.join('; ')}`);
+      assert.equal(cardLayout.deviceRows, 1, `${size.devices}: device rows`);
+      assert.equal(cardLayout.updateRows, 4, `${size.updates}: update rows`);
+      assert.ok(cardLayout.devices.left >= 0 && cardLayout.devices.right <= size.width + 1, `${size.devices}: device card leaves the frame`);
+      assert.ok(cardLayout.updates.left >= 0 && cardLayout.updates.right <= size.width + 1, `${size.updates}: update card leaves the frame`);
+      assert.ok(cardLayout.overflow <= 0, `${size.devices}: sideways scroll ${cardLayout.overflow}`);
+      await cardPage.locator('#deviceCard').screenshot({ path: path.join(OUT, size.devices) });
+      await cardPage.locator('#winUpdateCard').screenshot({ path: path.join(OUT, size.updates) });
+      console.log(`render: ${size.devices} and ${size.updates} · device and update cards inside the frame`);
+      await cardPage.close();
     }
 
     await browser.close();
