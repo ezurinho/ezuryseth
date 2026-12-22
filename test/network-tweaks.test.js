@@ -129,6 +129,64 @@ test('a second pass keeps the first saved values for restore', async () => {
   assert.equal(saved.adapters[0].enable, true);
 });
 
+test('a later tune-up extends the backup for new adapters and missing values', async () => {
+  const root = sandbox('network-extend-backup');
+  const statePath = path.join(root, 'network-tweaks-backup.json');
+  const firstCommands = [];
+  const first = await applyNetworkTweaks({
+    isAdmin: true,
+    skip: false,
+    statePath,
+    runner: makeRunner(firstCommands, {
+      capture: 'TCP||Enabled\r\nPOWER|PCI\\VEN_1|Ethernet 4|1\r\n',
+    }),
+  });
+  assert.ok(!first.applied.includes('autotuning'));
+  assert.equal(first.backup.autotuning, null);
+  assert.equal(first.backup.adapterCount, 1);
+
+  const secondCommands = [];
+  const second = await applyNetworkTweaks({
+    isAdmin: true,
+    skip: false,
+    statePath,
+    runner: makeRunner(secondCommands, {
+      capture:
+        'TCP|Restricted|Enabled\r\nPOWER|PCI\\VEN_1|Ethernet 4|1\r\nPOWER|PCI\\VEN_2|Wi-Fi|0\r\n',
+    }),
+  });
+  assert.ok(second.applied.includes('autotuning'));
+  assert.equal(second.backup.autotuning, 'restricted');
+  assert.equal(second.backup.adapterCount, 2);
+
+  const saved = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+  assert.equal(saved.autotuning, 'restricted');
+  assert.deepEqual(
+    saved.adapters.map((entry) => entry.instanceName),
+    ['PCI\\VEN_1', 'PCI\\VEN_2']
+  );
+  assert.equal(saved.adapters[1].enable, false);
+  const applyLine = secondCommands.find(
+    (line) => line.includes('MSPower_DeviceEnable') && !line.includes('AutoTuningLevelLocal')
+  );
+  assert.ok(applyLine.includes("$targets = @('PCI\\VEN_1', 'PCI\\VEN_2')"), applyLine);
+
+  const restoreCommands = [];
+  const restored = await restoreNetworkTweaks({
+    isAdmin: true,
+    statePath,
+    runner: makeRunner(restoreCommands),
+  });
+  assert.equal(restored.restored, 4);
+  assert.deepEqual(restored.failed, []);
+  assert.ok(restoreCommands.some((line) => line.includes('autotuninglevel=restricted')));
+  assert.ok(
+    restoreCommands.some(
+      (line) => line.includes("$target = 'PCI\\VEN_2'") && line.includes('Enable = $false')
+    )
+  );
+});
+
 test('restore needs admin and a backup, and keeps the backup on failure', async () => {
   const root = sandbox('network-restore-fail');
   const statePath = path.join(root, 'network-tweaks-backup.json');

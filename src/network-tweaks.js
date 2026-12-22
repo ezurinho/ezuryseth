@@ -32,6 +32,31 @@ const ADAPTER_POWER_SCRIPT = [
   'Write-Output ("ADAPTERS|{0}|{1}" -f $names.Count, ($names -join \', \'))',
 ].join('\r\n');
 
+function buildAdapterPowerScript(instanceNames) {
+  const targets = (Array.isArray(instanceNames) ? instanceNames : [])
+    .map((name) => String(name).replace(/'/g, "''"))
+    .filter(Boolean);
+  const targetList = targets.map((name) => `'${name}'`).join(', ');
+  return [
+    "$ErrorActionPreference = 'SilentlyContinue'",
+    '$names = @()',
+    `$targets = @(${targetList})`,
+    "foreach ($adapter in @(Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' })) {",
+    '  try {',
+    '    if (-not $adapter.PnPDeviceID) { continue }',
+    '    $setting = Get-CimInstance -Namespace root/wmi -ClassName MSPower_DeviceEnable -ErrorAction Stop |',
+    '      Where-Object { $_.InstanceName -like "$($adapter.PnPDeviceID)*" } |',
+    '      Select-Object -First 1',
+    '    if (-not $setting) { continue }',
+    '    if ($targets -notcontains [string]$setting.InstanceName) { continue }',
+    '    $setting | Set-CimInstance -Property @{ Enable = $false } -ErrorAction Stop | Out-Null',
+    '    $names += $adapter.Name',
+    '  } catch {}',
+    '}',
+    'Write-Output ("ADAPTERS|{0}|{1}" -f $names.Count, ($names -join \', \'))',
+  ].join('\r\n');
+}
+
 const NETWORK_CAPTURE_SCRIPT = [
   "$ErrorActionPreference = 'SilentlyContinue'",
   "$auto = ''",
@@ -319,33 +344,62 @@ async function applyNetworkTweaks({
     ? parseNetworkState(capture.stdout)
     : { autotuning: null, rss: null, adapters: [] };
 
+  const captured = {
+    version: BACKUP_VERSION,
+    createdAt: new Date(now).toISOString(),
+    autotuning: previous.autotuning,
+    rss: previous.rss,
+    adapters: previous.adapters,
+  };
   let backup = statePath ? readNetworkTweaksBackupFile(statePath) : null;
-  if (statePath && !backup && (previous.autotuning || previous.rss || previous.adapters.length)) {
-    const captured = {
-      version: BACKUP_VERSION,
-      createdAt: new Date(now).toISOString(),
-      autotuning: previous.autotuning,
-      rss: previous.rss,
-      adapters: previous.adapters,
-    };
-    try {
-      writeNetworkTweaksBackup(statePath, captured);
-      backup = captured;
-    } catch (error) {
-      steps.push({
-        id: 'network-backup',
-        status: 'error',
-        title: 'Network backup',
-        detail: `Could not save the previous network settings, so the TCP and adapter tweaks were skipped: ${error.message}`,
-      });
-      return {
-        skipped: false,
-        simulated: false,
-        steps,
-        applied,
-        limited: false,
-        backup: readNetworkTweaksBackup(statePath),
+  if (statePath) {
+    let next = backup;
+    if (!backup) {
+      if (previous.autotuning || previous.rss || previous.adapters.length) next = captured;
+    } else {
+      // Keep the first saved value for every setting, but extend the backup
+      // with settings that were missing or adapters that appeared later so a
+      // second tune-up never changes something Restore cannot put back.
+      const adapters = [...backup.adapters];
+      const seen = new Set(adapters.map((entry) => entry.instanceName));
+      for (const adapter of previous.adapters) {
+        if (!seen.has(adapter.instanceName)) {
+          adapters.push(adapter);
+          seen.add(adapter.instanceName);
+        }
+      }
+      const merged = {
+        ...backup,
+        autotuning: backup.autotuning || previous.autotuning,
+        rss: backup.rss || previous.rss,
+        adapters,
       };
+      const changed =
+        merged.autotuning !== backup.autotuning ||
+        merged.rss !== backup.rss ||
+        merged.adapters.length !== backup.adapters.length;
+      if (changed) next = merged;
+    }
+    if (next && next !== backup) {
+      try {
+        writeNetworkTweaksBackup(statePath, next);
+        backup = next;
+      } catch (error) {
+        steps.push({
+          id: 'network-backup',
+          status: 'error',
+          title: 'Network backup',
+          detail: `Could not save the previous network settings, so the TCP and adapter tweaks were skipped: ${error.message}`,
+        });
+        return {
+          skipped: false,
+          simulated: false,
+          steps,
+          applied,
+          limited: false,
+          backup: readNetworkTweaksBackup(statePath),
+        };
+      }
     }
   }
   if (statePath && backup) {
@@ -356,6 +410,8 @@ async function applyNetworkTweaks({
       detail: 'Previous TCP and adapter settings are saved for Restore.',
     });
   }
+
+  const coveredAdapters = backup ? backup.adapters : previous.adapters;
 
   for (const item of ADMIN_COMMANDS) {
     if (item.id === 'autotuning' && !previous.autotuning) {
@@ -386,7 +442,21 @@ async function applyNetworkTweaks({
       continue;
     }
 
-    const result = await safeRun(item);
+    const runItem =
+      item.id === 'adapter-power'
+        ? {
+            ...item,
+            args: [
+              '-NoProfile',
+              '-NonInteractive',
+              '-ExecutionPolicy',
+              'Bypass',
+              '-Command',
+              buildAdapterPowerScript(coveredAdapters.map((adapter) => adapter.instanceName)),
+            ],
+          }
+        : item;
+    const result = await safeRun(runItem);
     if (!result.ok) {
       steps.push({
         id: `network-${item.id}`,
