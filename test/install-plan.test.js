@@ -28,10 +28,38 @@ test('/D= is last, unquoted, and spaces inside the folder are kept', () => {
   const target = w('C:', 'Temp', 'Setup.exe');
   const dir = w('C:', 'Program Files', 'My App');
   const line = plan.waitAndStartCommand({ target, args: ['/S', '/D=' + dir], delaySeconds: 2 });
-  const head = 'ping -n 3 127.0.0.1 ' + NUL + ' & start "" ' + JSON.stringify(target) + ' "/S" /D=' + dir;
+  const head = 'ping -n 3 127.0.0.1 ' + NUL + ' & start "" "' + target + '" "/S" /D=' + dir;
   assert.equal(line, head);
   assert.ok(!line.includes('"/D='), 'no quotes around /D=');
   assert.ok(!line.includes('/D="'), 'no quote after /D=');
+});
+
+test('cmd metacharacters in the install folder are escaped, not run', () => {
+  const target = w('C:', 'Temp', 'Setup.exe');
+  const dir = w('C:', 'Users', 'A&B (x) ^ %PATH%', 'AppData', 'Local', 'Programs', 'Ezuryseth');
+  const line = plan.waitAndStartCommand({ target, args: ['/S', '/D=' + dir], delaySeconds: 2 });
+  const escaped = w('C:', 'Users', 'A^&B ^(x^) ^^ ^%PATH^%', 'AppData', 'Local', 'Programs', 'Ezuryseth');
+  assert.ok(line.endsWith('/D=' + escaped), line);
+  assert.ok(!line.includes('A&B'), 'the raw & never reaches cmd');
+  assert.ok(!line.includes('"/D='), 'no quotes around /D=');
+});
+
+test('percent signs in a quoted path are escaped outside the quotes', () => {
+  const target = w('C:', 'Users', '100%', 'Setup.exe');
+  const line = plan.waitAndStartCommand({ target, delaySeconds: 2 });
+  assert.ok(line.includes('"C:\\Users\\100"^%"\\Setup.exe"'), line);
+});
+
+test('quotes and line breaks in the update path are refused', () => {
+  assert.throws(() => plan.waitAndStartCommand({ target: 'C:\\bad"name.exe' }), /invalid characters/);
+  assert.throws(
+    () => plan.waitAndStartCommand({ target: 'C:\\a.exe', args: ['/D=C:\\bad"dir'] }),
+    /invalid characters/
+  );
+  assert.throws(
+    () => plan.waitAndStartCommand({ target: 'C:\\a.exe', args: ['/D=C:\\bad\ndir'] }),
+    /invalid characters/
+  );
 });
 
 test('delay is bounded and a missing target is refused', () => {

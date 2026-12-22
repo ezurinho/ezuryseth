@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
+const { isMissingRegistryValue } = require('./registry-result');
 
 const BACKUP_VERSION = 1;
 const TCP_INTERFACE_ROOT =
@@ -512,7 +513,7 @@ async function restoreTcpProfile({ isAdmin = false, statePath, runner = runProce
     }
 
     const result = await runner('reg', ['delete', entry.key, '/v', entry.name, '/f']);
-    if (result.ok) restored.push(entry.name);
+    if (result.ok || isMissingRegistryValue(result)) restored.push(entry.name);
     else failed.push(entry.name);
   }
 

@@ -184,7 +184,7 @@ test('1.57.0 setup install plan keeps the folder, waits hidden and quits after s
   const portable = plan.installPlan({ portable: true, staged: 'C:\\Temp\\x.new', exe: 'C:\\Apps\\Ezuryseth.exe' });
   assert.deepEqual(portable.args, ['--updated']);
   const main = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
-  assert.match(main, /const line = installPlan\.waitAndStartCommand\(plan\);\s*spawn\(process\.env\.ComSpec \|\| 'cmd\.exe', \['\/d', '\/s', '\/c', line\], \{\s*detached: true, stdio: 'ignore', windowsHide: true,\s*\}\)\.unref\(\);\s*setTimeout\(\(\) => app\.quit\(\), 400\);/, 'the hidden cmd is spawned, then the app quits');
+  assert.match(main, /const line = installPlan\.waitAndStartCommand\(plan\);\s*spawn\(process\.env\.ComSpec \|\| 'cmd\.exe', \['\/d', '\/s', '\/c', line\], \{\s*detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true,\s*\}\)\.unref\(\);\s*setTimeout\(\(\) => app\.quit\(\), 400\);/, 'the hidden cmd is spawned verbatim, then the app quits');
 });
 
 test('download speed label and smoothing for the update card', () => {

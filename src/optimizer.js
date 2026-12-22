@@ -136,7 +136,7 @@ async function clearShaderCaches({ timeoutMs = 45000, groups = null } = {}) {
   for (const target of group.targets) {
     let isDirectory = false;
     try {
-      isDirectory = (await fs.promises.stat(target.dir)).isDirectory();
+      isDirectory = (await fs.promises.lstat(target.dir)).isDirectory();
     } catch {
       isDirectory = false;
     }
@@ -300,6 +300,7 @@ async function runOptimization({
   cachePicks = null,
   tempPick = true,
   keepList = null,
+  networkTweaksStatePath = null,
 }) {
   const startedAt = Date.now();
   const rules = normalizeKeepList(keepList);
@@ -326,6 +327,7 @@ async function runOptimization({
     const networkTweaks = await applyNetworkTweaks({
       isAdmin,
       runner: networkRunner,
+      statePath: networkTweaksStatePath,
     });
     if (networkTweaks.skipped) {
       steps.push({
@@ -364,7 +366,7 @@ async function runOptimization({
     for (const target of group.targets) {
       let isDirectory = false;
       try {
-        isDirectory = (await fs.promises.stat(target.dir)).isDirectory();
+        isDirectory = (await fs.promises.lstat(target.dir)).isDirectory();
       } catch {
         isDirectory = false;
       }

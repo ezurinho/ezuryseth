@@ -58,6 +58,7 @@ contextBridge.exposeInMainWorld('fps', {
   optimizeFull: () => invoke('optimize:full'),
   optimizeMemory: () => invoke('memory:optimize'),
   optimizeNetwork: () => invoke('network:optimize'),
+  restoreNetworkTweaks: () => invoke('network:tweaks-restore'),
   getNetworkAudit: () => invoke('network:audit'),
   applyTcpProfile: () => invoke('network:tcp-apply'),
   restoreTcpProfile: () => invoke('network:tcp-restore'),

@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { REGISTRY_TWEAKS, runProcess } = require('./system-tweaks');
+const { isMissingRegistryValue } = require('./registry-result');
 
 const BACKUP_VERSION = 1;
 const POWER_THROTTLING = REGISTRY_TWEAKS.find((tweak) => tweak.id === 'power-throttling');
@@ -211,7 +212,7 @@ async function restorePowerThrottling({
         '/f',
       ])
     : await runner('reg', ['delete', backup.key, '/v', backup.name, '/f']);
-  if (!result.ok) {
+  if (!result.ok && !isMissingRegistryValue(result)) {
     throw new Error(
       `Windows could not restore power throttling. ${
         String(result.stderr || '').trim() || 'Run as administrator and try again.'

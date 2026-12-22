@@ -299,6 +299,7 @@ function cacheElements() {
   els.storageDuplicatesEmpty = $('#storageDuplicatesEmpty');
   els.scoreWeek = $('#scoreWeek');
   els.networkOptimizeBtn = $('#networkOptimizeBtn');
+  els.networkTweaksRestore = $('#networkTweaksRestore');
   els.networkStatus = $('#networkStatus');
   els.latencyProbe = $('#latencyProbe');
   els.latencyTestBtn = $('#latencyTestBtn');

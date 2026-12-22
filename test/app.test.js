@@ -307,6 +307,35 @@ test('restores existing values, eliminates missing ones and returns the plan', a
   assert.ok(commands.some((line) => line === 'powercfg /setactive 381b4222-f694-41f0-9685-ff5bb260df2e'));
 });
 
+test('a value that is already absent is not a restore failure', async () => {
+  const gameMode = REGISTRY_TWEAKS.find((tweak) => tweak.id === 'game-mode');
+  const snapshot = {
+    version: 1,
+    createdAt: '2026-11-08T00:00:00.000Z',
+    powerPlan: null,
+    registry: [{
+      id: gameMode.id,
+      key: gameMode.key,
+      name: gameMode.name,
+      exists: false,
+      type: 'REG_DWORD',
+      data: null,
+    }],
+  };
+  const result = await restoreSystemSnapshot(snapshot, {
+    runner: async () => ({
+      ok: false,
+      stdout: '',
+      stderr: 'ERROR: The system was unable to find the specified registry key or value.',
+    }),
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.registryRemoved, 0);
+  assert.equal(result.registrySkipped, 1);
+  assert.deepEqual(result.errors, []);
+});
+
 test('a removal Windows refuses is an error, not a silent skip', async () => {
   const gameMode = REGISTRY_TWEAKS.find((tweak) => tweak.id === 'game-mode');
   const snapshot = {
@@ -698,6 +727,29 @@ test('shader repair deletes only the requested group', async () => {
   assert.equal(result.freedBytes, 4096);
   assert.equal(result.scannedTargets, 1);
   assert.deepEqual(fs.readdirSync(root), []);
+});
+
+test('a shader cache target that is a symlink is not followed', async () => {
+  const root = sandbox('shader-link');
+  const real = path.join(root, 'real');
+  const link = path.join(root, 'link');
+  fs.mkdirSync(real, { recursive: true });
+  fs.writeFileSync(path.join(real, 'keep.bin'), Buffer.alloc(2048));
+  fs.symlinkSync(real, link, process.platform === 'win32' ? 'junction' : 'dir');
+
+  const result = await clearShaderCaches({
+    groups: [
+      {
+        id: 'shader',
+        title: 'Shader and GPU caches',
+        targets: [{ label: 'Linked cache', dir: link, requiresAdmin: false }],
+      },
+    ],
+  });
+
+  assert.equal(result.scannedTargets, 0);
+  assert.equal(result.deletedFiles, 0);
+  assert.equal(fs.existsSync(path.join(real, 'keep.bin')), true);
 });
 
 test('the download percentage never reads 100 before the file is ready', () => {
@@ -1099,6 +1151,9 @@ test('applies DNS, TCP, RSS and adapter power with administrator', async () => {
     runner: async (command, args) => {
       const line = [command, ...args].join(' ');
       commands.push(line);
+      if (line.includes('AutoTuningLevelLocal')) {
+        return { ok: true, stdout: 'TCP|Restricted|Disabled\r\nPOWER|PCI\\VEN_1|Ethernet 4|1\r\n', stderr: '' };
+      }
       if (line.includes('MSPower_DeviceEnable')) {
         return { ok: true, stdout: 'ADAPTERS|1|Ethernet 4\r\n', stderr: '' };
       }
@@ -1122,6 +1177,9 @@ test('an adapter without configurable savings does not count as applied', async 
     skip: false,
     runner: async (command, args) => {
       const line = [command, ...args].join(' ');
+      if (line.includes('AutoTuningLevelLocal')) {
+        return { ok: true, stdout: 'TCP|Normal|Enabled\r\n', stderr: '' };
+      }
       if (line.includes('MSPower_DeviceEnable')) {
         return { ok: true, stdout: 'ADAPTERS|0|\r\n', stderr: '' };
       }

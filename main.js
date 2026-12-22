@@ -50,7 +50,11 @@ const {
 } = require('./src/system-tweaks');
 const { runFullOptimization } = require('./src/full-optimization');
 const { optimizeMemory } = require('./src/memory-optimizer');
-const { applyNetworkTweaks } = require('./src/network-tweaks');
+const {
+  applyNetworkTweaks,
+  readNetworkTweaksBackup,
+  restoreNetworkTweaks,
+} = require('./src/network-tweaks');
 const { auditNetwork, applyTcpProfile, restoreTcpProfile } = require('./src/network-audit');
 const {
   applyDnsProvider,
@@ -574,6 +578,7 @@ const EXCLUSIVE_IPC_OPERATIONS = new Map([
   ['cache:clear-shaders', 'the shader cache repair'],
   ['memory:optimize', 'the memory trim'],
   ['network:optimize', 'the network optimization'],
+  ['network:tweaks-restore', 'the network tune-up restore'],
   ['network:tcp-apply', 'the TCP profile'],
   ['network:tcp-restore', 'the TCP restore'],
   ['dns:apply', 'the DNS change'],
@@ -688,6 +693,10 @@ function serviceBackupPath() {
 
 function networkBackupPath() {
   return path.join(app.getPath('userData'), 'network-backup.json');
+}
+
+function networkTweaksBackupPath() {
+  return path.join(app.getPath('userData'), 'network-tweaks-backup.json');
 }
 
 function dnsBackupPath() {
@@ -1502,7 +1511,7 @@ async function installUpdate() {
       });
       const line = installPlan.waitAndStartCommand(plan);
       spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', line], {
-        detached: true, stdio: 'ignore', windowsHide: true,
+        detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true,
       }).unref();
       setTimeout(() => app.quit(), 400);
     } catch (error) {
@@ -1822,7 +1831,13 @@ function registerIpc() {
   });
   handle('network:optimize', async () => {
     const isAdmin = await getAdminStatus();
-    return applyNetworkTweaks({ isAdmin });
+    return applyNetworkTweaks({ isAdmin, statePath: networkTweaksBackupPath() });
+  });
+  handle('network:tweaks-restore', async () => {
+    return restoreNetworkTweaks({
+      statePath: networkTweaksBackupPath(),
+      isAdmin: await getAdminStatus(),
+    });
   });
   handle('network:latency', async () => {
     if (process.platform !== 'win32') {
@@ -1834,7 +1849,8 @@ function registerIpc() {
     if (process.platform !== 'win32') {
       throw new Error('The network audit is only available on Windows.');
     }
-    return auditNetwork({ backupPath: networkBackupPath() });
+    const audit = await auditNetwork({ backupPath: networkBackupPath() });
+    return { ...audit, tweaksBackup: readNetworkTweaksBackup(networkTweaksBackupPath()) };
   });
   handle('network:tcp-apply', async () => {
     return applyTcpProfile({
@@ -2068,6 +2084,7 @@ function registerIpc() {
           cachePicks: store.get().cachePicks,
           tempPick: store.get().tempPick,
           keepList: store.get().keepList,
+          networkTweaksStatePath: networkTweaksBackupPath(),
         });
         if (restorePoint) {
           result.steps.unshift(restorePointStep(restorePoint));
@@ -2121,6 +2138,7 @@ function registerIpc() {
         return result;
       },
       networkStatePath: networkBackupPath(),
+      networkTweaksStatePath: networkTweaksBackupPath(),
       serviceStatePath: serviceBackupPath(),
       optimizeMemory,
       measureLatency: measureConnection,
@@ -2299,6 +2317,7 @@ const testHelpers = {
   invalidateGpuCache,
   migrateLegacyUserData,
   networkBackupPath,
+  networkTweaksBackupPath,
   parseRegistryDword,
   powerBackupPath,
   powerThrottlingBackupPath,
