@@ -6,9 +6,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'device check card: pc health now lists present windows devices with a problem code, with the plain meaning of each code from the microsoft learn device manager table (for example code 10 "this device cannot start." and code 28 "the drivers for this device are not installed."). disabled devices are named as disabled, devices that are not connected are left out, and a copy summary button puts the plain lines on the clipboard. read-only, no admin rights, off the boot path.',
-  'windows updates card: pc health now shows the last installed update, the recent kb updates with their dates, how many are security updates and whether windows asked for a restart. it reads win32_quickfixengineering and the existing restart flags, and a copy summary button puts the lines on the clipboard. read-only, no admin rights, off the boot path.',
-  'app crashes in the stability card: the stability card now also reads application error events (event id 1000) from the application log, names the top apps that crashed in the last 7 days and the module that failed, and adds them to the event list and the copy text.',
+  'new look for the whole app: the ink & rose layer now has a clearer surface scale, a floating pill section navigator with a solid active tab, tile-style brief facts, a tinted next-step callout that changes colour with its state, and a larger display headline on the main card, and a clearer simple/advanced pill in the header that keeps its saved choice. all boxes stay flat: no gradients, no coloured shadows and no glow.',
+  'clearer health and storage cards: the score gauge has rounded ends, the bottleneck strip and the storage runway use a coloured left edge for their state, the stability, devices and windows updates cards show a dashed nothing read yet box until you press the button, and the large files, disk breakdown, duplicate files and recycle bin blocks sit in their own panels.',
+  'calmer motion and states: hover, press and focus states are consistent across buttons, rows and chips, bars and the score gauge ease to their new value, the quick action arrow slides on hover, and every new transition stops under reduced motion. the quick facts no longer fade in on load.',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);

@@ -356,6 +356,7 @@ async function main() {
       await page.addInitScript(stubBridge(), version);
       await page.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
       await page.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await page.waitForFunction(() => !document.querySelector('#optimizePcBtn')?.disabled);
       // The app scrolls inside .main; a full-page photo needs the column to
       // flow, or the shot stops at the first viewport.
       await page.addStyleTag({

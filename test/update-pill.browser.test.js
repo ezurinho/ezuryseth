@@ -27,7 +27,7 @@ function serve() {
 
 test('the update pill fits the title bar at four widths', async () => {
   const server = await serve();
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await page.addInitScript(() => {

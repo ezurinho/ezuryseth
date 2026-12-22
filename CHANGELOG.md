@@ -1,3 +1,11 @@
+## 1.69.0 - 2026-12-22
+
+- **New look for the whole app**: the Ink & Rose layer now has a clearer surface scale, a floating pill section navigator with a solid active tab, tile-style brief facts, a tinted next-step callout that changes colour with its state, and a larger display headline on the main card, and a clearer simple/advanced pill in the header that keeps its saved choice. All boxes stay flat: no gradients, no coloured shadows and no glow.
+- **Clearer health and storage cards**: the score gauge has rounded ends, the bottleneck strip and the storage runway use a coloured left edge for their state, the stability, devices and Windows updates cards show a dashed `nothing read yet` box until you press the button, and the large files, disk breakdown, duplicate files and recycle bin blocks sit in their own panels.
+- **Calmer motion and states**: hover, press and focus states are consistent across buttons, rows and chips, bars and the score gauge ease to their new value, the quick action arrow slides on hover, and every new transition stops under reduced motion. The quick facts no longer fade in on load.
+- **Tests and docs**: `test/style.test.js`, `test/redesign.test.js` and `test/theme.test.js` still pass; the full browser suite and `tools/render-pages.js` cover the new layout at 1920, 1440 and 390 px. Research note `docs/research/round-1.69.0.md` lists the references.
+- Version 1.69.0.
+
 ## 1.68.0 - 2026-12-22
 
 - **Device check card**: PC health now lists present Windows devices with a problem code, with the plain meaning of each code from the Microsoft Learn Device Manager table (for example code 10 "This device cannot start." and code 28 "The drivers for this device are not installed."). Disabled devices are named as disabled, devices that are not connected are left out, and a `copy summary` button puts the plain lines on the clipboard. Read-only, no admin rights, off the boot path.
