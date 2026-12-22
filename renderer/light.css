@@ -1,29 +1,34 @@
 /* The light layer. It only loads when the theme is light, so the dark app
-   keeps a single source of colour. Tokens first, then the few containers
-   whose paint was written with a dark value. */
+   keeps one source of colour. Tokens first, then the few boxes that were
+   painted with a dark colour. */
 
 html[data-theme="light"] {
   color-scheme: light;
-  --bg: #f2f5fa;
-  --bg-deep: #dde3ec;
-  --bg-soft: #e9edf5;
-  --panel: rgba(255, 255, 255, 0.9);
-  --surface: rgba(255, 255, 255, 0.9);
-  --surface-2: rgba(255, 255, 255, 0.72);
-  --surface-3: rgba(241, 245, 251, 0.8);
-  --line: rgba(20, 32, 54, 0.1);
-  --line-strong: rgba(20, 32, 54, 0.18);
-  --text: #16202e;
-  --muted: #52627b;
-  --faint: #7a8aa1;
-  --cyan: #067f96;
-  --blue: #0b74c4;
-  --indigo: #0b74c4;
-  --violet: #067f96;
+  --bg: #f4f2f6;
+  --bg-deep: #e9e5ee;
+  --bg-soft: #eeeaf2;
+  --panel: #ffffff;
+  --panel-2: #faf8fc;
+  --surface: #ffffff;
+  --surface-2: #f6f3f9;
+  --surface-3: #f1edf5;
+  --line: #e3dee8;
+  --line-strong: #c8c1d2;
+  --text: #1d1a23;
+  --muted: #5a5565;
+  --faint: #655f73;
+  --lime: #b03d76;
+  --lime-strong: #93305f;
+  --on-accent: #ffffff;
+  --accent-soft: rgba(176, 61, 118, 0.1);
+  --cyan: #0b6f88;
+  --blue: #0b66c2;
+  --indigo: #4f46c9;
+  --violet: #7a3fc4;
   --green: #0f7a54;
-  --amber: #9a6400;
+  --amber: #8f5d00;
   --red: #c22a45;
-  --shadow-card: 0 16px 34px -30px rgba(20, 32, 54, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --shadow-card: none;
 }
 
 html[data-theme="light"] body {
@@ -32,18 +37,18 @@ html[data-theme="light"] body {
 }
 
 html[data-theme="light"] ::selection {
-  background: rgba(6, 127, 150, 0.18);
-  color: #0b1420;
+  background: var(--lime);
+  color: var(--on-accent);
 }
 
 html[data-theme="light"] .titlebar {
-  background: rgba(250, 252, 255, 0.97);
+  background: var(--bg-deep);
   border-bottom-color: var(--line);
 }
 
 html[data-theme="light"] .brand-mark {
-  color: #ecfeff;
-  background: #0e7490;
+  color: var(--on-accent);
+  background: var(--lime);
 }
 
 html[data-theme="light"] .brief,
@@ -63,7 +68,7 @@ html[data-theme="light"] .advanced,
 html[data-theme="light"] .history-card,
 html[data-theme="light"] .log-card,
 html[data-theme="light"] .update-card {
-  background: var(--surface);
+  background: var(--panel);
   border-color: var(--line);
 }
 
@@ -73,50 +78,50 @@ html[data-theme="light"] .console {
 }
 
 html[data-theme="light"] .admin-pill {
-  background: rgba(255, 255, 255, 0.7);
-  border-color: var(--line-strong);
+  background: var(--panel);
+  border-color: var(--line);
 }
 
 html[data-theme="light"] .admin-pill[data-state="admin"] {
-  color: #075e43;
+  color: var(--green);
   border-color: rgba(15, 122, 84, 0.35);
-  background: rgba(15, 122, 84, 0.1);
+  background: rgba(15, 122, 84, 0.08);
 }
 
 html[data-theme="light"] .elevate-btn {
-  color: #045b6b;
-  border-color: rgba(6, 127, 150, 0.35);
-  background: rgba(6, 127, 150, 0.08);
+  color: var(--text);
+  border-color: var(--line-strong);
+  background: transparent;
 }
 
 html[data-theme="light"] .update-pill {
-  background: rgba(20, 32, 54, 0.04);
+  background: transparent;
 }
 
 html[data-theme="light"] .win-btn:hover {
-  background: rgba(20, 32, 54, 0.08);
+  background: var(--panel-2);
 }
 
 html[data-theme="light"] .win-close:hover {
-  background: rgba(194, 42, 69, 0.14);
-  color: #9f1239;
+  background: rgba(194, 42, 69, 0.12);
+  color: var(--red);
 }
 
 html[data-theme="light"] .theme-toggle {
-  background: rgba(20, 32, 54, 0.04);
+  background: transparent;
 }
 
 html[data-theme="light"] .theme-toggle:hover {
-  background: rgba(20, 32, 54, 0.09);
+  background: var(--panel-2);
 }
 
 /* The status chips were painted for a dark card: on white they turned into
    grey blocks with pale labels. They keep the same shape and take the light
-   surface, and the lime labels become the darker green that passes on white. */
+   surface, and the accent labels become the darker rose that passes on white. */
 html[data-theme="light"] .quick-facts > span,
 html[data-theme="light"] .quick-fact,
 html[data-theme="light"] .simple-facts > span {
-  background: var(--surface-3);
+  background: var(--bg-soft);
   border-color: var(--line);
 }
 
@@ -132,15 +137,15 @@ html[data-theme="light"] .brief-kicker,
 html[data-theme="light"] .score-kicker,
 html[data-theme="light"] .battery-kicker,
 html[data-theme="light"] .bottleneck-kicker {
-  color: #4a7600;
+  color: var(--lime);
 }
 
 html[data-theme="light"] .update-pop {
-  background: #ffffff;
+  background: var(--panel);
   border-color: var(--line-strong);
   color: var(--text);
 }
 
 html[data-theme="light"] .update-pop-title {
-  color: #4a7600;
+  color: var(--lime);
 }

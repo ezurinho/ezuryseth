@@ -18,6 +18,9 @@ html[data-theme="rgb"] {
   color-scheme: dark;
   animation: ez-rgb-hue 12s linear infinite;
   --lime: hsl(calc(var(--ez-hue) + 85) 88% 66%);
+  --lime-strong: var(--lime);
+  --on-accent: #140d12;
+  --accent-soft: rgba(255, 255, 255, 0.08);
   --cyan: hsl(calc(var(--ez-hue) + 180) 88% 68%);
   --blue: hsl(calc(var(--ez-hue) + 200) 85% 72%);
   --indigo: hsl(calc(var(--ez-hue) + 120) 85% 72%);

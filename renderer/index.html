@@ -12,8 +12,10 @@
   <link rel="stylesheet" href="flat.css">
   <link rel="stylesheet" href="light.css">
   <link rel="stylesheet" href="rgb.css">
+  <link rel="stylesheet" href="redesign.css">
 </head>
 <body>
+  <a class="skip-link" href="#main">skip to content</a>
   <div class="boot-strip" id="bootStatus" data-state="starting" role="status" aria-live="polite">
     <span class="boot-strip-dot" aria-hidden="true"></span>
     <span id="bootStatusText">starting Ezuryseth…</span>
@@ -144,6 +146,13 @@
     </section>
 
     <main class="main" id="main">
+      <nav class="section-nav" id="sectionNav" aria-label="sections">
+        <a href="#simplePrimary" data-section-link="simplePrimary">optimize</a>
+        <a href="#performanceSection" data-section-link="performanceSection">health</a>
+        <a href="#startupSection" data-section-link="startupSection">startup</a>
+        <a href="#storageSection" data-section-link="storageSection">storage</a>
+        <a href="#advancedPanel" data-section-link="advancedPanel">advanced</a>
+      </nav>
       <section class="section legacy" hidden>
         <div class="section-head">
           <h2><span class="section-index">01</span> your hardware</h2>
