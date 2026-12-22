@@ -102,14 +102,18 @@ downloads `Ezuryseth-Setup-<version>.exe`; a portable build downloads
 `latest.yml`.
 
 The app writes the new file beside the portable exe, or in the system temp
-folder for an installed build. It checks the SHA-256 digest from the GitHub
-asset metadata before it runs the file. A portable build renames the old exe to
+folder for an installed build. Before it downloads anything it checks the
+release tag, the exact asset name, the asset size, the SHA-256 digest and the
+GitHub download URL. The download stops if the size does not match or if it
+leaves HTTPS. It checks the size and SHA-256 digest again right before it runs
+the file, including for an update restored after a restart. A file that fails
+a check is deleted and never runs. A portable build renames the old exe to
 `.old`, puts the new exe in place and starts it with `--updated`; the next start
 removes `.old`. An installed build runs the setup silently and quits.
 
 Keep release assets immutable and use a new version for every change. The
 release workflow must upload both executables in the same release, because the
-app expects an asset with a valid `digest` field.
+app expects an asset with a valid `digest` field and a positive `size`.
 
 ## 3. Internal self-signed test build
 

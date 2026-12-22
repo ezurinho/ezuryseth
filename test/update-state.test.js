@@ -128,3 +128,22 @@ test('clearing a missing record is not an error', () => {
     fs.rmSync(folder, { recursive: true, force: true });
   }
 });
+
+test('accepts an optional byte count and rejects a bad one', () => {
+  assert.equal(stagedUpdate.isValidStagedUpdate(record({ bytes: 1234 })), true);
+  assert.equal(stagedUpdate.isValidStagedUpdate(record({ bytes: 0 })), false);
+  assert.equal(stagedUpdate.isValidStagedUpdate(record({ bytes: -1 })), false);
+  assert.equal(stagedUpdate.isValidStagedUpdate(record({ bytes: 1.5 })), false);
+  assert.equal(stagedUpdate.isValidStagedUpdate(record({ bytes: '12' })), false);
+});
+
+test('writes and reads the optional byte count', () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ezuryseth-update-state-'));
+  try {
+    const file = path.join(folder, 'update-state.json');
+    stagedUpdate.writeStagedUpdate(file, record({ bytes: 42 }));
+    assert.deepEqual(stagedUpdate.readStagedUpdate(file), record({ bytes: 42 }));
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});

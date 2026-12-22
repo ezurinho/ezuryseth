@@ -39,6 +39,9 @@ The current baseline is:
 - no telemetry, no accounts and no cloud sync.
 
 Public builds still require a trusted code-signing certificate. The updater
-checks the SHA-256 digest from the GitHub release before it runs a new file.
-The self-signed internal build is not a public security claim.
+checks the release tag, the exact asset name, the asset size, the SHA-256
+digest and the GitHub download URL before it downloads anything. It checks the
+size and digest again right before it runs a new file, and it drops a file
+that fails either check. The self-signed internal build is not a public
+security claim.
 

@@ -98,7 +98,9 @@ function loadUpdate() {
       ${functionSource('renderUpdateSteps')}
       ${functionSource('renderUpdate')}
       ${functionSource('runUpdateAction')}
-      this.hooks = { renderUpdate, runUpdateAction };
+      let lastUpdateNotice = '';
+      ${functionSource('handleUpdateStatus')}
+      this.hooks = { renderUpdate, runUpdateAction, handleUpdateStatus };
     `,
     sandbox
   );
@@ -319,4 +321,47 @@ test('a failed download shows retry download and the same button retries it', as
   app.renderUpdate(app.state.update);
   assert.equal(app.els.updateAction.textContent, 'retry update');
   assert.equal(app.els.updateAction.disabled, false);
+});
+
+test('the installing state locks the card and keeps the pill visible', () => {
+  const app = loadUpdate();
+  app.renderUpdate({
+    ...app.state.update,
+    state: 'installing',
+    version: '1.39.0',
+    percent: 100,
+    canCheck: false,
+    canDownload: false,
+    canInstall: false,
+  });
+  assert.equal(app.els.updateAction.textContent, 'installing…');
+  assert.equal(app.els.updateAction.disabled, true);
+  assert.equal(app.els.updatePill.hidden, false);
+  assert.equal(app.els.updatePillLabel.textContent, 'installing…');
+  assert.equal(app.els.updatePill.disabled, true);
+  assert.equal(app.els.updateProgress.hidden, false);
+  assert.deepEqual(
+    app.els.updateSteps.querySelectorAll().map((li) => li.dataset.state),
+    ['done', 'done', 'done', 'now']
+  );
+});
+
+test('the same update notice is not toasted again on every re-check', () => {
+  const app = loadUpdate();
+  const status = (patch) => ({ ...app.state.update, ...patch });
+  app.handleUpdateStatus(status({ state: 'checking' }));
+  app.handleUpdateStatus(status({ state: 'available', version: '1.39.0' }));
+  assert.equal(app.toasts.length, 1);
+  app.handleUpdateStatus(status({ state: 'checking' }));
+  app.handleUpdateStatus(status({ state: 'available', version: '1.39.0' }));
+  assert.equal(app.toasts.length, 1, 'a re-check of the same version does not toast again');
+  app.handleUpdateStatus(status({ state: 'checking' }));
+  app.handleUpdateStatus(status({ state: 'available', version: '1.40.0' }));
+  assert.equal(app.toasts.length, 2, 'a newer version toasts once');
+  app.handleUpdateStatus(status({ state: 'checking' }));
+  app.handleUpdateStatus(status({ state: 'error', message: 'Could not reach the update server.' }));
+  assert.equal(app.toasts.length, 3);
+  app.handleUpdateStatus(status({ state: 'checking' }));
+  app.handleUpdateStatus(status({ state: 'error', message: 'Could not reach the update server.' }));
+  assert.equal(app.toasts.length, 3, 'the same check error does not toast again');
 });

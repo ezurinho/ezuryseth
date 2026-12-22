@@ -19,6 +19,7 @@ function isValidStagedUpdate(value) {
     return false;
   }
   if (typeof value.digest !== 'string' || !DIGEST_PATTERN.test(value.digest)) return false;
+  if (value.bytes !== undefined && (!Number.isInteger(value.bytes) || value.bytes <= 0)) return false;
   if (typeof value.portable !== 'boolean') return false;
   if (typeof value.name !== 'string') return false;
   const match = value.name.match(NAME_PATTERN);

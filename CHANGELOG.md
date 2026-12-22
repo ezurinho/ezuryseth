@@ -1,3 +1,18 @@
+## 1.65.0 - 2026-12-22
+
+- **Safer auto-update**: the app checks the release tag, the exact asset name, its size, its SHA-256 digest and its GitHub download URL before it downloads anything. A restored update is checked again right before the swap, a wrong size or digest is dropped, and a failed re-check keeps the update that is already available.
+- **No double install**: the update card locks in an `installing…` state before the hidden command starts, so a second click cannot start a second installer.
+- **Recycle Bin card from 1.64.0**: storage headroom shows how many files and bytes Windows keeps in the Recycle Bin, the largest item and a two-click empty button; the 1.64.0 release is now part of `main`.
+- New offline tests in `test/auto-update-flow.test.js` and `test/github-update.test.js` cover the whole check, download, verify and install path with local mocks; `src/github-update.js` adds `releaseVersion`, `isSecureDownloadUrl` and the size check in `verifySha256`. The live release check is opt-in with `EZURYSETH_LIVE_FEED=1`, so `npm test` stays offline.
+- Version 1.65.0.
+
+## 1.64.0 - 2026-12-22
+
+- **Recycle Bin card**: storage headroom now shows how many files and how many bytes Windows keeps in the Recycle Bin (largest item named), with a two-click empty button: the first click explains that deleting is permanent, the second clears the bin and reports the space freed. The card sits under duplicate files in Simple and Advanced, reads through the Windows shell namespace (`Shell.Application.NameSpace(10)`), and nothing is deleted on the first click, on cancel or on scan.
+- **New `src/recycle-bin.js`** (`parseRecycleSummary`, `recycleSummaryText`, `recycleConfirmText`, `measureRecycleBin`, `emptyRecycleBin`), IPC `storage:recycle` / `storage:recycle-empty` through `preload.js`, a card checked at 1920, 1440 and 390 px, and `test/recycle-bin.test.js`.
+- Research note `docs/research/round-1.64.0.md` compares Microsoft PC Manager, BleachBit, CCleaner, Wise Disk Cleaner, PrivaZer, Glary Utilities, O&O ShutUp10++ and privacy.sexy; the Recycle Bin was the shared gap.
+- README rewritten shorter with install and download buttons; version 1.64.0.
+
 ## 1.63.0 - 2026-12-21
 
 - **Copy the cleanup preview**: after `measure cleanup`, a new `copy preview` button puts the read-only preview of the next pass on the clipboard: the summary line (`700 MB in 1,240 files can be freed by the pass.`) followed by one line per folder, biggest first (`Browser cache: 2 MB in 20 files`). The button stays disabled until a measurement found something to clear, and a toast names the result (`Cleanup preview copied.`).
