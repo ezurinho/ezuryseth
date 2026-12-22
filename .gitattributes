@@ -1,0 +1,2 @@
+# Tests assert LF-joined strings from src/ and docs/; keep checkouts LF on every OS.
+* text=auto eol=lf

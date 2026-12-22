@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# The release-only job reads a published release; a new run replaces the old.
+concurrency:
+  group: windows-smoke-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   release-only:
     runs-on: windows-latest
