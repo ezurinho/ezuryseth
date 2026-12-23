@@ -6,9 +6,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'new look for the whole app: the ink & rose layer now has a clearer surface scale, a floating pill section navigator with a solid active tab, tile-style brief facts, a tinted next-step callout that changes colour with its state, and a larger display headline on the main card, and a clearer simple/advanced pill in the header that keeps its saved choice. all boxes stay flat: no gradients, no coloured shadows and no glow.',
-  'clearer health and storage cards: the score gauge has rounded ends, the bottleneck strip and the storage runway use a coloured left edge for their state, the stability, devices and windows updates cards show a dashed nothing read yet box until you press the button, and the large files, disk breakdown, duplicate files and recycle bin blocks sit in their own panels.',
-  'calmer motion and states: hover, press and focus states are consistent across buttons, rows and chips, bars and the score gauge ease to their new value, the quick action arrow slides on hover, and every new transition stops under reduced motion. the quick facts no longer fade in on load.',
+  'system space block: the storage card now has a read-only system space block that measures the big windows files and folders that windows storage hides under "system & reserved": hibernation file, page file, swap file, previous windows install, windows update cache, delivery optimization cache, windows installer cache, crash dumps, windows temp, plus winsxs and system restore points named as not counted. each row shows its size and plain guidance (for example powercfg /h off for hibernation and dism /online /cleanup-image /startcomponentcleanup for winsxs), missing and unreadable items are named, and a copy summary button puts the lines on the clipboard. nothing is deleted, no admin rights are needed and every folder walk is bounded by time, depth and entry count.',
+  'new src/system-space.js and ipc storage:system-space: the scan reads only file sizes on the system drive, sorts the biggest counted item first, marks a folder walk that hit its budget as partial, and returns a summary like 18 gb counted · 8 items · 1 not present · 2 not counted. preload.js exposes getsystemspace.',
+  'tests and docs: new test/system-space.test.js and test/round89.browser.test.js cover the scan, the states, the summary, the copy text, the ipc wiring and the block at 1920, 1440 and 390 px; docs/research/round-1.70.0.md lists the sources. renders docs/renders/ezuryseth-system-space-1700-*.png.',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -302,6 +302,12 @@ function cacheElements() {
   els.storageRecycleEmptyBtn = $('#storageRecycleEmptyBtn');
   els.storageRecycleCancel = $('#storageRecycleCancel');
   els.storageRecycleCount = $('#storageRecycleCount');
+  els.storageSystemSpaceNote = $('#storageSystemSpaceNote');
+  els.storageSystemSpaceScan = $('#storageSystemSpaceScan');
+  els.storageSystemSpaceCopy = $('#storageSystemSpaceCopy');
+  els.storageSystemSpaceCount = $('#storageSystemSpaceCount');
+  els.storageSystemSpaceList = $('#storageSystemSpaceList');
+  els.storageSystemSpaceEmpty = $('#storageSystemSpaceEmpty');
   els.stabilityCard = $('#stabilityCard');
   els.stabilityState = $('#stabilityState');
   els.stabilityDetail = $('#stabilityDetail');
@@ -4092,6 +4098,7 @@ function wireStaticEvents() {
   wireStorageBreakdown();
   wireDuplicates();
   wireRecycle();
+  wireSystemSpace();
   wireStability();
   wireDeviceCheck();
   wireWinUpdates();
@@ -5194,6 +5201,115 @@ function wireRecycle() {
   els.storageRecycleScan.addEventListener('click', scanRecycleUi);
   els.storageRecycleEmptyBtn?.addEventListener('click', emptyRecycleUi);
   els.storageRecycleCancel?.addEventListener('click', cancelRecycleUi);
+}
+
+// ---- system space: read-only sizes of the big Windows files and folders ----
+const SYSTEM_SPACE_NOTE = 'read-only. sizes of the big Windows files and folders on the system drive. nothing is deleted.';
+const systemSpaceState = { busy: false, shown: false, result: null, error: '' };
+
+function systemSpaceSizeText(row) {
+  if (!row) return '';
+  if (row.state === 'missing') return 'not present';
+  if (row.state === 'not-counted') return 'not counted';
+  if (row.state === 'unreadable') return 'could not read';
+  if (row.state === 'partial') return `${formatBytes(row.bytes)} partial`;
+  return formatBytes(row.bytes);
+}
+
+function paintSystemSpace() {
+  if (!els.storageSystemSpaceList || !els.storageSystemSpaceEmpty) return;
+  const result = systemSpaceState.result;
+  const shown = systemSpaceState.shown && Boolean(result);
+  const rows = shown && Array.isArray(result.rows) ? result.rows : [];
+  if (els.storageSystemSpaceNote) {
+    els.storageSystemSpaceNote.textContent = systemSpaceState.error
+      ? 'Read-only, never deletes. The scan could not finish.'
+      : SYSTEM_SPACE_NOTE;
+  }
+  els.storageSystemSpaceList.replaceChildren();
+  els.storageSystemSpaceList.hidden = rows.length === 0;
+  if (els.storageSystemSpaceCount) {
+    els.storageSystemSpaceCount.hidden = !shown;
+    if (shown) els.storageSystemSpaceCount.textContent = result.summary || '';
+  }
+  if (els.storageSystemSpaceCopy) {
+    els.storageSystemSpaceCopy.hidden = !shown;
+    els.storageSystemSpaceCopy.disabled = systemSpaceState.busy || !shown || !result.text;
+  }
+  if (els.storageSystemSpaceScan) {
+    els.storageSystemSpaceScan.disabled = systemSpaceState.busy;
+    els.storageSystemSpaceScan.textContent = systemSpaceState.busy ? 'scanning…' : systemSpaceState.shown ? 'scan again' : 'scan system space';
+  }
+  if (els.storageSystemSpaceEmpty) {
+    els.storageSystemSpaceEmpty.hidden = !systemSpaceState.shown || rows.length > 0;
+    if (systemSpaceState.shown && rows.length === 0) {
+      els.storageSystemSpaceEmpty.textContent = systemSpaceState.error || 'the scan could not finish. try again.';
+    }
+  }
+  if (!rows.length) return;
+  for (const row of rows) {
+    const item = document.createElement('li');
+    item.className = 'large-file-row system-space-row';
+    item.dataset.state = row.state || 'present';
+    const copy = document.createElement('div');
+    copy.className = 'large-file-copy';
+    const title = document.createElement('strong');
+    title.textContent = row.label || '';
+    const meta = document.createElement('small');
+    meta.textContent = row.guidance || '';
+    copy.append(title, meta);
+    const size = document.createElement('span');
+    size.className = 'system-space-size';
+    size.textContent = systemSpaceSizeText(row);
+    item.append(copy, size);
+    els.storageSystemSpaceList.append(item);
+  }
+}
+
+async function scanSystemSpaceUi() {
+  if (systemSpaceState.busy || !els.storageSystemSpaceScan) return;
+  if (!api?.getSystemSpace) {
+    showToast('The system space scan is not available in this build.', 'warn');
+    return;
+  }
+  systemSpaceState.busy = true;
+  systemSpaceState.error = '';
+  paintSystemSpace();
+  try {
+    const result = await invoke(api.getSystemSpace);
+    systemSpaceState.busy = false;
+    systemSpaceState.result = result || null;
+    systemSpaceState.shown = true;
+    systemSpaceState.error = '';
+    paintSystemSpace();
+  } catch (error) {
+    systemSpaceState.busy = false;
+    systemSpaceState.result = null;
+    systemSpaceState.shown = true;
+    systemSpaceState.error = 'the scan could not finish. try again.';
+    paintSystemSpace();
+    showToast(error.message, 'error');
+  }
+}
+
+async function copySystemSpaceUi() {
+  const result = systemSpaceState.result;
+  if (!result || !result.text || !api?.copyText) {
+    showToast('Scan system space first, then copy the summary.', 'warn');
+    return;
+  }
+  try {
+    await invoke(api.copyText, result.text);
+    showToast('System space summary copied.');
+  } catch {
+    showToast('Could not copy the system space summary.', 'error');
+  }
+}
+
+function wireSystemSpace() {
+  if (!els.storageSystemSpaceScan) return;
+  els.storageSystemSpaceScan.addEventListener('click', scanSystemSpaceUi);
+  els.storageSystemSpaceCopy?.addEventListener('click', copySystemSpaceUi);
 }
 
 const STABILITY_IDLE_DETAIL = 'reads unexpected restarts, blue screens and recent system errors from the Windows event log. read-only and off the boot path.';

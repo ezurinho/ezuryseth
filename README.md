@@ -6,14 +6,14 @@ Ezuryseth is a local Windows 10/11 maintenance tool. It runs one reversible clea
 [![Install](https://img.shields.io/badge/Install-Releases-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/ezuryseth/releases/latest)
 [![License](https://img.shields.io/badge/License-MIT-0B1118?style=for-the-badge)](LICENSE)
 
-Current local build: **1.69.0**. The latest published release is [1.69.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.69.0) (2026-12-22): a new look for the whole app with a clearer surface scale, a floating pill section navigator, tile-style brief facts, a tinted next-step callout, a clearer simple/advanced pill in the header and calmer motion, with no change to the logic. It also keeps the device check and Windows updates cards from 1.68.0, the temp age rule and setup check split from 1.67.0, the stability and Windows boot cards from 1.66.0, the safer auto-update from 1.65.0, the **recycle bin** card from 1.64.0 and the pass digest and cleanup preview from 1.62.0 and 1.63.0.
+Current local build: **1.70.0**. The latest published release is [1.70.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.70.0) (2026-12-22): a read-only **system space** block in the storage card that measures the big Windows files and folders behind "System & reserved" (hibernation file, page file, swap file, previous Windows install, update and Delivery Optimization caches, Installer cache, crash dumps, Windows temp, plus WinSxS and restore points named as not counted) with plain guidance and a copyable summary. It also keeps the new look from 1.69.0, the device check and Windows updates cards from 1.68.0, the temp age rule and setup check split from 1.67.0, the stability and Windows boot cards from 1.66.0, the safer auto-update from 1.65.0, the **recycle bin** card from 1.64.0 and the pass digest and cleanup preview from 1.62.0 and 1.63.0.
 
 ## Install
 
 Download one of these files from the [releases page](https://github.com/ezurinho/ezuryseth/releases/latest) and verify it against `SHA256SUMS.txt` from the same release:
 
-- `Ezuryseth-Setup-1.69.0.exe` - installs for the current user and adds Start menu and desktop shortcuts.
-- `Ezuryseth-Portable-1.69.0.exe` - one file, no install.
+- `Ezuryseth-Setup-1.70.0.exe` - installs for the current user and adds Start menu and desktop shortcuts.
+- `Ezuryseth-Portable-1.70.0.exe` - one file, no install.
 
 No account and no network call are needed for the main screen. Settings and restore snapshots stay in `%APPDATA%\Ezuryseth`.
 
@@ -31,7 +31,7 @@ npm start
 1. Press **optimize pc**, choose which browser caches the pass clears and confirm the pass. Temp files newer than 24 hours stay.
 2. Read **check my setup** and the **next step** strip.
 3. Press **check stability** in PC health to see unexpected restarts, blue screens, recent system errors and app crashes, **check devices** to see devices with a problem code and what the code means, and **check updates** to see the last Windows update and the restart state. Press **check boot times** in startup budget to see the last five Windows starts.
-4. Open **storage headroom** to check the Recycle Bin, large files, disk breakdown or duplicate files (all read-only until you confirm an action).
+4. Open **storage headroom** to check the Recycle Bin, large files, disk breakdown or duplicate files (all read-only until you confirm an action). Press **scan system space** to see the big Windows files and folders behind "System & reserved" with their sizes and plain guidance.
 
 **Advanced** shows the full tools panel: TCP, power, DNS, services, startup apps, taskbar layout, rollback and themes. The pass saves registry values and the active power plan before the first change, and rollback restores them.
 
@@ -47,7 +47,8 @@ npm start
 - Simple and Advanced views, dark and light themes, an RGB accent option, 120-220 ms motion with reduced-motion support, checked from 390 px to 1920 px.
 - Read-only facts: CPU, GPU, RAM, disk, battery health, drive health, network audit, listening ports and startup entries.
 - Check my setup: PASS/WARN/FAIL rows, history, comparison with the previous check and a standalone HTML report.
-- Storage headroom: large files, disk breakdown, duplicate files, skip folders and the Recycle Bin card.
+- Storage headroom: large files, disk breakdown, duplicate files, skip folders, the Recycle Bin card and the read-only system space block.
+- System space block: sizes and plain guidance for the big Windows files and folders behind "System & reserved" (hibernation file, page file, swap file, previous Windows install, update and Delivery Optimization caches, Installer cache, crash dumps, Windows temp), with WinSxS and restore points named as not counted and a copyable summary. Nothing is deleted and no admin rights are needed.
 - Pass history: saved passes, weekly summary, pass digest, cleanup preview and reports.
 - Updates only appear when a newer release exists; the pill shows a short changelog and the build checks the size and SHA-256 of the downloaded file before install.
 

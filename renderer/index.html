@@ -660,6 +660,21 @@
             <strong id="storageRunwayValue">need two days</strong>
             <span id="storageRunwayDetail">one saved reading is not a trend. the next local day adds the second point.</span>
           </div>
+          <div class="large-files system-space" id="storageSystemSpace">
+            <div class="large-files-head">
+              <div>
+                <span class="large-files-title">system space</span>
+                <small id="storageSystemSpaceNote">read-only. sizes of the big Windows files and folders on the system drive. nothing is deleted.</small>
+              </div>
+              <div class="large-files-actions">
+                <button class="btn btn-ghost" id="storageSystemSpaceCopy" type="button" hidden>copy summary</button>
+                <button class="btn btn-ghost" id="storageSystemSpaceScan" type="button">scan system space</button>
+              </div>
+            </div>
+            <p class="large-files-count" id="storageSystemSpaceCount" role="status" aria-live="polite" hidden></p>
+            <ul class="large-files-list system-space-list" id="storageSystemSpaceList" hidden></ul>
+            <p class="large-files-empty" id="storageSystemSpaceEmpty" hidden></p>
+          </div>
           <div class="large-files" id="largeFiles">
             <div class="large-files-head">
               <div>
