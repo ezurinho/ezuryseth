@@ -417,6 +417,27 @@ function stubBridge() {
           tone: 'ok',
         },
       }),
+      getRecoveryRepair: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          readable: true,
+          state: 'on',
+          stateText: 'on',
+          rows: [
+            { id: 'dism', title: 'rebuild the windows repair source', command: 'DISM /Online /Cleanup-Image /RestoreHealth', note: 'open an admin command prompt, then run this first. needs internet. takes 5 to 15 minutes.', recovery: false },
+            { id: 'sfc', title: 'scan and fix windows files', command: 'sfc /scannow', note: 'run this after DISM. takes 5 to 10 minutes.', recovery: false },
+            { id: 'chkdsk-scan', title: 'check the disk while windows runs', command: 'chkdsk C: /scan', note: 'a quick disk check while windows runs. no restart needed.', recovery: false },
+            { id: 'chkdsk-full', title: 'fix disk errors on the next start', command: 'chkdsk C: /f /r', note: 'use it if the disk check finds errors. windows asks to run it at the next start.', recovery: false },
+          ],
+          stepCount: 4,
+          recoveryStep: false,
+          summary: 'recovery environment is on · windows reset and repair tools are ready.',
+          detail: 'read from ReAgent.xml · read-only. nothing is changed.',
+          text: 'Ezuryseth recovery and repair\nrecovery environment is on · windows reset and repair tools are ready.\nread from ReAgent.xml · read-only. nothing is changed.\nrun these in an admin command prompt:\n1. rebuild the windows repair source\n   DISM /Online /Cleanup-Image /RestoreHealth\n   open an admin command prompt, then run this first. needs internet. takes 5 to 15 minutes.\n2. scan and fix windows files\n   sfc /scannow\n   run this after DISM. takes 5 to 10 minutes.\n3. check the disk while windows runs\n   chkdsk C: /scan\n   a quick disk check while windows runs. no restart needed.\n4. fix disk errors on the next start\n   chkdsk C: /f /r\n   use it if the disk check finds errors. windows asks to run it at the next start.',
+          tone: 'ok',
+        },
+      }),
       scanDuplicates: () => Promise.resolve({
         ok: true,
         data: {
@@ -1777,6 +1798,51 @@ async function main() {
       await driverPage.locator('#driverCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · driver dates card inside the PC health card`);
       await driverPage.close();
+    }
+
+    // Recovery and repair card (1.76.0): one click reads the recovery
+    // environment state and lists the four repair steps; the card stays
+    // inside the PC health card at three widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-recovery-repair-1760-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-recovery-repair-1760-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-recovery-repair-1760-390x844.png' },
+    ]) {
+      const repairPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const repairErrors = [];
+      repairPage.on('pageerror', (error) => repairErrors.push(error.message));
+      await repairPage.addInitScript(stubBridge(), version);
+      await repairPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await repairPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await repairPage.locator('#repairLoad').click();
+      await repairPage.waitForFunction(() => document.querySelectorAll('#repairList li').length === 4);
+      await repairPage.waitForTimeout(200);
+      const repairLayout = await repairPage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          health: box('#performanceCard'),
+          card: box('#repairCard'),
+          rows: document.querySelectorAll('#repairList li').length,
+          summary: document.querySelector('#repairState')?.textContent || '',
+          tone: document.querySelector('#repairCard')?.dataset.tone || '',
+        };
+      });
+      assert.equal(repairErrors.length, 0, `${size.file}: page errors: ${repairErrors.join('; ')}`);
+      assert.equal(repairLayout.rows, 4, `${size.file}: repair rows`);
+      assert.match(repairLayout.summary, /recovery environment is on · windows reset and repair tools are ready\./, `${size.file}: repair summary`);
+      assert.equal(repairLayout.tone, 'ok', `${size.file}: repair tone`);
+      assert.ok(repairLayout.card.left >= repairLayout.health.left - 1 && repairLayout.card.right <= repairLayout.health.right + 1, `${size.file}: repair card leaves the PC health card`);
+      assert.ok(repairLayout.card.left >= 0 && repairLayout.card.right <= size.width + 1, `${size.file}: repair card leaves the frame`);
+      assert.ok(repairLayout.overflow <= 0, `${size.file}: sideways scroll ${repairLayout.overflow}`);
+      await repairPage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await repairPage.waitForTimeout(200);
+      await repairPage.locator('#repairCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · recovery and repair card inside the PC health card`);
+      await repairPage.close();
     }
 
     await browser.close();
