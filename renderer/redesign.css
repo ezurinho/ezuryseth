@@ -2485,6 +2485,65 @@ input[type="radio"] {
   grid-column: 1 / -1;
 }
 
+.proxy-card .proxy-metrics {
+  align-self: start;
+}
+
+.proxy-card .proxy-list {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin-top: 12px;
+}
+
+.proxy-card:has(.stability-list[hidden])::after {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+.proxy-card .proxy-list li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.proxy-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.proxy-copy strong {
+  font: 600 12px/1.3 var(--font);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.proxy-copy small {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.proxy-card .proxy-state {
+  flex: none;
+  max-width: 50%;
+  padding-top: 1px;
+  font: 600 11px/1.3 var(--mono);
+  color: var(--faint);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.proxy-card .proxy-row[data-warn="true"] .proxy-state {
+  color: var(--amber);
+}
+
+.proxy-card .startup-note {
+  grid-column: 1 / -1;
+}
+
 /* ---------- storage ---------- */
 
 .storage-section {
@@ -4072,6 +4131,7 @@ html[data-theme="light"] .doctor-state[data-state="problem"] {
   .restart-row,
   .memory-row,
   .firmware-row,
+  .proxy-row,
   .battery-metrics span,
   .startup-tool,
   .cache-tool,

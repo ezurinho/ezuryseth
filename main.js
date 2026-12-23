@@ -54,6 +54,7 @@ const { readPendingRestart } = require('./src/pending-restart');
 const { readShutdownImpact } = require('./src/shutdown-impact');
 const { readMemoryInfo } = require('./src/memory-info');
 const { readFirmwareInfo } = require('./src/firmware-info');
+const { readProxySettings } = require('./src/proxy-settings');
 const { readDeviceProblems } = require('./src/device-problems');
 const { readUpdateHistory } = require('./src/update-history');
 const { measureSystemSpace } = require('./src/system-space');
@@ -1840,6 +1841,12 @@ function registerIpc() {
       throw new Error('The firmware check is only available on Windows.');
     }
     return readFirmwareInfo();
+  });
+  handle('system:proxy-settings', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('The proxy check is only available on Windows.');
+    }
+    return readProxySettings();
   });
   handle('system:device-problems', () => {
     if (process.platform !== 'win32') throw new Error('The device check is only available on Windows.');
