@@ -47,6 +47,7 @@ read as proof of more than it covers.
 - the pending restart check: the count format, the registry value parser, the rename list parser, the waiting-first order, the clean state, the singular lines, the servicing package and pending.xml cases, the unknown flags, the runner calls, the non-Windows and failing runner paths
 - the shutdown impact check: the event 200 and 203 filters, the newest shutdown group, the duplicate filter, the sort, the calm and plural lines, the empty state, items with no record, the 6-row cap, the wevtutil args and the failing runner
 - the memory check: the PowerShell script, the stick parser, the real PC shape, the single stick laptop, the slow stick, the shared channel, the missing labels and slot array, the empty state, the 8-row cap, the DDR5 and fallback types, the size and speed formats, the runner calls, the non-Windows and failing runner paths
+- the firmware check: the PowerShell script, the short maker names, the firmware parser, the real PC shape, the recent BIOS, the laptop and tablet types, the missing pieces, the empty state, the runner calls, the non-Windows and failing runner paths
 - the UI polish layer: the redesign sheet loads last, keeps the flat rules
   (no colour gradients, no coloured shadows, no glow, no box-shadow other
   than none), keeps every font at 11 px or more, keeps the light token set
