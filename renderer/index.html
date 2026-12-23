@@ -641,6 +641,28 @@
           </div>
           <p class="startup-note" id="bootNote">the list comes from the Windows boot performance record. a slow start is not always the app list: updates and disks play a part.</p>
         </article>
+        <article class="startup-budget impact-card" id="impactCard" data-state="idle" data-tone="ok" aria-live="polite">
+          <div class="startup-budget-top">
+            <div class="startup-budget-copy">
+              <span class="battery-kicker">startup impact</span>
+              <strong id="impactState">not read yet</strong>
+              <small id="impactDetail">reads the apps and services Windows logged as slow to start at the last start. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="impactLoad" type="button">check startup impact</button>
+                <button class="battery-report-button" id="impactCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <div class="startup-budget-stats">
+              <span><small>items</small><strong id="impactCount">—</strong></span>
+              <span><small>over 5 s</small><strong id="impactOver">—</strong></span>
+              <span><small>slowest added</small><strong id="impactSlowest">—</strong></span>
+              <span><small>last start</small><strong id="impactStart">—</strong></span>
+            </div>
+          </div>
+          <ul class="impact-list" id="impactList" hidden></ul>
+          <p class="impact-empty" id="impactEmpty" hidden>no slow startup items were logged.</p>
+          <p class="startup-note" id="impactNote">windows logs an item when it starts slower than usual. some items are windows services, so a big number is not always a fault.</p>
+        </article>
         <article class="startup-budget logon-card" id="logonCard" data-state="idle" data-tone="ok" aria-live="polite">
           <div class="startup-budget-top">
             <div class="startup-budget-copy">
@@ -1361,5 +1383,6 @@
   <script src="drivers.js"></script>
   <script src="repair.js"></script>
   <script src="hosts.js"></script>
+  <script src="impact.js"></script>
 </body>
 </html>

@@ -697,3 +697,14 @@ Pass: `test/recovery-repair.test.js` and `test/round95.browser.test.js` pass. Ru
 6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the hosts file. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
 
 Pass: `test/hosts-file.test.js` and `test/round96.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Startup impact card (1.78.0)
+
+1. Open **Startup budget**. The `startup impact` card sits between the Windows boot card and the logon tasks card with `not read yet`, `check startup impact`, `copy summary` disabled and no list yet.
+2. Press **check startup impact**. The card reads like `4 items logged at the last start · 3 took over 5 s longer than usual · slowest MsMpEng.exe (77.3 s longer).` or `no slow startup items were logged.`, and the detail line names the start day and time. The tiles show the item count, the count over 5 s, the slowest added time and the last start day.
+3. Each row shows the app or service, the friendly name, the total time to start and the added time on the right. Rows with 5 s or more added show `+77.3 s` in amber; the other rows stay calm. The newest start is read, repeated names keep the largest added time, and the list stops at 8 rows.
+4. Press **copy summary**. The clipboard starts with `Ezuryseth startup impact`, then the summary, the detail line and one line per item.
+5. With no logged items the card reads `no slow startup items were logged.`, the list is hidden and the empty box reads `no slow startup items were logged.`
+6. Set the window to 390 px. The card stays inside the startup section and the page does not scroll sideways. If the check fails, the card shows `windows did not return the startup log. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
+
+Pass: `test/startup-impact.test.js` and `test/round97.browser.test.js` pass. Run `npm test` and `npm run test:ui`.

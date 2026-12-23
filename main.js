@@ -42,6 +42,7 @@ const { estimateCleanup } = require('./src/cleanup-estimate');
 const { measureRecycleBin, emptyRecycleBin } = require('./src/recycle-bin');
 const { readStability } = require('./src/stability-report');
 const { readBootTimes } = require('./src/boot-times');
+const { readStartupImpact } = require('./src/startup-impact');
 const { readLogonTasks } = require('./src/logon-tasks');
 const { readSecurityCheck } = require('./src/security-check');
 const { readWindowsSettings } = require('./src/windows-settings');
@@ -1763,6 +1764,12 @@ function registerIpc() {
   handle('system:boot-times', () => {
     if (process.platform !== 'win32') throw new Error('The boot log is only available on Windows.');
     return readBootTimes();
+  });
+  handle('system:startup-impact', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('The startup impact check is only available on Windows.');
+    }
+    return readStartupImpact();
   });
   handle('system:logon-tasks', async () => {
     if (process.platform !== 'win32') {
