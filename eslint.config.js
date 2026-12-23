@@ -48,7 +48,7 @@ module.exports = [
     // global scope. no-undef cannot see the names declared in the script that
     // loaded before this one, so it would flag every shared helper as missing.
     // The node tests and the Electron browser tests execute the real files.
-    files: ['renderer/app*.js', 'renderer/doctor.js', 'renderer/startup.js', 'renderer/security.js'],
+    files: ['renderer/app*.js', 'renderer/doctor.js', 'renderer/startup.js', 'renderer/security.js', 'renderer/winsettings.js'],
     rules: {
       'no-undef': 'off',
     },

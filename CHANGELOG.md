@@ -1,3 +1,10 @@
+## 1.73.0 - 2026-12-23
+
+- **Windows settings card**: PC health now has a read-only `windows settings` card that reads six Windows settings: fast startup, hibernation, storage sense, reserved storage, the Windows Update pause and Windows activation. Each row shows the setting, a plain guidance line and the state (`on`, `off`, `paused until ...`, `activated`, `not activated` or `unknown`), with a summary like `6 settings · 3 on · 2 off · 1 paused.` or `6 settings · all on.`, a `check settings` button and a `copy summary` button that puts plain lines on the clipboard. A paused update or a Windows that is not activated turns the card amber, and nothing is changed on the PC.
+- **New `src/windows-settings.js` and IPC `system:windows-settings`**: five settings come from `reg query` (no admin rights, no PowerShell) and Windows activation comes from `SoftwareLicensingProduct` through PowerShell CIM; a value that cannot be read is named `unknown`. `preload.js` exposes `getWindowsSettings`.
+- **Tests and docs**: new `test/windows-settings.test.js` and `test/round92.browser.test.js` cover the parser, the states, the summary, the detail line, the copy text, the IPC wiring and the card at 1920, 1440 and 390 px; `docs/research/round-1.73.0.md` lists the sources. Renders `docs/renders/ezuryseth-windows-settings-1730-*.png`.
+- Version 1.73.0.
+
 ## 1.72.0 - 2026-12-23
 
 - **Security card**: PC health now has a read-only `security` card that checks six Windows security settings: firewall (domain, private and public profiles), real-time protection, secure boot, memory integrity, user account control and smartscreen. Each row shows the setting, a plain guidance line and the state (`on`, `off`, `partial`, `unknown` or `not supported`), with a summary like `4 of 6 checks are on · 2 need a look.` or `all 6 security checks are on.`, a `check security` button and a `copy summary` button that puts plain lines on the clipboard. Settings that are off or partial come first and turn the card amber, and nothing is changed on the PC.

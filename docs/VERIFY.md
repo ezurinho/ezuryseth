@@ -642,3 +642,14 @@ Pass: `test/logon-tasks.test.js` and `test/round90.browser.test.js` pass. Run `n
 6. If the check fails, the card shows `windows did not return the security settings. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
 
 Pass: `test/security-check.test.js` and `test/round91.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Windows settings card (1.73.0)
+
+1. Open **PC health**. The `windows settings` card sits under the security card with `not read yet`, `check settings`, `copy summary` disabled and no list yet.
+2. Press **check settings**. The card reads like `6 settings · 3 on · 2 off · 1 paused.` or `6 settings · all on.` and the detail line reads `read 6 Windows settings · read-only. nothing is changed.`
+3. Each row shows the setting name, one plain guidance line and the state (`on`, `off`, `paused until ...`, `activated`, `not activated` or `unknown`). A paused update or a Windows that is not activated turns the card amber.
+4. Press **copy summary**. The clipboard starts with `Ezuryseth Windows settings`, then the summary, the detail line and one line per setting.
+5. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways.
+6. If the check fails, the card shows `windows did not return the settings. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
+
+Pass: `test/windows-settings.test.js` and `test/round92.browser.test.js` pass. Run `npm test` and `npm run test:ui`.

@@ -356,6 +356,31 @@ function stubBridge() {
           tone: 'warn',
         },
       }),
+      getWindowsSettings: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          readable: true,
+          rows: [
+            { id: 'fast-startup', label: 'fast startup', state: 'off', stateText: 'off', guidance: 'Fast Startup is off. Windows does a full start every time. Turn it on in Control Panel > Power Options > Choose what the power buttons do.' },
+            { id: 'hibernation', label: 'hibernation', state: 'off', stateText: 'off', guidance: 'Hibernation is off. The hibernation file is not on the disk. Turn it on with powercfg /h on in an admin terminal.' },
+            { id: 'storage-sense', label: 'storage sense', state: 'on', stateText: 'on', guidance: 'Storage Sense is on. Windows can free space on its own.' },
+            { id: 'reserved-storage', label: 'reserved storage', state: 'on', stateText: 'on', guidance: 'Reserved storage is on. Windows keeps space for updates and system files.' },
+            { id: 'update-pause', label: 'windows updates', state: 'paused', stateText: 'paused until 2099-08-17', guidance: 'Windows updates are paused until 2099-08-17. Resume them in Settings > Windows Update.' },
+            { id: 'activation', label: 'windows activation', state: 'on', stateText: 'activated', guidance: 'Windows is activated.' },
+          ],
+          total: 6,
+          on: 3,
+          off: 2,
+          paused: 1,
+          notActivated: 0,
+          unknown: 0,
+          summary: '6 settings · 3 on · 2 off · 1 paused.',
+          detail: 'read 6 Windows settings · read-only. nothing is changed.',
+          text: 'Ezuryseth Windows settings\n6 settings · 3 on · 2 off · 1 paused.\nread 6 Windows settings · read-only. nothing is changed.\nfast startup: off · Fast Startup is off. Windows does a full start every time. Turn it on in Control Panel > Power Options > Choose what the power buttons do.\nhibernation: off · Hibernation is off. The hibernation file is not on the disk. Turn it on with powercfg /h on in an admin terminal.\nstorage sense: on · Storage Sense is on. Windows can free space on its own.',
+          tone: 'warn',
+        },
+      }),
       scanDuplicates: () => Promise.resolve({
         ok: true,
         data: {
@@ -1584,6 +1609,50 @@ async function main() {
       await securityPage.locator('#securityCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · security card inside the PC health card`);
       await securityPage.close();
+    }
+
+    // Windows settings card (1.73.0): one click reads six Windows settings;
+    // the card stays inside the PC health card at three widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-windows-settings-1730-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-windows-settings-1730-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-windows-settings-1730-390x844.png' },
+    ]) {
+      const settingsPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const settingsErrors = [];
+      settingsPage.on('pageerror', (error) => settingsErrors.push(error.message));
+      await settingsPage.addInitScript(stubBridge(), version);
+      await settingsPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await settingsPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await settingsPage.locator('#winSettingsLoad').click();
+      await settingsPage.waitForFunction(() => document.querySelectorAll('#winSettingsList li').length === 6);
+      await settingsPage.waitForTimeout(200);
+      const settingsLayout = await settingsPage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          health: box('#performanceCard'),
+          card: box('#winSettingsCard'),
+          rows: document.querySelectorAll('#winSettingsList li').length,
+          summary: document.querySelector('#winSettingsState')?.textContent || '',
+          tone: document.querySelector('#winSettingsCard')?.dataset.tone || '',
+        };
+      });
+      assert.equal(settingsErrors.length, 0, `${size.file}: page errors: ${settingsErrors.join('; ')}`);
+      assert.equal(settingsLayout.rows, 6, `${size.file}: settings rows`);
+      assert.match(settingsLayout.summary, /6 settings · 3 on · 2 off · 1 paused\./, `${size.file}: settings summary`);
+      assert.equal(settingsLayout.tone, 'warn', `${size.file}: settings tone`);
+      assert.ok(settingsLayout.card.left >= settingsLayout.health.left - 1 && settingsLayout.card.right <= settingsLayout.health.right + 1, `${size.file}: settings card leaves the PC health card`);
+      assert.ok(settingsLayout.card.left >= 0 && settingsLayout.card.right <= size.width + 1, `${size.file}: settings card leaves the frame`);
+      assert.ok(settingsLayout.overflow <= 0, `${size.file}: sideways scroll ${settingsLayout.overflow}`);
+      await settingsPage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await settingsPage.waitForTimeout(200);
+      await settingsPage.locator('#winSettingsCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · windows settings card inside the PC health card`);
+      await settingsPage.close();
     }
 
     await browser.close();
