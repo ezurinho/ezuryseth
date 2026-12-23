@@ -43,6 +43,7 @@ read as proof of more than it covers.
 - the driver dates check: the WMI json date parser, the Microsoft filter, the duplicate filter, the oldest-first sort, the old count, the summary, the detail line, the copy text, the 12-row cap and the failing runner
 - the recovery and repair check: the XML attribute reader, the enabled and disabled ReAgent.xml states, the zero BCD and empty path cases, the four repair steps, the off and missing states with the reagentc /enable step first, the summary, the detail line, the copy text and the file read errors
 - the hosts file check: the IPv4 and IPv6 address checks, the comment and localhost filter, the blocked and redirected kinds with redirected lines first, the three-name cap, the clean default file, the singular and plural summaries, the 12-row cap with a late redirect, the file changed day, the missing and unreadable states and the file read errors
+- the startup impact check: the time format, the event 101 and provider filter, the newest start group, the duplicate name filter keeping the largest added time, the added-time sort, the 5 s slow line, the singular and plural summaries, the empty state, the 8-row cap, the StartTime fallback and the failing runner
 - the UI polish layer: the redesign sheet loads last, keeps the flat rules
   (no colour gradients, no coloured shadows, no glow, no box-shadow other
   than none), keeps every font at 11 px or more, keeps the light token set

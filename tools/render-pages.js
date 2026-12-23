@@ -253,6 +253,32 @@ function stubBridge() {
           stats: { last: '1 min 5 s', average: '1 min 24 s', slowest: '2 min 23 s', flags: '2 of 3' },
         },
       }),
+      getStartupImpact: () => Promise.resolve({
+        ok: true,
+        data: {
+          rows: [
+            { name: 'MsMpEng.exe', friendly: 'Microsoft Defender Antimalware Service', totalMs: 82342, addedMs: 77342, totalText: '82.3 s', addedText: '77.3 s', slow: true },
+            { name: 'MSPCManager.exe', friendly: 'MSPCManager', totalMs: 45100, addedMs: 40100, totalText: '45.1 s', addedText: '40.1 s', slow: true },
+            { name: 'brave.exe', friendly: 'Brave', totalMs: 35400, addedMs: 30400, totalText: '35.4 s', addedText: '30.4 s', slow: true },
+            { name: 'Discord.exe', friendly: '', totalMs: 20200, addedMs: 15200, totalText: '20.2 s', addedText: '15.2 s', slow: true },
+            { name: 'sppsvc.exe', friendly: 'Microsoft Software Protection Platform Service', totalMs: 14500, addedMs: 9500, totalText: '14.5 s', addedText: '9.5 s', slow: true },
+            { name: 'dwm.exe', friendly: 'Desktop Window Manager', totalMs: 8900, addedMs: 3900, totalText: '8.9 s', addedText: '3.9 s', slow: false },
+            { name: 'earnapp.exe', friendly: '', totalMs: 8800, addedMs: 3800, totalText: '8.8 s', addedText: '3.8 s', slow: false },
+            { name: 'svchost.exe', friendly: 'Host Process for Windows Services', totalMs: 5400, addedMs: 1900, totalText: '5.4 s', addedText: '1.9 s', slow: false },
+          ],
+          total: 10,
+          over: 5,
+          tone: 'ok',
+          slowest: { name: 'MsMpEng.exe', addedMs: 77342, totalMs: 82342, addedText: '77.3 s' },
+          startIso: '2026-10-20T19:58:49.7385988Z',
+          startLabel: 'oct 20, 14:58',
+          startDay: 'oct 20',
+          summary: '10 items logged at the last start · 5 took over 5 s longer than usual · slowest MsMpEng.exe (77.3 s longer).',
+          detail: 'read from the Windows startup log · start oct 20, 14:58 · read-only. nothing is changed.',
+          stats: { items: '10', over: '5', slowest: '77.3 s', start: 'oct 20' },
+          text: 'Ezuryseth startup impact\n10 items logged at the last start · 5 took over 5 s longer than usual · slowest MsMpEng.exe (77.3 s longer).\nread from the Windows startup log · start oct 20, 14:58 · read-only. nothing is changed.\nMsMpEng.exe · 77.3 s longer than usual · 82.3 s to start · Microsoft Defender Antimalware Service\nMSPCManager.exe · 40.1 s longer than usual · 45.1 s to start · MSPCManager\nbrave.exe · 30.4 s longer than usual · 35.4 s to start · Brave\nDiscord.exe · 15.2 s longer than usual · 20.2 s to start\nsppsvc.exe · 9.5 s longer than usual · 14.5 s to start · Microsoft Software Protection Platform Service\ndwm.exe · 3.9 s longer than usual · 8.9 s to start · Desktop Window Manager\nearnapp.exe · 3.8 s longer than usual · 8.8 s to start\nsvchost.exe · 1.9 s longer than usual · 5.4 s to start · Host Process for Windows Services',
+        },
+      }),
       scanStorageBreakdown: () => Promise.resolve({
         ok: true,
         data: {
@@ -1909,6 +1935,51 @@ async function main() {
       await hostsPage.locator('#hostsCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · hosts file card inside the PC health card`);
       await hostsPage.close();
+    }
+
+    // Startup impact card (1.78.0): one click reads the slow items Windows
+    // logged at the last start; the card stays inside the startup section at
+    // three widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-startup-impact-1780-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-startup-impact-1780-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-startup-impact-1780-390x844.png' },
+    ]) {
+      const impactPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const impactErrors = [];
+      impactPage.on('pageerror', (error) => impactErrors.push(error.message));
+      await impactPage.addInitScript(stubBridge(), version);
+      await impactPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await impactPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await impactPage.locator('#impactLoad').click();
+      await impactPage.waitForFunction(() => document.querySelectorAll('#impactList li').length === 8);
+      await impactPage.waitForTimeout(200);
+      const impactLayout = await impactPage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          section: box('#startupSection'),
+          card: box('#impactCard'),
+          rows: document.querySelectorAll('#impactList li').length,
+          summary: document.querySelector('#impactState')?.textContent || '',
+          tone: document.querySelector('#impactCard')?.dataset.tone || '',
+        };
+      });
+      assert.equal(impactErrors.length, 0, `${size.file}: page errors: ${impactErrors.join('; ')}`);
+      assert.equal(impactLayout.rows, 8, `${size.file}: startup impact rows`);
+      assert.match(impactLayout.summary, /10 items logged at the last start · 5 took over 5 s longer/, `${size.file}: startup impact summary`);
+      assert.equal(impactLayout.tone, 'ok', `${size.file}: startup impact tone`);
+      assert.ok(impactLayout.card.left >= impactLayout.section.left - 1 && impactLayout.card.right <= impactLayout.section.right + 1, `${size.file}: impact card leaves the startup section`);
+      assert.ok(impactLayout.card.left >= 0 && impactLayout.card.right <= size.width + 1, `${size.file}: impact card leaves the frame`);
+      assert.ok(impactLayout.overflow <= 0, `${size.file}: sideways scroll ${impactLayout.overflow}`);
+      await impactPage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await impactPage.waitForTimeout(200);
+      await impactPage.locator('#impactCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · startup impact card inside the startup section`);
+      await impactPage.close();
     }
 
     await browser.close();

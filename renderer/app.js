@@ -6,9 +6,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'hosts file card: pc health now has a read-only hosts file card that reads the windows hosts file and lists the custom lines that change where site names go. lines that point at 0.0.0.0, 127.0.0.1, :: or ::1 are named blocked and stay calm; lines that point at any other address are named redirected, come first and turn the card amber. the summary reads like no custom entries in the hosts file. or 3 custom entries · 2 blocked · 1 redirected., the detail line names the day the file changed, and a copy summary button puts plain lines on the clipboard. comments, blank lines, junk lines and the localhost lines are left out, and the list stops at 12 rows. nothing is edited on the pc.',
-  'new src/hosts-file.js and ipc system:hosts-file: the check reads c:\\windows\\system32\\drivers\\etc\\hosts with plain node file reads (no powershell, no admin rights and no window), reads ipv4 and ipv6 addresses and sorts redirected lines first. preload.js exposes gethostsfile.',
-  'tests and docs: new test/hosts-file.test.js and test/round96.browser.test.js cover the address checks, the parser, the three-name cap, the clean state, the custom report, the 12-row cap with a late redirect, the missing and unreadable states, the summary, the detail line, the copy text, the ipc wiring and the card at 1920, 1440 and 390 px; docs/research/round-1.77.0.md lists the sources. renders docs/renders/ezuryseth-hosts-file-1770-*.png.',
+  'startup impact card: startup budget now has a read-only startup impact card that reads the slow start items windows logged at the last start and lists them, slowest first, with the app or service name, the friendly name, the total time to start and how much longer it took than usual. items that took 5 s or more longer than usual show the added time in amber. the summary reads like 4 items logged at the last start · 3 took over 5 s longer than usual · slowest msmpeng.exe (77.3 s longer). or no slow startup items were logged., the detail line names the start day and time, and a copy summary button puts plain lines on the clipboard. the newest start is read, duplicates by name keep the largest added time, the list stops at 8 rows and nothing is changed on the pc.',
+  'new src/startup-impact.js and ipc system:startup-impact: the check reads the diagnostics-performance event 101 log through wevtutil (no admin rights and no window), keeps event 101 from that provider only, groups events by the start time, drops duplicate names, sorts by the added time and names the slowest item. preload.js exposes getstartupimpact.',
+  'tests and docs: new test/startup-impact.test.js and test/round97.browser.test.js cover the time format, the event filter, the newest start group, the duplicate filter, the sort, the 5 s amber line, the singular and plural summaries, the empty state, the 8-row cap, the starttime fallback, the ipc wiring and the card at 1920, 1440 and 390 px; docs/research/round-1.78.0.md lists the sources. renders docs/renders/ezuryseth-startup-impact-1780-*.png.',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -338,6 +338,7 @@ function cacheElements() {
   els.bootBars = $('#bootBars');
   els.bootNote = $('#bootNote');
   cacheLogonElements();
+  cacheImpactElements();
   cacheSecurityElements();
   cacheWinSettingsElements();
   cacheRestorePointElements();
@@ -4111,6 +4112,7 @@ function wireStaticEvents() {
   wireWinUpdates();
   wireBootTimes();
   wireLogonTasks();
+  wireImpact();
   wireSecurity();
   wireWinSettings();
   wireRestorePoints();
