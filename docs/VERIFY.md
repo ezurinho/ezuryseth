@@ -609,3 +609,14 @@ Pass: `test/device-problems.test.js`, `test/update-history.test.js`, `test/stabi
 6. Nothing in the app logic changed: the pass, the cards, the copy buttons and the setup check work as before.
 
 Pass: `test/style.test.js`, `test/redesign.test.js`, `test/theme.test.js`, the browser suite and `npm run renders` pass. Run `npm test` and `npm run test:ui`.
+
+## System space block (1.70.0)
+
+1. Open **storage headroom**. The `system space` block sits above large files with a `scan system space` button, `copy summary` hidden and no list yet.
+2. Press **scan system space**. The button reads `scan again`, the summary line reads like `18 GB counted · 8 items · 1 not present · 2 not counted`, and each row shows the name, one plain guidance line and the size or state (`not present`, `not counted`, `could not read` or `partial`).
+3. The biggest counted item is first; WinSxS and System Restore points sit at the end as `not counted` with a plain reason. Nothing on the PC is deleted or changed.
+4. Press **copy summary**. The clipboard starts with `Ezuryseth system space`, then `Drive: C:`, one line per item and `Total counted: ...`.
+5. Set the window to 390 px. The block stays inside the storage card and the page does not scroll sideways.
+6. If the scan fails, the block shows `the scan could not finish. try again.`, hides the list and the copy button, and a toast names the error.
+
+Pass: `test/system-space.test.js` and `test/round89.browser.test.js` pass. Run `npm test` and `npm run test:ui`.

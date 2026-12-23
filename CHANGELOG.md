@@ -1,3 +1,10 @@
+## 1.70.0 - 2026-12-22
+
+- **System space block**: the storage card now has a read-only `system space` block that measures the big Windows files and folders that Windows Storage hides under "System & reserved": hibernation file, page file, swap file, previous Windows install, Windows Update cache, Delivery Optimization cache, Windows Installer cache, crash dumps, Windows temp, plus WinSxS and System Restore points named as not counted. Each row shows its size and plain guidance (for example `powercfg /h off` for hibernation and `DISM /Online /Cleanup-Image /StartComponentCleanup` for WinSxS), missing and unreadable items are named, and a `copy summary` button puts the lines on the clipboard. Nothing is deleted, no admin rights are needed and every folder walk is bounded by time, depth and entry count.
+- **New `src/system-space.js` and IPC `storage:system-space`**: the scan reads only file sizes on the system drive, sorts the biggest counted item first, marks a folder walk that hit its budget as `partial`, and returns a summary like `18 GB counted · 8 items · 1 not present · 2 not counted`. `preload.js` exposes `getSystemSpace`.
+- **Tests and docs**: new `test/system-space.test.js` and `test/round89.browser.test.js` cover the scan, the states, the summary, the copy text, the IPC wiring and the block at 1920, 1440 and 390 px; `docs/research/round-1.70.0.md` lists the sources. Renders `docs/renders/ezuryseth-system-space-1700-*.png`.
+- Version 1.70.0.
+
 ## 1.69.0 - 2026-12-22
 
 - **New look for the whole app**: the Ink & Rose layer now has a clearer surface scale, a floating pill section navigator with a solid active tab, tile-style brief facts, a tinted next-step callout that changes colour with its state, and a larger display headline on the main card, and a clearer simple/advanced pill in the header that keeps its saved choice. All boxes stay flat: no gradients, no coloured shadows and no glow.

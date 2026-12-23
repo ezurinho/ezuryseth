@@ -272,6 +272,37 @@ function stubBridge() {
           truncated: false,
         },
       }),
+      getSystemSpace: () => Promise.resolve({
+        ok: true,
+        data: {
+          root: 'C:',
+          rows: [
+            { id: 'hiberfil', label: 'hibernation file', kind: 'file', action: 'admin command', guidance: 'Memory image for hibernate and fast startup. Turn hibernation off with powercfg /h off in an admin terminal to remove it.', path: 'hiberfil.sys', bytes: 6.4 * GB, state: 'present', partial: false },
+            { id: 'update-cache', label: 'Windows Update cache', kind: 'folder', action: 'disk cleanup', guidance: 'Downloaded update files. Disk Cleanup > Windows Update Cleanup clears them; Windows downloads them again when needed.', path: 'Windows\\SoftwareDistribution\\Download', bytes: 4.2 * GB, state: 'present', partial: false },
+            { id: 'windows-old', label: 'previous Windows install', kind: 'folder', action: 'disk cleanup', guidance: 'Kept for 10 days after an upgrade so you can go back. Disk Cleanup > Previous Windows installation(s) removes it.', path: 'Windows.old', bytes: 3.1 * GB, state: 'present', partial: false },
+            { id: 'pagefile', label: 'page file', kind: 'file', action: 'leave on', guidance: 'Extra memory Windows uses when RAM is full. Leave it on; Windows manages the size.', path: 'pagefile.sys', bytes: 2 * GB, state: 'present', partial: false },
+            { id: 'crash-dumps', label: 'crash dumps', kind: 'mixed', action: 'safe to clear', guidance: 'Blue screen records. Safe to delete after you read them; Windows writes new ones.', path: 'Windows\\Minidump', bytes: 820 * 1024 * 1024, state: 'present', partial: false },
+            { id: 'windows-temp', label: 'Windows temp', kind: 'folder', action: 'cleanup pass', guidance: 'Temporary files from Windows and installers. The cleanup pass clears old files here.', path: 'Windows\\Temp', bytes: 640 * 1024 * 1024, state: 'present', partial: false },
+            { id: 'installer', label: 'Windows Installer cache', kind: 'folder', action: 'leave on', guidance: 'Used to repair and uninstall apps. Do not delete it.', path: 'Windows\\Installer', bytes: 520 * 1024 * 1024, state: 'present', partial: false },
+            { id: 'delivery-optimization', label: 'Delivery Optimization cache', kind: 'folder', action: 'settings', guidance: 'Update pieces shared with other PCs. Settings > Storage > Temporary files > Delivery Optimization Files clears them.', path: 'Windows\\ServiceProfiles\\NetworkService\\AppData\\Local\\Microsoft\\Windows\\DeliveryOptimization\\Cache', bytes: 380 * 1024 * 1024, state: 'present', partial: false },
+            { id: 'swapfile', label: 'swap file', kind: 'file', action: 'leave on', guidance: 'Small file Windows uses for some apps. Leave it on.', path: 'swapfile.sys', bytes: 0, state: 'missing', partial: false },
+            { id: 'winsxs', label: 'component store (WinSxS)', kind: 'not-counted', action: 'leave on', guidance: 'Windows system files for updates and repairs. Do not delete. An admin can shrink old versions with DISM /Online /Cleanup-Image /StartComponentCleanup.', path: 'Windows\\WinSxS', bytes: null, state: 'not-counted', partial: false },
+            { id: 'restore-points', label: 'System Restore points', kind: 'not-counted', action: 'settings', guidance: 'Snapshots kept by System Protection. Check the space limit in System Protection in Control Panel.', path: 'System Volume Information', bytes: null, state: 'not-counted', partial: false },
+          ],
+          totalBytes: 18.0 * GB,
+          countedItems: 8,
+          partialItems: 0,
+          missingItems: 1,
+          notCountedItems: 2,
+          unreadableItems: 0,
+          scanned: 4200,
+          truncated: false,
+          durationMs: 640,
+          summary: '18 GB counted · 8 items · 1 not present · 2 not counted',
+          detail: 'read-only. sizes of the big Windows files and folders on the system drive. nothing is deleted.',
+          text: 'Ezuryseth system space\nDrive: C:\nhibernation file: 6.4 GB · admin command\nWindows Update cache: 4.2 GB · disk cleanup\nTotal counted: 18 GB',
+        },
+      }),
       scanDuplicates: () => Promise.resolve({
         ok: true,
         data: {
@@ -1368,6 +1399,51 @@ async function main() {
       await cardPage.locator('#winUpdateCard').screenshot({ path: path.join(OUT, size.updates) });
       console.log(`render: ${size.devices} and ${size.updates} · device and update cards inside the frame`);
       await cardPage.close();
+    }
+
+    // System space block (1.70.0): one click reads the big Windows files and
+    // folders; the block stays inside the storage card at three widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-system-space-1700-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-system-space-1700-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-system-space-1700-390x844.png' },
+    ]) {
+      const spacePage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const spaceErrors = [];
+      spacePage.on('pageerror', (error) => spaceErrors.push(error.message));
+      await spacePage.addInitScript(stubBridge(), version);
+      await spacePage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await spacePage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await spacePage.locator('#storageSystemSpaceScan').click();
+      await spacePage.waitForFunction(() => document.querySelectorAll('#storageSystemSpaceList li').length === 11);
+      await spacePage.waitForTimeout(200);
+      const spaceLayout = await spacePage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          card: box('#storageCard'),
+          block: box('#storageSystemSpace'),
+          rows: document.querySelectorAll('#storageSystemSpaceList li').length,
+          summary: document.querySelector('#storageSystemSpaceCount')?.textContent || '',
+        };
+      });
+      assert.equal(spaceErrors.length, 0, `${size.file}: page errors: ${spaceErrors.join('; ')}`);
+      assert.equal(spaceLayout.rows, 11, `${size.file}: system space rows`);
+      assert.match(spaceLayout.summary, /18 GB counted/, `${size.file}: system space summary`);
+      assert.ok(spaceLayout.block.left >= spaceLayout.card.left - 1 && spaceLayout.block.right <= spaceLayout.card.right + 1, `${size.file}: system space block leaves the storage card`);
+      assert.ok(spaceLayout.card.left >= 0 && spaceLayout.card.right <= size.width + 1, `${size.file}: storage card leaves the frame`);
+      assert.ok(spaceLayout.overflow <= 0, `${size.file}: sideways scroll ${spaceLayout.overflow}`);
+      // The block is taller than the window at 1440 and 390 px. Unclip the
+      // scroll container and hide the sticky nav, skip link and toast so the
+      // screenshot shows the whole block and nothing on top of it.
+      await spacePage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await spacePage.waitForTimeout(200);
+      await spacePage.locator('#storageSystemSpace').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · system space block inside the storage card`);
+      await spacePage.close();
     }
 
     await browser.close();

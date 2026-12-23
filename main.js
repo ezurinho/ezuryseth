@@ -44,6 +44,7 @@ const { readStability } = require('./src/stability-report');
 const { readBootTimes } = require('./src/boot-times');
 const { readDeviceProblems } = require('./src/device-problems');
 const { readUpdateHistory } = require('./src/update-history');
+const { measureSystemSpace } = require('./src/system-space');
 const { readInstalledApps } = require('./src/installed-apps');
 const { readListeningPorts } = require('./src/listening-ports');
 const { readPortDetails } = require('./src/port-details');
@@ -2040,6 +2041,12 @@ function registerIpc() {
       timeBudgetMs: 1800,
       skip: normalizeScanSkip(payload?.skip),
     });
+  });
+  handle('storage:system-space', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('The system space scan is only available on Windows.');
+    }
+    return measureSystemSpace();
   });
   handle('cleanup:estimate', async (payload = {}) => {
     return estimateCleanup({

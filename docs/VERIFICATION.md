@@ -33,6 +33,9 @@ read as proof of more than it covers.
 - the app crash parser: Application Error 1000 only, other providers with
   Event ID 1000 ignored, top apps and module names, the summary, the detail
   line, the event rows and the copy text
+- the system space scan: file sizes, folder walks bounded by time, depth and
+  entry count, missing, unreadable, partial and not-counted states, the
+  biggest-first order, the summary, the copy text and the drive root
 - the UI polish layer: the redesign sheet loads last, keeps the flat rules
   (no colour gradients, no coloured shadows, no glow, no box-shadow other
   than none), keeps every font at 11 px or more, keeps the light token set
