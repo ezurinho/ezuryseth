@@ -6,9 +6,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'system space block: the storage card now has a read-only system space block that measures the big windows files and folders that windows storage hides under "system & reserved": hibernation file, page file, swap file, previous windows install, windows update cache, delivery optimization cache, windows installer cache, crash dumps, windows temp, plus winsxs and system restore points named as not counted. each row shows its size and plain guidance (for example powercfg /h off for hibernation and dism /online /cleanup-image /startcomponentcleanup for winsxs), missing and unreadable items are named, and a copy summary button puts the lines on the clipboard. nothing is deleted, no admin rights are needed and every folder walk is bounded by time, depth and entry count.',
-  'new src/system-space.js and ipc storage:system-space: the scan reads only file sizes on the system drive, sorts the biggest counted item first, marks a folder walk that hit its budget as partial, and returns a summary like 18 gb counted · 8 items · 1 not present · 2 not counted. preload.js exposes getsystemspace.',
-  'tests and docs: new test/system-space.test.js and test/round89.browser.test.js cover the scan, the states, the summary, the copy text, the ipc wiring and the block at 1920, 1440 and 390 px; docs/research/round-1.70.0.md lists the sources. renders docs/renders/ezuryseth-system-space-1700-*.png.',
+  'logon tasks card: the startup budget section now has a read-only logon tasks card that lists the third-party scheduled tasks that run at logon or boot, which task manager startup apps do not show. each row shows the task path, the trigger (at logon, at boot or at logon and boot), the command and the state (enabled, disabled or hidden), with four tiles for tasks, at logon, at boot and disabled, and a copy summary button that puts plain lines on the clipboard. microsoft tasks are counted and left out, hidden enabled tasks are marked in amber, and nothing is changed on the pc.',
+  'new src/logon-tasks.js and ipc system:logon-tasks: the scan reads the task files in windows\\system32\\tasks with a time budget, a depth limit of 6 and a file cap, decodes utf-16 le, utf-16 be and utf-8 task files, reads the uri, triggers, enabled and hidden settings and the first command, and returns a summary like 5 logon tasks · 4 enabled · 1 disabled · 1 hidden.. preload.js exposes getlogontasks.',
+  'tests and docs: new test/logon-tasks.test.js and test/round90.browser.test.js cover the parser, the encodings, the built-in filter, the states, the summary, the copy text, the ipc wiring and the card at 1920, 1440 and 390 px; docs/research/round-1.71.0.md lists the sources. renders docs/renders/ezuryseth-logon-tasks-1710-*.png.',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -337,6 +337,7 @@ function cacheElements() {
   els.bootChartMeta = $('#bootChartMeta');
   els.bootBars = $('#bootBars');
   els.bootNote = $('#bootNote');
+  cacheLogonElements();
   els.scoreWeek = $('#scoreWeek');
   els.networkOptimizeBtn = $('#networkOptimizeBtn');
   els.networkTweaksRestore = $('#networkTweaksRestore');
@@ -4103,6 +4104,7 @@ function wireStaticEvents() {
   wireDeviceCheck();
   wireWinUpdates();
   wireBootTimes();
+  wireLogonTasks();
   wireCleanupEstimate();
   els.optimizeBtn.addEventListener('click', () => runOptimization());
   els.copySignatureHash?.addEventListener('click', copyBuildHash);

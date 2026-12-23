@@ -36,6 +36,7 @@ read as proof of more than it covers.
 - the system space scan: file sizes, folder walks bounded by time, depth and
   entry count, missing, unreadable, partial and not-counted states, the
   biggest-first order, the summary, the copy text and the drive root
+- the logon task scan: task XML in UTF-16 LE, UTF-16 BE and UTF-8, logon and boot triggers, disabled triggers, enabled and hidden settings, the built-in filter, the states, the summary, the detail line, the copy text and the file cap
 - the UI polish layer: the redesign sheet loads last, keeps the flat rules
   (no colour gradients, no coloured shadows, no glow, no box-shadow other
   than none), keeps every font at 11 px or more, keeps the light token set

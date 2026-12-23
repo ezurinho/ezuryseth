@@ -303,6 +303,35 @@ function stubBridge() {
           text: 'Ezuryseth system space\nDrive: C:\nhibernation file: 6.4 GB · admin command\nWindows Update cache: 4.2 GB · disk cleanup\nTotal counted: 18 GB',
         },
       }),
+      getLogonTasks: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          readable: true,
+          rows: [
+            { path: '\\Vendor\\BootAgent', builtIn: false, trigger: 'boot', triggerLabel: 'at boot', enabled: true, hidden: false, action: 'exec', commandLine: 'C:\\Program Files\\Vendor\\agent.exe --boot' },
+            { path: '\\Vendor\\Hidden', builtIn: false, trigger: 'logon', triggerLabel: 'at logon', enabled: true, hidden: true, action: 'exec', commandLine: 'wscript.exe //B "C:\\Vendor\\sync.vbs"' },
+            { path: '\\Vendor\\NoUri', builtIn: false, trigger: 'logon', triggerLabel: 'at logon', enabled: true, hidden: false, action: 'exec', commandLine: 'C:\\Tools\\no-uri.exe' },
+            { path: '\\Vendor\\Updater', builtIn: false, trigger: 'logon', triggerLabel: 'at logon', enabled: true, hidden: false, action: 'exec', commandLine: 'C:\\Program Files\\Vendor\\updater.exe /silent' },
+            { path: '\\Vendor\\Both', builtIn: false, trigger: 'both', triggerLabel: 'at logon and boot', enabled: false, hidden: true, action: 'com', commandLine: 'COM handler' },
+          ],
+          total: 5,
+          enabled: 4,
+          disabled: 1,
+          logon: 4,
+          boot: 2,
+          hidden: 1,
+          builtIn: 1,
+          scanned: 9,
+          skipped: 0,
+          truncated: false,
+          durationMs: 18,
+          summary: '5 logon tasks · 4 enabled · 1 disabled · 1 hidden.',
+          detail: 'read 9 task files · 1 built-in task left out.',
+          text: 'Ezuryseth logon tasks\n5 logon tasks · 4 enabled · 1 disabled · 1 hidden.\nread 9 task files · 1 built-in task left out.\n\\Vendor\\BootAgent · at boot · enabled · C:\\Program Files\\Vendor\\agent.exe --boot\n\\Vendor\\Hidden · at logon · hidden · wscript.exe //B "C:\\Vendor\\sync.vbs"\n\\Vendor\\Both · at logon and boot · disabled · COM handler',
+          tone: 'warn',
+        },
+      }),
       scanDuplicates: () => Promise.resolve({
         ok: true,
         data: {
@@ -1444,6 +1473,49 @@ async function main() {
       await spacePage.locator('#storageSystemSpace').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · system space block inside the storage card`);
       await spacePage.close();
+    }
+
+    // Logon tasks card (1.71.0): one click reads the third-party tasks that
+    // run at logon or boot; the card stays inside the startup section at
+    // three widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-logon-tasks-1710-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-logon-tasks-1710-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-logon-tasks-1710-390x844.png' },
+    ]) {
+      const logonPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const logonErrors = [];
+      logonPage.on('pageerror', (error) => logonErrors.push(error.message));
+      await logonPage.addInitScript(stubBridge(), version);
+      await logonPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await logonPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await logonPage.locator('#logonLoad').click();
+      await logonPage.waitForFunction(() => document.querySelectorAll('#logonList li').length === 5);
+      await logonPage.waitForTimeout(200);
+      const logonLayout = await logonPage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          section: box('#startupSection'),
+          card: box('#logonCard'),
+          rows: document.querySelectorAll('#logonList li').length,
+          summary: document.querySelector('#logonState')?.textContent || '',
+        };
+      });
+      assert.equal(logonErrors.length, 0, `${size.file}: page errors: ${logonErrors.join('; ')}`);
+      assert.equal(logonLayout.rows, 5, `${size.file}: logon task rows`);
+      assert.match(logonLayout.summary, /5 logon tasks/, `${size.file}: logon task summary`);
+      assert.ok(logonLayout.card.left >= logonLayout.section.left - 1 && logonLayout.card.right <= logonLayout.section.right + 1, `${size.file}: logon card leaves the startup section`);
+      assert.ok(logonLayout.card.left >= 0 && logonLayout.card.right <= size.width + 1, `${size.file}: logon card leaves the frame`);
+      assert.ok(logonLayout.overflow <= 0, `${size.file}: sideways scroll ${logonLayout.overflow}`);
+      await logonPage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await logonPage.waitForTimeout(200);
+      await logonPage.locator('#logonCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · logon tasks card inside the startup section`);
+      await logonPage.close();
     }
 
     await browser.close();
