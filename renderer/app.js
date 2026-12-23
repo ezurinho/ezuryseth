@@ -6,9 +6,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'pending restart card: pc health now has a read-only pending restart card that reads the flags windows sets when it wants a restart: a windows update, a servicing package, file changes queued for the next start and a computer rename. each row shows the flag, a plain line and the state (waiting, clear or could not read); waiting rows come first and show the state in amber. the summary reads like 2 restart flags are set: file changes and computer name. or no restart flag is set right now., the detail line says the check is read-only, and a copy summary button puts plain lines on the clipboard. nothing is changed on the pc.',
-  'new src/pending-restart.js and ipc system:pending-restart: the check reads the windows update rebootrequired key, the servicing rebootpending and packagespending keys, the winsxs\\pending.xml file and the computer name pair with reg query (no admin rights and no window), and reads the file rename list with one small powershell read that returns only the count and three file names. preload.js exposes getpendingrestart.',
-  'tests and docs: new test/pending-restart.test.js and test/round98.browser.test.js cover the count format, the registry value parser, the rename list parser, the waiting-first order, the clean state, the singular lines, the servicing package and pending.xml cases, the unknown flags, the runner calls, the non-windows and failing runner paths and the card at 1920, 1440 and 390 px; docs/research/round-1.79.0.md lists the sources. renders docs/renders/ezuryseth-pending-restart-1790-*.png.',
+  'shutdown impact card: startup budget now has a read-only shutdown impact card that reads the last windows shutdown time and the services that slowed it down. the summary reads like last shutdown 10.2 s · windows flagged it as slow · 1 item logged: gameinputsvc (1.0 s added). or last shutdown 8.0 s · no slow shutdown item was logged. or no shutdown records were found., the detail line names the shutdown day and time, four tiles show the last shutdown, the average, the slowest and the slow item count, and a copy summary button puts plain lines on the clipboard. rows with 0.5 s or more added show the added time in amber, the card turns amber when windows flagged the shutdown as slow or the items added 5 s or more, the list stops at 6 rows and nothing is changed on the pc.',
+  'new src/shutdown-impact.js and ipc system:shutdown-impact: the check reads the diagnostics-performance event 200 and event 203 logs through wevtutil (no admin rights and no window), keeps the newest shutdown, matches the items to it by start time, drops duplicate names keeping the largest added time, sorts by the added time and names the slowest item. preload.js exposes getshutdownimpact.',
+  'tests and docs: new test/shutdown-impact.test.js and test/round99.browser.test.js cover the event filters, the newest shutdown group, the duplicate filter, the sort, the calm and plural lines, the empty state, items with no record, the 6-row cap, the wevtutil args, the failing runner and the card at 1920, 1440 and 390 px; docs/research/round-1.80.0.md lists the sources. renders docs/renders/ezuryseth-shutdown-impact-1800-*.png.',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -340,6 +340,7 @@ function cacheElements() {
   cacheLogonElements();
   cacheImpactElements();
   cacheRestartElements();
+  cacheShutdownElements();
   cacheSecurityElements();
   cacheWinSettingsElements();
   cacheRestorePointElements();
@@ -4115,6 +4116,7 @@ function wireStaticEvents() {
   wireLogonTasks();
   wireImpact();
   wireRestart();
+  wireShutdown();
   wireSecurity();
   wireWinSettings();
   wireRestorePoints();

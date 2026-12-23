@@ -45,6 +45,7 @@ read as proof of more than it covers.
 - the hosts file check: the IPv4 and IPv6 address checks, the comment and localhost filter, the blocked and redirected kinds with redirected lines first, the three-name cap, the clean default file, the singular and plural summaries, the 12-row cap with a late redirect, the file changed day, the missing and unreadable states and the file read errors
 - the startup impact check: the time format, the event 101 and provider filter, the newest start group, the duplicate name filter keeping the largest added time, the added-time sort, the 5 s slow line, the singular and plural summaries, the empty state, the 8-row cap, the StartTime fallback and the failing runner
 - the pending restart check: the count format, the registry value parser, the rename list parser, the waiting-first order, the clean state, the singular lines, the servicing package and pending.xml cases, the unknown flags, the runner calls, the non-Windows and failing runner paths
+- the shutdown impact check: the event 200 and 203 filters, the newest shutdown group, the duplicate filter, the sort, the calm and plural lines, the empty state, items with no record, the 6-row cap, the wevtutil args and the failing runner
 - the UI polish layer: the redesign sheet loads last, keeps the flat rules
   (no colour gradients, no coloured shadows, no glow, no box-shadow other
   than none), keeps every font at 11 px or more, keeps the light token set

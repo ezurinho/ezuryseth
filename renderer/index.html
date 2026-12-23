@@ -676,6 +676,28 @@
           <p class="impact-empty" id="impactEmpty" hidden>no slow startup items were logged.</p>
           <p class="startup-note" id="impactNote">windows logs an item when it starts slower than usual. some items are windows services, so a big number is not always a fault.</p>
         </article>
+        <article class="startup-budget shutdown-card" id="shutdownCard" data-state="idle" data-tone="ok" aria-live="polite">
+          <div class="startup-budget-top">
+            <div class="startup-budget-copy">
+              <span class="battery-kicker">shutdown impact</span>
+              <strong id="shutdownState">not read yet</strong>
+              <small id="shutdownDetail">reads the last Windows shutdown time and the apps or services that slowed it down. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="shutdownLoad" type="button">check shutdown impact</button>
+                <button class="battery-report-button" id="shutdownCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <div class="startup-budget-stats">
+              <span><small>last shutdown</small><strong id="shutdownLast">—</strong></span>
+              <span><small>average</small><strong id="shutdownAverage">—</strong></span>
+              <span><small>slowest</small><strong id="shutdownSlowest">—</strong></span>
+              <span><small>slow items</small><strong id="shutdownItems">—</strong></span>
+            </div>
+          </div>
+          <ul class="shutdown-list" id="shutdownList" hidden></ul>
+          <p class="shutdown-empty" id="shutdownEmpty" hidden>no slow shutdown items were logged.</p>
+          <p class="startup-note" id="shutdownNote">windows logs a shutdown item when it adds time to the shutdown. a slow shutdown is often a service that is still busy.</p>
+        </article>
         <article class="startup-budget logon-card" id="logonCard" data-state="idle" data-tone="ok" aria-live="polite">
           <div class="startup-budget-top">
             <div class="startup-budget-copy">
@@ -1398,5 +1420,6 @@
   <script src="hosts.js"></script>
   <script src="impact.js"></script>
   <script src="restart.js"></script>
+  <script src="shutdown.js"></script>
 </body>
 </html>

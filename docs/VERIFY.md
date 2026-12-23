@@ -719,3 +719,14 @@ Pass: `test/startup-impact.test.js` and `test/round97.browser.test.js` pass. Run
 6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the restart flags. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
 
 Pass: `test/pending-restart.test.js` and `test/round98.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Shutdown impact card (1.80.0)
+
+1. Open **Startup budget**. The `shutdown impact` card sits between the startup impact card and the logon tasks card with `not read yet`, `check shutdown impact`, `copy summary` disabled and no list yet.
+2. Press **check shutdown impact**. The card reads like `last shutdown 10.2 s · windows flagged it as slow · 1 item logged: GameInputSvc (1.0 s added).` or `last shutdown 8.0 s · no slow shutdown item was logged.` or `no shutdown records were found.`, and the detail line names the shutdown day and time. The tiles show the last shutdown, the average, the slowest and the slow item count.
+3. Each row shows the service name, the friendly name, the time to stop and the added time on the right. Rows with 0.5 s or more added show `+1.0 s` in amber; the other rows stay calm. The card turns amber when Windows flagged the shutdown as slow or the items added 5 s or more, and the list stops at 6 rows.
+4. Press **copy summary**. The clipboard starts with `Ezuryseth shutdown impact`, then the summary, the detail line and one line per item.
+5. With no shutdown records the card reads `no shutdown records were found.`, the list is hidden and the empty box reads `no slow shutdown items were logged.`
+6. Set the window to 390 px. The card stays inside the startup section and the page does not scroll sideways. If the check fails, the card shows `windows did not return the shutdown log. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
+
+Pass: `test/shutdown-impact.test.js` and `test/round99.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
