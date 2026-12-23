@@ -50,6 +50,7 @@ read as proof of more than it covers.
 - the firmware check: the PowerShell script, the short maker names, the firmware parser, the real PC shape, the recent BIOS, the laptop and tablet types, the missing pieces, the empty state, the runner calls, the non-Windows and failing runner paths
 - the proxy check: the registry value parser, the clean real PC shape, the proxy with a server, the setup script, both together, the switch with no server, the saved server with the proxy off, the missing and long bypass list, the empty output, the runner calls, the non-Windows and failing runner paths
 - the network check: the PowerShell query, the link speed and mask formats, the adapter parser, the Wi-Fi parser, the real PC shape, the connected Wi-Fi, the weak signal, the missing DNS server, the static address, the domain and unnamed profiles, the missing and disconnected Wi-Fi adapter, the no-connection state, the runner calls, the non-Windows and failing runner paths
+- the page file check: the PowerShell query, the size format, the page file parser, the real PC shape, the Windows managed page file, the one bound custom sizes, the zero setting, the almost full page file, the no page file state, the more than one page file rows, the runner calls, the non-Windows and failing runner paths
 - the UI polish layer: the redesign sheet loads last, keeps the flat rules
   (no colour gradients, no coloured shadows, no glow, no box-shadow other
   than none), keeps every font at 11 px or more, keeps the light token set
