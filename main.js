@@ -61,6 +61,7 @@ const { readSharingCheck } = require('./src/sharing-check');
 const { readSleepCheck } = require('./src/sleep-check');
 const { readTimeCheck } = require('./src/time-check');
 const { readCrashDumpCheck } = require('./src/crash-dump-check');
+const { readPowerCheck } = require('./src/power-check');
 const { readDeviceProblems } = require('./src/device-problems');
 const { readUpdateHistory } = require('./src/update-history');
 const { measureSystemSpace } = require('./src/system-space');
@@ -1889,6 +1890,12 @@ function registerIpc() {
       throw new Error('The crash dump check is only available on Windows.');
     }
     return readCrashDumpCheck();
+  });
+  handle('system:power-check', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('The power check is only available on Windows.');
+    }
+    return readPowerCheck();
   });
   handle('system:device-problems', () => {
     if (process.platform !== 'win32') throw new Error('The device check is only available on Windows.');

@@ -745,6 +745,25 @@
             <ul class="stability-list crashdump-list" id="crashDumpList" hidden></ul>
             <p class="startup-note" id="crashDumpNote">windows writes a dump when the pc blue screens. the minidumps are in c:\windows\minidump and the full dump is c:\windows\memory.dmp. change these in system properties under advanced system settings and startup and recovery.</p>
           </article>
+          <article class="battery-card stability-card power-card" id="powerCard" data-state="idle" data-tone="ok" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">power</span>
+              <strong id="powerState">not read yet</strong>
+              <small id="powerDetail">reads the active power plan, the display timeout, the cpu state, usb suspend and the pcie link from Windows. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="powerLoad" type="button">check power</button>
+                <button class="battery-report-button" id="powerCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <div class="battery-metrics power-metrics">
+              <span><small>power plan</small><strong id="powerPlan">—</strong></span>
+              <span><small>display off</small><strong id="powerDisplay">—</strong></span>
+              <span><small>cpu max</small><strong id="powerCpu">—</strong></span>
+              <span><small>usb suspend</small><strong id="powerUsb">—</strong></span>
+            </div>
+            <ul class="stability-list power-list" id="powerList" hidden></ul>
+            <p class="startup-note" id="powerNote">windows uses the active power plan for the display, the disk, the cpu and usb. change these in control panel > power options > change plan settings.</p>
+          </article>
           <article class="battery-card release-history-card" id="releaseCard" data-state="loading" aria-live="polite">
             <div class="battery-copy">
               <span class="battery-kicker">build history</span>
@@ -1601,5 +1620,6 @@
   <script src="sleep.js"></script>
   <script src="time.js"></script>
   <script src="crashdump.js"></script>
+  <script src="power.js"></script>
 </body>
 </html>

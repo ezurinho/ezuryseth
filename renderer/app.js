@@ -6,9 +6,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'crash dump card: pc health now has a read-only crash dump card that reads what windows does when the pc blue screens: the dump type, the auto restart switch, the minidump folder, the dump file and the overwrite switch. the summary reads like crash dump small · auto restart on · 0 minidumps · dump file none. or crash dump automatic · auto restart off · 3 minidumps · dump file 1.2 gb. or crash dump none · auto restart on · 0 minidumps · dump file none., the detail line says the check is read-only, four tiles show the dump type, the auto restart, the minidumps and the dump file, and a copy summary button puts plain lines on the clipboard. each row shows the dump type, the auto restart, the minidumps, the dump file and the overwrite with a plain line and the state on the right. no dump type turns the card amber and shows the state in amber, and nothing is changed on the pc.',
-  'new src/crash-dump-check.js and ipc system:crash-dump-check: the check reads the crashcontrol key with one hidden reg query (no admin rights and no window), expands %systemroot% in the dump file and the minidump folder, counts the .dmp files in the minidump folder with the newest date, reads the size and date of the full dump and names the dump type as none, small, automatic, kernel or complete. preload.js exposes getcrashdumpcheck.',
-  'tests and docs: new test/crash-dump-check.test.js and test/round108.browser.test.js cover the registry number parser, the path expansion, the crash control parser, the age format, the real pc shape, saved minidumps and a full dump, one minidump and a missing folder, no dump type, the unknown values, the real folder and file readers, the runner calls, the non-windows and failing runner paths and the card at 1920, 1440 and 390 px; docs/research/round-1.89.0.md lists the sources. renders docs/renders/ezuryseth-crashdump-1890-*.png.',
+  'power card: pc health now has a read-only power card that reads the active power plan and the main power settings: the display timeout, the hard disk timeout, the cpu state range, usb selective suspend and pcie link power management. the summary reads like power plan ultimate performance · display off never · cpu max 100% · usb suspend off. or power plan balanced · display off 10 min · cpu max 100% · usb suspend on. or power plan balanced · display off 10 min · cpu max 80% · usb suspend on., the detail line says the check is read-only, four tiles show the power plan, the display off, the cpu max and the usb suspend, and a copy summary button puts plain lines on the clipboard. each row shows the power plan, the display off, the disk off, the cpu max, the cpu min, the usb suspend and the pcie link with a plain line and the state on the right. a power saver plan, a screen that never turns off, a capped cpu or a cpu pinned at 100% on ac turns the card amber and shows the state in amber, and nothing is changed on the pc.',
+  'new src/power-check.js and ipc system:power-check: the check reads the active plan and the settings with one hidden powercfg /q scheme_current call (no admin rights and no window), reads the plan by its guid and its name, reads the display, disk, cpu, usb and pcie settings by their guids so the language does not matter, and names the timeouts as never, minutes or hours. preload.js exposes getpowercheck.',
+  'tests and docs: new test/power-check.test.js and test/round109.browser.test.js cover the plan classifier, the scheme parser, the real pc shape, a balanced laptop, a capped cpu, a power saver plan, a custom plan, the unknown values, the timeout rows, the usb and pcie rows, the copy text, the runner calls, the non-windows and failing runner paths and the card at 1920, 1440 and 390 px; docs/research/round-1.90.0.md lists the sources. renders docs/renders/ezuryseth-power-1900-*.png.',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -350,6 +350,7 @@ function cacheElements() {
   cacheSleepElements();
   cacheTimeElements();
   cacheCrashDumpElements();
+  cachePowerElements();
   cacheSecurityElements();
   cacheWinSettingsElements();
   cacheRestorePointElements();
@@ -4135,6 +4136,7 @@ function wireStaticEvents() {
   wireSleep();
   wireTime();
   wireCrashDump();
+  wirePower();
   wireSecurity();
   wireWinSettings();
   wireRestorePoints();
