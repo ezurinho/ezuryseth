@@ -807,3 +807,14 @@ Pass: `test/sharing-check.test.js` and `test/round105.browser.test.js` pass. Run
 6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the sleep settings. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
 
 Pass: `test/sleep-check.test.js` and `test/round106.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Time card (1.88.0)
+
+1. Open **PC health**. The `time` card sits under the sleep card with `not read yet`, `check time`, `copy summary` disabled, four tiles reading `—` and no list yet.
+2. Press **check time**. On a PC with the Central time zone, daylight saving on, NTP sync and the pool servers the card reads `time zone utc-06:00 central standard time · daylight saving on · time sync ntp · server 0.pool.ntp.org.` and the detail line reads `read from the Windows time settings · read-only. nothing is changed.` On a domain PC the summary reads like `time zone utc+01:00 w. europe standard time · daylight saving off · time sync domain · server domain.` The tiles show the time zone, the daylight saving, the time sync and the server.
+3. Each row shows the time zone, the daylight saving, the time sync, the time server, the time service and the bios clock with a plain line and the state on the right (`utc-06:00`, `on`, `off`, `ntp`, `domain`, `all`, `4`, `none`, `auto`, `demand`, `disabled`). Time sync off, a disabled time service or ntp with no server shows the state in amber and turns the card amber.
+4. Press **copy summary**. The clipboard starts with `Ezuryseth time`, then the summary, the detail line and one line per row.
+5. With the BIOS clock on UTC the bios clock row says `the bios clock uses utc · good for dual boot with linux.` and the state reads `on`.
+6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the time settings. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
+
+Pass: `test/time-check.test.js` and `test/round107.browser.test.js` pass. Run `npm test` and `npm run test:ui`.

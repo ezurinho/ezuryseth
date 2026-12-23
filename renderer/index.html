@@ -707,6 +707,25 @@
             <ul class="stability-list sleep-list" id="sleepList" hidden></ul>
             <p class="startup-note" id="sleepNote">sleep keeps the session in memory. hibernate saves it to disk. wake timers let apps and windows wake the pc. change these in control panel > power options > change plan settings.</p>
           </article>
+          <article class="battery-card stability-card time-card" id="timeCard" data-state="idle" data-tone="ok" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">time</span>
+              <strong id="timeState">not read yet</strong>
+              <small id="timeDetail">reads the time zone, the daylight saving, the time sync, the time server and the bios clock from Windows. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="timeLoad" type="button">check time</button>
+                <button class="battery-report-button" id="timeCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <div class="battery-metrics time-metrics">
+              <span><small>time zone</small><strong id="timeZone">—</strong></span>
+              <span><small>daylight saving</small><strong id="timeDaylight">—</strong></span>
+              <span><small>time sync</small><strong id="timeSync">—</strong></span>
+              <span><small>server</small><strong id="timeServer">—</strong></span>
+            </div>
+            <ul class="stability-list time-list" id="timeList" hidden></ul>
+            <p class="startup-note" id="timeNote">windows sets the clock from the time server and the time zone. change these in settings > time and language > date and time.</p>
+          </article>
           <article class="battery-card release-history-card" id="releaseCard" data-state="loading" aria-live="polite">
             <div class="battery-copy">
               <span class="battery-kicker">build history</span>
@@ -1561,5 +1580,6 @@
   <script src="pagefile.js"></script>
   <script src="sharing.js"></script>
   <script src="sleep.js"></script>
+  <script src="time.js"></script>
 </body>
 </html>

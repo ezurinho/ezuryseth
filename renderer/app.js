@@ -6,9 +6,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'sleep card: pc health now has a read-only sleep card that reads how this pc sleeps and wakes: the sleep states windows reports, hibernation, fast startup, the sleep timeout, the wake timers and the devices that can wake the pc. the summary reads like sleep s3 · hibernate off · fast startup off · wake timers on. or sleep s0 · hibernate on · fast startup on · wake timers off. or sleep none · hibernate off · fast startup off · wake timers off., the detail line says the check is read-only, four tiles show the sleep state, the hibernate, the fast startup and the wake timers, and a copy summary button puts plain lines on the clipboard. each row shows the sleep states, the hibernate, the fast startup, the sleep after, the wake timers and the wake devices with a plain line and the state on the right. wake timers on or no standby sleep state turns the card amber and shows the state in amber, and nothing is changed on the pc.',
-  'new src/sleep-check.js and ipc system:sleep-check: the check reads powercfg /a, powercfg /q scheme_current sub_sleep, powercfg /devicequery wake_armed and two registry values (hibernateenabled and hiberbootenabled) in parallel with hidden calls (no admin rights and no window), reads the sleep states by their s0 to s3 codes and the sleep timeout and wake timers by their setting guids so the language does not matter, and names the wake devices. preload.js exposes getsleepcheck.',
-  'tests and docs: new test/sleep-check.test.js and test/round106.browser.test.js cover the sleep states parser, the power settings parser, the wake devices parser, the registry number parser, the duration format, the real pc shape, a modern standby laptop, important wake timers, the unknown values, no standby state, the runner calls, the non-windows and failing runner paths and the card at 1920, 1440 and 390 px; docs/research/round-1.87.0.md lists the sources. renders docs/renders/ezuryseth-sleep-1870-*.png.',
+  'time card: pc health now has a read-only time card that reads how this pc keeps time: the time zone, the daylight saving state, the time sync type, the time server, the windows time service and the bios clock. the summary reads like time zone utc-06:00 central standard time · daylight saving on · time sync ntp · server 0.pool.ntp.org. or time zone utc+01:00 w. europe standard time · daylight saving off · time sync domain · server domain. or time zone unknown · daylight saving unknown · time sync unknown · server unknown., the detail line says the check is read-only, four tiles show the time zone, the daylight saving, the time sync and the server, and a copy summary button puts plain lines on the clipboard. each row shows the time zone, the daylight saving, the time sync, the time server, the time service and the bios clock with a plain line and the state on the right. time sync off, a disabled time service or ntp with no server turns the card amber and shows the state in amber, and nothing is changed on the pc.',
+  'new src/time-check.js and ipc system:time-check: the check reads the timezoneinformation key (zone name, bias, daylight saving switch, daylight start and realtimeisuniversal), the w32time parameters key (sync type and server list) and the w32time service start type with hidden calls (no admin rights and no window), turns the bias into a utc-06:00 offset, strips the server flags and names the sync type as ntp, domain, all or off. preload.js exposes gettimecheck.',
+  'tests and docs: new test/time-check.test.js and test/round107.browser.test.js cover the registry number parser, the utc offset format, the time zone parser, the time service parser, the w32time parser, the real pc shape, time sync off, a disabled time service, ntp with no server, a domain clock, a utc zone with the bios clock on utc, the unknown values, the runner calls, the non-windows and failing runner paths and the card at 1920, 1440 and 390 px; docs/research/round-1.88.0.md lists the sources. renders docs/renders/ezuryseth-time-1880-*.png.',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -348,6 +348,7 @@ function cacheElements() {
   cachePageFileElements();
   cacheSharingElements();
   cacheSleepElements();
+  cacheTimeElements();
   cacheSecurityElements();
   cacheWinSettingsElements();
   cacheRestorePointElements();
@@ -4131,6 +4132,7 @@ function wireStaticEvents() {
   wirePageFile();
   wireSharing();
   wireSleep();
+  wireTime();
   wireSecurity();
   wireWinSettings();
   wireRestorePoints();

@@ -676,6 +676,26 @@ function stubBridge() {
           text: 'Ezuryseth sleep\nsleep s3 · hibernate off · fast startup off · wake timers on.\nread from the Windows sleep settings · read-only. nothing is changed.\nsleep states · standby (s3) is available · modern standby (s0) is not supported. · s3\nhibernate · hibernation is off · the hibernation file is not on the disk. · off\nfast startup · fast startup is off · windows does a full start every time. · off\nsleep after · the pc never sleeps on its own. · never\nwake timers · wake timers are on · apps and windows can wake this pc from sleep. · on\nwake devices · 8 devices can wake this pc: HID Keyboard Device (001), HID-compliant mouse (004), HID Keyboard Device (021) and 5 more. · 8',
         },
       }),
+      getTimeCheck: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          readable: true,
+          tone: 'ok',
+          stats: { timeZone: 'utc-06:00', daylight: 'on', sync: 'ntp', server: '0.pool.ntp.org', status: 'clean' },
+          rows: [
+            { id: 'timezone', label: 'time zone', detail: 'the clock is set to central standard time (utc-06:00).', state: 'utc-06:00', warn: false },
+            { id: 'daylight', label: 'daylight saving', detail: 'daylight saving is on · the clock moves one hour in spring and fall.', state: 'on', warn: false },
+            { id: 'sync', label: 'time sync', detail: 'time sync is on · windows sets the clock from the time server.', state: 'ntp', warn: false },
+            { id: 'server', label: 'time server', detail: '4 servers: 0.pool.ntp.org, 1.pool.ntp.org, 2.pool.ntp.org and 1 more.', state: '4', warn: false },
+            { id: 'service', label: 'time service', detail: 'the windows time service starts on demand.', state: 'demand', warn: false },
+            { id: 'bios', label: 'bios clock', detail: 'the bios clock uses local time.', state: 'off', warn: false },
+          ],
+          summary: 'time zone utc-06:00 central standard time · daylight saving on · time sync ntp · server 0.pool.ntp.org.',
+          detail: 'read from the Windows time settings · read-only. nothing is changed.',
+          text: 'Ezuryseth time\ntime zone utc-06:00 central standard time · daylight saving on · time sync ntp · server 0.pool.ntp.org.\nread from the Windows time settings · read-only. nothing is changed.\ntime zone · the clock is set to central standard time (utc-06:00). · utc-06:00\ndaylight saving · daylight saving is on · the clock moves one hour in spring and fall. · on\ntime sync · time sync is on · windows sets the clock from the time server. · ntp\ntime server · 4 servers: 0.pool.ntp.org, 1.pool.ntp.org, 2.pool.ntp.org and 1 more. · 4\ntime service · the windows time service starts on demand. · demand\nbios clock · the bios clock uses local time. · off',
+        },
+      }),
       scanDuplicates: () => Promise.resolve({
         ok: true,
         data: {
@@ -2575,6 +2595,51 @@ async function main() {
       await sleepPage.locator('#sleepCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · sleep card inside the PC health card`);
       await sleepPage.close();
+    }
+
+    // Time card (1.88.0): one click reads the time zone, the daylight saving,
+    // the time sync, the time server, the time service and the BIOS clock;
+    // the card stays inside the PC health card at three widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-time-1880-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-time-1880-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-time-1880-390x844.png' },
+    ]) {
+      const timePage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const timeErrors = [];
+      timePage.on('pageerror', (error) => timeErrors.push(error.message));
+      await timePage.addInitScript(stubBridge(), version);
+      await timePage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await timePage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await timePage.locator('#timeLoad').click();
+      await timePage.waitForFunction(() => document.querySelectorAll('#timeList li').length === 6);
+      await timePage.waitForTimeout(200);
+      const timeLayout = await timePage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          health: box('#performanceCard'),
+          card: box('#timeCard'),
+          rows: document.querySelectorAll('#timeList li').length,
+          summary: document.querySelector('#timeState')?.textContent || '',
+          tone: document.querySelector('#timeCard')?.dataset.tone || '',
+        };
+      });
+      assert.equal(timeErrors.length, 0, `${size.file}: page errors: ${timeErrors.join('; ')}`);
+      assert.equal(timeLayout.rows, 6, `${size.file}: time rows`);
+      assert.match(timeLayout.summary, /time sync ntp/, `${size.file}: time summary`);
+      assert.equal(timeLayout.tone, 'ok', `${size.file}: time tone`);
+      assert.ok(timeLayout.card.left >= timeLayout.health.left - 1 && timeLayout.card.right <= timeLayout.health.right + 1, `${size.file}: time card leaves the PC health card`);
+      assert.ok(timeLayout.card.left >= 0 && timeLayout.card.right <= size.width + 1, `${size.file}: time card leaves the frame`);
+      assert.ok(timeLayout.overflow <= 0, `${size.file}: sideways scroll ${timeLayout.overflow}`);
+      await timePage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await timePage.waitForTimeout(200);
+      await timePage.locator('#timeCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · time card inside the PC health card`);
+      await timePage.close();
     }
 
     await browser.close();

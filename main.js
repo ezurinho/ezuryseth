@@ -59,6 +59,7 @@ const { readNetworkInfo } = require('./src/network-info');
 const { readPageFile } = require('./src/page-file');
 const { readSharingCheck } = require('./src/sharing-check');
 const { readSleepCheck } = require('./src/sleep-check');
+const { readTimeCheck } = require('./src/time-check');
 const { readDeviceProblems } = require('./src/device-problems');
 const { readUpdateHistory } = require('./src/update-history');
 const { measureSystemSpace } = require('./src/system-space');
@@ -1875,6 +1876,12 @@ function registerIpc() {
       throw new Error('The sleep check is only available on Windows.');
     }
     return readSleepCheck();
+  });
+  handle('system:time-check', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('The time check is only available on Windows.');
+    }
+    return readTimeCheck();
   });
   handle('system:device-problems', () => {
     if (process.platform !== 'win32') throw new Error('The device check is only available on Windows.');
