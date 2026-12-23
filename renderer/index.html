@@ -513,6 +513,18 @@
             </div>
             <ul class="stability-list settings-list" id="winSettingsList" hidden></ul>
           </article>
+          <article class="battery-card stability-card restore-card" id="restoreCard" data-state="idle" data-tone="ok" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">restore points</span>
+              <strong id="restoreState">not read yet</strong>
+              <small id="restoreDetail">reads the System Restore points on this PC with their date, description and type. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="restoreLoad" type="button">check restore points</button>
+                <button class="battery-report-button" id="restoreCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <ul class="stability-list restore-list" id="restoreList" hidden></ul>
+          </article>
           <article class="battery-card release-history-card" id="releaseCard" data-state="loading" aria-live="polite">
             <div class="battery-copy">
               <span class="battery-kicker">build history</span>
@@ -1309,5 +1321,6 @@
   <script src="startup.js"></script>
   <script src="security.js"></script>
   <script src="winsettings.js"></script>
+  <script src="restorepoints.js"></script>
 </body>
 </html>

@@ -653,3 +653,14 @@ Pass: `test/security-check.test.js` and `test/round91.browser.test.js` pass. Run
 6. If the check fails, the card shows `windows did not return the settings. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
 
 Pass: `test/windows-settings.test.js` and `test/round92.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Restore points card (1.74.0)
+
+1. Open **PC health**. The `restore points` card sits under the windows settings card with `not read yet`, `check restore points`, `copy summary` disabled and no list yet.
+2. Press **check restore points**. The card reads like `2 restore points · latest 2026-12-22 21:33 (Windows Update).` and the detail line reads `read 2 restore points · read-only. nothing is changed.`
+3. Each row shows the description, the date and type (`windows update`, `settings change`, `driver install`, `application install`, `application uninstall` or `cancelled operation`) and the restore point number. Newest comes first.
+4. Press **copy summary**. The clipboard starts with `Ezuryseth restore points`, then the summary, the detail line and one line per restore point.
+5. With no restore points the card reads `no restore points found.`, turns amber and names System Protection.
+6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the restore points. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
+
+Pass: `test/restore-points.test.js` and `test/round93.browser.test.js` pass. Run `npm test` and `npm run test:ui`.

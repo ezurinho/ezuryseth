@@ -45,6 +45,7 @@ const { readBootTimes } = require('./src/boot-times');
 const { readLogonTasks } = require('./src/logon-tasks');
 const { readSecurityCheck } = require('./src/security-check');
 const { readWindowsSettings } = require('./src/windows-settings');
+const { readRestorePoints } = require('./src/restore-points');
 const { readDeviceProblems } = require('./src/device-problems');
 const { readUpdateHistory } = require('./src/update-history');
 const { measureSystemSpace } = require('./src/system-space');
@@ -1777,6 +1778,12 @@ function registerIpc() {
       throw new Error('The settings check is only available on Windows.');
     }
     return readWindowsSettings();
+  });
+  handle('system:restore-points', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('The restore points check is only available on Windows.');
+    }
+    return readRestorePoints();
   });
   handle('system:device-problems', () => {
     if (process.platform !== 'win32') throw new Error('The device check is only available on Windows.');

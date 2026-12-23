@@ -381,6 +381,23 @@ function stubBridge() {
           tone: 'warn',
         },
       }),
+      getRestorePoints: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          readable: true,
+          rows: [
+            { sequence: 25, description: 'Windows Update', date: '2026-12-22 21:33', type: 17, typeLabel: 'windows update' },
+            { sequence: 24, description: 'Ezuryseth pass', date: '2026-12-20 09:12', type: 12, typeLabel: 'settings change' },
+          ],
+          total: 2,
+          latest: { sequence: 25, description: 'Windows Update', date: '2026-12-22 21:33', type: 17, typeLabel: 'windows update' },
+          summary: '2 restore points · latest 2026-12-22 21:33 (Windows Update).',
+          detail: 'read 2 restore points · read-only. nothing is changed.',
+          text: 'Ezuryseth restore points\n2 restore points · latest 2026-12-22 21:33 (Windows Update).\nread 2 restore points · read-only. nothing is changed.\n2026-12-22 21:33 · Windows Update · windows update\n2026-12-20 09:12 · Ezuryseth pass · settings change',
+          tone: 'ok',
+        },
+      }),
       scanDuplicates: () => Promise.resolve({
         ok: true,
         data: {
@@ -1653,6 +1670,50 @@ async function main() {
       await settingsPage.locator('#winSettingsCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · windows settings card inside the PC health card`);
       await settingsPage.close();
+    }
+
+    // Restore points card (1.74.0): one click reads the System Restore points;
+    // the card stays inside the PC health card at three widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-restore-points-1740-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-restore-points-1740-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-restore-points-1740-390x844.png' },
+    ]) {
+      const restorePage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const restoreErrors = [];
+      restorePage.on('pageerror', (error) => restoreErrors.push(error.message));
+      await restorePage.addInitScript(stubBridge(), version);
+      await restorePage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await restorePage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await restorePage.locator('#restoreLoad').click();
+      await restorePage.waitForFunction(() => document.querySelectorAll('#restoreList li').length === 2);
+      await restorePage.waitForTimeout(200);
+      const restoreLayout = await restorePage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          health: box('#performanceCard'),
+          card: box('#restoreCard'),
+          rows: document.querySelectorAll('#restoreList li').length,
+          summary: document.querySelector('#restoreState')?.textContent || '',
+          tone: document.querySelector('#restoreCard')?.dataset.tone || '',
+        };
+      });
+      assert.equal(restoreErrors.length, 0, `${size.file}: page errors: ${restoreErrors.join('; ')}`);
+      assert.equal(restoreLayout.rows, 2, `${size.file}: restore rows`);
+      assert.match(restoreLayout.summary, /2 restore points · latest 2026-12-22 21:33 \(Windows Update\)\./, `${size.file}: restore summary`);
+      assert.equal(restoreLayout.tone, 'ok', `${size.file}: restore tone`);
+      assert.ok(restoreLayout.card.left >= restoreLayout.health.left - 1 && restoreLayout.card.right <= restoreLayout.health.right + 1, `${size.file}: restore card leaves the PC health card`);
+      assert.ok(restoreLayout.card.left >= 0 && restoreLayout.card.right <= size.width + 1, `${size.file}: restore card leaves the frame`);
+      assert.ok(restoreLayout.overflow <= 0, `${size.file}: sideways scroll ${restoreLayout.overflow}`);
+      await restorePage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await restorePage.waitForTimeout(200);
+      await restorePage.locator('#restoreCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · restore points card inside the PC health card`);
+      await restorePage.close();
     }
 
     await browser.close();
