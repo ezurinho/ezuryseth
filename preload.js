@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('fps', {
   getMemoryInfo: () => invoke('system:memory-info'),
   getFirmwareInfo: () => invoke('system:firmware-info'),
   getProxySettings: () => invoke('system:proxy-settings'),
+  getNetworkInfo: () => invoke('system:network-info'),
   getDeviceProblems: () => invoke('system:device-problems'),
   getUpdateHistory: () => invoke('system:update-history'),
   getInstalledApps: () => invoke('system:installed-apps'),

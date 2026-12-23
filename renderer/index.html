@@ -631,6 +631,25 @@
             <ul class="stability-list proxy-list" id="proxyList" hidden></ul>
             <p class="startup-note" id="proxyNote">a proxy or setup script sends browser traffic through another server. if you did not set it, it may be a hijack. you can change it in windows settings under network and internet.</p>
           </article>
+          <article class="battery-card stability-card network-card" id="networkCard" data-state="idle" data-tone="ok" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">network</span>
+              <strong id="networkState">not read yet</strong>
+              <small id="networkDetail">reads the active adapter, the ip address, the gateway, the dns servers and the wi-fi state from Windows. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="networkLoad" type="button">check network</button>
+                <button class="battery-report-button" id="networkCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <div class="battery-metrics network-metrics">
+              <span><small>adapter</small><strong id="networkAdapter">—</strong></span>
+              <span><small>speed</small><strong id="networkSpeed">—</strong></span>
+              <span><small>address</small><strong id="networkAddress">—</strong></span>
+              <span><small>gateway</small><strong id="networkGateway">—</strong></span>
+            </div>
+            <ul class="stability-list network-list" id="networkList" hidden></ul>
+            <p class="startup-note" id="networkNote">the active adapter is the one windows uses for the internet. a weak wi-fi signal or a missing dns server can slow down every page. you can change these in windows settings under network and internet.</p>
+          </article>
           <article class="battery-card release-history-card" id="releaseCard" data-state="loading" aria-live="polite">
             <div class="battery-copy">
               <span class="battery-kicker">build history</span>
@@ -1481,5 +1500,6 @@
   <script src="memory.js"></script>
   <script src="firmware.js"></script>
   <script src="proxy.js"></script>
+  <script src="network.js"></script>
 </body>
 </html>
