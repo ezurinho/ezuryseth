@@ -639,6 +639,23 @@ function stubBridge() {
           text: 'Ezuryseth page file\npage file 48 GB · 3.7 GB in use · peak 13.6 GB · custom size from 48 GB to 96 GB.\nread from the Windows page file settings · read-only. nothing is changed.\npage file · C:\\pagefile.sys · the hidden file windows uses when ram is full. · 48 GB\nin use · 3.7 GB of 48 GB in use right now. · 8%\npeak · the most the page file has used since the last start. · 13.6 GB\nmanaged by · a custom size is set in windows: 48 GB to 96 GB. · custom',
         },
       }),
+      getSharingCheck: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          readable: true,
+          tone: 'warn',
+          stats: { remote: 'on', shares: '1', smb1: 'on', status: 'check' },
+          rows: [
+            { id: 'remote', label: 'remote desktop', detail: 'remote desktop is on · other devices can sign in to this pc with a password.', state: 'on', warn: true },
+            { id: 'shares', label: 'shared folders', detail: '1 folder is shared: Documents.', state: '1', warn: true },
+            { id: 'smb1', label: 'smb1', detail: 'the old smb1 file sharing is on. windows recommends leaving it off.', state: 'on', warn: true },
+          ],
+          summary: 'remote desktop is on · 1 shared folder: Documents · smb1 is on.',
+          detail: 'read from the Windows sharing settings · read-only. nothing is changed.',
+          text: 'Ezuryseth sharing\nremote desktop is on · 1 shared folder: Documents · smb1 is on.\nread from the Windows sharing settings · read-only. nothing is changed.\nremote desktop · remote desktop is on · other devices can sign in to this pc with a password. · on\nshared folders · 1 folder is shared: Documents. · 1\nsmb1 · the old smb1 file sharing is on. windows recommends leaving it off. · on',
+        },
+      }),
       scanDuplicates: () => Promise.resolve({
         ok: true,
         data: {
@@ -2448,6 +2465,51 @@ async function main() {
       await pageFilePage.locator('#pageFileCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · page file card inside the PC health card`);
       await pageFilePage.close();
+    }
+
+    // Sharing card (1.86.0): one click reads the Remote Desktop switch, the
+    // shared folders and the old SMB1 file sharing; the card stays inside the
+    // PC health card at three widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-sharing-1860-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-sharing-1860-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-sharing-1860-390x844.png' },
+    ]) {
+      const sharingPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const sharingErrors = [];
+      sharingPage.on('pageerror', (error) => sharingErrors.push(error.message));
+      await sharingPage.addInitScript(stubBridge(), version);
+      await sharingPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await sharingPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await sharingPage.locator('#sharingLoad').click();
+      await sharingPage.waitForFunction(() => document.querySelectorAll('#sharingList li').length === 3);
+      await sharingPage.waitForTimeout(200);
+      const sharingLayout = await sharingPage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          health: box('#performanceCard'),
+          card: box('#sharingCard'),
+          rows: document.querySelectorAll('#sharingList li').length,
+          summary: document.querySelector('#sharingState')?.textContent || '',
+          tone: document.querySelector('#sharingCard')?.dataset.tone || '',
+        };
+      });
+      assert.equal(sharingErrors.length, 0, `${size.file}: page errors: ${sharingErrors.join('; ')}`);
+      assert.equal(sharingLayout.rows, 3, `${size.file}: sharing rows`);
+      assert.match(sharingLayout.summary, /remote desktop is on/, `${size.file}: sharing summary`);
+      assert.equal(sharingLayout.tone, 'warn', `${size.file}: sharing tone`);
+      assert.ok(sharingLayout.card.left >= sharingLayout.health.left - 1 && sharingLayout.card.right <= sharingLayout.health.right + 1, `${size.file}: sharing card leaves the PC health card`);
+      assert.ok(sharingLayout.card.left >= 0 && sharingLayout.card.right <= size.width + 1, `${size.file}: sharing card leaves the frame`);
+      assert.ok(sharingLayout.overflow <= 0, `${size.file}: sideways scroll ${sharingLayout.overflow}`);
+      await sharingPage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await sharingPage.waitForTimeout(200);
+      await sharingPage.locator('#sharingCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · sharing card inside the PC health card`);
+      await sharingPage.close();
     }
 
     await browser.close();
