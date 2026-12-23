@@ -818,3 +818,14 @@ Pass: `test/sleep-check.test.js` and `test/round106.browser.test.js` pass. Run `
 6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the time settings. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
 
 Pass: `test/time-check.test.js` and `test/round107.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Crash dump card (1.89.0)
+
+1. Open **PC health**. The `crash dump` card sits under the time card with `not read yet`, `check crash dump`, `copy summary` disabled, four tiles reading `—` and no list yet.
+2. Press **check crash dump**. On a PC with the small dump type, auto restart on and no minidump yet the card reads `crash dump small · auto restart on · 0 minidumps · dump file none.` and the detail line reads `read from the Windows crash dump settings · read-only. nothing is changed.` On a PC with saved dumps the summary reads like `crash dump automatic · auto restart off · 3 minidumps · dump file 1.2 GB.` The tiles show the dump type, the auto restart, the minidumps and the dump file.
+3. Each row shows the dump type, the auto restart, the minidumps, the dump file and the overwrite with a plain line and the state on the right (`small`, `automatic`, `kernel`, `complete`, `none`, `on`, `off`, `0`, `3`, `1.2 GB`, `unknown`). No dump type shows the state in amber and turns the card amber.
+4. Press **copy summary**. The clipboard starts with `Ezuryseth crash dump`, then the summary, the detail line and one line per row.
+5. With saved minidumps the minidumps row says `3 minidumps are saved in c:\windows\minidump · newest 2 days ago.` and the dump file row says `the full dump is at c:\windows\memory.dmp · 1.2 GB from 3 days ago.`
+6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the crash dump settings. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
+
+Pass: `test/crash-dump-check.test.js` and `test/round108.browser.test.js` pass. Run `npm test` and `npm run test:ui`.

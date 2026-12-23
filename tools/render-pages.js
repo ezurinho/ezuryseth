@@ -696,6 +696,25 @@ function stubBridge() {
           text: 'Ezuryseth time\ntime zone utc-06:00 central standard time · daylight saving on · time sync ntp · server 0.pool.ntp.org.\nread from the Windows time settings · read-only. nothing is changed.\ntime zone · the clock is set to central standard time (utc-06:00). · utc-06:00\ndaylight saving · daylight saving is on · the clock moves one hour in spring and fall. · on\ntime sync · time sync is on · windows sets the clock from the time server. · ntp\ntime server · 4 servers: 0.pool.ntp.org, 1.pool.ntp.org, 2.pool.ntp.org and 1 more. · 4\ntime service · the windows time service starts on demand. · demand\nbios clock · the bios clock uses local time. · off',
         },
       }),
+      getCrashDumpCheck: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          readable: true,
+          tone: 'ok',
+          stats: { dumpType: 'small', autoRestart: 'on', minidumps: '0', dumpFile: 'none', status: 'clean' },
+          rows: [
+            { id: 'type', label: 'dump type', detail: 'windows saves a small memory dump when the pc blue screens.', state: 'small', warn: false },
+            { id: 'restart', label: 'auto restart', detail: 'the pc restarts by itself after a blue screen.', state: 'on', warn: false },
+            { id: 'minidumps', label: 'minidumps', detail: 'no minidump is saved in c:\\windows\\minidump yet.', state: '0', warn: false },
+            { id: 'dumpfile', label: 'dump file', detail: 'the full dump goes to c:\\windows\\memory.dmp · not there yet.', state: 'none', warn: false },
+            { id: 'overwrite', label: 'overwrite', detail: 'a new dump replaces the old one.', state: 'on', warn: false },
+          ],
+          summary: 'crash dump small · auto restart on · 0 minidumps · dump file none.',
+          detail: 'read from the Windows crash dump settings · read-only. nothing is changed.',
+          text: 'Ezuryseth crash dump\ncrash dump small · auto restart on · 0 minidumps · dump file none.\nread from the Windows crash dump settings · read-only. nothing is changed.\ndump type · windows saves a small memory dump when the pc blue screens. · small\nauto restart · the pc restarts by itself after a blue screen. · on\nminidumps · no minidump is saved in c:\\windows\\minidump yet. · 0\ndump file · the full dump goes to c:\\windows\\memory.dmp · not there yet. · none\noverwrite · a new dump replaces the old one. · on',
+        },
+      }),
       scanDuplicates: () => Promise.resolve({
         ok: true,
         data: {
@@ -2640,6 +2659,51 @@ async function main() {
       await timePage.locator('#timeCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · time card inside the PC health card`);
       await timePage.close();
+    }
+
+    // Crash dump card (1.89.0): one click reads the dump type, the auto
+    // restart switch, the minidump folder, the dump file and the overwrite
+    // switch; the card stays inside the PC health card at three widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-crashdump-1890-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-crashdump-1890-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-crashdump-1890-390x844.png' },
+    ]) {
+      const crashPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const crashErrors = [];
+      crashPage.on('pageerror', (error) => crashErrors.push(error.message));
+      await crashPage.addInitScript(stubBridge(), version);
+      await crashPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await crashPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await crashPage.locator('#crashDumpLoad').click();
+      await crashPage.waitForFunction(() => document.querySelectorAll('#crashDumpList li').length === 5);
+      await crashPage.waitForTimeout(200);
+      const crashLayout = await crashPage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          health: box('#performanceCard'),
+          card: box('#crashDumpCard'),
+          rows: document.querySelectorAll('#crashDumpList li').length,
+          summary: document.querySelector('#crashDumpState')?.textContent || '',
+          tone: document.querySelector('#crashDumpCard')?.dataset.tone || '',
+        };
+      });
+      assert.equal(crashErrors.length, 0, `${size.file}: page errors: ${crashErrors.join('; ')}`);
+      assert.equal(crashLayout.rows, 5, `${size.file}: crash dump rows`);
+      assert.match(crashLayout.summary, /crash dump small/, `${size.file}: crash dump summary`);
+      assert.equal(crashLayout.tone, 'ok', `${size.file}: crash dump tone`);
+      assert.ok(crashLayout.card.left >= crashLayout.health.left - 1 && crashLayout.card.right <= crashLayout.health.right + 1, `${size.file}: crash dump card leaves the PC health card`);
+      assert.ok(crashLayout.card.left >= 0 && crashLayout.card.right <= size.width + 1, `${size.file}: crash dump card leaves the frame`);
+      assert.ok(crashLayout.overflow <= 0, `${size.file}: sideways scroll ${crashLayout.overflow}`);
+      await crashPage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await crashPage.waitForTimeout(200);
+      await crashPage.locator('#crashDumpCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · crash dump card inside the PC health card`);
+      await crashPage.close();
     }
 
     await browser.close();

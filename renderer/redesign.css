@@ -2864,6 +2864,70 @@ input[type="radio"] {
   grid-column: 1 / -1;
 }
 
+.crashdump-card .crashdump-metrics {
+  align-self: start;
+}
+
+.crashdump-card .crashdump-metrics strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.crashdump-card .crashdump-list {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin-top: 12px;
+}
+
+.crashdump-card:has(.stability-list[hidden])::after {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+.crashdump-card .crashdump-list li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.crashdump-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.crashdump-copy strong {
+  font: 600 12px/1.3 var(--font);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.crashdump-copy small {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.crashdump-card .crashdump-state {
+  flex: none;
+  max-width: 50%;
+  padding-top: 1px;
+  font: 600 11px/1.3 var(--mono);
+  color: var(--faint);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.crashdump-card .crashdump-row[data-warn="true"] .crashdump-state {
+  color: var(--amber);
+}
+
+.crashdump-card .startup-note {
+  grid-column: 1 / -1;
+}
+
 /* ---------- storage ---------- */
 
 .storage-section {
@@ -4457,6 +4521,7 @@ html[data-theme="light"] .doctor-state[data-state="problem"] {
   .sharing-row,
   .sleep-row,
   .time-row,
+  .crashdump-row,
   .battery-metrics span,
   .startup-tool,
   .cache-tool,
