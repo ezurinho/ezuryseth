@@ -726,6 +726,25 @@
             <ul class="stability-list time-list" id="timeList" hidden></ul>
             <p class="startup-note" id="timeNote">windows sets the clock from the time server and the time zone. change these in settings > time and language > date and time.</p>
           </article>
+          <article class="battery-card stability-card crashdump-card" id="crashDumpCard" data-state="idle" data-tone="ok" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">crash dump</span>
+              <strong id="crashDumpState">not read yet</strong>
+              <small id="crashDumpDetail">reads the dump type, the auto restart switch, the minidump folder and the dump file from Windows. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="crashDumpLoad" type="button">check crash dump</button>
+                <button class="battery-report-button" id="crashDumpCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <div class="battery-metrics crashdump-metrics">
+              <span><small>dump type</small><strong id="crashDumpType">—</strong></span>
+              <span><small>auto restart</small><strong id="crashDumpRestart">—</strong></span>
+              <span><small>minidumps</small><strong id="crashDumpMinidumps">—</strong></span>
+              <span><small>dump file</small><strong id="crashDumpFile">—</strong></span>
+            </div>
+            <ul class="stability-list crashdump-list" id="crashDumpList" hidden></ul>
+            <p class="startup-note" id="crashDumpNote">windows writes a dump when the pc blue screens. the minidumps are in c:\windows\minidump and the full dump is c:\windows\memory.dmp. change these in system properties under advanced system settings and startup and recovery.</p>
+          </article>
           <article class="battery-card release-history-card" id="releaseCard" data-state="loading" aria-live="polite">
             <div class="battery-copy">
               <span class="battery-kicker">build history</span>
@@ -1581,5 +1600,6 @@
   <script src="sharing.js"></script>
   <script src="sleep.js"></script>
   <script src="time.js"></script>
+  <script src="crashdump.js"></script>
 </body>
 </html>
