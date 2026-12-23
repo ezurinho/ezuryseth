@@ -6,9 +6,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'startup impact card: startup budget now has a read-only startup impact card that reads the slow start items windows logged at the last start and lists them, slowest first, with the app or service name, the friendly name, the total time to start and how much longer it took than usual. items that took 5 s or more longer than usual show the added time in amber. the summary reads like 4 items logged at the last start · 3 took over 5 s longer than usual · slowest msmpeng.exe (77.3 s longer). or no slow startup items were logged., the detail line names the start day and time, and a copy summary button puts plain lines on the clipboard. the newest start is read, duplicates by name keep the largest added time, the list stops at 8 rows and nothing is changed on the pc.',
-  'new src/startup-impact.js and ipc system:startup-impact: the check reads the diagnostics-performance event 101 log through wevtutil (no admin rights and no window), keeps event 101 from that provider only, groups events by the start time, drops duplicate names, sorts by the added time and names the slowest item. preload.js exposes getstartupimpact.',
-  'tests and docs: new test/startup-impact.test.js and test/round97.browser.test.js cover the time format, the event filter, the newest start group, the duplicate filter, the sort, the 5 s amber line, the singular and plural summaries, the empty state, the 8-row cap, the starttime fallback, the ipc wiring and the card at 1920, 1440 and 390 px; docs/research/round-1.78.0.md lists the sources. renders docs/renders/ezuryseth-startup-impact-1780-*.png.',
+  'pending restart card: pc health now has a read-only pending restart card that reads the flags windows sets when it wants a restart: a windows update, a servicing package, file changes queued for the next start and a computer rename. each row shows the flag, a plain line and the state (waiting, clear or could not read); waiting rows come first and show the state in amber. the summary reads like 2 restart flags are set: file changes and computer name. or no restart flag is set right now., the detail line says the check is read-only, and a copy summary button puts plain lines on the clipboard. nothing is changed on the pc.',
+  'new src/pending-restart.js and ipc system:pending-restart: the check reads the windows update rebootrequired key, the servicing rebootpending and packagespending keys, the winsxs\\pending.xml file and the computer name pair with reg query (no admin rights and no window), and reads the file rename list with one small powershell read that returns only the count and three file names. preload.js exposes getpendingrestart.',
+  'tests and docs: new test/pending-restart.test.js and test/round98.browser.test.js cover the count format, the registry value parser, the rename list parser, the waiting-first order, the clean state, the singular lines, the servicing package and pending.xml cases, the unknown flags, the runner calls, the non-windows and failing runner paths and the card at 1920, 1440 and 390 px; docs/research/round-1.79.0.md lists the sources. renders docs/renders/ezuryseth-pending-restart-1790-*.png.',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -339,6 +339,7 @@ function cacheElements() {
   els.bootNote = $('#bootNote');
   cacheLogonElements();
   cacheImpactElements();
+  cacheRestartElements();
   cacheSecurityElements();
   cacheWinSettingsElements();
   cacheRestorePointElements();
@@ -4113,6 +4114,7 @@ function wireStaticEvents() {
   wireBootTimes();
   wireLogonTasks();
   wireImpact();
+  wireRestart();
   wireSecurity();
   wireWinSettings();
   wireRestorePoints();

@@ -50,6 +50,7 @@ const { readRestorePoints } = require('./src/restore-points');
 const { readDriverDates } = require('./src/driver-dates');
 const { readRecoveryRepair } = require('./src/recovery-repair');
 const { readHostsFile } = require('./src/hosts-file');
+const { readPendingRestart } = require('./src/pending-restart');
 const { readDeviceProblems } = require('./src/device-problems');
 const { readUpdateHistory } = require('./src/update-history');
 const { measureSystemSpace } = require('./src/system-space');
@@ -1812,6 +1813,12 @@ function registerIpc() {
       throw new Error('The hosts file check is only available on Windows.');
     }
     return readHostsFile();
+  });
+  handle('system:pending-restart', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('The pending restart check is only available on Windows.');
+    }
+    return readPendingRestart();
   });
   handle('system:device-problems', () => {
     if (process.platform !== 'win32') throw new Error('The device check is only available on Windows.');

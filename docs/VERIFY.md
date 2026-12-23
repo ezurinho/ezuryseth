@@ -708,3 +708,14 @@ Pass: `test/hosts-file.test.js` and `test/round96.browser.test.js` pass. Run `np
 6. Set the window to 390 px. The card stays inside the startup section and the page does not scroll sideways. If the check fails, the card shows `windows did not return the startup log. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
 
 Pass: `test/startup-impact.test.js` and `test/round97.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Pending restart card (1.79.0)
+
+1. Open **PC health**. The `pending restart` card sits under the hosts file card with `not read yet`, `check restart flags`, `copy summary` disabled and no list yet.
+2. Press **check restart flags**. The card reads like `2 restart flags are set: file changes and computer name.` or `no restart flag is set right now.`, and the detail line reads `read from the Windows restart flags · read-only. nothing is changed.`
+3. Each row shows the flag name, a plain line and the state on the right (`waiting`, `clear` or `could not read`). Waiting rows come first and show the state in amber; clear rows stay calm. A file change row names the count and two file names, and a computer rename row names the next name and the current name.
+4. Press **copy summary**. The clipboard starts with `Ezuryseth pending restart`, then the summary, the detail line and one line per flag.
+5. On a clean PC the card reads `no restart flag is set right now.`, all four rows read `clear` and the card stays calm.
+6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the restart flags. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
+
+Pass: `test/pending-restart.test.js` and `test/round98.browser.test.js` pass. Run `npm test` and `npm run test:ui`.

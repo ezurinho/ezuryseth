@@ -561,6 +561,19 @@
             </div>
             <ul class="stability-list hosts-list" id="hostsList" hidden></ul>
           </article>
+          <article class="battery-card stability-card restart-card" id="restartCard" data-state="idle" data-tone="ok" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">pending restart</span>
+              <strong id="restartState">not read yet</strong>
+              <small id="restartDetail">reads the flags Windows sets when it wants a restart: updates, servicing, file changes and a computer rename. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="restartLoad" type="button">check restart flags</button>
+                <button class="battery-report-button" id="restartCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <ul class="stability-list restart-list" id="restartList" hidden></ul>
+            <p class="startup-note" id="restartNote">windows sets these flags before it asks for a restart. a restart clears them. nothing is changed here.</p>
+          </article>
           <article class="battery-card release-history-card" id="releaseCard" data-state="loading" aria-live="polite">
             <div class="battery-copy">
               <span class="battery-kicker">build history</span>
@@ -1384,5 +1397,6 @@
   <script src="repair.js"></script>
   <script src="hosts.js"></script>
   <script src="impact.js"></script>
+  <script src="restart.js"></script>
 </body>
 </html>
