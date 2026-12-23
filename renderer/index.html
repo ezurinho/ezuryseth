@@ -593,6 +593,25 @@
             <ul class="stability-list memory-list" id="memoryList" hidden></ul>
             <p class="startup-note" id="memoryNote">windows reads these values from the memory sticks. if the speed is lower than the rated speed, xmp or expo may be off in the bios. two sticks in one channel run slower than two channels.</p>
           </article>
+          <article class="battery-card stability-card firmware-card" id="firmwareCard" data-state="idle" data-tone="ok" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">firmware</span>
+              <strong id="firmwareState">not read yet</strong>
+              <small id="firmwareDetail">reads the board, the bios version and date and the pc type from Windows. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="firmwareLoad" type="button">check firmware</button>
+                <button class="battery-report-button" id="firmwareCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <div class="battery-metrics firmware-metrics">
+              <span><small>bios</small><strong id="firmwareBios">—</strong></span>
+              <span><small>bios date</small><strong id="firmwareBiosDate">—</strong></span>
+              <span><small>board</small><strong id="firmwareBoard">—</strong></span>
+              <span><small>type</small><strong id="firmwareType">—</strong></span>
+            </div>
+            <ul class="stability-list firmware-list" id="firmwareList" hidden></ul>
+            <p class="startup-note" id="firmwareNote">windows reads these values from the board and the bios. a newer bios can fix bugs and security issues. check the maker site before you update.</p>
+          </article>
           <article class="battery-card release-history-card" id="releaseCard" data-state="loading" aria-live="polite">
             <div class="battery-copy">
               <span class="battery-kicker">build history</span>
@@ -1441,5 +1460,6 @@
   <script src="restart.js"></script>
   <script src="shutdown.js"></script>
   <script src="memory.js"></script>
+  <script src="firmware.js"></script>
 </body>
 </html>

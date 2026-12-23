@@ -6,9 +6,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'memory card: pc health now has a read-only memory card that reads the memory sticks, speed, channels and slots from windows. the summary reads like 32 gb of memory · 4 sticks · 3200 mt/s · dual channel · 4 of 4 slots used. or 8 gb of memory · 1 stick · 2400 mt/s · single channel · 1 of 2 slots used. or no memory sticks were found., the detail line names the slots used and the max memory, four tiles show the total, the stick count, the speed and the slots, and a copy summary button puts plain lines on the clipboard. each row shows the stick size, the type and form, the channel, the slot, the maker and part, and the speed on the right. a stick that runs below its rated speed or two sticks in one channel turn the card amber, the list stops at 8 rows and nothing is changed on the pc.',
-  'new src/memory-info.js and ipc system:memory-info: the check reads win32_physicalmemory and win32_physicalmemoryarray through one hidden powershell call (no admin rights and no window), names the memory type from smbiosmemorytype with memorytype as fallback, counts the channels from the bank labels, and reads the slot count and the max memory from the memory array. preload.js exposes getmemoryinfo.',
-  'tests and docs: new test/memory-info.test.js and test/round100.browser.test.js cover the powershell script, the stick parser, the real pc shape, the single stick laptop, the slow stick, the shared channel, the missing labels and slot array, the empty state, the 8-row cap, the ddr5 and fallback types, the size and speed formats, the runner calls, the non-windows and failing runner paths and the card at 1920, 1440 and 390 px; docs/research/round-1.81.0.md lists the sources. renders docs/renders/ezuryseth-memory-1810-*.png.',
+  'firmware card: pc health now has a read-only firmware card that reads the board, the bios version and date and the pc type from windows. the summary reads like board gigabyte z790 aorus elite ax · bios fhc from 2023-11-09 (3 years old) · desktop. or board asrock b650m. or no firmware records were found., the detail line names the bios maker, four tiles show the bios, the bios date, the board and the pc type, and a copy summary button puts plain lines on the clipboard. each row shows the board, the bios and the pc type with the maker, version and family. a bios 3 years or older turns the card amber and shows the date in amber, and nothing is changed on the pc.',
+  'new src/firmware-info.js and ipc system:firmware-info: the check reads win32_bios, win32_baseboard and win32_computersystem through one hidden powershell call (no admin rights and no window), reads the bios date from releasedate, names the pc type from pcsystemtypeex with pcsystemtype as fallback and shortens the maker names. preload.js exposes getfirmwareinfo.',
+  'tests and docs: new test/firmware-info.test.js and test/round101.browser.test.js cover the powershell script, the short maker names, the firmware parser, the real pc shape, the recent bios, the laptop and tablet types, the missing pieces, the empty state, the runner calls, the non-windows and failing runner paths and the card at 1920, 1440 and 390 px; docs/research/round-1.82.0.md lists the sources. renders docs/renders/ezuryseth-firmware-1820-*.png.',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -342,6 +342,7 @@ function cacheElements() {
   cacheRestartElements();
   cacheShutdownElements();
   cacheMemoryElements();
+  cacheFirmwareElements();
   cacheSecurityElements();
   cacheWinSettingsElements();
   cacheRestorePointElements();
@@ -4119,6 +4120,7 @@ function wireStaticEvents() {
   wireRestart();
   wireShutdown();
   wireMemory();
+  wireFirmware();
   wireSecurity();
   wireWinSettings();
   wireRestorePoints();

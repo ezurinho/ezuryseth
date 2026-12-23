@@ -741,3 +741,14 @@ Pass: `test/shutdown-impact.test.js` and `test/round99.browser.test.js` pass. Ru
 6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the memory list. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
 
 Pass: `test/memory-info.test.js` and `test/round100.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Firmware card (1.82.0)
+
+1. Open **PC health**. The `firmware` card sits under the memory card with `not read yet`, `check firmware`, `copy summary` disabled, four tiles reading `—` and no list yet.
+2. Press **check firmware**. The card reads like `board Gigabyte Z790 AORUS ELITE AX · bios FHc from 2023-11-09 (3 years old) · desktop.` or `board ASRock B650M.` or `no firmware records were found.`, and the detail line names the BIOS maker. The tiles show the BIOS, the BIOS date, the board and the PC type.
+3. Each row shows the board, the BIOS and the PC type with the maker, version and family. A BIOS 3 years or older shows the date in amber and turns the card amber; a recent BIOS stays calm.
+4. Press **copy summary**. The clipboard starts with `Ezuryseth firmware`, then the summary, the detail line and one line per row.
+5. With no firmware records the card reads `no firmware records were found.`, the list is hidden and the tiles read `—`.
+6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the firmware list. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
+
+Pass: `test/firmware-info.test.js` and `test/round101.browser.test.js` pass. Run `npm test` and `npm run test:ui`.

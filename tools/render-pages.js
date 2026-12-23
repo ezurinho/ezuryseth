@@ -559,6 +559,26 @@ function stubBridge() {
           text: 'Ezuryseth memory\n32 GB of memory · 4 sticks · 3200 MT/s · dual channel · 4 of 4 slots used.\nread from the Windows memory records · 4 of 4 slots used · max 128 GB · read-only. nothing is changed.\n8 GB · DDR4 DIMM · 3200 MT/s · P0 CHANNEL A · DIMM 0 · TEAMGROUP-UD4-3200\n8 GB · DDR4 DIMM · 3200 MT/s · P0 CHANNEL A · DIMM 1 · TEAMGROUP-UD4-3200\n8 GB · DDR4 DIMM · 3200 MT/s · P0 CHANNEL B · DIMM 0 · TEAMGROUP-UD4-3200\n8 GB · DDR4 DIMM · 3200 MT/s · P0 CHANNEL B · DIMM 1 · TEAMGROUP-UD4-3200',
         },
       }),
+      getFirmwareInfo: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          readable: true,
+          board: { maker: 'Gigabyte Technology Co., Ltd.', makerShort: 'Gigabyte', model: 'Z790 AORUS ELITE AX', version: '1.0' },
+          bios: { maker: 'American Megatrends International, LLC.', makerShort: 'American Megatrends', version: 'FHc', date: '2023-11-09', ageYears: 3, old: true },
+          system: { maker: 'Gigabyte Technology Co., Ltd.', makerShort: 'Gigabyte', model: 'Z790 AORUS ELITE AX', family: 'Z790 MB', type: 'desktop' },
+          rows: [
+            { id: 'board', label: 'board', detail: 'Gigabyte Technology Co., Ltd. · version 1.0', state: 'Z790 AORUS ELITE AX', old: false },
+            { id: 'bios', label: 'bios', detail: 'American Megatrends International, LLC. · version FHc', state: '2023-11-09', old: true },
+            { id: 'type', label: 'pc type', detail: 'system family Z790 MB', state: 'desktop', old: false },
+          ],
+          tone: 'warn',
+          stats: { bios: 'FHc', biosDate: '2023-11-09', board: 'Z790 AORUS ELITE AX', type: 'desktop' },
+          summary: 'board Gigabyte Z790 AORUS ELITE AX · bios FHc from 2023-11-09 (3 years old) · desktop.',
+          detail: 'read from the Windows firmware records · bios by American Megatrends · read-only. nothing is changed.',
+          text: 'Ezuryseth firmware\nboard Gigabyte Z790 AORUS ELITE AX · bios FHc from 2023-11-09 (3 years old) · desktop.\nread from the Windows firmware records · bios by American Megatrends · read-only. nothing is changed.\nboard · Gigabyte Technology Co., Ltd. · version 1.0 · Z790 AORUS ELITE AX\nbios · American Megatrends International, LLC. · version FHc · 2023-11-09\npc type · system family Z790 MB · desktop',
+        },
+      }),
       scanDuplicates: () => Promise.resolve({
         ok: true,
         data: {
@@ -2188,6 +2208,51 @@ async function main() {
       await memoryPage.locator('#memoryCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · memory card inside the PC health card`);
       await memoryPage.close();
+    }
+
+    // Firmware card (1.82.0): one click reads the board, the BIOS version and
+    // date and the PC type; the card stays inside the PC health card at three
+    // widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-firmware-1820-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-firmware-1820-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-firmware-1820-390x844.png' },
+    ]) {
+      const firmwarePage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const firmwareErrors = [];
+      firmwarePage.on('pageerror', (error) => firmwareErrors.push(error.message));
+      await firmwarePage.addInitScript(stubBridge(), version);
+      await firmwarePage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await firmwarePage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await firmwarePage.locator('#firmwareLoad').click();
+      await firmwarePage.waitForFunction(() => document.querySelectorAll('#firmwareList li').length === 3);
+      await firmwarePage.waitForTimeout(200);
+      const firmwareLayout = await firmwarePage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          health: box('#performanceCard'),
+          card: box('#firmwareCard'),
+          rows: document.querySelectorAll('#firmwareList li').length,
+          summary: document.querySelector('#firmwareState')?.textContent || '',
+          tone: document.querySelector('#firmwareCard')?.dataset.tone || '',
+        };
+      });
+      assert.equal(firmwareErrors.length, 0, `${size.file}: page errors: ${firmwareErrors.join('; ')}`);
+      assert.equal(firmwareLayout.rows, 3, `${size.file}: firmware rows`);
+      assert.match(firmwareLayout.summary, /board Gigabyte Z790 AORUS ELITE AX · bios FHc from 2023-11-09 \(3 years old\) · desktop\./, `${size.file}: firmware summary`);
+      assert.equal(firmwareLayout.tone, 'warn', `${size.file}: firmware tone`);
+      assert.ok(firmwareLayout.card.left >= firmwareLayout.health.left - 1 && firmwareLayout.card.right <= firmwareLayout.health.right + 1, `${size.file}: firmware card leaves the PC health card`);
+      assert.ok(firmwareLayout.card.left >= 0 && firmwareLayout.card.right <= size.width + 1, `${size.file}: firmware card leaves the frame`);
+      assert.ok(firmwareLayout.overflow <= 0, `${size.file}: sideways scroll ${firmwareLayout.overflow}`);
+      await firmwarePage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await firmwarePage.waitForTimeout(200);
+      await firmwarePage.locator('#firmwareCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · firmware card inside the PC health card`);
+      await firmwarePage.close();
     }
 
     await browser.close();
