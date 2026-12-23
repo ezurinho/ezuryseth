@@ -57,6 +57,7 @@ const { readFirmwareInfo } = require('./src/firmware-info');
 const { readProxySettings } = require('./src/proxy-settings');
 const { readNetworkInfo } = require('./src/network-info');
 const { readPageFile } = require('./src/page-file');
+const { readSharingCheck } = require('./src/sharing-check');
 const { readDeviceProblems } = require('./src/device-problems');
 const { readUpdateHistory } = require('./src/update-history');
 const { measureSystemSpace } = require('./src/system-space');
@@ -1861,6 +1862,12 @@ function registerIpc() {
       throw new Error('The page file check is only available on Windows.');
     }
     return readPageFile();
+  });
+  handle('system:sharing-check', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('The sharing check is only available on Windows.');
+    }
+    return readSharingCheck();
   });
   handle('system:device-problems', () => {
     if (process.platform !== 'win32') throw new Error('The device check is only available on Windows.');

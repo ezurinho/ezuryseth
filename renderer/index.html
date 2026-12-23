@@ -669,6 +669,25 @@
             <ul class="stability-list pagefile-list" id="pageFileList" hidden></ul>
             <p class="startup-note" id="pageFileNote">the page file is the hidden file windows uses when ram is full. windows sets the size by default. you can change it in advanced system settings under performance.</p>
           </article>
+          <article class="battery-card stability-card sharing-card" id="sharingCard" data-state="idle" data-tone="ok" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">sharing</span>
+              <strong id="sharingState">not read yet</strong>
+              <small id="sharingDetail">reads the remote desktop switch, the shared folders and the old smb1 file sharing from Windows. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="sharingLoad" type="button">check sharing</button>
+                <button class="battery-report-button" id="sharingCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <div class="battery-metrics sharing-metrics">
+              <span><small>remote desktop</small><strong id="sharingRemote">—</strong></span>
+              <span><small>shared folders</small><strong id="sharingShares">—</strong></span>
+              <span><small>smb1</small><strong id="sharingSmb1">—</strong></span>
+              <span><small>status</small><strong id="sharingStatus">—</strong></span>
+            </div>
+            <ul class="stability-list sharing-list" id="sharingList" hidden></ul>
+            <p class="startup-note" id="sharingNote">remote desktop lets another device sign in to this pc. shared folders and the old smb1 file sharing let other devices read files. if you did not set them, turn them off in windows settings.</p>
+          </article>
           <article class="battery-card release-history-card" id="releaseCard" data-state="loading" aria-live="polite">
             <div class="battery-copy">
               <span class="battery-kicker">build history</span>
@@ -1521,5 +1540,6 @@
   <script src="proxy.js"></script>
   <script src="network.js"></script>
   <script src="pagefile.js"></script>
+  <script src="sharing.js"></script>
 </body>
 </html>

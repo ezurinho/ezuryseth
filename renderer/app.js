@@ -6,9 +6,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'page file card: pc health now has a read-only page file card that reads the page file size, the current use, the peak use and how windows sets the size. the summary reads like page file 48 gb · 3.7 gb in use · peak 13.6 gb · custom size from 48 gb to 96 gb. or page file 16 gb · 2.1 gb in use · peak 4 gb · windows manages the size. or no page file is set., the detail line says the check is read-only, four tiles show the size, the in use, the peak and the managed state, and a copy summary button puts plain lines on the clipboard. each row shows the page file, the in use, the peak and the managed by with a plain line and the state on the right. a page file that is 80% in use or more or no page file turns the card amber and shows the state in amber, and nothing is changed on the pc.',
-  'new src/page-file.js and ipc system:page-file: the check reads win32_computersystem, win32_pagefileusage and win32_pagefilesetting through one hidden powershell call (no admin rights and no window), turns megabytes into gb or mb, reads the custom size range and names the managed state as windows or custom. preload.js exposes getpagefile.',
-  'tests and docs: new test/page-file.test.js and test/round104.browser.test.js cover the powershell query, the size format, the page file parser, the real pc shape, the windows managed page file, the one bound custom sizes, the zero setting, the almost full page file, the no page file state, the more than one page file rows, the runner calls, the non-windows and failing runner paths and the card at 1920, 1440 and 390 px; docs/research/round-1.85.0.md lists the sources. renders docs/renders/ezuryseth-pagefile-1850-*.png.',
+  'sharing card: pc health now has a read-only sharing card that reads how other devices can reach this pc: the remote desktop switch, the shared folders and the old smb1 file sharing. the summary reads like remote desktop is off · no shared folder · smb1 is off. or remote desktop is on · 1 shared folder: documents · smb1 is on. or remote desktop is off · no shared folder · smb1 is not installed., the detail line says the check is read-only, four tiles show the remote desktop, the shared folders, the smb1 and the status, and a copy summary button puts plain lines on the clipboard. each row shows the remote desktop, the shared folders and the smb1 with a plain line and the state on the right. remote desktop on, a shared folder or smb1 on turns the card amber and shows the state in amber, and nothing is changed on the pc.',
+  'new src/sharing-check.js and ipc system:sharing-check: the check reads fdenytsconnections with reg query, the shared folders with net share and the smb1protocol optional feature with one hidden powershell call (no admin rights and no window), leaves out the hidden admin shares and names the smb1 state as on, off, not installed or unknown. preload.js exposes getsharingcheck.',
+  'tests and docs: new test/sharing-check.test.js and test/round105.browser.test.js cover the remote desktop value parser, the share list parser, the smb1 state parser, the real pc shape, remote desktop on, one and many shared folders, smb1 on and not installed, the unknown values, all three warnings together, the runner calls, the non-windows and failing runner paths and the card at 1920, 1440 and 390 px; docs/research/round-1.86.0.md lists the sources. renders docs/renders/ezuryseth-sharing-1860-*.png.',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -346,6 +346,7 @@ function cacheElements() {
   cacheProxyElements();
   cacheNetworkElements();
   cachePageFileElements();
+  cacheSharingElements();
   cacheSecurityElements();
   cacheWinSettingsElements();
   cacheRestorePointElements();
@@ -4127,6 +4128,7 @@ function wireStaticEvents() {
   wireProxy();
   wireNetwork();
   wirePageFile();
+  wireSharing();
   wireSecurity();
   wireWinSettings();
   wireRestorePoints();

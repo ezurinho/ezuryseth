@@ -785,3 +785,14 @@ Pass: `test/network-info.test.js` and `test/round103.browser.test.js` pass. Run 
 6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the page file settings. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
 
 Pass: `test/page-file.test.js` and `test/round104.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Sharing card (1.86.0)
+
+1. Open **PC health**. The `sharing` card sits under the page file card with `not read yet`, `check sharing`, `copy summary` disabled, four tiles reading `—` and no list yet.
+2. Press **check sharing**. On a PC with Remote Desktop off, no shared folder and SMB1 off the card reads `remote desktop is off · no shared folder · smb1 is off.` and the detail line reads `read from the Windows sharing settings · read-only. nothing is changed.` On a PC with SMB1 not installed the summary ends `smb1 is not installed.` The tiles show the remote desktop, the shared folders, the smb1 and the status.
+3. Each row shows the remote desktop, the shared folders and the smb1 with a plain line and the state on the right (`off`, `on`, `unknown`, `none` or the folder count). Remote Desktop on, a shared folder or SMB1 on shows the state in amber and turns the card amber.
+4. Press **copy summary**. The clipboard starts with `Ezuryseth sharing`, then the summary, the detail line and one line per row.
+5. With one shared folder the card reads like `remote desktop is on · 1 shared folder: Documents · smb1 is on.` and the shared folders row says `1 folder is shared: Documents.` Hidden admin shares are left out.
+6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the sharing settings. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
+
+Pass: `test/sharing-check.test.js` and `test/round105.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
