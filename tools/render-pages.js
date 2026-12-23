@@ -601,6 +601,26 @@ function stubBridge() {
           text: 'Ezuryseth proxy\na proxy is set: 10.0.0.5:8080 · a setup script is set: http://proxy.example.com/pac.\nread from the Windows internet settings · read-only. nothing is changed.\nproxy · a proxy is set: 10.0.0.5:8080. · on\nsetup script · a setup script is set: http://proxy.example.com/pac. · set\nbypass list · names that skip the proxy: *.local;<local>. · *.local;<local>',
         },
       }),
+      getNetworkInfo: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          readable: true,
+          connected: true,
+          tone: 'warn',
+          stats: { adapter: 'Wi-Fi', speed: '866.7 Mbps', address: '192.168.1.24', gateway: '192.168.1.1' },
+          rows: [
+            { id: 'adapter', label: 'adapter', detail: 'wi-fi · Realtek 8821CE Wireless LAN 802.11ac PCI-E NIC · up.', state: '866.7 Mbps', warn: false },
+            { id: 'address', label: 'address', detail: '192.168.1.24/24 · set by the router.', state: 'dhcp', warn: false },
+            { id: 'dns', label: 'dns', detail: 'the servers that turn names into addresses.', state: '192.168.1.1, 1.1.1.1', warn: false },
+            { id: 'profile', label: 'network profile', detail: 'private network · other devices on this network can see this pc.', state: 'private', warn: false },
+            { id: 'wifi', label: 'wi-fi', detail: 'connected to HomeNet · signal 28% (weak).', state: '28%', warn: true },
+          ],
+          summary: 'wi-fi · 866.7 Mbps · 192.168.1.24 · gateway 192.168.1.1 · dns 192.168.1.1, 1.1.1.1 · signal 28% (weak).',
+          detail: 'read from the Windows network settings · read-only. nothing is changed.',
+          text: 'Ezuryseth network\nwi-fi · 866.7 Mbps · 192.168.1.24 · gateway 192.168.1.1 · dns 192.168.1.1, 1.1.1.1 · signal 28% (weak).\nread from the Windows network settings · read-only. nothing is changed.\nadapter · wi-fi · Realtek 8821CE Wireless LAN 802.11ac PCI-E NIC · up. · 866.7 Mbps\naddress · 192.168.1.24/24 · set by the router. · dhcp\ndns · the servers that turn names into addresses. · 192.168.1.1, 1.1.1.1\nnetwork profile · private network · other devices on this network can see this pc. · private\nwi-fi · connected to HomeNet · signal 28% (weak). · 28%',
+        },
+      }),
       scanDuplicates: () => Promise.resolve({
         ok: true,
         data: {
@@ -2320,6 +2340,51 @@ async function main() {
       await proxyPage.locator('#proxyCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · proxy card inside the PC health card`);
       await proxyPage.close();
+    }
+
+    // Network card (1.84.0): one click reads the active adapter, the address,
+    // the gateway, the DNS servers, the network profile and the Wi-Fi state;
+    // the card stays inside the PC health card at three widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-network-1840-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-network-1840-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-network-1840-390x844.png' },
+    ]) {
+      const networkPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const networkErrors = [];
+      networkPage.on('pageerror', (error) => networkErrors.push(error.message));
+      await networkPage.addInitScript(stubBridge(), version);
+      await networkPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await networkPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await networkPage.locator('#networkLoad').click();
+      await networkPage.waitForFunction(() => document.querySelectorAll('#networkList li').length === 5);
+      await networkPage.waitForTimeout(200);
+      const networkLayout = await networkPage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          health: box('#performanceCard'),
+          card: box('#networkCard'),
+          rows: document.querySelectorAll('#networkList li').length,
+          summary: document.querySelector('#networkState')?.textContent || '',
+          tone: document.querySelector('#networkCard')?.dataset.tone || '',
+        };
+      });
+      assert.equal(networkErrors.length, 0, `${size.file}: page errors: ${networkErrors.join('; ')}`);
+      assert.equal(networkLayout.rows, 5, `${size.file}: network rows`);
+      assert.match(networkLayout.summary, /signal 28% \(weak\)/, `${size.file}: network summary`);
+      assert.equal(networkLayout.tone, 'warn', `${size.file}: network tone`);
+      assert.ok(networkLayout.card.left >= networkLayout.health.left - 1 && networkLayout.card.right <= networkLayout.health.right + 1, `${size.file}: network card leaves the PC health card`);
+      assert.ok(networkLayout.card.left >= 0 && networkLayout.card.right <= size.width + 1, `${size.file}: network card leaves the frame`);
+      assert.ok(networkLayout.overflow <= 0, `${size.file}: sideways scroll ${networkLayout.overflow}`);
+      await networkPage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await networkPage.waitForTimeout(200);
+      await networkPage.locator('#networkCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · network card inside the PC health card`);
+      await networkPage.close();
     }
 
     await browser.close();

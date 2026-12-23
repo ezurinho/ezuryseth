@@ -6,9 +6,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'proxy card: pc health now has a read-only proxy card that reads the windows internet settings: the proxy switch, the proxy server, the setup script and the bypass list. the summary reads like no proxy is set on this pc. or a proxy is set: 10.0.0.5:8080 · a setup script is set: http://proxy.example.com/pac. or a proxy is turned on but no server is named., the detail line says the check is read-only, four tiles show the proxy, the script, the bypass list and the status, and a copy summary button puts plain lines on the clipboard. each row shows the proxy, the setup script and the bypass list with a plain line and the state on the right. a proxy that is on or a setup script that is set turns the card amber and shows the state in amber, and nothing is changed on the pc.',
-  'new src/proxy-settings.js and ipc system:proxy-settings: the check reads hkcu\\software\\microsoft\\windows\\currentversion\\internet settings with reg query (no admin rights and no window), reads proxyenable, proxyserver, proxyoverride and autoconfigurl, and reuses the registry value parser from the pending restart check. preload.js exposes getproxysettings.',
-  'tests and docs: new test/proxy-settings.test.js and test/round102.browser.test.js cover the registry value parser, the clean real pc shape, the proxy with a server, the setup script, both together, the switch with no server, the saved server with the proxy off, the missing and long bypass list, the empty output, the runner calls, the non-windows and failing runner paths and the card at 1920, 1440 and 390 px; docs/research/round-1.83.0.md lists the sources. renders docs/renders/ezuryseth-proxy-1830-*.png.',
+  'network card: pc health now has a read-only network card that reads the active adapter, the ipv4 address, the gateway, the dns servers, the network profile and the wi-fi state from windows. the summary reads like ethernet 4 · 1 gbps · 10.0.0.189 · gateway 10.0.0.1 · dns 1.1.1.1, 1.0.0.1. or wi-fi · 866.7 mbps · 192.168.1.24 · gateway 192.168.1.1 · dns 192.168.1.1 · signal 28% (weak). or no network connection was found., the detail line says the check is read-only, four tiles show the adapter, the speed, the address and the gateway, and a copy summary button puts plain lines on the clipboard. each row shows the adapter, the address, the dns servers, the network profile and the wi-fi state with a plain line and the state on the right. a missing dns server, a weak wi-fi signal or no connection turns the card amber and shows the state in amber, and nothing is changed on the pc.',
+  'new src/network-info.js and ipc system:network-info: the check reads win32_networkadapterconfiguration, win32_networkadapter and get-netconnectionprofile through one hidden powershell call and the wi-fi state through netsh wlan show interfaces (no admin rights and no window), turns the link speed into gbps or mbps, turns the subnet mask into a prefix and names the profile as private, public or domain. preload.js exposes getnetworkinfo.',
+  'tests and docs: new test/network-info.test.js and test/round103.browser.test.js cover the powershell query, the link speed and mask formats, the adapter parser, the wi-fi parser, the real pc shape, the connected wi-fi, the weak signal, the missing dns server, the static address, the domain and unnamed profiles, the missing and disconnected wi-fi adapter, the no-connection state, the runner calls, the non-windows and failing runner paths and the card at 1920, 1440 and 390 px; docs/research/round-1.84.0.md lists the sources. renders docs/renders/ezuryseth-network-1840-*.png.',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -344,6 +344,7 @@ function cacheElements() {
   cacheMemoryElements();
   cacheFirmwareElements();
   cacheProxyElements();
+  cacheNetworkElements();
   cacheSecurityElements();
   cacheWinSettingsElements();
   cacheRestorePointElements();
@@ -4123,6 +4124,7 @@ function wireStaticEvents() {
   wireMemory();
   wireFirmware();
   wireProxy();
+  wireNetwork();
   wireSecurity();
   wireWinSettings();
   wireRestorePoints();

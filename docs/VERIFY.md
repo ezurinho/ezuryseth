@@ -763,3 +763,14 @@ Pass: `test/firmware-info.test.js` and `test/round101.browser.test.js` pass. Run
 6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the proxy settings. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
 
 Pass: `test/proxy-settings.test.js` and `test/round102.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Network card (1.84.0)
+
+1. Open **PC health**. The `network` card sits under the proxy card with `not read yet`, `check network`, `copy summary` disabled, four tiles reading `—` and no list yet.
+2. Press **check network**. On a wired PC the card reads like `ethernet 4 · 1 Gbps · 10.0.0.189 · gateway 10.0.0.1 · dns 1.1.1.1, 1.0.0.1.` and the detail line reads `read from the Windows network settings · read-only. nothing is changed.` On Wi-Fi the summary names the adapter, the speed, the address, the gateway, the DNS servers and the signal. The tiles show the adapter, the speed, the address and the gateway.
+3. Each row shows the adapter, the address, the DNS servers, the network profile and the Wi-Fi state with a plain line and the state on the right (`1 Gbps`, `dhcp` or `static`, the DNS servers or `none`, `private`, `public` or `domain`, the signal or `off` or `none`). A missing DNS server, a weak Wi-Fi signal (under 40%) or no connection shows the state in amber and turns the card amber.
+4. Press **copy summary**. The clipboard starts with `Ezuryseth network`, then the summary, the detail line and one line per row.
+5. With no connection the card reads `no network connection was found.`, the tiles read `—` and one row says `no adapter has a default route. check the cable, the wi-fi or the router.`
+6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the network settings. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
+
+Pass: `test/network-info.test.js` and `test/round103.browser.test.js` pass. Run `npm test` and `npm run test:ui`.

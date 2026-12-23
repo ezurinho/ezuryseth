@@ -2544,6 +2544,70 @@ input[type="radio"] {
   grid-column: 1 / -1;
 }
 
+.network-card .network-metrics {
+  align-self: start;
+}
+
+.network-card .network-metrics strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.network-card .network-list {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin-top: 12px;
+}
+
+.network-card:has(.stability-list[hidden])::after {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+.network-card .network-list li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.network-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.network-copy strong {
+  font: 600 12px/1.3 var(--font);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.network-copy small {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.network-card .network-state {
+  flex: none;
+  max-width: 50%;
+  padding-top: 1px;
+  font: 600 11px/1.3 var(--mono);
+  color: var(--faint);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.network-card .network-row[data-warn="true"] .network-state {
+  color: var(--amber);
+}
+
+.network-card .startup-note {
+  grid-column: 1 / -1;
+}
+
 /* ---------- storage ---------- */
 
 .storage-section {
@@ -4132,6 +4196,7 @@ html[data-theme="light"] .doctor-state[data-state="problem"] {
   .memory-row,
   .firmware-row,
   .proxy-row,
+  .network-row,
   .battery-metrics span,
   .startup-tool,
   .cache-tool,
