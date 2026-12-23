@@ -688,6 +688,25 @@
             <ul class="stability-list sharing-list" id="sharingList" hidden></ul>
             <p class="startup-note" id="sharingNote">remote desktop lets another device sign in to this pc. shared folders and the old smb1 file sharing let other devices read files. if you did not set them, turn them off in windows settings.</p>
           </article>
+          <article class="battery-card stability-card sleep-card" id="sleepCard" data-state="idle" data-tone="ok" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">sleep</span>
+              <strong id="sleepState">not read yet</strong>
+              <small id="sleepDetail">reads the sleep states, the sleep timeout, the wake timers and the wake devices from Windows. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="sleepLoad" type="button">check sleep</button>
+                <button class="battery-report-button" id="sleepCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <div class="battery-metrics sleep-metrics">
+              <span><small>sleep</small><strong id="sleepStandby">—</strong></span>
+              <span><small>hibernate</small><strong id="sleepHibernate">—</strong></span>
+              <span><small>fast startup</small><strong id="sleepFastStartup">—</strong></span>
+              <span><small>wake timers</small><strong id="sleepWakeTimers">—</strong></span>
+            </div>
+            <ul class="stability-list sleep-list" id="sleepList" hidden></ul>
+            <p class="startup-note" id="sleepNote">sleep keeps the session in memory. hibernate saves it to disk. wake timers let apps and windows wake the pc. change these in control panel > power options > change plan settings.</p>
+          </article>
           <article class="battery-card release-history-card" id="releaseCard" data-state="loading" aria-live="polite">
             <div class="battery-copy">
               <span class="battery-kicker">build history</span>
@@ -1541,5 +1560,6 @@
   <script src="network.js"></script>
   <script src="pagefile.js"></script>
   <script src="sharing.js"></script>
+  <script src="sleep.js"></script>
 </body>
 </html>

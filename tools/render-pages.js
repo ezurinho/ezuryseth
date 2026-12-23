@@ -656,6 +656,26 @@ function stubBridge() {
           text: 'Ezuryseth sharing\nremote desktop is on · 1 shared folder: Documents · smb1 is on.\nread from the Windows sharing settings · read-only. nothing is changed.\nremote desktop · remote desktop is on · other devices can sign in to this pc with a password. · on\nshared folders · 1 folder is shared: Documents. · 1\nsmb1 · the old smb1 file sharing is on. windows recommends leaving it off. · on',
         },
       }),
+      getSleepCheck: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          readable: true,
+          tone: 'warn',
+          stats: { sleep: 's3', hibernate: 'off', fastStartup: 'off', wakeTimers: 'on', status: 'check' },
+          rows: [
+            { id: 'states', label: 'sleep states', detail: 'standby (s3) is available · modern standby (s0) is not supported.', state: 's3', warn: false },
+            { id: 'hibernate', label: 'hibernate', detail: 'hibernation is off · the hibernation file is not on the disk.', state: 'off', warn: false },
+            { id: 'faststartup', label: 'fast startup', detail: 'fast startup is off · windows does a full start every time.', state: 'off', warn: false },
+            { id: 'sleepafter', label: 'sleep after', detail: 'the pc never sleeps on its own.', state: 'never', warn: false },
+            { id: 'waketimers', label: 'wake timers', detail: 'wake timers are on · apps and windows can wake this pc from sleep.', state: 'on', warn: true },
+            { id: 'wakedevices', label: 'wake devices', detail: '8 devices can wake this pc: HID Keyboard Device (001), HID-compliant mouse (004), HID Keyboard Device (021) and 5 more.', state: '8', warn: false },
+          ],
+          summary: 'sleep s3 · hibernate off · fast startup off · wake timers on.',
+          detail: 'read from the Windows sleep settings · read-only. nothing is changed.',
+          text: 'Ezuryseth sleep\nsleep s3 · hibernate off · fast startup off · wake timers on.\nread from the Windows sleep settings · read-only. nothing is changed.\nsleep states · standby (s3) is available · modern standby (s0) is not supported. · s3\nhibernate · hibernation is off · the hibernation file is not on the disk. · off\nfast startup · fast startup is off · windows does a full start every time. · off\nsleep after · the pc never sleeps on its own. · never\nwake timers · wake timers are on · apps and windows can wake this pc from sleep. · on\nwake devices · 8 devices can wake this pc: HID Keyboard Device (001), HID-compliant mouse (004), HID Keyboard Device (021) and 5 more. · 8',
+        },
+      }),
       scanDuplicates: () => Promise.resolve({
         ok: true,
         data: {
@@ -2510,6 +2530,51 @@ async function main() {
       await sharingPage.locator('#sharingCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · sharing card inside the PC health card`);
       await sharingPage.close();
+    }
+
+    // Sleep card (1.87.0): one click reads the sleep states, hibernation,
+    // fast startup, the sleep timeout, the wake timers and the wake devices;
+    // the card stays inside the PC health card at three widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-sleep-1870-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-sleep-1870-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-sleep-1870-390x844.png' },
+    ]) {
+      const sleepPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const sleepErrors = [];
+      sleepPage.on('pageerror', (error) => sleepErrors.push(error.message));
+      await sleepPage.addInitScript(stubBridge(), version);
+      await sleepPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await sleepPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await sleepPage.locator('#sleepLoad').click();
+      await sleepPage.waitForFunction(() => document.querySelectorAll('#sleepList li').length === 6);
+      await sleepPage.waitForTimeout(200);
+      const sleepLayout = await sleepPage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          health: box('#performanceCard'),
+          card: box('#sleepCard'),
+          rows: document.querySelectorAll('#sleepList li').length,
+          summary: document.querySelector('#sleepState')?.textContent || '',
+          tone: document.querySelector('#sleepCard')?.dataset.tone || '',
+        };
+      });
+      assert.equal(sleepErrors.length, 0, `${size.file}: page errors: ${sleepErrors.join('; ')}`);
+      assert.equal(sleepLayout.rows, 6, `${size.file}: sleep rows`);
+      assert.match(sleepLayout.summary, /wake timers on/, `${size.file}: sleep summary`);
+      assert.equal(sleepLayout.tone, 'warn', `${size.file}: sleep tone`);
+      assert.ok(sleepLayout.card.left >= sleepLayout.health.left - 1 && sleepLayout.card.right <= sleepLayout.health.right + 1, `${size.file}: sleep card leaves the PC health card`);
+      assert.ok(sleepLayout.card.left >= 0 && sleepLayout.card.right <= size.width + 1, `${size.file}: sleep card leaves the frame`);
+      assert.ok(sleepLayout.overflow <= 0, `${size.file}: sideways scroll ${sleepLayout.overflow}`);
+      await sleepPage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await sleepPage.waitForTimeout(200);
+      await sleepPage.locator('#sleepCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · sleep card inside the PC health card`);
+      await sleepPage.close();
     }
 
     await browser.close();

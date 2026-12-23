@@ -796,3 +796,14 @@ Pass: `test/page-file.test.js` and `test/round104.browser.test.js` pass. Run `np
 6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the sharing settings. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
 
 Pass: `test/sharing-check.test.js` and `test/round105.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Sleep card (1.87.0)
+
+1. Open **PC health**. The `sleep` card sits under the sharing card with `not read yet`, `check sleep`, `copy summary` disabled, four tiles reading `—` and no list yet.
+2. Press **check sleep**. On a PC with standby S3, hibernation off, fast startup off and wake timers on the card reads `sleep s3 · hibernate off · fast startup off · wake timers on.` and the detail line reads `read from the Windows sleep settings · read-only. nothing is changed.` On a modern standby laptop the summary reads like `sleep s0 · hibernate on · fast startup on · wake timers off.` The tiles show the sleep state, the hibernate, the fast startup and the wake timers.
+3. Each row shows the sleep states, the hibernate, the fast startup, the sleep after, the wake timers and the wake devices with a plain line and the state on the right (`s3`, `s0`, `none`, `on`, `off`, `important`, `never`, `30 min`, `8`). Wake timers on or no standby sleep state shows the state in amber and turns the card amber.
+4. Press **copy summary**. The clipboard starts with `Ezuryseth sleep`, then the summary, the detail line and one line per row.
+5. With wake timers off and a sleep timeout the card reads like `sleep s0 · hibernate on · fast startup on · wake timers off.` and the sleep after row says `the pc goes to sleep after 30 min on ac and 15 min on battery.`
+6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the sleep settings. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
+
+Pass: `test/sleep-check.test.js` and `test/round106.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
