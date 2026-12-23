@@ -6,9 +6,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'restore points card: pc health now has a read-only restore points card that lists the system restore points on this pc, newest first, with the date, the description and the type (windows update, settings change, driver install, application install, application uninstall or cancelled operation). the summary reads like 2 restore points · latest 2026-12-22 21:33 (windows update). or no restore points found., with a check restore points button and a copy summary button that puts plain lines on the clipboard. when there are no restore points the card turns amber and names system protection, and nothing is created or changed on the pc.',
-  'new src/restore-points.js and ipc system:restore-points: the check runs get-computerrestorepoint through powershell, reads the sequence number, description, creation time and type, sorts newest first and caps the list at 20 rows. preload.js exposes getrestorepoints.',
-  'tests and docs: new test/restore-points.test.js and test/round93.browser.test.js cover the wmi date parser, the type labels, the sort, the summary, the detail line, the copy text, the empty state, the ipc wiring and the card at 1920, 1440 and 390 px; docs/research/round-1.74.0.md lists the sources. renders docs/renders/ezuryseth-restore-points-1740-*.png.',
+  'driver dates card: pc health now has a read-only driver dates card that lists the third-party drivers on this pc, oldest first, with the device name, the maker, the version and the date. the summary reads like 26 third-party drivers · 2 older than 5 years · oldest 2020-05-27 (amd special tools driver). or no third-party drivers were found., with a check drivers button and a copy summary button that puts plain lines on the clipboard. drivers older than 5 years show their date in amber, microsoft drivers are left out, and nothing is installed or changed on the pc.',
+  'new src/driver-dates.js and ipc system:driver-dates: the check asks win32_pnpsigneddriver through powershell, keeps the drivers that do not come from microsoft, drops duplicates, sorts oldest first and shows the 12 oldest. preload.js exposes getdriverdates.',
+  'tests and docs: new test/driver-dates.test.js and test/round94.browser.test.js cover the wmi date parser, the microsoft filter, the duplicate filter, the sort, the summary, the detail line, the copy text, the 12-row cap, the ipc wiring and the card at 1920, 1440 and 390 px; docs/research/round-1.75.0.md lists the sources. renders docs/renders/ezuryseth-driver-dates-1750-*.png.',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -341,6 +341,7 @@ function cacheElements() {
   cacheSecurityElements();
   cacheWinSettingsElements();
   cacheRestorePointElements();
+  cacheDriverElements();
   els.scoreWeek = $('#scoreWeek');
   els.networkOptimizeBtn = $('#networkOptimizeBtn');
   els.networkTweaksRestore = $('#networkTweaksRestore');
@@ -4111,6 +4112,7 @@ function wireStaticEvents() {
   wireSecurity();
   wireWinSettings();
   wireRestorePoints();
+  wireDrivers();
   wireCleanupEstimate();
   els.optimizeBtn.addEventListener('click', () => runOptimization());
   els.copySignatureHash?.addEventListener('click', copyBuildHash);

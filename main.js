@@ -46,6 +46,7 @@ const { readLogonTasks } = require('./src/logon-tasks');
 const { readSecurityCheck } = require('./src/security-check');
 const { readWindowsSettings } = require('./src/windows-settings');
 const { readRestorePoints } = require('./src/restore-points');
+const { readDriverDates } = require('./src/driver-dates');
 const { readDeviceProblems } = require('./src/device-problems');
 const { readUpdateHistory } = require('./src/update-history');
 const { measureSystemSpace } = require('./src/system-space');
@@ -1784,6 +1785,12 @@ function registerIpc() {
       throw new Error('The restore points check is only available on Windows.');
     }
     return readRestorePoints();
+  });
+  handle('system:driver-dates', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('The driver dates check is only available on Windows.');
+    }
+    return readDriverDates();
   });
   handle('system:device-problems', () => {
     if (process.platform !== 'win32') throw new Error('The device check is only available on Windows.');
