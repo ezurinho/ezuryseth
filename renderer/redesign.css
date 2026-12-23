@@ -1568,6 +1568,14 @@ input[type="radio"] {
   text-align: center;
 }
 
+.stability-card[data-state="loading"]:has(.stability-list[hidden])::after {
+  content: "reading…";
+}
+
+.stability-card[data-state="ready"]:has(.stability-list[hidden])::after {
+  content: "nothing to list";
+}
+
 .device-card:has(.stability-list[hidden])::after,
 .win-update-card:has(.stability-list[hidden])::after {
   width: min(380px, 100%);
@@ -2131,6 +2139,51 @@ input[type="radio"] {
   min-height: 26px;
   padding: 0 9px;
   font-size: 11px;
+}
+
+.hosts-card .stability-list {
+  width: min(560px, 100%);
+}
+
+.hosts-card:has(.stability-list[hidden])::after {
+  width: min(560px, 100%);
+}
+
+.hosts-card .stability-list li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hosts-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hosts-copy strong {
+  font: 600 12px/1.3 var(--font);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.hosts-copy span {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.hosts-card .hosts-state {
+  flex: none;
+  padding-top: 1px;
+  font: 600 11px/1.3 var(--mono);
+  color: var(--faint);
+}
+
+.hosts-card .hosts-row[data-kind="redirected"] .hosts-state {
+  color: var(--amber);
 }
 
 /* ---------- storage ---------- */
@@ -3714,6 +3767,7 @@ html[data-theme="light"] .doctor-state[data-state="problem"] {
   .restore-row,
   .driver-row,
   .repair-row,
+  .hosts-row,
   .battery-metrics span,
   .startup-tool,
   .cache-tool,

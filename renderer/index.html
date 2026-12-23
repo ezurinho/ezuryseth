@@ -549,6 +549,18 @@
             </div>
             <ul class="stability-list repair-list" id="repairList" hidden></ul>
           </article>
+          <article class="battery-card stability-card hosts-card" id="hostsCard" data-state="idle" data-tone="ok" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">hosts file</span>
+              <strong id="hostsState">not read yet</strong>
+              <small id="hostsDetail">reads the hosts file and lists custom lines that change where site names go. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="hostsLoad" type="button">check hosts</button>
+                <button class="battery-report-button" id="hostsCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <ul class="stability-list hosts-list" id="hostsList" hidden></ul>
+          </article>
           <article class="battery-card release-history-card" id="releaseCard" data-state="loading" aria-live="polite">
             <div class="battery-copy">
               <span class="battery-kicker">build history</span>
@@ -1348,5 +1360,6 @@
   <script src="restorepoints.js"></script>
   <script src="drivers.js"></script>
   <script src="repair.js"></script>
+  <script src="hosts.js"></script>
 </body>
 </html>

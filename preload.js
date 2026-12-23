@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('fps', {
   getRestorePoints: () => invoke('system:restore-points'),
   getDriverDates: () => invoke('system:driver-dates'),
   getRecoveryRepair: () => invoke('system:recovery-repair'),
+  getHostsFile: () => invoke('system:hosts-file'),
   getDeviceProblems: () => invoke('system:device-problems'),
   getUpdateHistory: () => invoke('system:update-history'),
   getInstalledApps: () => invoke('system:installed-apps'),

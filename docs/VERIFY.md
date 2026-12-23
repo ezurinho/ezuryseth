@@ -686,3 +686,14 @@ Pass: `test/driver-dates.test.js` and `test/round94.browser.test.js` pass. Run `
 6. If the check fails, the card shows `windows did not return the recovery state. try again.`, hides the list and keeps `copy steps` disabled. Nothing on the PC is run or changed.
 
 Pass: `test/recovery-repair.test.js` and `test/round95.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Hosts file card (1.77.0)
+
+1. Open **PC health**. The `hosts file` card sits under the recovery and repair card with `not read yet`, `check hosts`, `copy summary` disabled and no list yet. The empty box reads `nothing read yet`.
+2. Press **check hosts**. The card reads like `no custom entries in the hosts file.` or `3 custom entries · 2 blocked · 1 redirected.` and the detail line reads like `read 3 custom entries · file changed 2026-12-20 · read-only. nothing is changed.`
+3. Each row shows the names, the plain words `blocked on this PC` or `redirected to a fixed address` and the address on the right. Redirected lines come first and turn the card amber; blocked lines stay calm. Comments, blank lines, junk lines and the `localhost` lines are left out, and the list stops at 12 rows.
+4. Press **copy summary**. The clipboard starts with `Ezuryseth hosts file`, then the summary, the detail line and one line per entry.
+5. With the default hosts file the card reads `no custom entries in the hosts file.`, the list is hidden and the empty box reads `nothing to list`.
+6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the hosts file. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
+
+Pass: `test/hosts-file.test.js` and `test/round96.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
