@@ -569,6 +569,28 @@
           </div>
           <p class="startup-note" id="bootNote">the list comes from the Windows boot performance record. a slow start is not always the app list: updates and disks play a part.</p>
         </article>
+        <article class="startup-budget logon-card" id="logonCard" data-state="idle" data-tone="ok" aria-live="polite">
+          <div class="startup-budget-top">
+            <div class="startup-budget-copy">
+              <span class="battery-kicker">logon tasks</span>
+              <strong id="logonState">not read yet</strong>
+              <small id="logonDetail">reads scheduled tasks that run at logon or boot. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="logonLoad" type="button">check logon tasks</button>
+                <button class="battery-report-button" id="logonCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <div class="startup-budget-stats">
+              <span><small>tasks</small><strong id="logonCount">—</strong></span>
+              <span><small>at logon</small><strong id="logonLogon">—</strong></span>
+              <span><small>at boot</small><strong id="logonBoot">—</strong></span>
+              <span><small>disabled</small><strong id="logonDisabled">—</strong></span>
+            </div>
+          </div>
+          <ul class="logon-list" id="logonList" hidden></ul>
+          <p class="logon-empty" id="logonEmpty" hidden>no third-party tasks run at logon or boot.</p>
+          <p class="startup-note" id="logonNote">these tasks run at logon or boot and do not show in Task Manager startup apps. open Task Scheduler to review them. microsoft tasks are left out.</p>
+        </article>
       </section>
 
       <section class="section legacy" hidden>
@@ -1260,5 +1282,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="app.js"></script>
   <script src="doctor.js"></script>
+  <script src="startup.js"></script>
 </body>
 </html>

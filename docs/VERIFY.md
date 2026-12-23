@@ -620,3 +620,14 @@ Pass: `test/style.test.js`, `test/redesign.test.js`, `test/theme.test.js`, the b
 6. If the scan fails, the block shows `the scan could not finish. try again.`, hides the list and the copy button, and a toast names the error.
 
 Pass: `test/system-space.test.js` and `test/round89.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Logon tasks card (1.71.0)
+
+1. Open **startup budget**. The `logon tasks` card sits under the boot card with `not read yet`, `check logon tasks`, `copy summary` disabled and four tiles at `—`.
+2. Press **check logon tasks**. The card reads like `5 logon tasks · 4 enabled · 1 disabled · 1 hidden.` and the detail line names how many task files were read and how many built-in tasks were left out.
+3. Each row shows the task path, the trigger (`at logon`, `at boot` or `at logon and boot`), the command and the state (`enabled`, `disabled` or `hidden`). Hidden enabled tasks are amber. Enabled tasks come first.
+4. Press **copy summary**. The clipboard starts with `Ezuryseth logon tasks`, then the summary, the detail line and one line per task.
+5. Set the window to 390 px. The card stays inside the startup section and the page does not scroll sideways.
+6. If the check fails, the card shows `windows did not return the task list. try again.`, hides the list and keeps `copy summary` disabled.
+
+Pass: `test/logon-tasks.test.js` and `test/round90.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
