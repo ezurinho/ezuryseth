@@ -621,6 +621,24 @@ function stubBridge() {
           text: 'Ezuryseth network\nwi-fi · 866.7 Mbps · 192.168.1.24 · gateway 192.168.1.1 · dns 192.168.1.1, 1.1.1.1 · signal 28% (weak).\nread from the Windows network settings · read-only. nothing is changed.\nadapter · wi-fi · Realtek 8821CE Wireless LAN 802.11ac PCI-E NIC · up. · 866.7 Mbps\naddress · 192.168.1.24/24 · set by the router. · dhcp\ndns · the servers that turn names into addresses. · 192.168.1.1, 1.1.1.1\nnetwork profile · private network · other devices on this network can see this pc. · private\nwi-fi · connected to HomeNet · signal 28% (weak). · 28%',
         },
       }),
+      getPageFile: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          readable: true,
+          tone: 'ok',
+          stats: { size: '48 GB', inUse: '3.7 GB', peak: '13.6 GB', managed: 'custom' },
+          rows: [
+            { id: 'pagefile', label: 'page file', detail: 'C:\\pagefile.sys · the hidden file windows uses when ram is full.', state: '48 GB', warn: false },
+            { id: 'inuse', label: 'in use', detail: '3.7 GB of 48 GB in use right now.', state: '8%', warn: false },
+            { id: 'peak', label: 'peak', detail: 'the most the page file has used since the last start.', state: '13.6 GB', warn: false },
+            { id: 'managed', label: 'managed by', detail: 'a custom size is set in windows: 48 GB to 96 GB.', state: 'custom', warn: false },
+          ],
+          summary: 'page file 48 GB · 3.7 GB in use · peak 13.6 GB · custom size from 48 GB to 96 GB.',
+          detail: 'read from the Windows page file settings · read-only. nothing is changed.',
+          text: 'Ezuryseth page file\npage file 48 GB · 3.7 GB in use · peak 13.6 GB · custom size from 48 GB to 96 GB.\nread from the Windows page file settings · read-only. nothing is changed.\npage file · C:\\pagefile.sys · the hidden file windows uses when ram is full. · 48 GB\nin use · 3.7 GB of 48 GB in use right now. · 8%\npeak · the most the page file has used since the last start. · 13.6 GB\nmanaged by · a custom size is set in windows: 48 GB to 96 GB. · custom',
+        },
+      }),
       scanDuplicates: () => Promise.resolve({
         ok: true,
         data: {
@@ -2385,6 +2403,51 @@ async function main() {
       await networkPage.locator('#networkCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · network card inside the PC health card`);
       await networkPage.close();
+    }
+
+    // Page file card (1.85.0): one click reads the page file size, the use,
+    // the peak and the size setting; the card stays inside the PC health card
+    // at three widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-pagefile-1850-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-pagefile-1850-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-pagefile-1850-390x844.png' },
+    ]) {
+      const pageFilePage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const pageFileErrors = [];
+      pageFilePage.on('pageerror', (error) => pageFileErrors.push(error.message));
+      await pageFilePage.addInitScript(stubBridge(), version);
+      await pageFilePage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await pageFilePage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await pageFilePage.locator('#pageFileLoad').click();
+      await pageFilePage.waitForFunction(() => document.querySelectorAll('#pageFileList li').length === 4);
+      await pageFilePage.waitForTimeout(200);
+      const pageFileLayout = await pageFilePage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          health: box('#performanceCard'),
+          card: box('#pageFileCard'),
+          rows: document.querySelectorAll('#pageFileList li').length,
+          summary: document.querySelector('#pageFileState')?.textContent || '',
+          tone: document.querySelector('#pageFileCard')?.dataset.tone || '',
+        };
+      });
+      assert.equal(pageFileErrors.length, 0, `${size.file}: page errors: ${pageFileErrors.join('; ')}`);
+      assert.equal(pageFileLayout.rows, 4, `${size.file}: page file rows`);
+      assert.match(pageFileLayout.summary, /custom size from 48 GB to 96 GB/, `${size.file}: page file summary`);
+      assert.equal(pageFileLayout.tone, 'ok', `${size.file}: page file tone`);
+      assert.ok(pageFileLayout.card.left >= pageFileLayout.health.left - 1 && pageFileLayout.card.right <= pageFileLayout.health.right + 1, `${size.file}: page file card leaves the PC health card`);
+      assert.ok(pageFileLayout.card.left >= 0 && pageFileLayout.card.right <= size.width + 1, `${size.file}: page file card leaves the frame`);
+      assert.ok(pageFileLayout.overflow <= 0, `${size.file}: sideways scroll ${pageFileLayout.overflow}`);
+      await pageFilePage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await pageFilePage.waitForTimeout(200);
+      await pageFilePage.locator('#pageFileCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · page file card inside the PC health card`);
+      await pageFilePage.close();
     }
 
     await browser.close();

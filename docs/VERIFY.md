@@ -774,3 +774,14 @@ Pass: `test/proxy-settings.test.js` and `test/round102.browser.test.js` pass. Ru
 6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the network settings. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
 
 Pass: `test/network-info.test.js` and `test/round103.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Page file card (1.85.0)
+
+1. Open **PC health**. The `page file` card sits under the network card with `not read yet`, `check page file`, `copy summary` disabled, four tiles reading `—` and no list yet.
+2. Press **check page file**. On a PC with a custom page file the card reads like `page file 48 GB · 3.7 GB in use · peak 13.6 GB · custom size from 48 GB to 96 GB.` and the detail line reads `read from the Windows page file settings · read-only. nothing is changed.` On a Windows managed page file the summary ends `windows manages the size.` The tiles show the size, the in use, the peak and the managed state.
+3. Each row shows the page file, the in use, the peak and the managed by with a plain line and the state on the right (`48 GB`, `8%`, `13.6 GB`, `custom` or `windows`). A page file that is 80% in use or more shows the in use state in amber, adds `almost full` to the summary and turns the card amber.
+4. Press **copy summary**. The clipboard starts with `Ezuryseth page file`, then the summary, the detail line and one line per row.
+5. With no page file the card reads `no page file is set.`, the tiles read `—` and `off`, and one row says `windows has no page file on this pc. some apps and crash dumps need one.`
+6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the page file settings. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
+
+Pass: `test/page-file.test.js` and `test/round104.browser.test.js` pass. Run `npm test` and `npm run test:ui`.

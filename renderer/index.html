@@ -650,6 +650,25 @@
             <ul class="stability-list network-list" id="networkList" hidden></ul>
             <p class="startup-note" id="networkNote">the active adapter is the one windows uses for the internet. a weak wi-fi signal or a missing dns server can slow down every page. you can change these in windows settings under network and internet.</p>
           </article>
+          <article class="battery-card stability-card pagefile-card" id="pageFileCard" data-state="idle" data-tone="ok" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">page file</span>
+              <strong id="pageFileState">not read yet</strong>
+              <small id="pageFileDetail">reads the page file size, the current use, the peak use and how windows sets the size. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="pageFileLoad" type="button">check page file</button>
+                <button class="battery-report-button" id="pageFileCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <div class="battery-metrics pagefile-metrics">
+              <span><small>size</small><strong id="pageFileSize">—</strong></span>
+              <span><small>in use</small><strong id="pageFileInUse">—</strong></span>
+              <span><small>peak</small><strong id="pageFilePeak">—</strong></span>
+              <span><small>managed</small><strong id="pageFileManaged">—</strong></span>
+            </div>
+            <ul class="stability-list pagefile-list" id="pageFileList" hidden></ul>
+            <p class="startup-note" id="pageFileNote">the page file is the hidden file windows uses when ram is full. windows sets the size by default. you can change it in advanced system settings under performance.</p>
+          </article>
           <article class="battery-card release-history-card" id="releaseCard" data-state="loading" aria-live="polite">
             <div class="battery-copy">
               <span class="battery-kicker">build history</span>
@@ -1501,5 +1520,6 @@
   <script src="firmware.js"></script>
   <script src="proxy.js"></script>
   <script src="network.js"></script>
+  <script src="pagefile.js"></script>
 </body>
 </html>
