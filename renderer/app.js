@@ -6,9 +6,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'sharing card: pc health now has a read-only sharing card that reads how other devices can reach this pc: the remote desktop switch, the shared folders and the old smb1 file sharing. the summary reads like remote desktop is off · no shared folder · smb1 is off. or remote desktop is on · 1 shared folder: documents · smb1 is on. or remote desktop is off · no shared folder · smb1 is not installed., the detail line says the check is read-only, four tiles show the remote desktop, the shared folders, the smb1 and the status, and a copy summary button puts plain lines on the clipboard. each row shows the remote desktop, the shared folders and the smb1 with a plain line and the state on the right. remote desktop on, a shared folder or smb1 on turns the card amber and shows the state in amber, and nothing is changed on the pc.',
-  'new src/sharing-check.js and ipc system:sharing-check: the check reads fdenytsconnections with reg query, the shared folders with net share and the smb1protocol optional feature with one hidden powershell call (no admin rights and no window), leaves out the hidden admin shares and names the smb1 state as on, off, not installed or unknown. preload.js exposes getsharingcheck.',
-  'tests and docs: new test/sharing-check.test.js and test/round105.browser.test.js cover the remote desktop value parser, the share list parser, the smb1 state parser, the real pc shape, remote desktop on, one and many shared folders, smb1 on and not installed, the unknown values, all three warnings together, the runner calls, the non-windows and failing runner paths and the card at 1920, 1440 and 390 px; docs/research/round-1.86.0.md lists the sources. renders docs/renders/ezuryseth-sharing-1860-*.png.',
+  'sleep card: pc health now has a read-only sleep card that reads how this pc sleeps and wakes: the sleep states windows reports, hibernation, fast startup, the sleep timeout, the wake timers and the devices that can wake the pc. the summary reads like sleep s3 · hibernate off · fast startup off · wake timers on. or sleep s0 · hibernate on · fast startup on · wake timers off. or sleep none · hibernate off · fast startup off · wake timers off., the detail line says the check is read-only, four tiles show the sleep state, the hibernate, the fast startup and the wake timers, and a copy summary button puts plain lines on the clipboard. each row shows the sleep states, the hibernate, the fast startup, the sleep after, the wake timers and the wake devices with a plain line and the state on the right. wake timers on or no standby sleep state turns the card amber and shows the state in amber, and nothing is changed on the pc.',
+  'new src/sleep-check.js and ipc system:sleep-check: the check reads powercfg /a, powercfg /q scheme_current sub_sleep, powercfg /devicequery wake_armed and two registry values (hibernateenabled and hiberbootenabled) in parallel with hidden calls (no admin rights and no window), reads the sleep states by their s0 to s3 codes and the sleep timeout and wake timers by their setting guids so the language does not matter, and names the wake devices. preload.js exposes getsleepcheck.',
+  'tests and docs: new test/sleep-check.test.js and test/round106.browser.test.js cover the sleep states parser, the power settings parser, the wake devices parser, the registry number parser, the duration format, the real pc shape, a modern standby laptop, important wake timers, the unknown values, no standby state, the runner calls, the non-windows and failing runner paths and the card at 1920, 1440 and 390 px; docs/research/round-1.87.0.md lists the sources. renders docs/renders/ezuryseth-sleep-1870-*.png.',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -347,6 +347,7 @@ function cacheElements() {
   cacheNetworkElements();
   cachePageFileElements();
   cacheSharingElements();
+  cacheSleepElements();
   cacheSecurityElements();
   cacheWinSettingsElements();
   cacheRestorePointElements();
@@ -4129,6 +4130,7 @@ function wireStaticEvents() {
   wireNetwork();
   wirePageFile();
   wireSharing();
+  wireSleep();
   wireSecurity();
   wireWinSettings();
   wireRestorePoints();
