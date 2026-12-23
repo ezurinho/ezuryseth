@@ -6,9 +6,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'firmware card: pc health now has a read-only firmware card that reads the board, the bios version and date and the pc type from windows. the summary reads like board gigabyte z790 aorus elite ax · bios fhc from 2023-11-09 (3 years old) · desktop. or board asrock b650m. or no firmware records were found., the detail line names the bios maker, four tiles show the bios, the bios date, the board and the pc type, and a copy summary button puts plain lines on the clipboard. each row shows the board, the bios and the pc type with the maker, version and family. a bios 3 years or older turns the card amber and shows the date in amber, and nothing is changed on the pc.',
-  'new src/firmware-info.js and ipc system:firmware-info: the check reads win32_bios, win32_baseboard and win32_computersystem through one hidden powershell call (no admin rights and no window), reads the bios date from releasedate, names the pc type from pcsystemtypeex with pcsystemtype as fallback and shortens the maker names. preload.js exposes getfirmwareinfo.',
-  'tests and docs: new test/firmware-info.test.js and test/round101.browser.test.js cover the powershell script, the short maker names, the firmware parser, the real pc shape, the recent bios, the laptop and tablet types, the missing pieces, the empty state, the runner calls, the non-windows and failing runner paths and the card at 1920, 1440 and 390 px; docs/research/round-1.82.0.md lists the sources. renders docs/renders/ezuryseth-firmware-1820-*.png.',
+  'proxy card: pc health now has a read-only proxy card that reads the windows internet settings: the proxy switch, the proxy server, the setup script and the bypass list. the summary reads like no proxy is set on this pc. or a proxy is set: 10.0.0.5:8080 · a setup script is set: http://proxy.example.com/pac. or a proxy is turned on but no server is named., the detail line says the check is read-only, four tiles show the proxy, the script, the bypass list and the status, and a copy summary button puts plain lines on the clipboard. each row shows the proxy, the setup script and the bypass list with a plain line and the state on the right. a proxy that is on or a setup script that is set turns the card amber and shows the state in amber, and nothing is changed on the pc.',
+  'new src/proxy-settings.js and ipc system:proxy-settings: the check reads hkcu\\software\\microsoft\\windows\\currentversion\\internet settings with reg query (no admin rights and no window), reads proxyenable, proxyserver, proxyoverride and autoconfigurl, and reuses the registry value parser from the pending restart check. preload.js exposes getproxysettings.',
+  'tests and docs: new test/proxy-settings.test.js and test/round102.browser.test.js cover the registry value parser, the clean real pc shape, the proxy with a server, the setup script, both together, the switch with no server, the saved server with the proxy off, the missing and long bypass list, the empty output, the runner calls, the non-windows and failing runner paths and the card at 1920, 1440 and 390 px; docs/research/round-1.83.0.md lists the sources. renders docs/renders/ezuryseth-proxy-1830-*.png.',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -343,6 +343,7 @@ function cacheElements() {
   cacheShutdownElements();
   cacheMemoryElements();
   cacheFirmwareElements();
+  cacheProxyElements();
   cacheSecurityElements();
   cacheWinSettingsElements();
   cacheRestorePointElements();
@@ -4121,6 +4122,7 @@ function wireStaticEvents() {
   wireShutdown();
   wireMemory();
   wireFirmware();
+  wireProxy();
   wireSecurity();
   wireWinSettings();
   wireRestorePoints();

@@ -752,3 +752,14 @@ Pass: `test/memory-info.test.js` and `test/round100.browser.test.js` pass. Run `
 6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the firmware list. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
 
 Pass: `test/firmware-info.test.js` and `test/round101.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Proxy card (1.83.0)
+
+1. Open **PC health**. The `proxy` card sits under the firmware card with `not read yet`, `check proxy`, `copy summary` disabled, four tiles reading `—` and no list yet.
+2. Press **check proxy**. On a clean PC the card reads `no proxy is set on this PC.` and the detail line reads `read from the Windows internet settings · read-only. nothing is changed.` With a proxy or a setup script the card reads like `a proxy is set: 10.0.0.5:8080 · a setup script is set: http://proxy.example.com/pac.` or `a proxy is turned on but no server is named.` The tiles show the proxy, the script, the bypass list and the status.
+3. Each row shows the proxy, the setup script and the bypass list with a plain line and the state on the right (`off` or `on`, `none` or `set`, the bypass list or `none`). A proxy that is on or a setup script that is set shows the state in amber and turns the card amber.
+4. Press **copy summary**. The clipboard starts with `Ezuryseth proxy`, then the summary, the detail line and one line per row.
+5. With no proxy values the card reads `no proxy is set on this PC.`, the bypass row reads `no bypass list is set.` and the card stays calm.
+6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the proxy settings. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
+
+Pass: `test/proxy-settings.test.js` and `test/round102.browser.test.js` pass. Run `npm test` and `npm run test:ui`.

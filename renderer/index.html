@@ -612,6 +612,25 @@
             <ul class="stability-list firmware-list" id="firmwareList" hidden></ul>
             <p class="startup-note" id="firmwareNote">windows reads these values from the board and the bios. a newer bios can fix bugs and security issues. check the maker site before you update.</p>
           </article>
+          <article class="battery-card stability-card proxy-card" id="proxyCard" data-state="idle" data-tone="ok" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">proxy</span>
+              <strong id="proxyState">not read yet</strong>
+              <small id="proxyDetail">reads the Windows proxy settings and the setup script that sends browser traffic through another server. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="proxyLoad" type="button">check proxy</button>
+                <button class="battery-report-button" id="proxyCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <div class="battery-metrics proxy-metrics">
+              <span><small>proxy</small><strong id="proxyProxy">—</strong></span>
+              <span><small>script</small><strong id="proxyScript">—</strong></span>
+              <span><small>bypass</small><strong id="proxyBypass">—</strong></span>
+              <span><small>status</small><strong id="proxyStatus">—</strong></span>
+            </div>
+            <ul class="stability-list proxy-list" id="proxyList" hidden></ul>
+            <p class="startup-note" id="proxyNote">a proxy or setup script sends browser traffic through another server. if you did not set it, it may be a hijack. you can change it in windows settings under network and internet.</p>
+          </article>
           <article class="battery-card release-history-card" id="releaseCard" data-state="loading" aria-live="polite">
             <div class="battery-copy">
               <span class="battery-kicker">build history</span>
@@ -1461,5 +1480,6 @@
   <script src="shutdown.js"></script>
   <script src="memory.js"></script>
   <script src="firmware.js"></script>
+  <script src="proxy.js"></script>
 </body>
 </html>

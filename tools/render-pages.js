@@ -579,6 +579,28 @@ function stubBridge() {
           text: 'Ezuryseth firmware\nboard Gigabyte Z790 AORUS ELITE AX · bios FHc from 2023-11-09 (3 years old) · desktop.\nread from the Windows firmware records · bios by American Megatrends · read-only. nothing is changed.\nboard · Gigabyte Technology Co., Ltd. · version 1.0 · Z790 AORUS ELITE AX\nbios · American Megatrends International, LLC. · version FHc · 2023-11-09\npc type · system family Z790 MB · desktop',
         },
       }),
+      getProxySettings: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          readable: true,
+          proxyOn: true,
+          server: '10.0.0.5:8080',
+          scriptSet: true,
+          autoConfig: 'http://proxy.example.com/pac',
+          bypass: '*.local;<local>',
+          tone: 'warn',
+          stats: { proxy: 'on', script: 'set', bypass: '*.local;<local>', status: 'check' },
+          rows: [
+            { id: 'proxy', label: 'proxy', detail: 'a proxy is set: 10.0.0.5:8080.', state: 'on', warn: true },
+            { id: 'script', label: 'setup script', detail: 'a setup script is set: http://proxy.example.com/pac.', state: 'set', warn: true },
+            { id: 'bypass', label: 'bypass list', detail: 'names that skip the proxy: *.local;<local>.', state: '*.local;<local>', warn: false },
+          ],
+          summary: 'a proxy is set: 10.0.0.5:8080 · a setup script is set: http://proxy.example.com/pac.',
+          detail: 'read from the Windows internet settings · read-only. nothing is changed.',
+          text: 'Ezuryseth proxy\na proxy is set: 10.0.0.5:8080 · a setup script is set: http://proxy.example.com/pac.\nread from the Windows internet settings · read-only. nothing is changed.\nproxy · a proxy is set: 10.0.0.5:8080. · on\nsetup script · a setup script is set: http://proxy.example.com/pac. · set\nbypass list · names that skip the proxy: *.local;<local>. · *.local;<local>',
+        },
+      }),
       scanDuplicates: () => Promise.resolve({
         ok: true,
         data: {
@@ -2253,6 +2275,51 @@ async function main() {
       await firmwarePage.locator('#firmwareCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · firmware card inside the PC health card`);
       await firmwarePage.close();
+    }
+
+    // Proxy card (1.83.0): one click reads the proxy switch, the setup script
+    // and the bypass list; the card stays inside the PC health card at three
+    // widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-proxy-1830-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-proxy-1830-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-proxy-1830-390x844.png' },
+    ]) {
+      const proxyPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const proxyErrors = [];
+      proxyPage.on('pageerror', (error) => proxyErrors.push(error.message));
+      await proxyPage.addInitScript(stubBridge(), version);
+      await proxyPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await proxyPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await proxyPage.locator('#proxyLoad').click();
+      await proxyPage.waitForFunction(() => document.querySelectorAll('#proxyList li').length === 3);
+      await proxyPage.waitForTimeout(200);
+      const proxyLayout = await proxyPage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          health: box('#performanceCard'),
+          card: box('#proxyCard'),
+          rows: document.querySelectorAll('#proxyList li').length,
+          summary: document.querySelector('#proxyState')?.textContent || '',
+          tone: document.querySelector('#proxyCard')?.dataset.tone || '',
+        };
+      });
+      assert.equal(proxyErrors.length, 0, `${size.file}: page errors: ${proxyErrors.join('; ')}`);
+      assert.equal(proxyLayout.rows, 3, `${size.file}: proxy rows`);
+      assert.match(proxyLayout.summary, /a proxy is set: 10\.0\.0\.5:8080 · a setup script is set: http:\/\/proxy\.example\.com\/pac\./, `${size.file}: proxy summary`);
+      assert.equal(proxyLayout.tone, 'warn', `${size.file}: proxy tone`);
+      assert.ok(proxyLayout.card.left >= proxyLayout.health.left - 1 && proxyLayout.card.right <= proxyLayout.health.right + 1, `${size.file}: proxy card leaves the PC health card`);
+      assert.ok(proxyLayout.card.left >= 0 && proxyLayout.card.right <= size.width + 1, `${size.file}: proxy card leaves the frame`);
+      assert.ok(proxyLayout.overflow <= 0, `${size.file}: sideways scroll ${proxyLayout.overflow}`);
+      await proxyPage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await proxyPage.waitForTimeout(200);
+      await proxyPage.locator('#proxyCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · proxy card inside the PC health card`);
+      await proxyPage.close();
     }
 
     await browser.close();
