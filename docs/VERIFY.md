@@ -675,3 +675,14 @@ Pass: `test/restore-points.test.js` and `test/round93.browser.test.js` pass. Run
 6. If the check fails, the card shows `windows did not return the driver list. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
 
 Pass: `test/driver-dates.test.js` and `test/round94.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Recovery and repair card (1.76.0)
+
+1. Open **PC health**. The `recovery and repair` card sits under the driver dates card with `not read yet`, `check recovery`, `copy steps` disabled and no list yet.
+2. Press **check recovery**. The card reads like `recovery environment is on · windows reset and repair tools are ready.` or `recovery environment is off · windows reset and repair tools may not work.` and the detail line reads `read from ReAgent.xml · read-only. nothing is changed.`
+3. The list shows the four repair steps in order: `DISM /Online /Cleanup-Image /RestoreHealth`, `sfc /scannow`, `chkdsk C: /scan` and `chkdsk C: /f /r`, each with a plain note and its own `copy` button. When the recovery environment is off or not found, the card turns amber and puts `reagentc /enable` first.
+4. Press **copy steps**. The clipboard starts with `Ezuryseth recovery and repair`, then the summary, the detail line and the numbered steps. Press a row `copy` button to copy just that command.
+5. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways.
+6. If the check fails, the card shows `windows did not return the recovery state. try again.`, hides the list and keeps `copy steps` disabled. Nothing on the PC is run or changed.
+
+Pass: `test/recovery-repair.test.js` and `test/round95.browser.test.js` pass. Run `npm test` and `npm run test:ui`.

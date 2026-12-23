@@ -6,9 +6,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'driver dates card: pc health now has a read-only driver dates card that lists the third-party drivers on this pc, oldest first, with the device name, the maker, the version and the date. the summary reads like 26 third-party drivers · 2 older than 5 years · oldest 2020-05-27 (amd special tools driver). or no third-party drivers were found., with a check drivers button and a copy summary button that puts plain lines on the clipboard. drivers older than 5 years show their date in amber, microsoft drivers are left out, and nothing is installed or changed on the pc.',
-  'new src/driver-dates.js and ipc system:driver-dates: the check asks win32_pnpsigneddriver through powershell, keeps the drivers that do not come from microsoft, drops duplicates, sorts oldest first and shows the 12 oldest. preload.js exposes getdriverdates.',
-  'tests and docs: new test/driver-dates.test.js and test/round94.browser.test.js cover the wmi date parser, the microsoft filter, the duplicate filter, the sort, the summary, the detail line, the copy text, the 12-row cap, the ipc wiring and the card at 1920, 1440 and 390 px; docs/research/round-1.75.0.md lists the sources. renders docs/renders/ezuryseth-driver-dates-1750-*.png.',
+  'recovery and repair card: pc health now has a read-only recovery and repair card that reads the windows recovery environment state and lists the four repair steps in order: dism /online /cleanup-image /restorehealth, sfc /scannow, chkdsk c: /scan and chkdsk c: /f /r. the summary reads like recovery environment is on · windows reset and repair tools are ready. or recovery environment is off · windows reset and repair tools may not work., with a check recovery button, a copy steps button that puts the plain guide on the clipboard and a copy button on every step that copies just that command. when the recovery environment is off or not found, the card turns amber and puts reagentc /enable first. nothing is run or changed on the pc.',
+  'new src/recovery-repair.js and ipc system:recovery-repair: the check reads c:\\windows\\system32\\recovery\\reagent.xml with no powershell, no admin rights and no window, reads the bcd id, the recovery location and the install state, and names the state on, off, not found or unknown. preload.js exposes getrecoveryrepair.',
+  'tests and docs: new test/recovery-repair.test.js and test/round95.browser.test.js cover the xml attribute reader, the enabled and disabled reagent.xml states, the four repair steps, the off and missing states with the reagentc /enable step first, the summary, the detail line, the copy text, the per-step copy button, the ipc wiring and the card at 1920, 1440 and 390 px; docs/research/round-1.76.0.md lists the sources. renders docs/renders/ezuryseth-recovery-repair-1760-*.png.',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -342,6 +342,7 @@ function cacheElements() {
   cacheWinSettingsElements();
   cacheRestorePointElements();
   cacheDriverElements();
+  cacheRepairElements();
   els.scoreWeek = $('#scoreWeek');
   els.networkOptimizeBtn = $('#networkOptimizeBtn');
   els.networkTweaksRestore = $('#networkTweaksRestore');
@@ -4113,6 +4114,7 @@ function wireStaticEvents() {
   wireWinSettings();
   wireRestorePoints();
   wireDrivers();
+  wireRepair();
   wireCleanupEstimate();
   els.optimizeBtn.addEventListener('click', () => runOptimization());
   els.copySignatureHash?.addEventListener('click', copyBuildHash);

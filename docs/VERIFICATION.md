@@ -41,6 +41,7 @@ read as proof of more than it covers.
 - the Windows settings check: the registry value parser, the activation json parser, fast startup, hibernation, storage sense, reserved storage, the update pause date and Windows activation states, the summary, the detail line, the copy text, missing values and the failing runner
 - the restore points check: the WMI date parser, the type labels, the newest-first sort, the summary, the detail line, the copy text, the 20-row cap, the empty list, the disabled System Restore message and the failing runner
 - the driver dates check: the WMI json date parser, the Microsoft filter, the duplicate filter, the oldest-first sort, the old count, the summary, the detail line, the copy text, the 12-row cap and the failing runner
+- the recovery and repair check: the XML attribute reader, the enabled and disabled ReAgent.xml states, the zero BCD and empty path cases, the four repair steps, the off and missing states with the reagentc /enable step first, the summary, the detail line, the copy text and the file read errors
 - the UI polish layer: the redesign sheet loads last, keeps the flat rules
   (no colour gradients, no coloured shadows, no glow, no box-shadow other
   than none), keeps every font at 11 px or more, keeps the light token set
