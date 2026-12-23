@@ -485,6 +485,25 @@ function stubBridge() {
           tone: 'warn',
         },
       }),
+      getPendingRestart: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          readable: true,
+          tone: 'warn',
+          total: 2,
+          unknown: 0,
+          rows: [
+            { id: 'files', label: 'file changes', state: 'waiting', stateText: 'waiting', detail: '28,331 file changes wait for the next start, like gamingservicesproxy_19.dll.0 and Un_A.exe.' },
+            { id: 'name', label: 'computer name', state: 'waiting', stateText: 'waiting', detail: 'the pc will be named DESKTOP-KAGKOOO at the next start (now DESKTOP-XFACTWJ).' },
+            { id: 'update', label: 'windows update', state: 'clear', stateText: 'clear', detail: 'no update is waiting for a restart.' },
+            { id: 'servicing', label: 'windows servicing', state: 'clear', stateText: 'clear', detail: 'no servicing change is waiting for a restart.' },
+          ],
+          summary: '2 restart flags are set: file changes and computer name.',
+          detail: 'read from the Windows restart flags · read-only. nothing is changed.',
+          text: 'Ezuryseth pending restart\n2 restart flags are set: file changes and computer name.\nread from the Windows restart flags · read-only. nothing is changed.\nfile changes · waiting · 28,331 file changes wait for the next start, like gamingservicesproxy_19.dll.0 and Un_A.exe.\ncomputer name · waiting · the pc will be named DESKTOP-KAGKOOO at the next start (now DESKTOP-XFACTWJ).\nwindows update · clear · no update is waiting for a restart.\nwindows servicing · clear · no servicing change is waiting for a restart.',
+        },
+      }),
       scanDuplicates: () => Promise.resolve({
         ok: true,
         data: {
@@ -1980,6 +1999,51 @@ async function main() {
       await impactPage.locator('#impactCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · startup impact card inside the startup section`);
       await impactPage.close();
+    }
+
+    // Pending restart card (1.79.0): one click reads the flags Windows sets
+    // when it wants a restart; the card stays inside the PC health card at
+    // three widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-pending-restart-1790-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-pending-restart-1790-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-pending-restart-1790-390x844.png' },
+    ]) {
+      const restartPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const restartErrors = [];
+      restartPage.on('pageerror', (error) => restartErrors.push(error.message));
+      await restartPage.addInitScript(stubBridge(), version);
+      await restartPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await restartPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await restartPage.locator('#restartLoad').click();
+      await restartPage.waitForFunction(() => document.querySelectorAll('#restartList li').length === 4);
+      await restartPage.waitForTimeout(200);
+      const restartLayout = await restartPage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          health: box('#performanceCard'),
+          card: box('#restartCard'),
+          rows: document.querySelectorAll('#restartList li').length,
+          summary: document.querySelector('#restartState')?.textContent || '',
+          tone: document.querySelector('#restartCard')?.dataset.tone || '',
+        };
+      });
+      assert.equal(restartErrors.length, 0, `${size.file}: page errors: ${restartErrors.join('; ')}`);
+      assert.equal(restartLayout.rows, 4, `${size.file}: restart rows`);
+      assert.match(restartLayout.summary, /2 restart flags are set: file changes and computer name\./, `${size.file}: restart summary`);
+      assert.equal(restartLayout.tone, 'warn', `${size.file}: restart tone`);
+      assert.ok(restartLayout.card.left >= restartLayout.health.left - 1 && restartLayout.card.right <= restartLayout.health.right + 1, `${size.file}: restart card leaves the PC health card`);
+      assert.ok(restartLayout.card.left >= 0 && restartLayout.card.right <= size.width + 1, `${size.file}: restart card leaves the frame`);
+      assert.ok(restartLayout.overflow <= 0, `${size.file}: sideways scroll ${restartLayout.overflow}`);
+      await restartPage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await restartPage.waitForTimeout(200);
+      await restartPage.locator('#restartCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · pending restart card inside the PC health card`);
+      await restartPage.close();
     }
 
     await browser.close();
