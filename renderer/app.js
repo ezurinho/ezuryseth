@@ -6,9 +6,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'recovery and repair card: pc health now has a read-only recovery and repair card that reads the windows recovery environment state and lists the four repair steps in order: dism /online /cleanup-image /restorehealth, sfc /scannow, chkdsk c: /scan and chkdsk c: /f /r. the summary reads like recovery environment is on · windows reset and repair tools are ready. or recovery environment is off · windows reset and repair tools may not work., with a check recovery button, a copy steps button that puts the plain guide on the clipboard and a copy button on every step that copies just that command. when the recovery environment is off or not found, the card turns amber and puts reagentc /enable first. nothing is run or changed on the pc.',
-  'new src/recovery-repair.js and ipc system:recovery-repair: the check reads c:\\windows\\system32\\recovery\\reagent.xml with no powershell, no admin rights and no window, reads the bcd id, the recovery location and the install state, and names the state on, off, not found or unknown. preload.js exposes getrecoveryrepair.',
-  'tests and docs: new test/recovery-repair.test.js and test/round95.browser.test.js cover the xml attribute reader, the enabled and disabled reagent.xml states, the four repair steps, the off and missing states with the reagentc /enable step first, the summary, the detail line, the copy text, the per-step copy button, the ipc wiring and the card at 1920, 1440 and 390 px; docs/research/round-1.76.0.md lists the sources. renders docs/renders/ezuryseth-recovery-repair-1760-*.png.',
+  'hosts file card: pc health now has a read-only hosts file card that reads the windows hosts file and lists the custom lines that change where site names go. lines that point at 0.0.0.0, 127.0.0.1, :: or ::1 are named blocked and stay calm; lines that point at any other address are named redirected, come first and turn the card amber. the summary reads like no custom entries in the hosts file. or 3 custom entries · 2 blocked · 1 redirected., the detail line names the day the file changed, and a copy summary button puts plain lines on the clipboard. comments, blank lines, junk lines and the localhost lines are left out, and the list stops at 12 rows. nothing is edited on the pc.',
+  'new src/hosts-file.js and ipc system:hosts-file: the check reads c:\\windows\\system32\\drivers\\etc\\hosts with plain node file reads (no powershell, no admin rights and no window), reads ipv4 and ipv6 addresses and sorts redirected lines first. preload.js exposes gethostsfile.',
+  'tests and docs: new test/hosts-file.test.js and test/round96.browser.test.js cover the address checks, the parser, the three-name cap, the clean state, the custom report, the 12-row cap with a late redirect, the missing and unreadable states, the summary, the detail line, the copy text, the ipc wiring and the card at 1920, 1440 and 390 px; docs/research/round-1.77.0.md lists the sources. renders docs/renders/ezuryseth-hosts-file-1770-*.png.',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -343,6 +343,7 @@ function cacheElements() {
   cacheRestorePointElements();
   cacheDriverElements();
   cacheRepairElements();
+  cacheHostsElements();
   els.scoreWeek = $('#scoreWeek');
   els.networkOptimizeBtn = $('#networkOptimizeBtn');
   els.networkTweaksRestore = $('#networkTweaksRestore');
@@ -4115,6 +4116,7 @@ function wireStaticEvents() {
   wireRestorePoints();
   wireDrivers();
   wireRepair();
+  wireHostsFile();
   wireCleanupEstimate();
   els.optimizeBtn.addEventListener('click', () => runOptimization());
   els.copySignatureHash?.addEventListener('click', copyBuildHash);

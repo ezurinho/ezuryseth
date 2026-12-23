@@ -438,6 +438,27 @@ function stubBridge() {
           tone: 'ok',
         },
       }),
+      getHostsFile: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          readable: true,
+          state: 'ok',
+          rows: [
+            { ip: '10.0.0.5', hosts: ['cdn.example.com'], hostText: 'cdn.example.com', kind: 'redirected' },
+            { ip: '0.0.0.0', hosts: ['ads.example.net'], hostText: 'ads.example.net', kind: 'blocked' },
+            { ip: '127.0.0.1', hosts: ['tracker.example.org'], hostText: 'tracker.example.org', kind: 'blocked' },
+          ],
+          total: 3,
+          blocked: 2,
+          redirected: 1,
+          fileDate: '2026-12-20',
+          summary: '3 custom entries · 2 blocked · 1 redirected.',
+          detail: 'read 3 custom entries · file changed 2026-12-20 · read-only. nothing is changed.',
+          text: 'Ezuryseth hosts file\n3 custom entries · 2 blocked · 1 redirected.\nread 3 custom entries · file changed 2026-12-20 · read-only. nothing is changed.\ncdn.example.com · 10.0.0.5 · redirected\nads.example.net · 0.0.0.0 · blocked\ntracker.example.org · 127.0.0.1 · blocked',
+          tone: 'warn',
+        },
+      }),
       scanDuplicates: () => Promise.resolve({
         ok: true,
         data: {
@@ -1843,6 +1864,51 @@ async function main() {
       await repairPage.locator('#repairCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · recovery and repair card inside the PC health card`);
       await repairPage.close();
+    }
+
+    // Hosts file card (1.77.0): one click reads the custom hosts entries,
+    // redirected lines first; the card stays inside the PC health card at
+    // three widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-hosts-file-1770-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-hosts-file-1770-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-hosts-file-1770-390x844.png' },
+    ]) {
+      const hostsPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const hostsErrors = [];
+      hostsPage.on('pageerror', (error) => hostsErrors.push(error.message));
+      await hostsPage.addInitScript(stubBridge(), version);
+      await hostsPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await hostsPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await hostsPage.locator('#hostsLoad').click();
+      await hostsPage.waitForFunction(() => document.querySelectorAll('#hostsList li').length === 3);
+      await hostsPage.waitForTimeout(200);
+      const hostsLayout = await hostsPage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          health: box('#performanceCard'),
+          card: box('#hostsCard'),
+          rows: document.querySelectorAll('#hostsList li').length,
+          summary: document.querySelector('#hostsState')?.textContent || '',
+          tone: document.querySelector('#hostsCard')?.dataset.tone || '',
+        };
+      });
+      assert.equal(hostsErrors.length, 0, `${size.file}: page errors: ${hostsErrors.join('; ')}`);
+      assert.equal(hostsLayout.rows, 3, `${size.file}: hosts rows`);
+      assert.match(hostsLayout.summary, /3 custom entries · 2 blocked · 1 redirected\./, `${size.file}: hosts summary`);
+      assert.equal(hostsLayout.tone, 'warn', `${size.file}: hosts tone`);
+      assert.ok(hostsLayout.card.left >= hostsLayout.health.left - 1 && hostsLayout.card.right <= hostsLayout.health.right + 1, `${size.file}: hosts card leaves the PC health card`);
+      assert.ok(hostsLayout.card.left >= 0 && hostsLayout.card.right <= size.width + 1, `${size.file}: hosts card leaves the frame`);
+      assert.ok(hostsLayout.overflow <= 0, `${size.file}: sideways scroll ${hostsLayout.overflow}`);
+      await hostsPage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await hostsPage.waitForTimeout(200);
+      await hostsPage.locator('#hostsCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · hosts file card inside the PC health card`);
+      await hostsPage.close();
     }
 
     await browser.close();
