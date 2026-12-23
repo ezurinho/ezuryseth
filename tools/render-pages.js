@@ -398,6 +398,25 @@ function stubBridge() {
           tone: 'ok',
         },
       }),
+      getDriverDates: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          readable: true,
+          rows: [
+            { name: 'AMD Special Tools Driver', provider: 'Advanced Micro Devices', version: '1.7.16.218', date: '2020-05-27', old: true },
+            { name: 'FakerInput Device', provider: 'Ryochan7', version: '0.1.0.0', date: '2021-06-03', old: true },
+            { name: 'Realtek PCIe GbE Family Controller', provider: 'Realtek', version: '10.75.324.2025', date: '2025-03-24', old: false },
+          ],
+          total: 26,
+          old: 2,
+          oldest: { name: 'AMD Special Tools Driver', provider: 'Advanced Micro Devices', version: '1.7.16.218', date: '2020-05-27' },
+          summary: '26 third-party drivers · 2 older than 5 years · oldest 2020-05-27 (AMD Special Tools Driver).',
+          detail: 'read 26 third-party drivers · the 12 oldest are shown · read-only. nothing is changed.',
+          text: 'Ezuryseth driver dates\n26 third-party drivers · 2 older than 5 years · oldest 2020-05-27 (AMD Special Tools Driver).\nread 26 third-party drivers · the 12 oldest are shown · read-only. nothing is changed.\nAMD Special Tools Driver · Advanced Micro Devices · 1.7.16.218 · 2020-05-27\nFakerInput Device · Ryochan7 · 0.1.0.0 · 2021-06-03\nRealtek PCIe GbE Family Controller · Realtek · 10.75.324.2025 · 2025-03-24',
+          tone: 'ok',
+        },
+      }),
       scanDuplicates: () => Promise.resolve({
         ok: true,
         data: {
@@ -1714,6 +1733,50 @@ async function main() {
       await restorePage.locator('#restoreCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · restore points card inside the PC health card`);
       await restorePage.close();
+    }
+
+    // Driver dates card (1.75.0): one click reads the third-party drivers;
+    // the card stays inside the PC health card at three widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-driver-dates-1750-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-driver-dates-1750-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-driver-dates-1750-390x844.png' },
+    ]) {
+      const driverPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const driverErrors = [];
+      driverPage.on('pageerror', (error) => driverErrors.push(error.message));
+      await driverPage.addInitScript(stubBridge(), version);
+      await driverPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await driverPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await driverPage.locator('#driverLoad').click();
+      await driverPage.waitForFunction(() => document.querySelectorAll('#driverList li').length === 3);
+      await driverPage.waitForTimeout(200);
+      const driverLayout = await driverPage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          health: box('#performanceCard'),
+          card: box('#driverCard'),
+          rows: document.querySelectorAll('#driverList li').length,
+          summary: document.querySelector('#driverState')?.textContent || '',
+          tone: document.querySelector('#driverCard')?.dataset.tone || '',
+        };
+      });
+      assert.equal(driverErrors.length, 0, `${size.file}: page errors: ${driverErrors.join('; ')}`);
+      assert.equal(driverLayout.rows, 3, `${size.file}: driver rows`);
+      assert.match(driverLayout.summary, /26 third-party drivers · 2 older than 5 years · oldest 2020-05-27 \(AMD Special Tools Driver\)\./, `${size.file}: driver summary`);
+      assert.equal(driverLayout.tone, 'ok', `${size.file}: driver tone`);
+      assert.ok(driverLayout.card.left >= driverLayout.health.left - 1 && driverLayout.card.right <= driverLayout.health.right + 1, `${size.file}: driver card leaves the PC health card`);
+      assert.ok(driverLayout.card.left >= 0 && driverLayout.card.right <= size.width + 1, `${size.file}: driver card leaves the frame`);
+      assert.ok(driverLayout.overflow <= 0, `${size.file}: sideways scroll ${driverLayout.overflow}`);
+      await driverPage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await driverPage.waitForTimeout(200);
+      await driverPage.locator('#driverCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · driver dates card inside the PC health card`);
+      await driverPage.close();
     }
 
     await browser.close();

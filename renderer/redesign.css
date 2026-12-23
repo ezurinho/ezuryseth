@@ -2039,6 +2039,50 @@ input[type="radio"] {
   color: var(--faint);
 }
 
+.driver-card .stability-list {
+  width: min(560px, 100%);
+}
+
+.driver-card:has(.stability-list[hidden])::after {
+  width: min(560px, 100%);
+}
+
+.driver-card .stability-list li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.driver-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.driver-copy strong {
+  font: 600 12px/1.3 var(--font);
+  color: var(--text);
+}
+
+.driver-copy span {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.driver-card .driver-state {
+  flex: none;
+  padding-top: 1px;
+  font: 600 11px/1.3 var(--mono);
+  color: var(--faint);
+}
+
+.driver-card .driver-row[data-old="true"] .driver-state {
+  color: var(--amber);
+}
+
 /* ---------- storage ---------- */
 
 .storage-section {
@@ -3618,6 +3662,7 @@ html[data-theme="light"] .doctor-state[data-state="problem"] {
   .security-row,
   .settings-row,
   .restore-row,
+  .driver-row,
   .battery-metrics span,
   .startup-tool,
   .cache-tool,

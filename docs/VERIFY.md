@@ -664,3 +664,14 @@ Pass: `test/windows-settings.test.js` and `test/round92.browser.test.js` pass. R
 6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the restore points. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
 
 Pass: `test/restore-points.test.js` and `test/round93.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Driver dates card (1.75.0)
+
+1. Open **PC health**. The `driver dates` card sits under the restore points card with `not read yet`, `check drivers`, `copy summary` disabled and no list yet.
+2. Press **check drivers**. The card reads like `26 third-party drivers · 2 older than 5 years · oldest 2020-05-27 (AMD Special Tools Driver).` and the detail line reads `read 26 third-party drivers · the 12 oldest are shown · read-only. nothing is changed.`
+3. Each row shows the device name, the maker, the version and the date. The oldest driver comes first and dates older than 5 years are amber. Microsoft drivers are left out.
+4. Press **copy summary**. The clipboard starts with `Ezuryseth driver dates`, then the summary, the detail line and one line per driver.
+5. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways.
+6. If the check fails, the card shows `windows did not return the driver list. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
+
+Pass: `test/driver-dates.test.js` and `test/round94.browser.test.js` pass. Run `npm test` and `npm run test:ui`.

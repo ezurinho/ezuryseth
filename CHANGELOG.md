@@ -1,3 +1,10 @@
+## 1.75.0 - 2026-12-23
+
+- **Driver dates card**: PC health now has a read-only `driver dates` card that lists the third-party drivers on this PC, oldest first, with the device name, the maker, the version and the date. The summary reads like `26 third-party drivers · 2 older than 5 years · oldest 2020-05-27 (AMD Special Tools Driver).` or `no third-party drivers were found.`, with a `check drivers` button and a `copy summary` button that puts plain lines on the clipboard. Drivers older than 5 years show their date in amber, Microsoft drivers are left out, and nothing is installed or changed on the PC.
+- **New `src/driver-dates.js` and IPC `system:driver-dates`**: the check asks `Win32_PnPSignedDriver` through PowerShell, keeps the drivers that do not come from Microsoft, drops duplicates, sorts oldest first and shows the 12 oldest. `preload.js` exposes `getDriverDates`.
+- **Tests and docs**: new `test/driver-dates.test.js` and `test/round94.browser.test.js` cover the WMI date parser, the Microsoft filter, the duplicate filter, the sort, the summary, the detail line, the copy text, the 12-row cap, the IPC wiring and the card at 1920, 1440 and 390 px; `docs/research/round-1.75.0.md` lists the sources. Renders `docs/renders/ezuryseth-driver-dates-1750-*.png`.
+- Version 1.75.0.
+
 ## 1.74.0 - 2026-12-23
 
 - **Restore points card**: PC health now has a read-only `restore points` card that lists the System Restore points on this PC, newest first, with the date, the description and the type (`windows update`, `settings change`, `driver install`, `application install`, `application uninstall` or `cancelled operation`). The summary reads like `2 restore points · latest 2026-12-22 21:33 (Windows Update).` or `no restore points found.`, with a `check restore points` button and a `copy summary` button that puts plain lines on the clipboard. When there are no restore points the card turns amber and names System Protection, and nothing is created or changed on the PC.

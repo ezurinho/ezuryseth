@@ -525,6 +525,18 @@
             </div>
             <ul class="stability-list restore-list" id="restoreList" hidden></ul>
           </article>
+          <article class="battery-card stability-card driver-card" id="driverCard" data-state="idle" data-tone="ok" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">driver dates</span>
+              <strong id="driverState">not read yet</strong>
+              <small id="driverDetail">reads the third-party drivers on this PC with their date, version and maker. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="driverLoad" type="button">check drivers</button>
+                <button class="battery-report-button" id="driverCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <ul class="stability-list driver-list" id="driverList" hidden></ul>
+          </article>
           <article class="battery-card release-history-card" id="releaseCard" data-state="loading" aria-live="polite">
             <div class="battery-copy">
               <span class="battery-kicker">build history</span>
@@ -1322,5 +1334,6 @@
   <script src="security.js"></script>
   <script src="winsettings.js"></script>
   <script src="restorepoints.js"></script>
+  <script src="drivers.js"></script>
 </body>
 </html>
