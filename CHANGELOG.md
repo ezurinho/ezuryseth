@@ -1,3 +1,10 @@
+## 1.74.0 - 2026-12-23
+
+- **Restore points card**: PC health now has a read-only `restore points` card that lists the System Restore points on this PC, newest first, with the date, the description and the type (`windows update`, `settings change`, `driver install`, `application install`, `application uninstall` or `cancelled operation`). The summary reads like `2 restore points · latest 2026-12-22 21:33 (Windows Update).` or `no restore points found.`, with a `check restore points` button and a `copy summary` button that puts plain lines on the clipboard. When there are no restore points the card turns amber and names System Protection, and nothing is created or changed on the PC.
+- **New `src/restore-points.js` and IPC `system:restore-points`**: the check runs `Get-ComputerRestorePoint` through PowerShell, reads the sequence number, description, creation time and type, sorts newest first and caps the list at 20 rows. `preload.js` exposes `getRestorePoints`.
+- **Tests and docs**: new `test/restore-points.test.js` and `test/round93.browser.test.js` cover the WMI date parser, the type labels, the sort, the summary, the detail line, the copy text, the empty state, the IPC wiring and the card at 1920, 1440 and 390 px; `docs/research/round-1.74.0.md` lists the sources. Renders `docs/renders/ezuryseth-restore-points-1740-*.png`.
+- Version 1.74.0.
+
 ## 1.73.0 - 2026-12-23
 
 - **Windows settings card**: PC health now has a read-only `windows settings` card that reads six Windows settings: fast startup, hibernation, storage sense, reserved storage, the Windows Update pause and Windows activation. Each row shows the setting, a plain guidance line and the state (`on`, `off`, `paused until ...`, `activated`, `not activated` or `unknown`), with a summary like `6 settings · 3 on · 2 off · 1 paused.` or `6 settings · all on.`, a `check settings` button and a `copy summary` button that puts plain lines on the clipboard. A paused update or a Windows that is not activated turns the card amber, and nothing is changed on the PC.

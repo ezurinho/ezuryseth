@@ -39,6 +39,7 @@ read as proof of more than it covers.
 - the logon task scan: task XML in UTF-16 LE, UTF-16 BE and UTF-8, logon and boot triggers, disabled triggers, enabled and hidden settings, the built-in filter, the states, the summary, the detail line, the copy text and the file cap
 - the security check: the registry value parser, the firewall profiles, real-time protection, Secure Boot, memory integrity, User Account Control and SmartScreen states, the off-first order, the summary, the detail line, the copy text, missing values and the failing runner
 - the Windows settings check: the registry value parser, the activation json parser, fast startup, hibernation, storage sense, reserved storage, the update pause date and Windows activation states, the summary, the detail line, the copy text, missing values and the failing runner
+- the restore points check: the WMI date parser, the type labels, the newest-first sort, the summary, the detail line, the copy text, the 20-row cap, the empty list, the disabled System Restore message and the failing runner
 - the UI polish layer: the redesign sheet loads last, keeps the flat rules
   (no colour gradients, no coloured shadows, no glow, no box-shadow other
   than none), keeps every font at 11 px or more, keeps the light token set
