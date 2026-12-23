@@ -6,14 +6,14 @@ Ezuryseth is a local Windows 10/11 maintenance tool. It runs one reversible clea
 [![Install](https://img.shields.io/badge/Install-Releases-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/ezuryseth/releases/latest)
 [![License](https://img.shields.io/badge/License-MIT-0B1118?style=for-the-badge)](LICENSE)
 
-Current local build: **1.71.0**. The latest published release is [1.71.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.71.0) (2026-12-23): a read-only **logon tasks** card in the startup budget section that lists the third-party scheduled tasks that run at logon or boot, with trigger, command and enabled/disabled/hidden state, plus a copyable summary. It also keeps the system space block from 1.70.0, the new look from 1.69.0, the device check and Windows updates cards from 1.68.0, the temp age rule and setup check split from 1.67.0, the stability and Windows boot cards from 1.66.0, the safer auto-update from 1.65.0, the **recycle bin** card from 1.64.0 and the pass digest and cleanup preview from 1.62.0 and 1.63.0.
+Current local build: **1.72.0**. The latest published release is [1.72.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.72.0) (2026-12-23): a read-only **security** card in PC health that checks six Windows security settings (firewall, real-time protection, secure boot, memory integrity, user account control and smartscreen) with plain guidance and a copyable summary. It also keeps the logon tasks card from 1.71.0, the system space block from 1.70.0, the new look from 1.69.0, the device check and Windows updates cards from 1.68.0, the temp age rule and setup check split from 1.67.0, the stability and Windows boot cards from 1.66.0, the safer auto-update from 1.65.0, the **recycle bin** card from 1.64.0 and the pass digest and cleanup preview from 1.62.0 and 1.63.0.
 
 ## Install
 
 Download one of these files from the [releases page](https://github.com/ezurinho/ezuryseth/releases/latest) and verify it against `SHA256SUMS.txt` from the same release:
 
-- `Ezuryseth-Setup-1.71.0.exe` - installs for the current user and adds Start menu and desktop shortcuts.
-- `Ezuryseth-Portable-1.71.0.exe` - one file, no install.
+- `Ezuryseth-Setup-1.72.0.exe` - installs for the current user and adds Start menu and desktop shortcuts.
+- `Ezuryseth-Portable-1.72.0.exe` - one file, no install.
 
 No account and no network call are needed for the main screen. Settings and restore snapshots stay in `%APPDATA%\Ezuryseth`.
 
@@ -30,7 +30,7 @@ npm start
 
 1. Press **optimize pc**, choose which browser caches the pass clears and confirm the pass. Temp files newer than 24 hours stay.
 2. Read **check my setup** and the **next step** strip.
-3. Press **check stability** in PC health to see unexpected restarts, blue screens, recent system errors and app crashes, **check devices** to see devices with a problem code and what the code means, and **check updates** to see the last Windows update and the restart state. Press **check boot times** in startup budget to see the last five Windows starts, and **check logon tasks** to see the third-party scheduled tasks that run at logon or boot.
+3. Press **check stability** in PC health to see unexpected restarts, blue screens, recent system errors and app crashes, **check devices** to see devices with a problem code and what the code means, **check updates** to see the last Windows update and the restart state, and **check security** to see firewall, real-time protection, secure boot, memory integrity, user account control and smartscreen with plain guidance. Press **check boot times** in startup budget to see the last five Windows starts, and **check logon tasks** to see the third-party scheduled tasks that run at logon or boot.
 4. Open **storage headroom** to check the Recycle Bin, large files, disk breakdown or duplicate files (all read-only until you confirm an action). Press **scan system space** to see the big Windows files and folders behind "System & reserved" with their sizes and plain guidance.
 
 **Advanced** shows the full tools panel: TCP, power, DNS, services, startup apps, taskbar layout, rollback and themes. The pass saves registry values and the active power plan before the first change, and rollback restores them.
@@ -45,6 +45,7 @@ npm start
 - Windows updates card: the last installed update, recent KB updates with dates, security update count, restart state and a copyable summary, read from Windows on demand.
 - Windows boot card: the last five Windows start times as bars, the average, the slowest start and the slow-start flags from the Windows boot record, read on demand.
 - Logon tasks card: third-party scheduled tasks that run at logon or boot, with trigger, command and enabled/disabled/hidden state, and a copyable summary, read on demand. Microsoft tasks are counted and left out.
+- Security card: firewall profiles, real-time protection, secure boot, memory integrity, user account control and smartscreen, with plain guidance for each one, off and partial settings first, and a copyable summary, read on demand. Nothing is changed and no admin rights are needed.
 - Simple and Advanced views, dark and light themes, an RGB accent option, 120-220 ms motion with reduced-motion support, checked from 390 px to 1920 px.
 - Read-only facts: CPU, GPU, RAM, disk, battery health, drive health, network audit, listening ports and startup entries.
 - Check my setup: PASS/WARN/FAIL rows, history, comparison with the previous check and a standalone HTML report.

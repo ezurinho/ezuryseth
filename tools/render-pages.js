@@ -332,6 +332,30 @@ function stubBridge() {
           tone: 'warn',
         },
       }),
+      getSecurityCheck: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          readable: true,
+          rows: [
+            { id: 'secure-boot', label: 'secure boot', state: 'off', stateText: 'off', guidance: 'Secure Boot is off. Turn it on in the UEFI firmware settings.' },
+            { id: 'memory-integrity', label: 'memory integrity', state: 'off', stateText: 'off', guidance: 'Memory integrity is off. Turn it on in Windows Security > Device security > Core isolation details.' },
+            { id: 'firewall', label: 'firewall', state: 'on', stateText: 'on', guidance: 'Windows Firewall is on for domain, private and public networks.' },
+            { id: 'defender', label: 'real-time protection', state: 'on', stateText: 'on', guidance: 'Real-time protection is on.' },
+            { id: 'uac', label: 'user account control', state: 'on', stateText: 'on', guidance: 'User Account Control is on.' },
+            { id: 'smartscreen', label: 'smartscreen', state: 'on', stateText: 'on', guidance: 'SmartScreen is on.' },
+          ],
+          total: 6,
+          on: 4,
+          off: 2,
+          unknown: 0,
+          notSupported: 0,
+          summary: '4 of 6 checks are on · 2 need a look.',
+          detail: 'read 6 Windows security settings · read-only. nothing is changed.',
+          text: 'Ezuryseth security check\n4 of 6 checks are on · 2 need a look.\nread 6 Windows security settings · read-only. nothing is changed.\nsecure boot: off · Secure Boot is off. Turn it on in the UEFI firmware settings.\nmemory integrity: off · Memory integrity is off. Turn it on in Windows Security > Device security > Core isolation details.\nfirewall: on · Windows Firewall is on for domain, private and public networks.',
+          tone: 'warn',
+        },
+      }),
       scanDuplicates: () => Promise.resolve({
         ok: true,
         data: {
@@ -1516,6 +1540,50 @@ async function main() {
       await logonPage.locator('#logonCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · logon tasks card inside the startup section`);
       await logonPage.close();
+    }
+
+    // Security card (1.72.0): one click reads six Windows security settings;
+    // the card stays inside the PC health card at three widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-security-1720-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-security-1720-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-security-1720-390x844.png' },
+    ]) {
+      const securityPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const securityErrors = [];
+      securityPage.on('pageerror', (error) => securityErrors.push(error.message));
+      await securityPage.addInitScript(stubBridge(), version);
+      await securityPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await securityPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await securityPage.locator('#securityLoad').click();
+      await securityPage.waitForFunction(() => document.querySelectorAll('#securityList li').length === 6);
+      await securityPage.waitForTimeout(200);
+      const securityLayout = await securityPage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          health: box('#performanceCard'),
+          card: box('#securityCard'),
+          rows: document.querySelectorAll('#securityList li').length,
+          summary: document.querySelector('#securityState')?.textContent || '',
+          tone: document.querySelector('#securityCard')?.dataset.tone || '',
+        };
+      });
+      assert.equal(securityErrors.length, 0, `${size.file}: page errors: ${securityErrors.join('; ')}`);
+      assert.equal(securityLayout.rows, 6, `${size.file}: security rows`);
+      assert.match(securityLayout.summary, /4 of 6 checks are on/, `${size.file}: security summary`);
+      assert.equal(securityLayout.tone, 'warn', `${size.file}: security tone`);
+      assert.ok(securityLayout.card.left >= securityLayout.health.left - 1 && securityLayout.card.right <= securityLayout.health.right + 1, `${size.file}: security card leaves the PC health card`);
+      assert.ok(securityLayout.card.left >= 0 && securityLayout.card.right <= size.width + 1, `${size.file}: security card leaves the frame`);
+      assert.ok(securityLayout.overflow <= 0, `${size.file}: sideways scroll ${securityLayout.overflow}`);
+      await securityPage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await securityPage.waitForTimeout(200);
+      await securityPage.locator('#securityCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · security card inside the PC health card`);
+      await securityPage.close();
     }
 
     await browser.close();
