@@ -574,6 +574,25 @@
             <ul class="stability-list restart-list" id="restartList" hidden></ul>
             <p class="startup-note" id="restartNote">windows sets these flags before it asks for a restart. a restart clears them. nothing is changed here.</p>
           </article>
+          <article class="battery-card stability-card memory-card" id="memoryCard" data-state="idle" data-tone="ok" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">memory</span>
+              <strong id="memoryState">not read yet</strong>
+              <small id="memoryDetail">reads the memory sticks, speed, channels and slots from Windows. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="memoryLoad" type="button">check memory</button>
+                <button class="battery-report-button" id="memoryCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <div class="battery-metrics memory-metrics">
+              <span><small>total</small><strong id="memoryTotal">—</strong></span>
+              <span><small>sticks</small><strong id="memorySticks">—</strong></span>
+              <span><small>speed</small><strong id="memorySpeed">—</strong></span>
+              <span><small>slots</small><strong id="memorySlots">—</strong></span>
+            </div>
+            <ul class="stability-list memory-list" id="memoryList" hidden></ul>
+            <p class="startup-note" id="memoryNote">windows reads these values from the memory sticks. if the speed is lower than the rated speed, xmp or expo may be off in the bios. two sticks in one channel run slower than two channels.</p>
+          </article>
           <article class="battery-card release-history-card" id="releaseCard" data-state="loading" aria-live="polite">
             <div class="battery-copy">
               <span class="battery-kicker">build history</span>
@@ -1421,5 +1440,6 @@
   <script src="impact.js"></script>
   <script src="restart.js"></script>
   <script src="shutdown.js"></script>
+  <script src="memory.js"></script>
 </body>
 </html>

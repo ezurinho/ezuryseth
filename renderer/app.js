@@ -6,9 +6,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'shutdown impact card: startup budget now has a read-only shutdown impact card that reads the last windows shutdown time and the services that slowed it down. the summary reads like last shutdown 10.2 s · windows flagged it as slow · 1 item logged: gameinputsvc (1.0 s added). or last shutdown 8.0 s · no slow shutdown item was logged. or no shutdown records were found., the detail line names the shutdown day and time, four tiles show the last shutdown, the average, the slowest and the slow item count, and a copy summary button puts plain lines on the clipboard. rows with 0.5 s or more added show the added time in amber, the card turns amber when windows flagged the shutdown as slow or the items added 5 s or more, the list stops at 6 rows and nothing is changed on the pc.',
-  'new src/shutdown-impact.js and ipc system:shutdown-impact: the check reads the diagnostics-performance event 200 and event 203 logs through wevtutil (no admin rights and no window), keeps the newest shutdown, matches the items to it by start time, drops duplicate names keeping the largest added time, sorts by the added time and names the slowest item. preload.js exposes getshutdownimpact.',
-  'tests and docs: new test/shutdown-impact.test.js and test/round99.browser.test.js cover the event filters, the newest shutdown group, the duplicate filter, the sort, the calm and plural lines, the empty state, items with no record, the 6-row cap, the wevtutil args, the failing runner and the card at 1920, 1440 and 390 px; docs/research/round-1.80.0.md lists the sources. renders docs/renders/ezuryseth-shutdown-impact-1800-*.png.',
+  'memory card: pc health now has a read-only memory card that reads the memory sticks, speed, channels and slots from windows. the summary reads like 32 gb of memory · 4 sticks · 3200 mt/s · dual channel · 4 of 4 slots used. or 8 gb of memory · 1 stick · 2400 mt/s · single channel · 1 of 2 slots used. or no memory sticks were found., the detail line names the slots used and the max memory, four tiles show the total, the stick count, the speed and the slots, and a copy summary button puts plain lines on the clipboard. each row shows the stick size, the type and form, the channel, the slot, the maker and part, and the speed on the right. a stick that runs below its rated speed or two sticks in one channel turn the card amber, the list stops at 8 rows and nothing is changed on the pc.',
+  'new src/memory-info.js and ipc system:memory-info: the check reads win32_physicalmemory and win32_physicalmemoryarray through one hidden powershell call (no admin rights and no window), names the memory type from smbiosmemorytype with memorytype as fallback, counts the channels from the bank labels, and reads the slot count and the max memory from the memory array. preload.js exposes getmemoryinfo.',
+  'tests and docs: new test/memory-info.test.js and test/round100.browser.test.js cover the powershell script, the stick parser, the real pc shape, the single stick laptop, the slow stick, the shared channel, the missing labels and slot array, the empty state, the 8-row cap, the ddr5 and fallback types, the size and speed formats, the runner calls, the non-windows and failing runner paths and the card at 1920, 1440 and 390 px; docs/research/round-1.81.0.md lists the sources. renders docs/renders/ezuryseth-memory-1810-*.png.',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -341,6 +341,7 @@ function cacheElements() {
   cacheImpactElements();
   cacheRestartElements();
   cacheShutdownElements();
+  cacheMemoryElements();
   cacheSecurityElements();
   cacheWinSettingsElements();
   cacheRestorePointElements();
@@ -4117,6 +4118,7 @@ function wireStaticEvents() {
   wireImpact();
   wireRestart();
   wireShutdown();
+  wireMemory();
   wireSecurity();
   wireWinSettings();
   wireRestorePoints();
