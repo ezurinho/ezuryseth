@@ -1944,6 +1944,61 @@ input[type="radio"] {
   color: var(--amber);
 }
 
+.settings-card .stability-list {
+  width: min(560px, 100%);
+}
+
+.settings-card:has(.stability-list[hidden])::after {
+  width: min(560px, 100%);
+}
+
+.settings-card .stability-list li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.settings-copy strong {
+  font: 600 12px/1.3 var(--font);
+  color: var(--text);
+}
+
+.settings-copy span {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.settings-card .settings-state {
+  flex: none;
+  max-width: 50%;
+  padding-top: 1px;
+  font: 600 11px/1.3 var(--mono);
+  color: var(--faint);
+  text-align: right;
+}
+
+.settings-card .settings-row[data-state="on"] .settings-state {
+  color: var(--lime);
+}
+
+.settings-card .settings-row[data-state="off"] .settings-state {
+  color: var(--muted);
+}
+
+.settings-card .settings-row[data-state="paused"] .settings-state,
+.settings-card .settings-row[data-id="activation"][data-state="off"] .settings-state {
+  color: var(--amber);
+}
+
 /* ---------- storage ---------- */
 
 .storage-section {
@@ -3521,6 +3576,7 @@ html[data-theme="light"] .doctor-state[data-state="problem"] {
   .stability-list li,
   .logon-row,
   .security-row,
+  .settings-row,
   .battery-metrics span,
   .startup-tool,
   .cache-tool,

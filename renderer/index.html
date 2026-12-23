@@ -501,6 +501,18 @@
             </div>
             <ul class="stability-list security-list" id="securityList" hidden></ul>
           </article>
+          <article class="battery-card stability-card settings-card" id="winSettingsCard" data-state="idle" data-tone="ok" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">windows settings</span>
+              <strong id="winSettingsState">not read yet</strong>
+              <small id="winSettingsDetail">reads fast startup, hibernation, storage sense, reserved storage, the update pause and windows activation. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="winSettingsLoad" type="button">check settings</button>
+                <button class="battery-report-button" id="winSettingsCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <ul class="stability-list settings-list" id="winSettingsList" hidden></ul>
+          </article>
           <article class="battery-card release-history-card" id="releaseCard" data-state="loading" aria-live="polite">
             <div class="battery-copy">
               <span class="battery-kicker">build history</span>
@@ -1296,5 +1308,6 @@
   <script src="doctor.js"></script>
   <script src="startup.js"></script>
   <script src="security.js"></script>
+  <script src="winsettings.js"></script>
 </body>
 </html>

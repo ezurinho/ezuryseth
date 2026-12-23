@@ -6,9 +6,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'security card: pc health now has a read-only security card that checks six windows security settings: firewall (domain, private and public profiles), real-time protection, secure boot, memory integrity, user account control and smartscreen. each row shows the setting, a plain guidance line and the state (on, off, partial, unknown or not supported), with a summary like 4 of 6 checks are on · 2 need a look. or all 6 security checks are on., a check security button and a copy summary button that puts plain lines on the clipboard. settings that are off or partial come first and turn the card amber, and nothing is changed on the pc.',
-  'new src/security-check.js and ipc system:security-check: the check reads six registry values with reg query, needs no admin rights and no powershell, and returns unknown when a value cannot be read and not supported when the pc does not report secure boot. preload.js exposes getsecuritycheck.',
-  'tests and docs: new test/security-check.test.js and test/round91.browser.test.js cover the parser, the states, the summary, the detail line, the copy text, the ipc wiring and the card at 1920, 1440 and 390 px; docs/research/round-1.72.0.md lists the sources. renders docs/renders/ezuryseth-security-1720-*.png.',
+  'windows settings card: pc health now has a read-only windows settings card that reads six windows settings: fast startup, hibernation, storage sense, reserved storage, the windows update pause and windows activation. each row shows the setting, a plain guidance line and the state (on, off, paused until ..., activated, not activated or unknown), with a summary like 6 settings · 3 on · 2 off · 1 paused. or 6 settings · all on., a check settings button and a copy summary button that puts plain lines on the clipboard. a paused update or a windows that is not activated turns the card amber, and nothing is changed on the pc.',
+  'new src/windows-settings.js and ipc system:windows-settings: five settings come from reg query (no admin rights, no powershell) and windows activation comes from softwarelicensingproduct through powershell cim; a value that cannot be read is named unknown. preload.js exposes getwindowssettings.',
+  'tests and docs: new test/windows-settings.test.js and test/round92.browser.test.js cover the parser, the states, the summary, the detail line, the copy text, the ipc wiring and the card at 1920, 1440 and 390 px; docs/research/round-1.73.0.md lists the sources. renders docs/renders/ezuryseth-windows-settings-1730-*.png.',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -339,6 +339,7 @@ function cacheElements() {
   els.bootNote = $('#bootNote');
   cacheLogonElements();
   cacheSecurityElements();
+  cacheWinSettingsElements();
   els.scoreWeek = $('#scoreWeek');
   els.networkOptimizeBtn = $('#networkOptimizeBtn');
   els.networkTweaksRestore = $('#networkTweaksRestore');
@@ -4107,6 +4108,7 @@ function wireStaticEvents() {
   wireBootTimes();
   wireLogonTasks();
   wireSecurity();
+  wireWinSettings();
   wireCleanupEstimate();
   els.optimizeBtn.addEventListener('click', () => runOptimization());
   els.copySignatureHash?.addEventListener('click', copyBuildHash);
