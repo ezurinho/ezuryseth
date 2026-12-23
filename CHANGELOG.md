@@ -1,3 +1,10 @@
+## 1.72.0 - 2026-12-23
+
+- **Security card**: PC health now has a read-only `security` card that checks six Windows security settings: firewall (domain, private and public profiles), real-time protection, secure boot, memory integrity, user account control and smartscreen. Each row shows the setting, a plain guidance line and the state (`on`, `off`, `partial`, `unknown` or `not supported`), with a summary like `4 of 6 checks are on · 2 need a look.` or `all 6 security checks are on.`, a `check security` button and a `copy summary` button that puts plain lines on the clipboard. Settings that are off or partial come first and turn the card amber, and nothing is changed on the PC.
+- **New `src/security-check.js` and IPC `system:security-check`**: the check reads six registry values with `reg query`, needs no admin rights and no PowerShell, and returns `unknown` when a value cannot be read and `not supported` when the PC does not report Secure Boot. `preload.js` exposes `getSecurityCheck`.
+- **Tests and docs**: new `test/security-check.test.js` and `test/round91.browser.test.js` cover the parser, the states, the summary, the detail line, the copy text, the IPC wiring and the card at 1920, 1440 and 390 px; `docs/research/round-1.72.0.md` lists the sources. Renders `docs/renders/ezuryseth-security-1720-*.png`.
+- Version 1.72.0.
+
 ## 1.71.0 - 2026-12-23
 
 - **Logon tasks card**: the startup budget section now has a read-only `logon tasks` card that lists the third-party scheduled tasks that run at logon or boot, which Task Manager startup apps do not show. Each row shows the task path, the trigger (`at logon`, `at boot` or `at logon and boot`), the command and the state (`enabled`, `disabled` or `hidden`), with four tiles for tasks, at logon, at boot and disabled, and a `copy summary` button that puts plain lines on the clipboard. Microsoft tasks are counted and left out, hidden enabled tasks are marked in amber, and nothing is changed on the PC.

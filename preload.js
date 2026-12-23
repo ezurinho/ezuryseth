@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('fps', {
   getStability: () => invoke('system:stability'),
   getBootTimes: () => invoke('system:boot-times'),
   getLogonTasks: () => invoke('system:logon-tasks'),
+  getSecurityCheck: () => invoke('system:security-check'),
   getDeviceProblems: () => invoke('system:device-problems'),
   getUpdateHistory: () => invoke('system:update-history'),
   getInstalledApps: () => invoke('system:installed-apps'),

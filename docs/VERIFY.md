@@ -631,3 +631,14 @@ Pass: `test/system-space.test.js` and `test/round89.browser.test.js` pass. Run `
 6. If the check fails, the card shows `windows did not return the task list. try again.`, hides the list and keeps `copy summary` disabled.
 
 Pass: `test/logon-tasks.test.js` and `test/round90.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Security card (1.72.0)
+
+1. Open **PC health**. The `security` card sits under the Windows updates card with `not read yet`, `check security`, `copy summary` disabled and no list yet.
+2. Press **check security**. The card reads like `4 of 6 checks are on · 2 need a look.` or `all 6 security checks are on.` and the detail line reads `read 6 Windows security settings · read-only. nothing is changed.`
+3. Each row shows the setting name, one plain guidance line and the state (`on`, `off`, `partial`, `unknown` or `not supported`). Settings that are off or partial come first and turn the card amber.
+4. Press **copy summary**. The clipboard starts with `Ezuryseth security check`, then the summary, the detail line and one line per setting.
+5. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways.
+6. If the check fails, the card shows `windows did not return the security settings. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
+
+Pass: `test/security-check.test.js` and `test/round91.browser.test.js` pass. Run `npm test` and `npm run test:ui`.

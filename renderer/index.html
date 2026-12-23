@@ -489,6 +489,18 @@
             </div>
             <ul class="stability-list" id="winUpdateList" hidden></ul>
           </article>
+          <article class="battery-card stability-card security-card" id="securityCard" data-state="idle" data-tone="ok" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">security</span>
+              <strong id="securityState">not read yet</strong>
+              <small id="securityDetail">reads firewall, real-time protection, secure boot, memory integrity, user account control and smartscreen from Windows settings. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="securityLoad" type="button">check security</button>
+                <button class="battery-report-button" id="securityCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <ul class="stability-list security-list" id="securityList" hidden></ul>
+          </article>
           <article class="battery-card release-history-card" id="releaseCard" data-state="loading" aria-live="polite">
             <div class="battery-copy">
               <span class="battery-kicker">build history</span>
@@ -1283,5 +1295,6 @@
   <script src="app.js"></script>
   <script src="doctor.js"></script>
   <script src="startup.js"></script>
+  <script src="security.js"></script>
 </body>
 </html>
