@@ -2365,6 +2365,62 @@ input[type="radio"] {
   color: var(--amber);
 }
 
+.memory-card .memory-metrics {
+  align-self: start;
+}
+
+.memory-card .memory-list {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin-top: 12px;
+}
+
+.memory-card:has(.stability-list[hidden])::after {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+.memory-card .memory-list li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.memory-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.memory-copy strong {
+  font: 600 12px/1.3 var(--font);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.memory-copy small {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.memory-card .memory-state {
+  flex: none;
+  padding-top: 1px;
+  font: 600 11px/1.3 var(--mono);
+  color: var(--faint);
+}
+
+.memory-card .memory-row[data-slow="true"] .memory-state {
+  color: var(--amber);
+}
+
+.memory-card .startup-note {
+  grid-column: 1 / -1;
+}
+
 /* ---------- storage ---------- */
 
 .storage-section {
@@ -3950,6 +4006,7 @@ html[data-theme="light"] .doctor-state[data-state="problem"] {
   .repair-row,
   .hosts-row,
   .restart-row,
+  .memory-row,
   .battery-metrics span,
   .startup-tool,
   .cache-tool,

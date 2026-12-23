@@ -526,6 +526,39 @@ function stubBridge() {
           text: 'Ezuryseth shutdown impact\nlast shutdown 10.2 s · windows flagged it as slow · 1 item logged: GameInputSvc (1.0 s added).\nread from the Windows shutdown log · last shutdown oct 19, 23:10 · read-only. nothing is changed.\nGameInputSvc · 1.0 s added · 5.0 s to stop · GameInput Host Service',
         },
       }),
+      getMemoryInfo: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          readable: true,
+          rows: [
+            { title: '8 GB · DDR4 DIMM', meta: 'P0 CHANNEL A · DIMM 0 · TEAMGROUP-UD4-3200', state: '3200 MT/s', speedText: '3200 MT/s', slow: false, text: '8 GB · DDR4 DIMM · 3200 MT/s · P0 CHANNEL A · DIMM 0 · TEAMGROUP-UD4-3200' },
+            { title: '8 GB · DDR4 DIMM', meta: 'P0 CHANNEL A · DIMM 1 · TEAMGROUP-UD4-3200', state: '3200 MT/s', speedText: '3200 MT/s', slow: false, text: '8 GB · DDR4 DIMM · 3200 MT/s · P0 CHANNEL A · DIMM 1 · TEAMGROUP-UD4-3200' },
+            { title: '8 GB · DDR4 DIMM', meta: 'P0 CHANNEL B · DIMM 0 · TEAMGROUP-UD4-3200', state: '3200 MT/s', speedText: '3200 MT/s', slow: false, text: '8 GB · DDR4 DIMM · 3200 MT/s · P0 CHANNEL B · DIMM 0 · TEAMGROUP-UD4-3200' },
+            { title: '8 GB · DDR4 DIMM', meta: 'P0 CHANNEL B · DIMM 1 · TEAMGROUP-UD4-3200', state: '3200 MT/s', speedText: '3200 MT/s', slow: false, text: '8 GB · DDR4 DIMM · 3200 MT/s · P0 CHANNEL B · DIMM 1 · TEAMGROUP-UD4-3200' },
+          ],
+          total: 4,
+          totalBytes: 34359738368,
+          totalText: '32 GB',
+          speed: 3200,
+          speedText: '3200 MT/s',
+          ratedSpeed: 3200,
+          ratedText: '3200 MT/s',
+          slow: false,
+          channels: 2,
+          channelText: 'dual channel',
+          sharedChannel: false,
+          slotsUsed: 4,
+          slotsTotal: 4,
+          slotsText: '4 of 4',
+          maxText: '128 GB',
+          tone: 'ok',
+          summary: '32 GB of memory · 4 sticks · 3200 MT/s · dual channel · 4 of 4 slots used.',
+          detail: 'read from the Windows memory records · 4 of 4 slots used · max 128 GB · read-only. nothing is changed.',
+          stats: { total: '32 GB', sticks: '4', speed: '3200 MT/s', slots: '4 of 4' },
+          text: 'Ezuryseth memory\n32 GB of memory · 4 sticks · 3200 MT/s · dual channel · 4 of 4 slots used.\nread from the Windows memory records · 4 of 4 slots used · max 128 GB · read-only. nothing is changed.\n8 GB · DDR4 DIMM · 3200 MT/s · P0 CHANNEL A · DIMM 0 · TEAMGROUP-UD4-3200\n8 GB · DDR4 DIMM · 3200 MT/s · P0 CHANNEL A · DIMM 1 · TEAMGROUP-UD4-3200\n8 GB · DDR4 DIMM · 3200 MT/s · P0 CHANNEL B · DIMM 0 · TEAMGROUP-UD4-3200\n8 GB · DDR4 DIMM · 3200 MT/s · P0 CHANNEL B · DIMM 1 · TEAMGROUP-UD4-3200',
+        },
+      }),
       scanDuplicates: () => Promise.resolve({
         ok: true,
         data: {
@@ -2111,6 +2144,50 @@ async function main() {
       await shutdownPage.locator('#shutdownCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · shutdown impact card inside the startup section`);
       await shutdownPage.close();
+    }
+
+    // Memory card (1.81.0): one click reads the memory sticks, speed, channels
+    // and slots; the card stays inside the PC health card at three widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-memory-1810-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-memory-1810-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-memory-1810-390x844.png' },
+    ]) {
+      const memoryPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const memoryErrors = [];
+      memoryPage.on('pageerror', (error) => memoryErrors.push(error.message));
+      await memoryPage.addInitScript(stubBridge(), version);
+      await memoryPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await memoryPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await memoryPage.locator('#memoryLoad').click();
+      await memoryPage.waitForFunction(() => document.querySelectorAll('#memoryList li').length === 4);
+      await memoryPage.waitForTimeout(200);
+      const memoryLayout = await memoryPage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          health: box('#performanceCard'),
+          card: box('#memoryCard'),
+          rows: document.querySelectorAll('#memoryList li').length,
+          summary: document.querySelector('#memoryState')?.textContent || '',
+          tone: document.querySelector('#memoryCard')?.dataset.tone || '',
+        };
+      });
+      assert.equal(memoryErrors.length, 0, `${size.file}: page errors: ${memoryErrors.join('; ')}`);
+      assert.equal(memoryLayout.rows, 4, `${size.file}: memory rows`);
+      assert.match(memoryLayout.summary, /32 GB of memory · 4 sticks · 3200 MT\/s · dual channel · 4 of 4 slots used\./, `${size.file}: memory summary`);
+      assert.equal(memoryLayout.tone, 'ok', `${size.file}: memory tone`);
+      assert.ok(memoryLayout.card.left >= memoryLayout.health.left - 1 && memoryLayout.card.right <= memoryLayout.health.right + 1, `${size.file}: memory card leaves the PC health card`);
+      assert.ok(memoryLayout.card.left >= 0 && memoryLayout.card.right <= size.width + 1, `${size.file}: memory card leaves the frame`);
+      assert.ok(memoryLayout.overflow <= 0, `${size.file}: sideways scroll ${memoryLayout.overflow}`);
+      await memoryPage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await memoryPage.waitForTimeout(200);
+      await memoryPage.locator('#memoryCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · memory card inside the PC health card`);
+      await memoryPage.close();
     }
 
     await browser.close();

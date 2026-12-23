@@ -730,3 +730,14 @@ Pass: `test/pending-restart.test.js` and `test/round98.browser.test.js` pass. Ru
 6. Set the window to 390 px. The card stays inside the startup section and the page does not scroll sideways. If the check fails, the card shows `windows did not return the shutdown log. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
 
 Pass: `test/shutdown-impact.test.js` and `test/round99.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Memory card (1.81.0)
+
+1. Open **PC health**. The `memory` card sits under the pending restart card with `not read yet`, `check memory`, `copy summary` disabled, four tiles reading `—` and no list yet.
+2. Press **check memory**. The card reads like `32 GB of memory · 4 sticks · 3200 MT/s · dual channel · 4 of 4 slots used.` or `8 GB of memory · 1 stick · 2400 MT/s · single channel · 1 of 2 slots used.` or `no memory sticks were found.`, and the detail line reads like `read from the Windows memory records · 4 of 4 slots used · max 128 GB · read-only. nothing is changed.` The tiles show the total, the stick count, the speed and the slots.
+3. Each row shows the stick size, type and form, the channel, the slot, the maker and part, and the speed on the right. A stick that runs below its rated speed shows its speed in amber and turns the card amber; two sticks in one channel turn the card amber too. The list stops at 8 rows.
+4. Press **copy summary**. The clipboard starts with `Ezuryseth memory`, then the summary, the detail line and one line per stick.
+5. With no sticks the card reads `no memory sticks were found.`, the list is hidden and the tiles read `—`.
+6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the memory list. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
+
+Pass: `test/memory-info.test.js` and `test/round100.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
