@@ -30,6 +30,7 @@ contextBridge.exposeInMainWorld('fps', {
   getRecoveryRepair: () => invoke('system:recovery-repair'),
   getHostsFile: () => invoke('system:hosts-file'),
   getPendingRestart: () => invoke('system:pending-restart'),
+  getShutdownImpact: () => invoke('system:shutdown-impact'),
   getDeviceProblems: () => invoke('system:device-problems'),
   getUpdateHistory: () => invoke('system:update-history'),
   getInstalledApps: () => invoke('system:installed-apps'),

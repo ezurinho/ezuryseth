@@ -504,6 +504,28 @@ function stubBridge() {
           text: 'Ezuryseth pending restart\n2 restart flags are set: file changes and computer name.\nread from the Windows restart flags · read-only. nothing is changed.\nfile changes · waiting · 28,331 file changes wait for the next start, like gamingservicesproxy_19.dll.0 and Un_A.exe.\ncomputer name · waiting · the pc will be named DESKTOP-KAGKOOO at the next start (now DESKTOP-XFACTWJ).\nwindows update · clear · no update is waiting for a restart.\nwindows servicing · clear · no servicing change is waiting for a restart.',
         },
       }),
+      getShutdownImpact: () => Promise.resolve({
+        ok: true,
+        data: {
+          rows: [
+            { name: 'GameInputSvc', friendly: 'GameInput Host Service', totalMs: 4976, addedMs: 976, totalText: '5.0 s', addedText: '1.0 s', slow: true },
+          ],
+          total: 1,
+          addedMs: 976,
+          records: 2,
+          timeMs: 10170,
+          degraded: true,
+          slowest: { name: 'GameInputSvc', addedMs: 976, totalMs: 4976, addedText: '1.0 s' },
+          startIso: '2026-10-20T04:10:04.9133408Z',
+          startLabel: 'oct 19, 23:10',
+          startDay: 'oct 19',
+          tone: 'warn',
+          summary: 'last shutdown 10.2 s · windows flagged it as slow · 1 item logged: GameInputSvc (1.0 s added).',
+          detail: 'read from the Windows shutdown log · last shutdown oct 19, 23:10 · read-only. nothing is changed.',
+          stats: { last: '10.2 s', average: '10.4 s', slowest: '10.7 s', items: '1' },
+          text: 'Ezuryseth shutdown impact\nlast shutdown 10.2 s · windows flagged it as slow · 1 item logged: GameInputSvc (1.0 s added).\nread from the Windows shutdown log · last shutdown oct 19, 23:10 · read-only. nothing is changed.\nGameInputSvc · 1.0 s added · 5.0 s to stop · GameInput Host Service',
+        },
+      }),
       scanDuplicates: () => Promise.resolve({
         ok: true,
         data: {
@@ -2044,6 +2066,51 @@ async function main() {
       await restartPage.locator('#restartCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · pending restart card inside the PC health card`);
       await restartPage.close();
+    }
+
+    // Shutdown impact card (1.80.0): one click reads the last shutdown time
+    // and the items that slowed it down; the card stays inside the startup
+    // section at three widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-shutdown-impact-1800-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-shutdown-impact-1800-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-shutdown-impact-1800-390x844.png' },
+    ]) {
+      const shutdownPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const shutdownErrors = [];
+      shutdownPage.on('pageerror', (error) => shutdownErrors.push(error.message));
+      await shutdownPage.addInitScript(stubBridge(), version);
+      await shutdownPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await shutdownPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await shutdownPage.locator('#shutdownLoad').click();
+      await shutdownPage.waitForFunction(() => document.querySelectorAll('#shutdownList li').length === 1);
+      await shutdownPage.waitForTimeout(200);
+      const shutdownLayout = await shutdownPage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          section: box('#startupSection'),
+          card: box('#shutdownCard'),
+          rows: document.querySelectorAll('#shutdownList li').length,
+          summary: document.querySelector('#shutdownState')?.textContent || '',
+          tone: document.querySelector('#shutdownCard')?.dataset.tone || '',
+        };
+      });
+      assert.equal(shutdownErrors.length, 0, `${size.file}: page errors: ${shutdownErrors.join('; ')}`);
+      assert.equal(shutdownLayout.rows, 1, `${size.file}: shutdown rows`);
+      assert.match(shutdownLayout.summary, /last shutdown 10\.2 s · windows flagged it as slow/, `${size.file}: shutdown summary`);
+      assert.equal(shutdownLayout.tone, 'warn', `${size.file}: shutdown tone`);
+      assert.ok(shutdownLayout.card.left >= shutdownLayout.section.left - 1 && shutdownLayout.card.right <= shutdownLayout.section.right + 1, `${size.file}: shutdown card leaves the startup section`);
+      assert.ok(shutdownLayout.card.left >= 0 && shutdownLayout.card.right <= size.width + 1, `${size.file}: shutdown card leaves the frame`);
+      assert.ok(shutdownLayout.overflow <= 0, `${size.file}: sideways scroll ${shutdownLayout.overflow}`);
+      await shutdownPage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await shutdownPage.waitForTimeout(200);
+      await shutdownPage.locator('#shutdownCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · shutdown impact card inside the startup section`);
+      await shutdownPage.close();
     }
 
     await browser.close();
