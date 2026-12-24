@@ -802,6 +802,25 @@
             <ul class="stability-list defender-list" id="defenderList" hidden></ul>
             <p class="startup-note" id="defenderNote">windows defender checks files, updates its signatures and scans on a schedule. change these in windows security > virus and threat protection.</p>
           </article>
+          <article class="battery-card stability-card services-card" id="servicesCard" data-state="idle" data-tone="ok" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">services</span>
+              <strong id="servicesState">not read yet</strong>
+              <small id="servicesDetail">reads the state and the start type of twelve key Windows services. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="servicesLoad" type="button">check services</button>
+                <button class="battery-report-button" id="servicesCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <div class="battery-metrics services-metrics">
+              <span><small>running</small><strong id="servicesRunning">—</strong></span>
+              <span><small>stopped</small><strong id="servicesStopped">—</strong></span>
+              <span><small>disabled</small><strong id="servicesDisabled">—</strong></span>
+              <span><small>auto start</small><strong id="servicesAutomatic">—</strong></span>
+            </div>
+            <ul class="stability-list services-list" id="servicesList" hidden></ul>
+            <p class="startup-note" id="servicesNote">services start with windows or on demand. change them in services.msc. the advanced panel can turn off a few optional services and restore them.</p>
+          </article>
           <article class="battery-card release-history-card" id="releaseCard" data-state="loading" aria-live="polite">
             <div class="battery-copy">
               <span class="battery-kicker">build history</span>
@@ -1661,5 +1680,6 @@
   <script src="power.js"></script>
   <script src="privacy.js"></script>
   <script src="defender.js"></script>
+  <script src="services.js"></script>
 </body>
 </html>
