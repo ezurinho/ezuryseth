@@ -756,6 +756,27 @@ function stubBridge() {
           text: 'Ezuryseth privacy\ntelemetry security · advertising id off · activity history off · location off.\nread from the Windows privacy settings · read-only. nothing is changed.\ntelemetry · windows sends security data only · the lowest level. · security\nadvertising id · apps cannot use an advertising id for ads. · off\nactivity history · windows does not publish your activity to the timeline. · off\nlocation · apps cannot use the location. · off\ntailored experiences · windows does not use your diagnostic data for tailored tips and ads. · off\nsuggested apps · windows does not install suggested apps on its own. · off',
         },
       }),
+      getDefenderCheck: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          readable: true,
+          tone: 'warn',
+          stats: { realTime: 'off', signatures: '1 day ago', exclusions: '52', lastScan: 'today', status: 'check' },
+          rows: [
+            { id: 'realtime', label: 'real-time protection', detail: 'real-time protection is off · windows is not checking files as they open.', state: 'off', warn: true },
+            { id: 'signatures', label: 'signatures', detail: 'signatures 1.467.132.0 · updated 1 day ago.', state: '1 day ago', warn: false },
+            { id: 'quickscan', label: 'last quick scan', detail: 'the last quick scan ended today.', state: 'today', warn: false },
+            { id: 'fullscan', label: 'last full scan', detail: 'no full scan is on record.', state: 'never', warn: false },
+            { id: 'exclusions', label: 'exclusions', detail: '52 items are excluded from Defender: 21 folders, 1 extension, 29 processes and 1 address.', state: '52', warn: true },
+            { id: 'pua', label: 'pua protection', detail: 'pua protection is off · windows does not block potentially unwanted apps.', state: 'off', warn: true },
+            { id: 'tamper', label: 'tamper protection', detail: 'tamper protection is off · apps can change the Defender settings.', state: 'off', warn: true },
+          ],
+          summary: 'real-time off · signatures 1 day ago · 52 exclusions · last scan today.',
+          detail: 'read from the Windows Defender status · read-only. nothing is changed.',
+          text: 'Ezuryseth defender\nreal-time off · signatures 1 day ago · 52 exclusions · last scan today.\nread from the Windows Defender status · read-only. nothing is changed.\nreal-time protection · real-time protection is off · windows is not checking files as they open. · off\nsignatures · signatures 1.467.132.0 · updated 1 day ago. · 1 day ago\nlast quick scan · the last quick scan ended today. · today\nlast full scan · no full scan is on record. · never\nexclusions · 52 items are excluded from Defender: 21 folders, 1 extension, 29 processes and 1 address. · 52\npua protection · pua protection is off · windows does not block potentially unwanted apps. · off\ntamper protection · tamper protection is off · apps can change the Defender settings. · off',
+        },
+      }),
       scanDuplicates: () => Promise.resolve({
         ok: true,
         data: {
@@ -2836,6 +2857,52 @@ async function main() {
       await privacyPage.locator('#privacyCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · privacy card inside the PC health card`);
       await privacyPage.close();
+    }
+
+    // Defender card (1.92.0): one click reads the real-time protection, the
+    // signatures, the last scans, the exclusions, the PUA protection and the
+    // tamper protection; the card stays inside the PC health card at three
+    // widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-defender-1920-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-defender-1920-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-defender-1920-390x844.png' },
+    ]) {
+      const defenderPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const defenderErrors = [];
+      defenderPage.on('pageerror', (error) => defenderErrors.push(error.message));
+      await defenderPage.addInitScript(stubBridge(), version);
+      await defenderPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await defenderPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await defenderPage.locator('#defenderLoad').click();
+      await defenderPage.waitForFunction(() => document.querySelectorAll('#defenderList li').length === 7);
+      await defenderPage.waitForTimeout(200);
+      const defenderLayout = await defenderPage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          health: box('#performanceCard'),
+          card: box('#defenderCard'),
+          rows: document.querySelectorAll('#defenderList li').length,
+          summary: document.querySelector('#defenderState')?.textContent || '',
+          tone: document.querySelector('#defenderCard')?.dataset.tone || '',
+        };
+      });
+      assert.equal(defenderErrors.length, 0, `${size.file}: page errors: ${defenderErrors.join('; ')}`);
+      assert.equal(defenderLayout.rows, 7, `${size.file}: defender rows`);
+      assert.match(defenderLayout.summary, /real-time off/, `${size.file}: defender summary`);
+      assert.equal(defenderLayout.tone, 'warn', `${size.file}: defender tone`);
+      assert.ok(defenderLayout.card.left >= defenderLayout.health.left - 1 && defenderLayout.card.right <= defenderLayout.health.right + 1, `${size.file}: defender card leaves the PC health card`);
+      assert.ok(defenderLayout.card.left >= 0 && defenderLayout.card.right <= size.width + 1, `${size.file}: defender card leaves the frame`);
+      assert.ok(defenderLayout.overflow <= 0, `${size.file}: sideways scroll ${defenderLayout.overflow}`);
+      await defenderPage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await defenderPage.waitForTimeout(200);
+      await defenderPage.locator('#defenderCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · defender card inside the PC health card`);
+      await defenderPage.close();
     }
 
     await browser.close();

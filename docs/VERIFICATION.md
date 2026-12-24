@@ -57,6 +57,7 @@ read as proof of more than it covers.
 - the crash dump check: the registry number parser, the path expansion, the crash control parser, the age format, the real PC shape, saved minidumps and a full dump, one minidump and a missing folder, no dump type, the unknown values, the real folder and file readers, the runner calls, the non-Windows and failing runner paths
 - the power check: the plan classifier, the scheme parser, the real PC shape, a balanced laptop, a capped CPU, a power saver plan, a custom plan, the unknown values, the timeout rows, the USB and PCIe rows, the copy text, the runner calls, the non-Windows and failing runner paths
 - the privacy check: the telemetry levels, the location states, the real PC shape, a default Windows shape, a mixed shape, the enhanced and full levels, the unknown values, the copy text, the runner calls, the telemetry fallbacks, the non-Windows and failing runner paths
+- the defender check: the WMI date parser, the age format, the JSON parser, the real PC shape, a clean PC shape, stale signatures, the exclusion rows, the unknown values, the copy text, the runner calls, the non-Windows and failing runner paths
 - the UI polish layer: the redesign sheet loads last, keeps the flat rules
   (no colour gradients, no coloured shadows, no glow, no box-shadow other
   than none), keeps every font at 11 px or more, keeps the light token set

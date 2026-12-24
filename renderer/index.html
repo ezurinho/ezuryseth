@@ -783,6 +783,25 @@
             <ul class="stability-list privacy-list" id="privacyList" hidden></ul>
             <p class="startup-note" id="privacyNote">windows shares diagnostic data and shows suggestions based on these switches. change them in settings > privacy and security.</p>
           </article>
+          <article class="battery-card stability-card defender-card" id="defenderCard" data-state="idle" data-tone="ok" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">defender</span>
+              <strong id="defenderState">not read yet</strong>
+              <small id="defenderDetail">reads the real-time protection, the signatures, the last scans, the exclusions and the tamper protection from Windows Defender. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="defenderLoad" type="button">check defender</button>
+                <button class="battery-report-button" id="defenderCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <div class="battery-metrics defender-metrics">
+              <span><small>real-time</small><strong id="defenderRealTime">—</strong></span>
+              <span><small>signatures</small><strong id="defenderSignatures">—</strong></span>
+              <span><small>exclusions</small><strong id="defenderExclusions">—</strong></span>
+              <span><small>last scan</small><strong id="defenderLastScan">—</strong></span>
+            </div>
+            <ul class="stability-list defender-list" id="defenderList" hidden></ul>
+            <p class="startup-note" id="defenderNote">windows defender checks files, updates its signatures and scans on a schedule. change these in windows security > virus and threat protection.</p>
+          </article>
           <article class="battery-card release-history-card" id="releaseCard" data-state="loading" aria-live="polite">
             <div class="battery-copy">
               <span class="battery-kicker">build history</span>
@@ -1641,5 +1660,6 @@
   <script src="crashdump.js"></script>
   <script src="power.js"></script>
   <script src="privacy.js"></script>
+  <script src="defender.js"></script>
 </body>
 </html>
