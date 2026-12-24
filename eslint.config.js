@@ -48,7 +48,7 @@ module.exports = [
     // global scope. no-undef cannot see the names declared in the script that
     // loaded before this one, so it would flag every shared helper as missing.
     // The node tests and the Electron browser tests execute the real files.
-    files: ['renderer/app*.js', 'renderer/doctor.js', 'renderer/startup.js', 'renderer/security.js', 'renderer/winsettings.js', 'renderer/restorepoints.js', 'renderer/drivers.js', 'renderer/repair.js', 'renderer/hosts.js', 'renderer/impact.js', 'renderer/restart.js', 'renderer/shutdown.js', 'renderer/memory.js', 'renderer/firmware.js', 'renderer/proxy.js', 'renderer/network.js', 'renderer/pagefile.js', 'renderer/sharing.js', 'renderer/sleep.js', 'renderer/time.js', 'renderer/crashdump.js', 'renderer/power.js'],
+    files: ['renderer/app*.js', 'renderer/doctor.js', 'renderer/startup.js', 'renderer/security.js', 'renderer/winsettings.js', 'renderer/restorepoints.js', 'renderer/drivers.js', 'renderer/repair.js', 'renderer/hosts.js', 'renderer/impact.js', 'renderer/restart.js', 'renderer/shutdown.js', 'renderer/memory.js', 'renderer/firmware.js', 'renderer/proxy.js', 'renderer/network.js', 'renderer/pagefile.js', 'renderer/sharing.js', 'renderer/sleep.js', 'renderer/time.js', 'renderer/crashdump.js', 'renderer/power.js', 'renderer/privacy.js'],
     rules: {
       'no-undef': 'off',
     },

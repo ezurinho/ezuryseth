@@ -6,9 +6,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'power card: pc health now has a read-only power card that reads the active power plan and the main power settings: the display timeout, the hard disk timeout, the cpu state range, usb selective suspend and pcie link power management. the summary reads like power plan ultimate performance · display off never · cpu max 100% · usb suspend off. or power plan balanced · display off 10 min · cpu max 100% · usb suspend on. or power plan balanced · display off 10 min · cpu max 80% · usb suspend on., the detail line says the check is read-only, four tiles show the power plan, the display off, the cpu max and the usb suspend, and a copy summary button puts plain lines on the clipboard. each row shows the power plan, the display off, the disk off, the cpu max, the cpu min, the usb suspend and the pcie link with a plain line and the state on the right. a power saver plan, a screen that never turns off, a capped cpu or a cpu pinned at 100% on ac turns the card amber and shows the state in amber, and nothing is changed on the pc.',
-  'new src/power-check.js and ipc system:power-check: the check reads the active plan and the settings with one hidden powercfg /q scheme_current call (no admin rights and no window), reads the plan by its guid and its name, reads the display, disk, cpu, usb and pcie settings by their guids so the language does not matter, and names the timeouts as never, minutes or hours. preload.js exposes getpowercheck.',
-  'tests and docs: new test/power-check.test.js and test/round109.browser.test.js cover the plan classifier, the scheme parser, the real pc shape, a balanced laptop, a capped cpu, a power saver plan, a custom plan, the unknown values, the timeout rows, the usb and pcie rows, the copy text, the runner calls, the non-windows and failing runner paths and the card at 1920, 1440 and 390 px; docs/research/round-1.90.0.md lists the sources. renders docs/renders/ezuryseth-power-1900-*.png.',
+  'privacy card: pc health now has a read-only privacy card that reads the main windows privacy switches: the telemetry level, the advertising id, the activity history, the location, the tailored experiences and the suggested apps. the summary reads like telemetry security · advertising id off · activity history off · location off. or telemetry default · advertising id default · activity history default · location default. or telemetry basic · advertising id on · activity history on · location on., the detail line says the check is read-only, four tiles show the telemetry, the advertising id, the activity history and the location, and a copy summary button puts plain lines on the clipboard. each row shows the telemetry, the advertising id, the activity history, the location, the tailored experiences and the suggested apps with a plain line and the state on the right. a switch that is on or left on the default turns the card amber and shows the state in amber, and nothing is changed on the pc.',
+  'new src/privacy-check.js and ipc system:privacy-check: the check reads the six switches with hidden reg queries in parallel (no admin rights and no window), reads the telemetry level from the user key and falls back to the policy and machine keys, reads the location as allow or deny, and names a missing value as the windows default. preload.js exposes getprivacycheck.',
+  'tests and docs: new test/privacy-check.test.js and test/round110.browser.test.js cover the telemetry levels, the location states, the real pc shape, a default windows shape, a mixed shape, the enhanced and full levels, the unknown values, the copy text, the runner calls, the telemetry fallbacks, the non-windows and failing runner paths and the card at 1920, 1440 and 390 px; docs/research/round-1.91.0.md lists the sources. renders docs/renders/ezuryseth-privacy-1910-*.png.',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -351,6 +351,7 @@ function cacheElements() {
   cacheTimeElements();
   cacheCrashDumpElements();
   cachePowerElements();
+  cachePrivacyElements();
   cacheSecurityElements();
   cacheWinSettingsElements();
   cacheRestorePointElements();
@@ -4137,6 +4138,7 @@ function wireStaticEvents() {
   wireTime();
   wireCrashDump();
   wirePower();
+  wirePrivacy();
   wireSecurity();
   wireWinSettings();
   wireRestorePoints();

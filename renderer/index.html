@@ -764,6 +764,25 @@
             <ul class="stability-list power-list" id="powerList" hidden></ul>
             <p class="startup-note" id="powerNote">windows uses the active power plan for the display, the disk, the cpu and usb. change these in control panel > power options > change plan settings.</p>
           </article>
+          <article class="battery-card stability-card privacy-card" id="privacyCard" data-state="idle" data-tone="ok" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">privacy</span>
+              <strong id="privacyState">not read yet</strong>
+              <small id="privacyDetail">reads the telemetry level, the advertising id, the activity history, the location and the suggested apps from Windows. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="privacyLoad" type="button">check privacy</button>
+                <button class="battery-report-button" id="privacyCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <div class="battery-metrics privacy-metrics">
+              <span><small>telemetry</small><strong id="privacyTelemetry">—</strong></span>
+              <span><small>advertising id</small><strong id="privacyAds">—</strong></span>
+              <span><small>activity history</small><strong id="privacyActivity">—</strong></span>
+              <span><small>location</small><strong id="privacyLocation">—</strong></span>
+            </div>
+            <ul class="stability-list privacy-list" id="privacyList" hidden></ul>
+            <p class="startup-note" id="privacyNote">windows shares diagnostic data and shows suggestions based on these switches. change them in settings > privacy and security.</p>
+          </article>
           <article class="battery-card release-history-card" id="releaseCard" data-state="loading" aria-live="polite">
             <div class="battery-copy">
               <span class="battery-kicker">build history</span>
@@ -1621,5 +1640,6 @@
   <script src="time.js"></script>
   <script src="crashdump.js"></script>
   <script src="power.js"></script>
+  <script src="privacy.js"></script>
 </body>
 </html>

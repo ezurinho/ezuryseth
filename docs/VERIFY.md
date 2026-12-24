@@ -840,3 +840,14 @@ Pass: `test/crash-dump-check.test.js` and `test/round108.browser.test.js` pass. 
 6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the power settings. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
 
 Pass: `test/power-check.test.js` and `test/round109.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Privacy card (1.91.0)
+
+1. Open **PC health**. The `privacy` card sits under the power card with `not read yet`, `check privacy`, `copy summary` disabled, four tiles reading `—` and no list yet.
+2. Press **check privacy**. On a PC with every switch off the card reads `telemetry security · advertising id off · activity history off · location off.` and the detail line reads `read from the Windows privacy settings · read-only. nothing is changed.` On a PC left on the Windows defaults the summary reads like `telemetry default · advertising id default · activity history default · location default.` The tiles show the telemetry, the advertising id, the activity history and the location.
+3. Each row shows the telemetry, the advertising id, the activity history, the location, the tailored experiences and the suggested apps with a plain line and the state on the right (`security`, `basic`, `enhanced`, `full`, `default`, `on`, `off`, `unknown`). A switch that is on or left on the default shows the state in amber and turns the card amber.
+4. Press **copy summary**. The clipboard starts with `Ezuryseth privacy`, then the summary, the detail line and one line per row.
+5. With the telemetry on basic and the advertising id on the summary reads `telemetry basic · advertising id on · activity history on · location on.` and the rows name each on switch.
+6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the privacy settings. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
+
+Pass: `test/privacy-check.test.js` and `test/round110.browser.test.js` pass. Run `npm test` and `npm run test:ui`.

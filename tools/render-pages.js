@@ -736,6 +736,26 @@ function stubBridge() {
           text: 'Ezuryseth power\npower plan ultimate performance · display off never · cpu max 100% · usb suspend off.\nread from the Windows power settings · read-only. nothing is changed.\npower plan · ultimate performance is the active power plan. · ultimate performance\ndisplay off · the screen never turns off by itself. · never\ndisk off · the hard disk never turns off by itself. · never\ncpu max · the cpu can use up to 100% on ac and battery. · 100%\ncpu min · the cpu stays at 100% on ac · it never slows down. · 100%\nusb suspend · usb devices stay awake on ac and can sleep on battery. · off\npcie link · pcie link power management is off on ac and maximum on battery. · off',
         },
       }),
+      getPrivacyCheck: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          readable: true,
+          tone: 'ok',
+          stats: { telemetry: 'security', ads: 'off', activity: 'off', location: 'off', status: 'clean' },
+          rows: [
+            { id: 'telemetry', label: 'telemetry', detail: 'windows sends security data only · the lowest level.', state: 'security', warn: false },
+            { id: 'ads', label: 'advertising id', detail: 'apps cannot use an advertising id for ads.', state: 'off', warn: false },
+            { id: 'activity', label: 'activity history', detail: 'windows does not publish your activity to the timeline.', state: 'off', warn: false },
+            { id: 'location', label: 'location', detail: 'apps cannot use the location.', state: 'off', warn: false },
+            { id: 'tailored', label: 'tailored experiences', detail: 'windows does not use your diagnostic data for tailored tips and ads.', state: 'off', warn: false },
+            { id: 'suggested', label: 'suggested apps', detail: 'windows does not install suggested apps on its own.', state: 'off', warn: false },
+          ],
+          summary: 'telemetry security · advertising id off · activity history off · location off.',
+          detail: 'read from the Windows privacy settings · read-only. nothing is changed.',
+          text: 'Ezuryseth privacy\ntelemetry security · advertising id off · activity history off · location off.\nread from the Windows privacy settings · read-only. nothing is changed.\ntelemetry · windows sends security data only · the lowest level. · security\nadvertising id · apps cannot use an advertising id for ads. · off\nactivity history · windows does not publish your activity to the timeline. · off\nlocation · apps cannot use the location. · off\ntailored experiences · windows does not use your diagnostic data for tailored tips and ads. · off\nsuggested apps · windows does not install suggested apps on its own. · off',
+        },
+      }),
       scanDuplicates: () => Promise.resolve({
         ok: true,
         data: {
@@ -2770,6 +2790,52 @@ async function main() {
       await powerPage.locator('#powerCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · power card inside the PC health card`);
       await powerPage.close();
+    }
+
+    // Privacy card (1.91.0): one click reads the telemetry level, the
+    // advertising id, the activity history, the location, the tailored
+    // experiences and the suggested apps; the card stays inside the PC
+    // health card at three widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-privacy-1910-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-privacy-1910-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-privacy-1910-390x844.png' },
+    ]) {
+      const privacyPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const privacyErrors = [];
+      privacyPage.on('pageerror', (error) => privacyErrors.push(error.message));
+      await privacyPage.addInitScript(stubBridge(), version);
+      await privacyPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await privacyPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await privacyPage.locator('#privacyLoad').click();
+      await privacyPage.waitForFunction(() => document.querySelectorAll('#privacyList li').length === 6);
+      await privacyPage.waitForTimeout(200);
+      const privacyLayout = await privacyPage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          health: box('#performanceCard'),
+          card: box('#privacyCard'),
+          rows: document.querySelectorAll('#privacyList li').length,
+          summary: document.querySelector('#privacyState')?.textContent || '',
+          tone: document.querySelector('#privacyCard')?.dataset.tone || '',
+        };
+      });
+      assert.equal(privacyErrors.length, 0, `${size.file}: page errors: ${privacyErrors.join('; ')}`);
+      assert.equal(privacyLayout.rows, 6, `${size.file}: privacy rows`);
+      assert.match(privacyLayout.summary, /telemetry security/, `${size.file}: privacy summary`);
+      assert.equal(privacyLayout.tone, 'ok', `${size.file}: privacy tone`);
+      assert.ok(privacyLayout.card.left >= privacyLayout.health.left - 1 && privacyLayout.card.right <= privacyLayout.health.right + 1, `${size.file}: privacy card leaves the PC health card`);
+      assert.ok(privacyLayout.card.left >= 0 && privacyLayout.card.right <= size.width + 1, `${size.file}: privacy card leaves the frame`);
+      assert.ok(privacyLayout.overflow <= 0, `${size.file}: sideways scroll ${privacyLayout.overflow}`);
+      await privacyPage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await privacyPage.waitForTimeout(200);
+      await privacyPage.locator('#privacyCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · privacy card inside the PC health card`);
+      await privacyPage.close();
     }
 
     await browser.close();
