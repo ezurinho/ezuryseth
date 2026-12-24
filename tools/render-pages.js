@@ -777,6 +777,32 @@ function stubBridge() {
           text: 'Ezuryseth defender\nreal-time off · signatures 1 day ago · 52 exclusions · last scan today.\nread from the Windows Defender status · read-only. nothing is changed.\nreal-time protection · real-time protection is off · windows is not checking files as they open. · off\nsignatures · signatures 1.467.132.0 · updated 1 day ago. · 1 day ago\nlast quick scan · the last quick scan ended today. · today\nlast full scan · no full scan is on record. · never\nexclusions · 52 items are excluded from Defender: 21 folders, 1 extension, 29 processes and 1 address. · 52\npua protection · pua protection is off · windows does not block potentially unwanted apps. · off\ntamper protection · tamper protection is off · apps can change the Defender settings. · off',
         },
       }),
+      getServicesCheck: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          readable: true,
+          tone: 'ok',
+          stats: { running: '5', stopped: '4', disabled: '3', automatic: '5', status: 'clean' },
+          rows: [
+            { id: 'update', label: 'windows update', detail: 'stopped · starts automatically. keeps windows and defender up to date.', state: 'stopped', warn: false },
+            { id: 'bits', label: 'background transfers', detail: 'stopped · starts on demand. downloads updates in the background.', state: 'stopped', warn: false },
+            { id: 'delivery', label: 'delivery optimization', detail: 'running · starts on demand. shares update files with other pcs.', state: 'running', warn: false },
+            { id: 'spooler', label: 'print spooler', detail: 'stopped · starts on demand. sends print jobs to your printers.', state: 'stopped', warn: false },
+            { id: 'search', label: 'windows search', detail: 'disabled · does not start. indexes files for search.', state: 'disabled', warn: false },
+            { id: 'sysmain', label: 'sysmain', detail: 'disabled · does not start. preloads apps into memory.', state: 'disabled', warn: false },
+            { id: 'audio', label: 'windows audio', detail: 'running · starts automatically. plays sound on this pc.', state: 'running', warn: false },
+            { id: 'time', label: 'windows time', detail: 'stopped · starts on demand. keeps the clock in sync.', state: 'stopped', warn: false },
+            { id: 'dns', label: 'dns client', detail: 'running · starts automatically. looks up web addresses.', state: 'running', warn: false },
+            { id: 'firewall', label: 'windows firewall', detail: 'running · starts automatically. blocks unwanted network traffic.', state: 'running', warn: false },
+            { id: 'eventlog', label: 'windows event log', detail: 'running · starts automatically. records system events.', state: 'running', warn: false },
+            { id: 'telemetry', label: 'telemetry', detail: 'disabled · does not start. sends usage data to microsoft.', state: 'disabled', warn: false },
+          ],
+          summary: '5 running · 4 stopped · 3 disabled.',
+          detail: 'read from the Windows services · read-only. nothing is changed.',
+          text: 'Ezuryseth services\n5 running · 4 stopped · 3 disabled.\nread from the Windows services · read-only. nothing is changed.\nwindows update · stopped · starts automatically. keeps windows and defender up to date. · stopped\nbackground transfers · stopped · starts on demand. downloads updates in the background. · stopped\ndelivery optimization · running · starts on demand. shares update files with other pcs. · running\nprint spooler · stopped · starts on demand. sends print jobs to your printers. · stopped\nwindows search · disabled · does not start. indexes files for search. · disabled\nsysmain · disabled · does not start. preloads apps into memory. · disabled\nwindows audio · running · starts automatically. plays sound on this pc. · running\nwindows time · stopped · starts on demand. keeps the clock in sync. · stopped\ndns client · running · starts automatically. looks up web addresses. · running\nwindows firewall · running · starts automatically. blocks unwanted network traffic. · running\nwindows event log · running · starts automatically. records system events. · running\ntelemetry · disabled · does not start. sends usage data to microsoft. · disabled',
+        },
+      }),
       scanDuplicates: () => Promise.resolve({
         ok: true,
         data: {
@@ -2903,6 +2929,51 @@ async function main() {
       await defenderPage.locator('#defenderCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · defender card inside the PC health card`);
       await defenderPage.close();
+    }
+
+    // Services card (1.93.0): one click reads the state and the start type
+    // of twelve key Windows services; the card stays inside the PC health
+    // card at three widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-services-1930-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-services-1930-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-services-1930-390x844.png' },
+    ]) {
+      const servicesPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const servicesErrors = [];
+      servicesPage.on('pageerror', (error) => servicesErrors.push(error.message));
+      await servicesPage.addInitScript(stubBridge(), version);
+      await servicesPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await servicesPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await servicesPage.locator('#servicesLoad').click();
+      await servicesPage.waitForFunction(() => document.querySelectorAll('#servicesList li').length === 12);
+      await servicesPage.waitForTimeout(200);
+      const servicesLayout = await servicesPage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          health: box('#performanceCard'),
+          card: box('#servicesCard'),
+          rows: document.querySelectorAll('#servicesList li').length,
+          summary: document.querySelector('#servicesState')?.textContent || '',
+          tone: document.querySelector('#servicesCard')?.dataset.tone || '',
+        };
+      });
+      assert.equal(servicesErrors.length, 0, `${size.file}: page errors: ${servicesErrors.join('; ')}`);
+      assert.equal(servicesLayout.rows, 12, `${size.file}: services rows`);
+      assert.match(servicesLayout.summary, /5 running/, `${size.file}: services summary`);
+      assert.equal(servicesLayout.tone, 'ok', `${size.file}: services tone`);
+      assert.ok(servicesLayout.card.left >= servicesLayout.health.left - 1 && servicesLayout.card.right <= servicesLayout.health.right + 1, `${size.file}: services card leaves the PC health card`);
+      assert.ok(servicesLayout.card.left >= 0 && servicesLayout.card.right <= size.width + 1, `${size.file}: services card leaves the frame`);
+      assert.ok(servicesLayout.overflow <= 0, `${size.file}: sideways scroll ${servicesLayout.overflow}`);
+      await servicesPage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await servicesPage.waitForTimeout(200);
+      await servicesPage.locator('#servicesCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · services card inside the PC health card`);
+      await servicesPage.close();
     }
 
     await browser.close();

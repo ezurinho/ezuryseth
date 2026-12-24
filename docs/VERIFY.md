@@ -862,3 +862,14 @@ Pass: `test/privacy-check.test.js` and `test/round110.browser.test.js` pass. Run
 6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the Defender status. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
 
 Pass: `test/defender-check.test.js` and `test/round111.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Services card (1.93.0)
+
+1. Open **PC health**. The `services` card sits under the defender card with `not read yet`, `check services`, `copy summary` disabled, four tiles reading `—` and no list yet.
+2. Press **check services**. On this PC the card reads `5 running · 4 stopped · 3 disabled.` and the detail line reads `read from the Windows services · read-only. nothing is changed.` On a PC with every service running the summary reads `12 running · 0 stopped · 0 disabled.` The tiles show the running, the stopped, the disabled and the auto start counts.
+3. Each row shows the service (windows update, background transfers, delivery optimization, print spooler, windows search, sysmain, windows audio, windows time, dns client, windows firewall, windows event log and telemetry) with a plain line and the state on the right (`running`, `stopped`, `disabled`, `paused`, `pending`, `not found`, `unknown`). A core service that is stopped or disabled, or an on-demand service that is disabled, shows the state in amber and turns the card amber. A disabled optional service (windows search, sysmain, delivery optimization, telemetry) stays calm.
+4. Press **copy summary**. The clipboard starts with `Ezuryseth services`, then the summary, the detail line and one line per row.
+5. With the print spooler disabled the spooler row says `disabled · does not start. sends print jobs to your printers.` and the state reads `disabled` in amber.
+6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the service status. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
+
+Pass: `test/services-check.test.js` and `test/round112.browser.test.js` pass. Run `npm test` and `npm run test:ui`.

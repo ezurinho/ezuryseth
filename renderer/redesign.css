@@ -3120,6 +3120,70 @@ input[type="radio"] {
   grid-column: 1 / -1;
 }
 
+.services-card .services-metrics {
+  align-self: start;
+}
+
+.services-card .services-metrics strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.services-card .services-list {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin-top: 12px;
+}
+
+.services-card:has(.stability-list[hidden])::after {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+.services-card .services-list li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.services-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.services-copy strong {
+  font: 600 12px/1.3 var(--font);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.services-copy small {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.services-card .services-state {
+  flex: none;
+  max-width: 50%;
+  padding-top: 1px;
+  font: 600 11px/1.3 var(--mono);
+  color: var(--faint);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.services-card .services-row[data-warn="true"] .services-state {
+  color: var(--amber);
+}
+
+.services-card .startup-note {
+  grid-column: 1 / -1;
+}
+
 /* ---------- storage ---------- */
 
 .storage-section {
@@ -4717,6 +4781,7 @@ html[data-theme="light"] .doctor-state[data-state="problem"] {
   .power-row,
   .privacy-row,
   .defender-row,
+  .services-row,
   .battery-metrics span,
   .startup-tool,
   .cache-tool,

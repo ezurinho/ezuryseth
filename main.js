@@ -64,6 +64,7 @@ const { readCrashDumpCheck } = require('./src/crash-dump-check');
 const { readPowerCheck } = require('./src/power-check');
 const { readPrivacyCheck } = require('./src/privacy-check');
 const { readDefenderCheck } = require('./src/defender-check');
+const { readServicesCheck } = require('./src/services-check');
 const { readDeviceProblems } = require('./src/device-problems');
 const { readUpdateHistory } = require('./src/update-history');
 const { measureSystemSpace } = require('./src/system-space');
@@ -1910,6 +1911,12 @@ function registerIpc() {
       throw new Error('The defender check is only available on Windows.');
     }
     return readDefenderCheck();
+  });
+  handle('system:services-check', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('The services check is only available on Windows.');
+    }
+    return readServicesCheck();
   });
   handle('system:device-problems', () => {
     if (process.platform !== 'win32') throw new Error('The device check is only available on Windows.');
