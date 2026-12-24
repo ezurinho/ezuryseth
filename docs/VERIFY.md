@@ -851,3 +851,14 @@ Pass: `test/power-check.test.js` and `test/round109.browser.test.js` pass. Run `
 6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the privacy settings. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
 
 Pass: `test/privacy-check.test.js` and `test/round110.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Defender card (1.92.0)
+
+1. Open **PC health**. The `defender` card sits under the privacy card with `not read yet`, `check defender`, `copy summary` disabled, four tiles reading `—` and no list yet.
+2. Press **check defender**. On a PC with real-time protection off and 52 exclusions the card reads `real-time off · signatures 1 day ago · 52 exclusions · last scan today.` and the detail line reads `read from the Windows Defender status · read-only. nothing is changed.` On a clean PC the summary reads like `real-time on · signatures today · 0 exclusions · last scan today.` The tiles show the real-time, the signatures, the exclusions and the last scan.
+3. Each row shows the real-time protection, the signatures, the last quick scan, the last full scan, the exclusions, the pua protection and the tamper protection with a plain line and the state on the right (`on`, `off`, `today`, `1 day ago`, `10 days ago`, `never`, `0`, `52`, `unknown`). Real-time protection off, stale signatures, exclusions, PUA protection off or tamper protection off shows the state in amber and turns the card amber.
+4. Press **copy summary**. The clipboard starts with `Ezuryseth defender`, then the summary, the detail line and one line per row.
+5. With 21 folders, 1 extension, 29 processes and 1 address excluded the exclusions row says `52 items are excluded from Defender: 21 folders, 1 extension, 29 processes and 1 address.` and the state reads `52`.
+6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the Defender status. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
+
+Pass: `test/defender-check.test.js` and `test/round111.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
