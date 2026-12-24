@@ -40,6 +40,7 @@ contextBridge.exposeInMainWorld('fps', {
   getSleepCheck: () => invoke('system:sleep-check'),
   getTimeCheck: () => invoke('system:time-check'),
   getCrashDumpCheck: () => invoke('system:crash-dump-check'),
+  getPowerCheck: () => invoke('system:power-check'),
   getDeviceProblems: () => invoke('system:device-problems'),
   getUpdateHistory: () => invoke('system:update-history'),
   getInstalledApps: () => invoke('system:installed-apps'),

@@ -829,3 +829,14 @@ Pass: `test/time-check.test.js` and `test/round107.browser.test.js` pass. Run `n
 6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the crash dump settings. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
 
 Pass: `test/crash-dump-check.test.js` and `test/round108.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Power card (1.90.0)
+
+1. Open **PC health**. The `power` card sits under the crash dump card with `not read yet`, `check power`, `copy summary` disabled, four tiles reading `—` and no list yet.
+2. Press **check power**. On a PC with the Ultimate Performance plan, the screen never off and the CPU pinned at 100% on AC the card reads `power plan ultimate performance · display off never · cpu max 100% · usb suspend off.` and the detail line reads `read from the Windows power settings · read-only. nothing is changed.` On a balanced laptop the summary reads like `power plan balanced · display off 10 min · cpu max 100% · usb suspend on.` The tiles show the power plan, the display off, the cpu max and the usb suspend.
+3. Each row shows the power plan, the display off, the disk off, the cpu max, the cpu min, the usb suspend and the pcie link with a plain line and the state on the right (`ultimate performance`, `balanced`, `power saver`, `custom`, `never`, `10 min`, `20 min`, `100%`, `80%`, `5%`, `on`, `off`, `moderate`, `maximum`, `unknown`). A power saver plan, a screen that never turns off, a capped CPU or a CPU pinned at 100% on AC shows the state in amber and turns the card amber.
+4. Press **copy summary**. The clipboard starts with `Ezuryseth power`, then the summary, the detail line and one line per row.
+5. With the display off at 10 min on AC and 5 min on battery the display off row says `the screen turns off after 10 min on ac and 5 min on battery.` and the state reads `10 min`.
+6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the power settings. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
+
+Pass: `test/power-check.test.js` and `test/round109.browser.test.js` pass. Run `npm test` and `npm run test:ui`.

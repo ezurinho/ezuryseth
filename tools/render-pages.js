@@ -715,6 +715,27 @@ function stubBridge() {
           text: 'Ezuryseth crash dump\ncrash dump small · auto restart on · 0 minidumps · dump file none.\nread from the Windows crash dump settings · read-only. nothing is changed.\ndump type · windows saves a small memory dump when the pc blue screens. · small\nauto restart · the pc restarts by itself after a blue screen. · on\nminidumps · no minidump is saved in c:\\windows\\minidump yet. · 0\ndump file · the full dump goes to c:\\windows\\memory.dmp · not there yet. · none\noverwrite · a new dump replaces the old one. · on',
         },
       }),
+      getPowerCheck: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          readable: true,
+          tone: 'warn',
+          stats: { plan: 'ultimate performance', displayOff: 'never', cpuMax: '100%', usbSuspend: 'off', status: 'check' },
+          rows: [
+            { id: 'plan', label: 'power plan', detail: 'ultimate performance is the active power plan.', state: 'ultimate performance', warn: false },
+            { id: 'displayoff', label: 'display off', detail: 'the screen never turns off by itself.', state: 'never', warn: true },
+            { id: 'diskoff', label: 'disk off', detail: 'the hard disk never turns off by itself.', state: 'never', warn: false },
+            { id: 'cpumax', label: 'cpu max', detail: 'the cpu can use up to 100% on ac and battery.', state: '100%', warn: false },
+            { id: 'cpumin', label: 'cpu min', detail: 'the cpu stays at 100% on ac · it never slows down.', state: '100%', warn: true },
+            { id: 'usb', label: 'usb suspend', detail: 'usb devices stay awake on ac and can sleep on battery.', state: 'off', warn: false },
+            { id: 'pcie', label: 'pcie link', detail: 'pcie link power management is off on ac and maximum on battery.', state: 'off', warn: false },
+          ],
+          summary: 'power plan ultimate performance · display off never · cpu max 100% · usb suspend off.',
+          detail: 'read from the Windows power settings · read-only. nothing is changed.',
+          text: 'Ezuryseth power\npower plan ultimate performance · display off never · cpu max 100% · usb suspend off.\nread from the Windows power settings · read-only. nothing is changed.\npower plan · ultimate performance is the active power plan. · ultimate performance\ndisplay off · the screen never turns off by itself. · never\ndisk off · the hard disk never turns off by itself. · never\ncpu max · the cpu can use up to 100% on ac and battery. · 100%\ncpu min · the cpu stays at 100% on ac · it never slows down. · 100%\nusb suspend · usb devices stay awake on ac and can sleep on battery. · off\npcie link · pcie link power management is off on ac and maximum on battery. · off',
+        },
+      }),
       scanDuplicates: () => Promise.resolve({
         ok: true,
         data: {
@@ -2704,6 +2725,51 @@ async function main() {
       await crashPage.locator('#crashDumpCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · crash dump card inside the PC health card`);
       await crashPage.close();
+    }
+
+    // Power card (1.90.0): one click reads the active power plan, the
+    // display timeout, the disk timeout, the cpu state, usb suspend and the
+    // pcie link; the card stays inside the PC health card at three widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-power-1900-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-power-1900-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-power-1900-390x844.png' },
+    ]) {
+      const powerPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const powerErrors = [];
+      powerPage.on('pageerror', (error) => powerErrors.push(error.message));
+      await powerPage.addInitScript(stubBridge(), version);
+      await powerPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await powerPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await powerPage.locator('#powerLoad').click();
+      await powerPage.waitForFunction(() => document.querySelectorAll('#powerList li').length === 7);
+      await powerPage.waitForTimeout(200);
+      const powerLayout = await powerPage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          health: box('#performanceCard'),
+          card: box('#powerCard'),
+          rows: document.querySelectorAll('#powerList li').length,
+          summary: document.querySelector('#powerState')?.textContent || '',
+          tone: document.querySelector('#powerCard')?.dataset.tone || '',
+        };
+      });
+      assert.equal(powerErrors.length, 0, `${size.file}: page errors: ${powerErrors.join('; ')}`);
+      assert.equal(powerLayout.rows, 7, `${size.file}: power rows`);
+      assert.match(powerLayout.summary, /power plan ultimate performance/, `${size.file}: power summary`);
+      assert.equal(powerLayout.tone, 'warn', `${size.file}: power tone`);
+      assert.ok(powerLayout.card.left >= powerLayout.health.left - 1 && powerLayout.card.right <= powerLayout.health.right + 1, `${size.file}: power card leaves the PC health card`);
+      assert.ok(powerLayout.card.left >= 0 && powerLayout.card.right <= size.width + 1, `${size.file}: power card leaves the frame`);
+      assert.ok(powerLayout.overflow <= 0, `${size.file}: sideways scroll ${powerLayout.overflow}`);
+      await powerPage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await powerPage.waitForTimeout(200);
+      await powerPage.locator('#powerCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} · power card inside the PC health card`);
+      await powerPage.close();
     }
 
     await browser.close();

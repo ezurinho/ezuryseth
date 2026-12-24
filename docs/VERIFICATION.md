@@ -55,6 +55,7 @@ read as proof of more than it covers.
 - the sleep check: the sleep states parser, the power settings parser, the wake devices parser, the registry number parser, the duration format, the real PC shape, a modern standby laptop, important wake timers, the unknown values, no standby state, the runner calls, the non-Windows and failing runner paths
 - the time check: the registry number parser, the UTC offset format, the time zone parser, the time service parser, the W32Time parser, the real PC shape, time sync off, a disabled time service, ntp with no server, a domain clock, a UTC zone with the bios clock on UTC, the unknown values, the runner calls, the non-Windows and failing runner paths
 - the crash dump check: the registry number parser, the path expansion, the crash control parser, the age format, the real PC shape, saved minidumps and a full dump, one minidump and a missing folder, no dump type, the unknown values, the real folder and file readers, the runner calls, the non-Windows and failing runner paths
+- the power check: the plan classifier, the scheme parser, the real PC shape, a balanced laptop, a capped CPU, a power saver plan, a custom plan, the unknown values, the timeout rows, the USB and PCIe rows, the copy text, the runner calls, the non-Windows and failing runner paths
 - the UI polish layer: the redesign sheet loads last, keeps the flat rules
   (no colour gradients, no coloured shadows, no glow, no box-shadow other
   than none), keeps every font at 11 px or more, keeps the light token set
