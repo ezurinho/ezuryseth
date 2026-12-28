@@ -821,6 +821,25 @@
             <ul class="stability-list services-list" id="servicesList" hidden></ul>
             <p class="startup-note" id="servicesNote">services start with windows or on demand. change them in services.msc. the advanced panel can turn off a few optional services and restore them.</p>
           </article>
+          <article class="battery-card stability-card path-card" id="pathCard" data-state="idle" data-tone="ok" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">path</span>
+              <strong id="pathState">not read yet</strong>
+              <small id="pathDetail">reads the user and machine PATH and checks every folder. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="pathLoad" type="button">check path</button>
+                <button class="battery-report-button" id="pathCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <div class="battery-metrics path-metrics">
+              <span><small>user entries</small><strong id="pathUser">—</strong></span>
+              <span><small>machine entries</small><strong id="pathMachine">—</strong></span>
+              <span><small>missing</small><strong id="pathMissing">—</strong></span>
+              <span><small>duplicates</small><strong id="pathDuplicates">—</strong></span>
+            </div>
+            <ul class="stability-list path-list" id="pathList" hidden></ul>
+            <p class="startup-note" id="pathNote">windows builds the PATH from the machine list and the user list. change it in system properties &gt; environment variables.</p>
+          </article>
           <article class="battery-card release-history-card" id="releaseCard" data-state="loading" aria-live="polite">
             <div class="battery-copy">
               <span class="battery-kicker">build history</span>
@@ -1681,5 +1700,6 @@
   <script src="privacy.js"></script>
   <script src="defender.js"></script>
   <script src="services.js"></script>
+  <script src="path.js"></script>
 </body>
 </html>

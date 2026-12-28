@@ -873,3 +873,14 @@ Pass: `test/defender-check.test.js` and `test/round111.browser.test.js` pass. Ru
 6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the service status. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
 
 Pass: `test/services-check.test.js` and `test/round112.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Path card (1.94.0)
+
+1. Open **PC health**. The `path` card sits under the services card with `not read yet`, `check path`, `copy summary` disabled, four tiles reading `—` and no list yet.
+2. Press **check path**. The card reads the user and machine PATH from the registry, expands `%SystemRoot%` and other variables and checks every folder. On a clean PC the summary reads `12 user entries · 24 machine entries · all folders found.` and the detail line reads `read from the user and machine PATH · read-only. nothing is changed.` The tiles show the user entries, the machine entries, the missing folders and the duplicates.
+3. Each row shows the user path, the machine path, the missing folders, the duplicates, the quoted entries, the relative entries, the unknown variables and the path length with a plain line and the state on the right (`ok`, `check`, `missing`, `duplicate`, `quoted`, `relative`, `unknown`, `long`). A missing folder, a duplicate, a quoted entry, a relative entry, an unknown variable or a path over 2,047 chars shows the state in amber and turns the card amber. A path over 4,095 chars names the hard limit.
+4. Press **copy summary**. The clipboard starts with `Ezuryseth path`, then the summary, the detail line and one line per row.
+5. With `C:\Tools\bin` twice and `C:\Gone\Old` missing the duplicates row says `C:\Tools\bin (2×)` and the missing folders row names `C:\Gone\Old`.
+6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the PATH values. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
+
+Pass: `test/path-check.test.js` and `test/round113.browser.test.js` pass. Run `npm test` and `npm run test:ui`.

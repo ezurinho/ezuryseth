@@ -803,6 +803,28 @@ function stubBridge() {
           text: 'Ezuryseth services\n5 running · 4 stopped · 3 disabled.\nread from the Windows services · read-only. nothing is changed.\nwindows update · stopped · starts automatically. keeps windows and defender up to date. · stopped\nbackground transfers · stopped · starts on demand. downloads updates in the background. · stopped\ndelivery optimization · running · starts on demand. shares update files with other pcs. · running\nprint spooler · stopped · starts on demand. sends print jobs to your printers. · stopped\nwindows search · disabled · does not start. indexes files for search. · disabled\nsysmain · disabled · does not start. preloads apps into memory. · disabled\nwindows audio · running · starts automatically. plays sound on this pc. · running\nwindows time · stopped · starts on demand. keeps the clock in sync. · stopped\ndns client · running · starts automatically. looks up web addresses. · running\nwindows firewall · running · starts automatically. blocks unwanted network traffic. · running\nwindows event log · running · starts automatically. records system events. · running\ntelemetry · disabled · does not start. sends usage data to microsoft. · disabled',
         },
       }),
+      getPathCheck: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          readable: true,
+          tone: 'warn',
+          stats: { user: '6', machine: '5', missing: '2', duplicates: '1', status: 'check' },
+          rows: [
+            { id: 'user', label: 'user path', detail: '6 entries \u00b7 1 missing.', state: 'check', warn: true },
+            { id: 'machine', label: 'machine path', detail: '5 entries \u00b7 1 missing.', state: 'check', warn: true },
+            { id: 'missing', label: 'missing folders', detail: 'C:\\Program Files\\My App; C:\\Gone\\Old', state: 'missing', warn: true },
+            { id: 'duplicates', label: 'duplicates', detail: 'C:\\Tools\\bin (2\u00d7)', state: 'duplicate', warn: true },
+            { id: 'quoted', label: 'quoted entries', detail: '"C:\\Program Files\\My App"', state: 'quoted', warn: true },
+            { id: 'relative', label: 'relative entries', detail: 'bin', state: 'relative', warn: true },
+            { id: 'unknown', label: 'unknown variables', detail: '%NOPE%\\x', state: 'unknown', warn: true },
+            { id: 'length', label: 'path length', detail: '1,234 chars \u00b7 under the 2,047 limit.', state: 'ok', warn: false },
+          ],
+          summary: '6 user entries \u00b7 5 machine entries \u00b7 2 missing \u00b7 1 duplicate \u00b7 1 quoted \u00b7 1 relative \u00b7 1 unknown variable.',
+          detail: 'read from the user and machine PATH \u00b7 read-only. nothing is changed.',
+          text: 'Ezuryseth path\n6 user entries \u00b7 5 machine entries \u00b7 2 missing \u00b7 1 duplicate \u00b7 1 quoted \u00b7 1 relative \u00b7 1 unknown variable.\nread from the user and machine PATH \u00b7 read-only. nothing is changed.\nuser path \u00b7 6 entries \u00b7 1 missing. \u00b7 check\nmachine path \u00b7 5 entries \u00b7 1 missing. \u00b7 check\nmissing folders \u00b7 C:\\Program Files\\My App; C:\\Gone\\Old \u00b7 missing\nduplicates \u00b7 C:\\Tools\\bin (2\u00d7) \u00b7 duplicate\nquoted entries \u00b7 "C:\\Program Files\\My App" \u00b7 quoted\nrelative entries \u00b7 bin \u00b7 relative\nunknown variables \u00b7 %NOPE%\\x \u00b7 unknown\npath length \u00b7 1,234 chars \u00b7 under the 2,047 limit. \u00b7 ok',
+        },
+      }),
       scanDuplicates: () => Promise.resolve({
         ok: true,
         data: {
@@ -2974,6 +2996,50 @@ async function main() {
       await servicesPage.locator('#servicesCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} · services card inside the PC health card`);
       await servicesPage.close();
+    }
+
+    // Path card (1.94.0): one click reads the user and machine PATH and checks
+    // every folder; the card stays inside the PC health card at three widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-path-1940-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-path-1940-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-path-1940-390x844.png' },
+    ]) {
+      const pathPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const pathErrors = [];
+      pathPage.on('pageerror', (error) => pathErrors.push(error.message));
+      await pathPage.addInitScript(stubBridge(), version);
+      await pathPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await pathPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await pathPage.locator('#pathLoad').click();
+      await pathPage.waitForFunction(() => document.querySelectorAll('#pathList li').length === 8);
+      await pathPage.waitForTimeout(200);
+      const pathLayout = await pathPage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          health: box('#performanceCard'),
+          card: box('#pathCard'),
+          rows: document.querySelectorAll('#pathList li').length,
+          summary: document.querySelector('#pathState')?.textContent || '',
+          tone: document.querySelector('#pathCard')?.dataset.tone || '',
+        };
+      });
+      assert.equal(pathErrors.length, 0, `${size.file}: page errors: ${pathErrors.join('; ')}`);
+      assert.equal(pathLayout.rows, 8, `${size.file}: path rows`);
+      assert.match(pathLayout.summary, /2 missing/, `${size.file}: path summary`);
+      assert.equal(pathLayout.tone, 'warn', `${size.file}: path tone`);
+      assert.ok(pathLayout.card.left >= pathLayout.health.left - 1 && pathLayout.card.right <= pathLayout.health.right + 1, `${size.file}: path card leaves the PC health card`);
+      assert.ok(pathLayout.card.left >= 0 && pathLayout.card.right <= size.width + 1, `${size.file}: path card leaves the frame`);
+      assert.ok(pathLayout.overflow <= 0, `${size.file}: sideways scroll ${pathLayout.overflow}`);
+      await pathPage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await pathPage.waitForTimeout(200);
+      await pathPage.locator('#pathCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} \u00b7 path card inside the PC health card`);
+      await pathPage.close();
     }
 
     await browser.close();
