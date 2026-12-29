@@ -840,6 +840,25 @@
             <ul class="stability-list path-list" id="pathList" hidden></ul>
             <p class="startup-note" id="pathNote">windows builds the PATH from the machine list and the user list. change it in system properties &gt; environment variables.</p>
           </article>
+          <article class="battery-card stability-card features-card" id="featuresCard" data-state="idle" data-tone="ok" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">features</span>
+              <strong id="featuresState">not read yet</strong>
+              <small id="featuresDetail">reads the optional Windows features that are on. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="featuresLoad" type="button">check features</button>
+                <button class="battery-report-button" id="featuresCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <div class="battery-metrics features-metrics">
+              <span><small>features on</small><strong id="featuresOn">—</strong></span>
+              <span><small>legacy</small><strong id="featuresLegacy">—</strong></span>
+              <span><small>virtual</small><strong id="featuresVirtual">—</strong></span>
+              <span><small>media</small><strong id="featuresMedia">—</strong></span>
+            </div>
+            <ul class="stability-list features-list" id="featuresList" hidden></ul>
+            <p class="startup-note" id="featuresNote">windows features are grouped by family. change them in control panel &gt; programs &gt; turn windows features on or off.</p>
+          </article>
           <article class="battery-card release-history-card" id="releaseCard" data-state="loading" aria-live="polite">
             <div class="battery-copy">
               <span class="battery-kicker">build history</span>
@@ -1701,5 +1720,6 @@
   <script src="defender.js"></script>
   <script src="services.js"></script>
   <script src="path.js"></script>
+  <script src="features.js"></script>
 </body>
 </html>

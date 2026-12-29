@@ -59,6 +59,7 @@ read as proof of more than it covers.
 - the privacy check: the telemetry levels, the location states, the real PC shape, a default Windows shape, a mixed shape, the enhanced and full levels, the unknown values, the copy text, the runner calls, the telemetry fallbacks, the non-Windows and failing runner paths
 - the defender check: the WMI date parser, the age format, the JSON parser, the real PC shape, a clean PC shape, stale signatures, the exclusion rows, the unknown values, the copy text, the runner calls, the non-Windows and failing runner paths
 - the services check: the status and start type names, the JSON parser, the real PC shape, a clean PC shape, a stopped core service, a disabled on-demand service, the optional services, the paused and pending states, the missing service, the unknown values, the copy text, the runner calls, the non-Windows and failing runner paths
+- the features check: the JSON parser, the family names, the caption fallback, the real PC shape, a clean PC shape, the legacy, virtual and media shapes, the empty state, the singular line, the 12-row cap, the copy text, the runner calls, the non-Windows and failing runner paths
 - the UI polish layer: the redesign sheet loads last, keeps the flat rules
   (no colour gradients, no coloured shadows, no glow, no box-shadow other
   than none), keeps every font at 11 px or more, keeps the light token set

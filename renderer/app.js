@@ -6,9 +6,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'path card: pc health now has a read-only path card that reads the user and machine path, expands %var% references and checks every folder. the summary reads like 12 user entries · 24 machine entries · all folders found. or 10 user entries · 22 machine entries · 2 missing · 1 duplicate., the detail line says the check is read-only, four tiles show the user entries, the machine entries, the missing folders and the duplicates, and a copy summary button puts plain lines on the clipboard. each row shows the user path, the machine path, the missing folders, the duplicates, the quoted entries, the relative entries, the unknown variables and the path length with a plain line and the state on the right. a missing folder, a duplicate, a quoted entry, a relative entry, an unknown variable or a path over 2,047 chars turns the card amber and shows the state in amber, and nothing is changed on the pc.',
-  'new src/path-check.js and ipc system:path-check: the check reads the user and machine path with two hidden reg query calls in parallel (no admin rights and no window), expands %systemroot% and other variables, strips quotes, compares entries without the trailing slash and counts the merged length against the 2,047 and 4,095 limits. preload.js exposes getpathcheck.',
-  'tests and docs: new test/path-check.test.js and test/round113.browser.test.js cover the variable expansion, the split and quote helpers, the absolute check, the entry key, the real pc shape, a clean pc shape, missing folders, duplicates, quoted and relative entries, unknown variables, the long path, the copy text, the runner calls, the non-windows and failing runner paths and the card at 1920, 1440 and 390 px; docs/research/round-1.94.0.md lists the sources. renders docs/renders/ezuryseth-path-1940-*.png.',
+  'features card: pc health now has a read-only features card that reads the optional windows features that are on and groups them by family. the summary reads like 16 features on · 2 legacy · 0 virtual · 2 media. or 6 features on · 0 legacy · 0 virtual · 0 media. or no optional feature is on., the detail line says the check is read-only, four tiles show the features on, the legacy, the virtual and the media counts, and a copy summary button puts plain lines on the clipboard. each row shows a feature family with a plain line and the state on the right. a legacy feature such as smb1, powershell 2.0, telnet, tftp, directplay, legacy components, internet explorer 11, an ftp server or the fax service turns the card amber and shows the state in amber, and nothing is changed on the pc.',
+  'new src/features-check.js and ipc system:features-check: the check reads the enabled optional features with one hidden powershell call to win32_optionalfeature (no admin rights and no window), groups the parts by family, names the legacy, virtual, media, server and other features, and stops the list at 12 rows. preload.js exposes getfeaturescheck.',
+  'tests and docs: new test/features-check.test.js and test/round114.browser.test.js cover the json parser, the family names, the caption fallback, the real pc shape, a clean pc shape, the legacy, virtual and media shapes, the empty state, the singular line, the 12-row cap, the copy text, the runner calls, the non-windows and failing runner paths and the card at 1920, 1440 and 390 px; docs/research/round-1.95.0.md lists the sources. renders docs/renders/ezuryseth-features-1950-*.png.',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -355,6 +355,7 @@ function cacheElements() {
   cacheDefenderElements();
   cacheServicesElements();
   cachePathElements();
+  cacheFeaturesElements();
   cacheSecurityElements();
   cacheWinSettingsElements();
   cacheRestorePointElements();
@@ -4145,6 +4146,7 @@ function wireStaticEvents() {
   wireDefender();
   wireServices();
   wirePath();
+  wireFeatures();
   wireSecurity();
   wireWinSettings();
   wireRestorePoints();

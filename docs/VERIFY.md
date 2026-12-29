@@ -884,3 +884,14 @@ Pass: `test/services-check.test.js` and `test/round112.browser.test.js` pass. Ru
 6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the PATH values. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
 
 Pass: `test/path-check.test.js` and `test/round113.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Features card (1.95.0)
+
+1. Open **PC health**. The `features` card sits under the path card with `not read yet`, `check features`, `copy summary` disabled, four tiles reading `—` and no list yet.
+2. Press **check features**. The card reads the optional Windows features that are on through `Win32_OptionalFeature`, groups them by family and names the legacy ones. On this PC the summary reads `16 features on · 2 legacy · 0 virtual · 2 media.` and the detail line reads `read from the Windows optional features · read-only. nothing is changed.` The tiles show the features on, the legacy, the virtual and the media counts.
+3. Each row shows a feature family with a plain line and the state on the right (`legacy`, `virtual`, `media`, `server`, `on`). A legacy feature such as SMB1, PowerShell 2.0, Telnet, TFTP, DirectPlay, Legacy Components, Internet Explorer 11, an FTP server or the fax service shows the state in amber and turns the card amber. A virtual, media, server or other feature stays calm.
+4. Press **copy summary**. The clipboard starts with `Ezuryseth features`, then the summary, the detail line and one line per row.
+5. With SMB1 and the SMB1 client on the smb1 row says `the old file sharing protocol. windows 11 does not install it by default. 2 parts are on.` and the state reads `legacy` in amber.
+6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the optional features. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
+
+Pass: `test/features-check.test.js` and `test/round114.browser.test.js` pass. Run `npm test` and `npm run test:ui`.

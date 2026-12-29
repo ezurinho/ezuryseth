@@ -825,6 +825,32 @@ function stubBridge() {
           text: 'Ezuryseth path\n6 user entries \u00b7 5 machine entries \u00b7 2 missing \u00b7 1 duplicate \u00b7 1 quoted \u00b7 1 relative \u00b7 1 unknown variable.\nread from the user and machine PATH \u00b7 read-only. nothing is changed.\nuser path \u00b7 6 entries \u00b7 1 missing. \u00b7 check\nmachine path \u00b7 5 entries \u00b7 1 missing. \u00b7 check\nmissing folders \u00b7 C:\\Program Files\\My App; C:\\Gone\\Old \u00b7 missing\nduplicates \u00b7 C:\\Tools\\bin (2\u00d7) \u00b7 duplicate\nquoted entries \u00b7 "C:\\Program Files\\My App" \u00b7 quoted\nrelative entries \u00b7 bin \u00b7 relative\nunknown variables \u00b7 %NOPE%\\x \u00b7 unknown\npath length \u00b7 1,234 chars \u00b7 under the 2,047 limit. \u00b7 ok',
         },
       }),
+      getFeaturesCheck: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          readable: true,
+          tone: 'warn',
+          stats: { enabled: '16', legacy: '2', virtual: '0', media: '2', status: 'check' },
+          rows: [
+            { id: 'directplay', label: 'directplay', detail: 'the old game networking layer. only old games need it.', state: 'legacy', warn: true },
+            { id: 'legacy', label: 'legacy components', detail: 'old directx and directplay parts. only old games need them.', state: 'legacy', warn: true },
+            { id: 'media', label: 'media features', detail: 'plays media files and the legacy media player. 2 parts are on.', state: 'media', warn: false },
+            { id: 'netfx3', label: '.net framework 3.5', detail: 'runs older .net apps.', state: 'on', warn: false },
+            { id: 'netfx4', label: '.net framework 4.8', detail: 'runs modern .net framework apps.', state: 'on', warn: false },
+            { id: 'camera', label: 'camera', detail: 'lets apps use the camera.', state: 'on', warn: false },
+            { id: 'printing', label: 'printing features', detail: 'print to pdf, xps and shared printers. 3 parts are on.', state: 'on', warn: false },
+            { id: 'msrdc', label: 'remote differential compression', detail: 'syncs changed file blocks over the network.', state: 'on', warn: false },
+            { id: 'smbdirect', label: 'smb direct', detail: 'moves files over smb with rdma.', state: 'on', warn: false },
+            { id: 'wcf', label: 'wcf services', detail: 'runs wcf services for .net apps. 2 parts are on.', state: 'on', warn: false },
+            { id: 'search', label: 'windows search', detail: 'indexes files for search.', state: 'on', warn: false },
+            { id: 'workfolders', label: 'work folders client', detail: 'syncs work files with a server.', state: 'on', warn: false },
+          ],
+          summary: '16 features on \u00b7 2 legacy \u00b7 0 virtual \u00b7 2 media.',
+          detail: 'read from the Windows optional features \u00b7 read-only. nothing is changed.',
+          text: 'Ezuryseth features\n16 features on \u00b7 2 legacy \u00b7 0 virtual \u00b7 2 media.\nread from the Windows optional features \u00b7 read-only. nothing is changed.\ndirectplay \u00b7 the old game networking layer. only old games need it. \u00b7 legacy\nlegacy components \u00b7 old directx and directplay parts. only old games need them. \u00b7 legacy\nmedia features \u00b7 plays media files and the legacy media player. 2 parts are on. \u00b7 media\n.net framework 3.5 \u00b7 runs older .net apps. \u00b7 on\n.net framework 4.8 \u00b7 runs modern .net framework apps. \u00b7 on\ncamera \u00b7 lets apps use the camera. \u00b7 on\nprinting features \u00b7 print to pdf, xps and shared printers. 3 parts are on. \u00b7 on\nremote differential compression \u00b7 syncs changed file blocks over the network. \u00b7 on\nsmb direct \u00b7 moves files over smb with rdma. \u00b7 on\nwcf services \u00b7 runs wcf services for .net apps. 2 parts are on. \u00b7 on\nwindows search \u00b7 indexes files for search. \u00b7 on\nwork folders client \u00b7 syncs work files with a server. \u00b7 on',
+        },
+      }),
       scanDuplicates: () => Promise.resolve({
         ok: true,
         data: {
@@ -3040,6 +3066,51 @@ async function main() {
       await pathPage.locator('#pathCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} \u00b7 path card inside the PC health card`);
       await pathPage.close();
+    }
+
+    // Features card (1.95.0): one click reads the optional Windows features
+    // that are on and groups them by family; the card stays inside the PC
+    // health card at three widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-features-1950-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-features-1950-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-features-1950-390x844.png' },
+    ]) {
+      const featuresPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const featuresErrors = [];
+      featuresPage.on('pageerror', (error) => featuresErrors.push(error.message));
+      await featuresPage.addInitScript(stubBridge(), version);
+      await featuresPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await featuresPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await featuresPage.locator('#featuresLoad').click();
+      await featuresPage.waitForFunction(() => document.querySelectorAll('#featuresList li').length === 12);
+      await featuresPage.waitForTimeout(200);
+      const featuresLayout = await featuresPage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          health: box('#performanceCard'),
+          card: box('#featuresCard'),
+          rows: document.querySelectorAll('#featuresList li').length,
+          summary: document.querySelector('#featuresState')?.textContent || '',
+          tone: document.querySelector('#featuresCard')?.dataset.tone || '',
+        };
+      });
+      assert.equal(featuresErrors.length, 0, `${size.file}: page errors: ${featuresErrors.join('; ')}`);
+      assert.equal(featuresLayout.rows, 12, `${size.file}: features rows`);
+      assert.match(featuresLayout.summary, /2 legacy/, `${size.file}: features summary`);
+      assert.equal(featuresLayout.tone, 'warn', `${size.file}: features tone`);
+      assert.ok(featuresLayout.card.left >= featuresLayout.health.left - 1 && featuresLayout.card.right <= featuresLayout.health.right + 1, `${size.file}: features card leaves the PC health card`);
+      assert.ok(featuresLayout.card.left >= 0 && featuresLayout.card.right <= size.width + 1, `${size.file}: features card leaves the frame`);
+      assert.ok(featuresLayout.overflow <= 0, `${size.file}: sideways scroll ${featuresLayout.overflow}`);
+      await featuresPage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await featuresPage.waitForTimeout(200);
+      await featuresPage.locator('#featuresCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} \u00b7 features card inside the PC health card`);
+      await featuresPage.close();
     }
 
     await browser.close();
