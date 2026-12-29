@@ -871,6 +871,26 @@ function stubBridge() {
           text: 'Ezuryseth wi-fi profiles\n6 saved networks \u00b7 3 secure \u00b7 3 weak \u00b7 3 auto connect.\nread from the saved Wi-Fi profiles \u00b7 read-only. nothing is changed.\nCoffee Shop \u00b7 open \u00b7 no password \u00b7 connects automatically. \u00b7 open\nOld Router \u00b7 wep \u00b7 old and broken \u00b7 connects manually. \u00b7 wep\nCabin \u00b7 old wpa \u00b7 uses tkip \u00b7 connects manually. \u00b7 old wpa\nHomeNet \u00b7 wpa3-personal \u00b7 connects automatically. \u00b7 secure\nOffice Guest \u00b7 wpa2-enterprise \u00b7 connects manually. \u00b7 secure\nStudio-5G \u00b7 wpa2-personal \u00b7 connects automatically. \u00b7 secure',
         },
       }),
+      getAccountsCheck: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          readable: true,
+          tone: 'warn',
+          stats: { accounts: '5', admins: '2', enabled: '4', risks: '1', status: 'check' },
+          rows: [
+            { id: 'account:administrator', label: 'Administrator', detail: 'built-in administrator \u00b7 password set 6 months ago \u00b7 last sign-in 1 day ago.', state: 'admin', warn: true },
+            { id: 'account:robloxfix', label: 'RobloxFix', detail: 'administrator \u00b7 password set 5 months ago \u00b7 last sign-in 5 months ago.', state: 'admin', warn: false },
+            { id: 'account:codexsandboxoffline', label: 'CodexSandboxOffline', detail: 'standard user \u00b7 password set 3 months ago \u00b7 last sign-in 3 months ago.', state: 'user', warn: false },
+            { id: 'account:codexsandboxonline', label: 'CodexSandboxOnline', detail: 'standard user \u00b7 password set 3 months ago \u00b7 never signed in.', state: 'user', warn: false },
+            { id: 'account:guest', label: 'Guest', detail: 'the guest account is off.', state: 'off', warn: false },
+            { id: 'auto-sign-in', label: 'auto sign-in', detail: 'auto sign-in is off. windows asks for the password at start.', state: 'off', warn: false },
+          ],
+          summary: '5 local accounts \u00b7 4 enabled \u00b7 2 admins \u00b7 1 risk.',
+          detail: 'read from the local user accounts and sign-in settings \u00b7 read-only. nothing is changed.',
+          text: 'Ezuryseth accounts\n5 local accounts \u00b7 4 enabled \u00b7 2 admins \u00b7 1 risk.\nread from the local user accounts and sign-in settings \u00b7 read-only. nothing is changed.\nAdministrator \u00b7 built-in administrator \u00b7 password set 6 months ago \u00b7 last sign-in 1 day ago. \u00b7 admin\nRobloxFix \u00b7 administrator \u00b7 password set 5 months ago \u00b7 last sign-in 5 months ago. \u00b7 admin\nCodexSandboxOffline \u00b7 standard user \u00b7 password set 3 months ago \u00b7 last sign-in 3 months ago. \u00b7 user\nCodexSandboxOnline \u00b7 standard user \u00b7 password set 3 months ago \u00b7 never signed in. \u00b7 user\nGuest \u00b7 the guest account is off. \u00b7 off\nauto sign-in \u00b7 auto sign-in is off. windows asks for the password at start. \u00b7 off',
+        },
+      }),
       scanDuplicates: () => Promise.resolve({
         ok: true,
         data: {
@@ -3176,6 +3196,51 @@ async function main() {
       await wifiPage.locator('#wifiCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} \u00b7 wifi card inside the PC health card`);
       await wifiPage.close();
+    }
+
+    // Accounts card (1.97.0): one click reads the local accounts, the admins
+    // and the sign-in risks; the card stays inside the PC health card at
+    // three widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-accounts-1970-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-accounts-1970-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-accounts-1970-390x844.png' },
+    ]) {
+      const accountsPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const accountsErrors = [];
+      accountsPage.on('pageerror', (error) => accountsErrors.push(error.message));
+      await accountsPage.addInitScript(stubBridge(), version);
+      await accountsPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await accountsPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await accountsPage.locator('#accountsLoad').click();
+      await accountsPage.waitForFunction(() => document.querySelectorAll('#accountsList li').length === 6);
+      await accountsPage.waitForTimeout(200);
+      const accountsLayout = await accountsPage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          health: box('#performanceCard'),
+          card: box('#accountsCard'),
+          rows: document.querySelectorAll('#accountsList li').length,
+          summary: document.querySelector('#accountsState')?.textContent || '',
+          tone: document.querySelector('#accountsCard')?.dataset.tone || '',
+        };
+      });
+      assert.equal(accountsErrors.length, 0, `${size.file}: page errors: ${accountsErrors.join('; ')}`);
+      assert.equal(accountsLayout.rows, 6, `${size.file}: accounts rows`);
+      assert.match(accountsLayout.summary, /1 risk/, `${size.file}: accounts summary`);
+      assert.equal(accountsLayout.tone, 'warn', `${size.file}: accounts tone`);
+      assert.ok(accountsLayout.card.left >= accountsLayout.health.left - 1 && accountsLayout.card.right <= accountsLayout.health.right + 1, `${size.file}: accounts card leaves the PC health card`);
+      assert.ok(accountsLayout.card.left >= 0 && accountsLayout.card.right <= size.width + 1, `${size.file}: accounts card leaves the frame`);
+      assert.ok(accountsLayout.overflow <= 0, `${size.file}: sideways scroll ${accountsLayout.overflow}`);
+      await accountsPage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await accountsPage.waitForTimeout(200);
+      await accountsPage.locator('#accountsCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} \u00b7 accounts card inside the PC health card`);
+      await accountsPage.close();
     }
 
     await browser.close();

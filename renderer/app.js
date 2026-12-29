@@ -6,9 +6,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'wi-fi profiles card: pc health now has a read-only wi-fi profiles card that reads the saved wi-fi networks on this pc, with the security type and the connection mode. the summary reads like 2 saved networks · 2 secure · 0 weak · 1 auto connect. or 6 saved networks · 3 secure · 3 weak · 3 auto connect. or no saved wi-fi network was found., the detail line says the check is read-only, four tiles show the saved networks, the secure, the weak and the auto connect counts, and a copy summary button puts plain lines on the clipboard. each row shows a saved network with the security type, the connection mode and the state on the right. an open network, a wep network or an old wpa network turns the card amber and shows the state in amber, and nothing is changed on the pc.',
-  'new src/wifi-profiles.js and ipc system:wifi-profiles: the check reads the saved profiles with one hidden netsh wlan show profile name=* call (no admin rights, no window and no key), reads the authentication and cipher values and the connection mode, groups wpa2 and wpa3 as secure, marks open, wep and old wpa as weak, leaves unknown security calm, sorts weak networks first and stops the list at 8 rows. preload.js exposes getwifiprofiles.',
-  'tests and docs: new test/wifi-profiles.test.js and test/round115.browser.test.js cover the netsh parser, the security classifier, the real pc shape, a clean shape, the open, wep and old wpa warnings, the unknown security shape, the empty state, the singular line, the 8-row cap, the copy text, the runner calls, the non-windows and failing runner paths and the card at 1920, 1440 and 390 px; docs/research/round-1.96.0.md lists the sources. renders docs/renders/ezuryseth-wifi-1960-*.png.',
+  'accounts card: pc health now has a read-only accounts card that reads the local user accounts on this pc, who is an administrator and the sign-in risks: the built-in administrator account, the guest account, accounts with no password and the windows auto sign-in setting. the summary reads like 5 local accounts · 4 enabled · 2 admins · 1 risk. or 4 local accounts · 2 enabled · 1 admin · no risk. or no local account was found., the detail line says the check is read-only, four tiles show the accounts, the admins, the enabled and the risks counts, and a copy summary button puts plain lines on the clipboard. each row shows an account with its role, the password age and the last sign-in, or the auto sign-in setting, and the state on the right. an enabled built-in administrator, an enabled guest account, an enabled account with no password or auto sign-in on turns the card amber and shows the state in amber, and nothing is changed on the pc.',
+  'new src/accounts-check.js and ipc system:accounts-check: the check reads the local users with get-localuser, the local administrators with get-localgroupmember -sid s-1-5-32-544 and the autoadminlogon and defaultusername values from the winlogon key with one hidden powershell call (no admin rights, no window and no password), leaves out the windows service accounts, matches admins by sid, sorts risky rows first and stops the list at 8 rows. preload.js exposes getaccountscheck.',
+  'tests and docs: new test/accounts-check.test.js and test/round116.browser.test.js cover the script, the json parser, the age format, the sid checks, the service accounts, the real pc shape, a clean shape, the guest, auto sign-in and blank password warnings, the unknown admin list, the name fallback, the empty state, the singular line, the 8-row cap, the copy text, the runner calls, the non-windows and failing runner paths and the card at 1920, 1440 and 390 px; docs/research/round-1.97.0.md lists the sources. renders docs/renders/ezuryseth-accounts-1970-*.png.',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -357,6 +357,7 @@ function cacheElements() {
   cachePathElements();
   cacheFeaturesElements();
   cacheWifiElements();
+  cacheAccountsElements();
   cacheSecurityElements();
   cacheWinSettingsElements();
   cacheRestorePointElements();
@@ -4149,6 +4150,7 @@ function wireStaticEvents() {
   wirePath();
   wireFeatures();
   wireWifi();
+  wireAccounts();
   wireSecurity();
   wireWinSettings();
   wireRestorePoints();

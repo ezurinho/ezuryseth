@@ -906,3 +906,14 @@ Pass: `test/features-check.test.js` and `test/round114.browser.test.js` pass. Ru
 6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the saved Wi-Fi profiles. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
 
 Pass: `test/wifi-profiles.test.js` and `test/round115.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Accounts card (1.97.0)
+
+1. Open **PC health**. The `accounts` card sits under the Wi-Fi profiles card with `not read yet`, `check accounts`, `copy summary` disabled, four tiles reading `—` and no list yet.
+2. Press **check accounts**. The card reads the local user accounts, the local administrators and the Winlogon auto sign-in values with one hidden PowerShell call. On this PC the summary reads `5 local accounts · 4 enabled · 2 admins · 1 risk.` and the detail line reads `read from the local user accounts and sign-in settings · read-only. nothing is changed.` The tiles show the accounts, the admins, the enabled and the risks counts.
+3. Each row shows an account with its role, the password age and the last sign-in, or the auto sign-in setting, and the state on the right (`admin`, `user`, `off`, `guest`, `on`). An enabled built-in Administrator, an enabled guest account, an enabled account with no password or auto sign-in on shows the state in amber and turns the card amber. A standard account, a disabled account and auto sign-in off stay calm.
+4. Press **copy summary**. The clipboard starts with `Ezuryseth accounts`, then the summary, the detail line and one line per row.
+5. With `Administrator` (built-in) enabled the row says `built-in administrator · password set 6 months ago · last sign-in 1 day ago.` and the state reads `admin` in amber. With the Guest account on the row says `guest account · anyone can sign in with no password.` and the state reads `guest` in amber.
+6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the local accounts. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed and no password is read.
+
+Pass: `test/accounts-check.test.js` and `test/round116.browser.test.js` pass. Run `npm test` and `npm run test:ui`.

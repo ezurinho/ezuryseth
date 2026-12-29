@@ -47,6 +47,7 @@ contextBridge.exposeInMainWorld('fps', {
   getPathCheck: () => invoke('system:path-check'),
   getFeaturesCheck: () => invoke('system:features-check'),
   getWifiProfiles: () => invoke('system:wifi-profiles'),
+  getAccountsCheck: () => invoke('system:accounts-check'),
   getDeviceProblems: () => invoke('system:device-problems'),
   getUpdateHistory: () => invoke('system:update-history'),
   getInstalledApps: () => invoke('system:installed-apps'),

@@ -61,6 +61,7 @@ read as proof of more than it covers.
 - the services check: the status and start type names, the JSON parser, the real PC shape, a clean PC shape, a stopped core service, a disabled on-demand service, the optional services, the paused and pending states, the missing service, the unknown values, the copy text, the runner calls, the non-Windows and failing runner paths
 - the features check: the JSON parser, the family names, the caption fallback, the real PC shape, a clean PC shape, the legacy, virtual and media shapes, the empty state, the singular line, the 12-row cap, the copy text, the runner calls, the non-Windows and failing runner paths
 - the Wi-Fi profiles check: the netsh profile parser, the security classifier, the real PC shape, a clean shape, the open, WEP and old WPA warnings, the unknown security shape, the empty state, the singular line, the 8-row cap, the copy text, the runner calls, the non-Windows and failing runner paths
+- the accounts check: the PowerShell script, the JSON parser, the age format, the SID checks, the service accounts, the real PC shape, a clean shape, the guest, auto sign-in and blank password warnings, the missing guest account, the unknown admin list, the name fallback, the empty state, the 8-row cap, the copy text, the runner calls, the non-Windows and failing runner paths
 - the UI polish layer: the redesign sheet loads last, keeps the flat rules
   (no colour gradients, no coloured shadows, no glow, no box-shadow other
   than none), keeps every font at 11 px or more, keeps the light token set

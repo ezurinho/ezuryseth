@@ -878,6 +878,25 @@
             <ul class="stability-list wifi-list" id="wifiList" hidden></ul>
             <p class="startup-note" id="wifiNote">saved networks live in settings &gt; network &amp; internet &gt; wi-fi &gt; manage known networks. forget one there if you no longer use it.</p>
           </article>
+          <article class="battery-card stability-card accounts-card" id="accountsCard" data-state="idle" data-tone="ok" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">accounts</span>
+              <strong id="accountsState">not read yet</strong>
+              <small id="accountsDetail">reads the local user accounts and the sign-in settings on this PC. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="accountsLoad" type="button">check accounts</button>
+                <button class="battery-report-button" id="accountsCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <div class="battery-metrics accounts-metrics">
+              <span><small>accounts</small><strong id="accountsTotal">—</strong></span>
+              <span><small>admins</small><strong id="accountsAdmins">—</strong></span>
+              <span><small>enabled</small><strong id="accountsEnabled">—</strong></span>
+              <span><small>risks</small><strong id="accountsRisks">—</strong></span>
+            </div>
+            <ul class="stability-list accounts-list" id="accountsList" hidden></ul>
+            <p class="startup-note" id="accountsNote">local accounts live in settings &gt; accounts &gt; other users. change a password or turn an account off there.</p>
+          </article>
           <article class="battery-card release-history-card" id="releaseCard" data-state="loading" aria-live="polite">
             <div class="battery-copy">
               <span class="battery-kicker">build history</span>
@@ -1741,5 +1760,6 @@
   <script src="path.js"></script>
   <script src="features.js"></script>
   <script src="wifi.js"></script>
+  <script src="accounts.js"></script>
 </body>
 </html>
