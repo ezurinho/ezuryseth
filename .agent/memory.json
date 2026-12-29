@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "stats": {
+    "sync_short_changelog": {
+      "wins": 1,
+      "losses": 0,
+      "tries": 1,
+      "last": "2026-12-29T21:08:00.336Z"
+    },
+    "refresh_test_cache": {
+      "wins": 1,
+      "losses": 0,
+      "tries": 1,
+      "last": "2026-12-29T21:43:03.000Z"
+    }
+  },
+  "blocked": [],
+  "history": [
+    {
+      "ts": "2026-12-29T21:08:00.336Z",
+      "kind": "sync_short_changelog",
+      "context": "renderer/app.js",
+      "score": 0.55,
+      "ok": true,
+      "detail": "synced renderer/app.js with the 3 newest CHANGELOG line(s)"
+    },
+    {
+      "ts": "2026-12-29T21:43:03.000Z",
+      "kind": "refresh_test_cache",
+      "context": "npm test",
+      "score": 0.3125,
+      "ok": true,
+      "detail": "npm test: 879 pass · 4 skipped · 0 fail (883 tests)"
+    }
+  ]
+}

@@ -26,3 +26,7 @@ test/artifacts/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Repo agent scratch (memory.json stays tracked)
+.agent/test-cache.json
+.agent/memory.archive-*.json

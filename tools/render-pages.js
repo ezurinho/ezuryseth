@@ -944,6 +944,18 @@ function stubBridge() {
           { id: 'b', date: new Date(Date.now() - 86400000).toISOString(), profileName: 'Standard optimization', freedBytes: 125829120, deletedFiles: 300, failedFiles: 0, durationMs: 5000, status: 'ok' },
         ],
       }),
+      getAgentStatus: () => Promise.resolve({
+        ok: true,
+        data: {
+          hit_rate: 1,
+          wins: 2,
+          tries: 2,
+          per_kind: {},
+          blocked: [],
+          last: { ts: '2026-12-29T21:30:00.000Z', kind: 'refresh_test_cache', context: 'npm test', score: 0.5, ok: true, detail: 'npm test: 868 pass · 4 skipped · 0 fail (872 tests)' },
+          report_line: 'agent: refresh the test cache · hit rate 100% (2/2) · 0 blocked',
+        },
+      }),
       copyText: (text) => { window.__copied = text; return Promise.resolve({ ok: true }); },
       passDigest: () => Promise.resolve(''),
       onAutoStatus: () => () => {},
@@ -3241,6 +3253,50 @@ async function main() {
       await accountsPage.locator('#accountsCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} \u00b7 accounts card inside the PC health card`);
       await accountsPage.close();
+    }
+
+    // Repo agent row (1.98.0): one line with the last decision, the hit rate
+    // and the blocked count; the row stays inside the PC health card at three
+    // widths and shows the line from the saved memory.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-agent-1980-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-agent-1980-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-agent-1980-390x844.png' },
+    ]) {
+      const agentPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const agentErrors = [];
+      agentPage.on('pageerror', (error) => agentErrors.push(error.message));
+      await agentPage.addInitScript(stubBridge(), version);
+      await agentPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await agentPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await agentPage.waitForFunction(() => /^agent: refresh the test cache/.test(document.querySelector('#agentLine')?.textContent || ''));
+      await agentPage.waitForTimeout(200);
+      const agentLayout = await agentPage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          health: box('#performanceCard'),
+          row: box('#agentRow'),
+          line: document.querySelector('#agentLine')?.textContent || '',
+          tone: document.querySelector('#agentRow')?.dataset.tone || '',
+          state: document.querySelector('#agentRow')?.dataset.state || '',
+        };
+      });
+      assert.equal(agentErrors.length, 0, `${size.file}: page errors: ${agentErrors.join('; ')}`);
+      assert.match(agentLayout.line, /^agent: refresh the test cache \u00b7 hit rate 100% \(2\/2\) \u00b7 0 blocked$/, `${size.file}: agent line`);
+      assert.equal(agentLayout.tone, 'ok', `${size.file}: agent tone`);
+      assert.equal(agentLayout.state, 'ready', `${size.file}: agent state`);
+      assert.ok(agentLayout.row.left >= agentLayout.health.left - 1 && agentLayout.row.right <= agentLayout.health.right + 1, `${size.file}: agent row leaves the PC health card`);
+      assert.ok(agentLayout.row.left >= 0 && agentLayout.row.right <= size.width + 1, `${size.file}: agent row leaves the frame`);
+      assert.ok(agentLayout.overflow <= 0, `${size.file}: sideways scroll ${agentLayout.overflow}`);
+      await agentPage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await agentPage.waitForTimeout(200);
+      await agentPage.locator('#agentRow').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} \u00b7 repo agent row inside the PC health card`);
+      await agentPage.close();
     }
 
     await browser.close();

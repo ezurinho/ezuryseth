@@ -917,3 +917,15 @@ Pass: `test/wifi-profiles.test.js` and `test/round115.browser.test.js` pass. Run
 6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the local accounts. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed and no password is read.
 
 Pass: `test/accounts-check.test.js` and `test/round116.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Repo agent (1.98.0)
+
+1. Run `node tools/agent-cli.mjs status` and check the line `agent: ... · hit rate NN% (wins/tries) · N blocked`. With no memory yet it reads `agent: nothing to do · hit rate 0% (0/0) · 0 blocked`.
+2. Run `node tools/agent-cli.mjs run --dry-run --json`. The report names the chosen action and the result says what it would change. Check that `.agent/memory.json` did not change.
+3. Run `node tools/agent-cli.mjs run`. The agent acts on the best action, saves one history record in `.agent/memory.json`, updates the hit rate and prints the same line as the panel.
+4. Run `node tools/agent-cli.mjs run` again. A fixed repo reads `agent: nothing to do · hit rate ...` or picks the next useful action (a stale test cache or stale renders).
+5. Run `node tools/agent-cli.mjs reset-memory`. The old memory file is copied to `.agent/memory.archive-<timestamp>.json` and `.agent/memory.json` starts fresh with hit rate 0% (0/0).
+6. Open the app in dark and light. The one-line repo agent row sits in PC health under the build history card, reads `agent: <last decision> · hit rate NN% (wins/tries) · N blocked` and has a `run` button. Set the window to 390 px: the line wraps inside the row and the page does not scroll sideways.
+7. Run `npm test` and `npm run test:ui`. The agent tests cover the loop, the score formula, the two-failure block, the dry run and the real repo checks.
+
+Pass: `test/repo-agent.test.js` and `test/round117.browser.test.js` pass. Run `npm test` and `npm run test:ui`.

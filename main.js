@@ -144,6 +144,7 @@ const githubUpdate = require('./src/github-update');
 const stagedUpdate = require('./src/update-state');
 const installPlan = require('./src/install-plan');
 const { cacheSuccess } = require('./src/release-history');
+const repoAgent = require('./src/agent');
 const Store = require('./src/store');
 
 const APP_NAME = 'Ezuryseth';
@@ -180,11 +181,33 @@ if (process.argv.includes('--help') || process.argv.includes('-h')) {
   console.log('  --test-offscreen    show an off-screen window for an automated check');
   console.log('  --startup-probe     print cold start timings and exit');
   console.log('  --updated           finish a portable update and remove the old file');
+  console.log('  --agent-run         run one repo agent cycle and exit');
+  console.log('  --agent-status      print the repo agent status and exit');
+  console.log('  --dry-run           with --agent-run: report without writing or learning');
+  console.log('  --json              with --agent-run or --agent-status: print JSON');
   process.exit(0);
 }
 
 if (process.argv.includes('--version')) {
   console.log(`Ezuryseth ${app.getVersion()}`);
+  process.exit(0);
+}
+
+if (process.argv.includes('--agent-status')) {
+  const summary = repoAgent.status();
+  if (process.argv.includes('--json')) console.log(JSON.stringify(summary, null, 2));
+  else console.log(summary.report_line);
+  process.exit(0);
+}
+
+if (process.argv.includes('--agent-run')) {
+  const report = repoAgent.run_cycle({ dryRun: process.argv.includes('--dry-run') });
+  if (process.argv.includes('--json')) {
+    console.log(JSON.stringify(report, null, 2));
+  } else {
+    console.log(report.report_line);
+    if (report.result) console.log(`${report.result.ok ? 'ok' : 'failed'} · ${report.result.detail}`);
+  }
   process.exit(0);
 }
 
@@ -1714,6 +1737,39 @@ function registerIpc() {
     settingsWarning: store?.warning || null,
     logPath: diagLog ? diagLog.filePath : null,
   }));
+
+  handle('agent:status', async () => repoAgent.status());
+  handle('agent:run', async (payload) => {
+    if (!payload || payload.run !== true) throw new Error('The agent run needs an explicit run request.');
+    if (app.isPackaged) throw new Error('The repo agent runs from the source checkout.');
+    const cli = path.join(__dirname, 'tools', 'agent-cli.mjs');
+    if (!fs.existsSync(cli)) throw new Error('The repo agent CLI is not in this build.');
+    return new Promise((resolve, reject) => {
+      execFile(
+        process.execPath,
+        [cli, 'run', '--json'],
+        {
+          cwd: __dirname,
+          windowsHide: true,
+          timeout: 15 * 60 * 1000,
+          maxBuffer: 16 * 1024 * 1024,
+          env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+        },
+        (error, stdout, stderr) => {
+          if (error) {
+            const tail = String(stderr || stdout || error.message).trim().split('\n').slice(-2).join(' ');
+            reject(new Error(tail || error.message));
+            return;
+          }
+          try {
+            resolve(JSON.parse(String(stdout || '')));
+          } catch (parseError) {
+            reject(new Error(`The agent CLI printed invalid JSON: ${parseError.message}`));
+          }
+        }
+      );
+    });
+  });
 
   handle('system:static', async () => JSON.parse(JSON.stringify(await getStaticInfo())));
   // Battery and chassis detection can take seconds; the confirmation dialog asks

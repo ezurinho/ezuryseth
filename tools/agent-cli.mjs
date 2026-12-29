@@ -1,0 +1,126 @@
+#!/usr/bin/env node
+// Command line for the repo agent. It imports the same core the app uses:
+//   node tools/agent-cli.mjs run [--dry-run] [--json]
+//   node tools/agent-cli.mjs status [--json]
+//   node tools/agent-cli.mjs reset-memory
+// Add --root <folder> to point the agent at another checkout (tests).
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import process from 'node:process';
+
+const require = createRequire(import.meta.url);
+const agent = require('../src/agent.js');
+
+const argv = process.argv.slice(2);
+const flags = new Set();
+const options = {};
+let command = '';
+let badRoot = false;
+
+for (let index = 0; index < argv.length; index += 1) {
+  const arg = argv[index];
+  if (arg === '--root') {
+    const value = argv[index + 1];
+    if (!value) badRoot = true;
+    else options.root = path.resolve(value);
+    index += 1;
+  } else if (arg.startsWith('--')) {
+    flags.add(arg);
+  } else if (!command) {
+    command = arg;
+  }
+}
+
+const json = flags.has('--json');
+
+function usage() {
+  console.log('Repo agent commands:');
+  console.log('  run [--dry-run] [--json]  observe, decide, act and learn one cycle');
+  console.log('  status [--json]           show the memory summary and the one-line report');
+  console.log('  reset-memory              archive the memory file and start fresh');
+  console.log('  --root <folder>           use another checkout as the repo root');
+}
+
+if (flags.has('--help') || flags.has('-h')) {
+  usage();
+  process.exit(0);
+}
+if (badRoot) {
+  console.error('agent-cli: --root needs a folder');
+  process.exit(1);
+}
+if (!command) command = 'status';
+
+function relativeToCwd(file) {
+  return file ? path.relative(process.cwd(), file) || file : '';
+}
+
+function printRun(report) {
+  console.log(report.report_line);
+  if (report.chosen) {
+    console.log(`chosen: ${report.chosen.kind} (${report.chosen.context}) · score ${report.chosen.score}`);
+  }
+  if (report.result) {
+    console.log(`result: ${report.result.ok ? 'ok' : 'failed'} · ${report.result.detail}`);
+  }
+  const checks = report.observation && Array.isArray(report.observation.checks) ? report.observation.checks : [];
+  const failing = checks.filter((check) => !check.ok);
+  if (failing.length) {
+    for (const check of failing) console.log(`check failed: ${check.name} · ${check.detail}`);
+  } else {
+    console.log(`checks: ${checks.length} ok`);
+  }
+}
+
+function printStatus(summary) {
+  console.log(summary.report_line);
+  const kinds = Object.entries(summary.per_kind || {});
+  if (kinds.length) {
+    for (const [kind, entry] of kinds) {
+      console.log(`kind: ${kind} · ${entry.wins}/${entry.tries} · rate ${Math.round(entry.rate * 100)}%`);
+    }
+  } else {
+    console.log('kinds: no decisions saved yet');
+  }
+  if (summary.blocked && summary.blocked.length) {
+    for (const entry of summary.blocked) {
+      console.log(`blocked: ${entry.kind} (${entry.context}) · ${entry.failures} failure(s) since ${entry.since || 'unknown'}`);
+    }
+  } else {
+    console.log('blocked: none');
+  }
+  if (summary.last) {
+    const last = summary.last;
+    console.log(`last: ${last.ts} · ${last.kind} (${last.context}) · ${last.ok ? 'ok' : 'failed'} · ${last.detail}`);
+  } else {
+    console.log('last: no history yet');
+  }
+  if (summary.valid === false) console.log('warning: the memory file is not valid; run reset-memory');
+}
+
+try {
+  if (command === 'run') {
+    const report = agent.run_cycle({ ...options, dryRun: flags.has('--dry-run') });
+    if (json) console.log(JSON.stringify(report, null, 2));
+    else printRun(report);
+  } else if (command === 'status') {
+    const summary = agent.status(options);
+    if (json) console.log(JSON.stringify(summary, null, 2));
+    else printStatus(summary);
+  } else if (command === 'reset-memory') {
+    const result = agent.resetMemory(options);
+    if (json) {
+      console.log(JSON.stringify(result, null, 2));
+    } else if (result.archived) {
+      console.log(`memory archived to ${relativeToCwd(result.archived)} and started fresh`);
+    } else {
+      console.log(`no memory file yet; started a fresh one at ${relativeToCwd(result.memory_path)}`);
+    }
+  } else {
+    usage();
+    process.exit(1);
+  }
+} catch (error) {
+  console.error(`agent-cli: ${error instanceof Error ? error.message : String(error)}`);
+  process.exit(1);
+}

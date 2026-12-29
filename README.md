@@ -6,14 +6,14 @@ Ezuryseth is a local Windows 10/11 maintenance tool. It runs one reversible clea
 [![Install](https://img.shields.io/badge/Install-Releases-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/ezuryseth/releases/latest)
 [![License](https://img.shields.io/badge/License-MIT-0B1118?style=for-the-badge)](LICENSE)
 
-Current local build: **1.97.0**. The latest published release is [1.97.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.97.0) (2026-12-29): a read-only **accounts** card in PC health that reads the local user accounts on this PC, who is an administrator, the built-in and guest account state and the auto sign-in setting, with amber warnings for an enabled built-in Administrator, an enabled guest account, a blank password and auto sign-in. It also keeps the wi-fi profiles card from 1.96.0, the features card from 1.95.0, the path card from 1.94.0, the services card from 1.93.0, the defender card from 1.92.0, the privacy card from 1.91.0, the power card from 1.90.0, the crash dump card from 1.89.0, the time card from 1.88.0, the sleep card from 1.87.0, the sharing card from 1.86.0, the page file card from 1.85.0, the network card from 1.84.0, the proxy card from 1.83.0, the firmware card from 1.82.0, the memory card from 1.81.0, the shutdown impact card from 1.80.0, the pending restart card from 1.79.0, the startup impact card from 1.78.0, the hosts file card from 1.77.0, the recovery and repair card from 1.76.0, the driver dates card from 1.75.0, the restore points card from 1.74.0, the windows settings card from 1.73.0, the security card from 1.72.0, the logon tasks card from 1.71.0, the system space block from 1.70.0, the new look from 1.69.0, the device check and Windows updates cards from 1.68.0, the temp age rule and setup check split from 1.67.0, the stability and Windows boot cards from 1.66.0, the safer auto-update from 1.65.0, the **recycle bin** card from 1.64.0 and the pass digest and cleanup preview from 1.62.0 and 1.63.0.
+Current local build: **1.98.0**. The latest published release is [1.98.0](https://github.com/ezurinho/ezuryseth/releases/tag/v1.98.0) (2026-12-29): the repo now has its own **repo agent** that observes the real repo checks, picks the best safe action with rules and a learned success rate, fixes what it can and saves every outcome in `.agent/memory.json`, so it never repeats an action that failed twice. The PC health panel shows one line with the last decision, the hit rate and the blocked count, and `tools/agent-cli.mjs` runs the same loop from the command line. It also keeps the accounts card from 1.97.0, the wi-fi profiles card from 1.96.0, the features card from 1.95.0, the path card from 1.94.0, the services card from 1.93.0, the defender card from 1.92.0, the privacy card from 1.91.0, the power card from 1.90.0, the crash dump card from 1.89.0, the time card from 1.88.0, the sleep card from 1.87.0, the sharing card from 1.86.0, the page file card from 1.85.0, the network card from 1.84.0, the proxy card from 1.83.0, the firmware card from 1.82.0, the memory card from 1.81.0, the shutdown impact card from 1.80.0, the pending restart card from 1.79.0, the startup impact card from 1.78.0, the hosts file card from 1.77.0, the recovery and repair card from 1.76.0, the driver dates card from 1.75.0, the restore points card from 1.74.0, the windows settings card from 1.73.0, the security card from 1.72.0, the logon tasks card from 1.71.0, the system space block from 1.70.0, the new look from 1.69.0, the device check and Windows updates cards from 1.68.0, the temp age rule and setup check split from 1.67.0, the stability and Windows boot cards from 1.66.0, the safer auto-update from 1.65.0, the **recycle bin** card from 1.64.0 and the pass digest and cleanup preview from 1.62.0 and 1.63.0.
 
 ## Install
 
 Download one of these files from the [releases page](https://github.com/ezurinho/ezuryseth/releases/latest) and verify it against `SHA256SUMS.txt` from the same release:
 
-- `Ezuryseth-Setup-1.97.0.exe` - installs for the current user and adds Start menu and desktop shortcuts.
-- `Ezuryseth-Portable-1.97.0.exe` - one file, no install.
+- `Ezuryseth-Setup-1.98.0.exe` - installs for the current user and adds Start menu and desktop shortcuts.
+- `Ezuryseth-Portable-1.98.0.exe` - one file, no install.
 
 No account and no network call are needed for the main screen. Settings and restore snapshots stay in `%APPDATA%\Ezuryseth`.
 
@@ -71,6 +71,7 @@ npm start
 - Features card: the optional Windows features that are on, grouped by family, with the features on, the legacy, the virtual and the media counts in four tiles and one row per family with a plain line and the state on the right, plus a copyable summary, read on demand. A legacy feature such as SMB1, PowerShell 2.0, Telnet, TFTP, DirectPlay, Legacy Components, Internet Explorer 11, an FTP server or the fax service turns the card amber and shows the state in amber, and nothing is changed. No admin rights are needed.
 - Wi-Fi profiles card: the saved Wi-Fi networks on this PC, with the saved networks, the secure, the weak and the auto connect counts in four tiles and one row per network showing the security type, the connection mode and the state on the right, plus a copyable summary, read on demand. An open network, a WEP network or an old WPA network turns the card amber and shows the state in amber, and nothing is changed. No admin rights are needed and no password is read.
 - Accounts card: the local user accounts on this PC, with the accounts, the admins, the enabled and the risks counts in four tiles and one row per account showing its role, the password age and the last sign-in, or the auto sign-in setting, with the state on the right, plus a copyable summary, read on demand. An enabled built-in Administrator, an enabled guest account, an enabled account with no password or auto sign-in on turns the card amber and shows the state in amber, and nothing is changed. No admin rights are needed and no password is read.
+- Repo agent: a small self-learning agent for this repository with no LLM. OBSERVE reads the version across package.json, package-lock.json, README and CHANGELOG, the English copy check, the README truth check, ESLint, the saved npm test result, the page renders and the memory file; DECIDE ranks the safe actions with rules and the learned success rate; ACT syncs versions, syncs the short changelog, auto-fixes lint, repairs a broken memory file, refreshes the test cache or rebuilds the renders; LEARN saves every decision and outcome in .agent/memory.json and leaves an action alone after two failures in a row. The PC health panel shows one line like `agent: refresh the test cache · hit rate 100% (2/2) · 0 blocked` with a run button.
 - Simple and Advanced views, dark and light themes, an RGB accent option, 120-220 ms motion with reduced-motion support, checked from 390 px to 1920 px.
 - Read-only facts: CPU, GPU, RAM, disk, battery health, drive health, network audit, listening ports and startup entries.
 - Check my setup: PASS/WARN/FAIL rows, history, comparison with the previous check and a standalone HTML report.
@@ -92,7 +93,24 @@ A downloaded update is remembered across a restart. If the file is damaged or mi
 
 ## Command line
 
-The app answers `--help` and `--version` without opening a window. The checks use `--smoke-test`, `--smoke-tweak`, `--minimized`, `--test-offscreen` and `--startup-probe`. After a portable update the new copy starts with `--updated` and removes the old file.
+The app answers `--help` and `--version` without opening a window. The checks use `--smoke-test`, `--smoke-tweak`, `--minimized`, `--test-offscreen` and `--startup-probe`. The repo agent answers `--agent-run` and `--agent-status`, with `--dry-run` to report without writing or learning and `--json` for JSON output. After a portable update the new copy starts with `--updated` and removes the old file.
+
+## Repo agent
+
+Every repo gets one small autonomous agent. It has no LLM and it is not a chatbot. It runs a loop:
+
+1. **OBSERVE** reads real repo signals: the version in `package.json`, `package-lock.json`, `README.md` and `CHANGELOG.md`, the English copy check, the README truth check, ESLint, the saved `npm test` result cache, the page renders and the memory file. It also reads the CI workflow files and the last run when `gh` is available.
+2. **DECIDE** ranks the safe actions with rules and the learned success rate: `score = base * (0.25 + 0.75 * rate(kind))`, where `rate(kind) = (wins + 1) / (wins + losses + 2)` starts at 0.5.
+3. **ACT** applies the best action for real: sync a version mismatch, sync the short changelog, auto-fix lint findings, repair a broken memory file, refresh the test cache or rebuild the page renders. Every action is safe, idempotent and reports what changed.
+4. **LEARN** saves the decision and the outcome in `.agent/memory.json`. The hit rate goes up when actions work, and an action that fails twice in a row for the same context is blocked until it works again.
+
+The same loop runs in three places:
+
+- App panel: the one-line row in PC health reads `agent: refresh the test cache · hit rate 100% (2/2) · 0 blocked` with a `run` button.
+- Command line: `node tools/agent-cli.mjs run` runs one cycle, `node tools/agent-cli.mjs run --dry-run --json` reports without writing or learning, `node tools/agent-cli.mjs status` prints the memory summary and `node tools/agent-cli.mjs reset-memory` archives the memory file and starts fresh.
+- App flags: `--agent-run`, `--agent-status`, `--dry-run` and `--json` run the same cycle from the app binary without opening a window.
+
+The memory file is `.agent/memory.json` (version 1: `stats`, `blocked` and `history`, capped at the newest 200 records). The test result cache is `.agent/test-cache.json` and stays out of git.
 
 ## What it does not do
 

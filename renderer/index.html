@@ -911,6 +911,11 @@
               <div class="release-size-bars" id="releaseSizeBars"></div>
             </div>
           </article>
+          <div class="agent-row" id="agentRow" data-state="idle" data-tone="ok" aria-live="polite">
+            <span class="agent-kicker"><span class="agent-dot" aria-hidden="true"></span>repo agent</span>
+            <p class="agent-line" id="agentLine">agent: nothing to do · hit rate 0% (0/0) · 0 blocked</p>
+            <button class="agent-run" id="agentRun" type="button" title="Run one observe, decide, act and learn cycle in this checkout">run</button>
+          </div>
           <ul class="score-recommendations" id="scoreRecommendations" hidden></ul>
           <div class="score-trend" id="scoreTrend" hidden>
             <span class="score-trend-copy">
@@ -1761,5 +1766,6 @@
   <script src="features.js"></script>
   <script src="wifi.js"></script>
   <script src="accounts.js"></script>
+  <script src="agent.js"></script>
 </body>
 </html>

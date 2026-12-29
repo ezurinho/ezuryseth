@@ -6,9 +6,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'accounts card: pc health now has a read-only accounts card that reads the local user accounts on this pc, who is an administrator and the sign-in risks: the built-in administrator account, the guest account, accounts with no password and the windows auto sign-in setting. the summary reads like 5 local accounts · 4 enabled · 2 admins · 1 risk. or 4 local accounts · 2 enabled · 1 admin · no risk. or no local account was found., the detail line says the check is read-only, four tiles show the accounts, the admins, the enabled and the risks counts, and a copy summary button puts plain lines on the clipboard. each row shows an account with its role, the password age and the last sign-in, or the auto sign-in setting, and the state on the right. an enabled built-in administrator, an enabled guest account, an enabled account with no password or auto sign-in on turns the card amber and shows the state in amber, and nothing is changed on the pc.',
-  'new src/accounts-check.js and ipc system:accounts-check: the check reads the local users with get-localuser, the local administrators with get-localgroupmember -sid s-1-5-32-544 and the autoadminlogon and defaultusername values from the winlogon key with one hidden powershell call (no admin rights, no window and no password), leaves out the windows service accounts, matches admins by sid, sorts risky rows first and stops the list at 8 rows. preload.js exposes getaccountscheck.',
-  'tests and docs: new test/accounts-check.test.js and test/round116.browser.test.js cover the script, the json parser, the age format, the sid checks, the service accounts, the real pc shape, a clean shape, the guest, auto sign-in and blank password warnings, the unknown admin list, the name fallback, the empty state, the singular line, the 8-row cap, the copy text, the runner calls, the non-windows and failing runner paths and the card at 1920, 1440 and 390 px; docs/research/round-1.97.0.md lists the sources. renders docs/renders/ezuryseth-accounts-1970-*.png.',
+  "repo agent: ezuryseth now has its own self-learning repo agent with no llm. observe reads the real repo checks: the version across package.json, package-lock.json, readme.md and changelog.md, the english copy check, the readme truth check, eslint, the saved npm test result cache, the page renders and the memory file; decide ranks the safe actions with rules and the learned success rate; act syncs a version mismatch, syncs the short changelog, auto-fixes lint findings, repairs a broken memory file, refreshes the test cache or rebuilds the page renders; learn saves every decision and outcome in .agent/memory.json, raises the hit rate when actions work and leaves an action alone after two failures in a row. the one-line report reads like agent: refresh the test cache · hit rate 100% (2/2) · 0 blocked.",
+  "new src/agent.js, ipc agent:status and agent:run, and tools/agent-cli.mjs: the main process shares the agent with the app and the command line runs the same core with node tools/agent-cli.mjs run, status and reset-memory. preload.js exposes getagentstatus and runagent; the app flags --agent-run, --agent-status, --dry-run and --json run the same loop without a window. the pc health panel has a one-line repo agent row with a run button in the app's ink and rose style, dark and light.",
+  "tests and docs: new test/repo-agent.test.js and test/round117.browser.test.js cover the observe, decide, act, learn loop, the 0.5 start rate, the score formula, blocked actions after two failures, a success clearing a block, memory persistence, dry runs, the real checks on this repo, the cli commands, the memory repair, the ipc wiring and the agent row at 1920, 1440 and 390 px in dark and light; docs/research/round-1.98.0.md lists the sources. renders docs/renders/ezuryseth-agent-1980-*.png.",
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -358,6 +358,7 @@ function cacheElements() {
   cacheFeaturesElements();
   cacheWifiElements();
   cacheAccountsElements();
+  cacheAgentElements();
   cacheSecurityElements();
   cacheWinSettingsElements();
   cacheRestorePointElements();
@@ -4151,6 +4152,7 @@ function wireStaticEvents() {
   wireFeatures();
   wireWifi();
   wireAccounts();
+  wireAgent();
   wireSecurity();
   wireWinSettings();
   wireRestorePoints();

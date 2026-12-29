@@ -1,0 +1,900 @@
+'use strict';
+
+// Repo agent tests: the observe, decide, act and learn loop on small temp
+// checkouts, a temp copy of this repo and the command line. The last tests
+// read the real repository checks.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const agent = require('../src/agent');
+
+const REPO_ROOT = path.resolve(__dirname, '..');
+const CLI = path.join(REPO_ROOT, 'tools', 'agent-cli.mjs');
+const PACKAGE = require('../package.json');
+const sandboxes = [];
+
+function write(root, relative, text) {
+  const file = path.join(root, relative);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text, 'utf8');
+  return file;
+}
+
+function read(root, relative) {
+  return fs.readFileSync(path.join(root, relative), 'utf8');
+}
+
+function tempRoot(prefix = 'ezuryseth-agent-') {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  sandboxes.push(root);
+  return root;
+}
+
+function freshCache(root, overrides = {}) {
+  const cache = {
+    version: 1,
+    ts: new Date().toISOString(),
+    command: 'npm test',
+    total: 5,
+    passed: 5,
+    failed: 0,
+    skipped: 0,
+    ok: true,
+    durationMs: 10,
+    failedTests: [],
+    ...overrides,
+  };
+  write(root, '.agent/test-cache.json', `${JSON.stringify(cache, null, 2)}\n`);
+  return cache;
+}
+
+function makeFixture(overrides = {}) {
+  const root = tempRoot();
+  const version = overrides.version || '2.0.0';
+  const pkg = {
+    name: 'ezuryseth',
+    productName: 'Ezuryseth',
+    version,
+    repository: { url: 'https://github.com/ezurinho/ezuryseth.git' },
+    scripts: { test: 'node scripts/run-tests.mjs' },
+    build: { productName: 'Ezuryseth' },
+  };
+  if (overrides.dependencies) pkg.dependencies = overrides.dependencies;
+  write(root, 'package.json', `${JSON.stringify(pkg, null, 2)}\n`);
+  const lockVersion = overrides.lockVersion || version;
+  write(root, 'package-lock.json', `${JSON.stringify({
+    name: 'ezuryseth',
+    version: lockVersion,
+    lockfileVersion: 3,
+    requires: true,
+    packages: { '': { name: 'ezuryseth', version: lockVersion, license: 'MIT' } },
+  }, null, 2)}\n`);
+  const readmeVersion = overrides.readmeVersion || version;
+  write(root, 'README.md', [
+    '# Ezuryseth',
+    '',
+    `Current local build: **${readmeVersion}**. The latest published release is [${readmeVersion}](https://github.com/ezurinho/ezuryseth/releases/tag/v${readmeVersion}).`,
+    '',
+    `- \`Ezuryseth-Setup-${readmeVersion}.exe\``,
+    `- \`Ezuryseth-Portable-${readmeVersion}.exe\``,
+    '',
+    'Verify against `SHA256SUMS.txt`. Settings stay in %APPDATA%\\Ezuryseth.',
+    '',
+  ].join('\n'));
+  write(root, 'CHANGELOG.md', overrides.changelog || [
+    `## ${version} - 2026-12-29`,
+    '',
+    '- **First thing**: the first bullet.',
+    '- **Second thing**: the second bullet.',
+    `- Version ${version}.`,
+    '',
+  ].join('\n'));
+  write(root, 'renderer/app.js', overrides.app || [
+    'const CURRENT_CHANGELOG = [',
+    "  'first thing: the first bullet.',",
+    "  'second thing: the second bullet.',",
+    `  'version ${version}.',`,
+    '];',
+    '',
+  ].join('\n'));
+  write(root, 'renderer/index.html', '<!doctype html>\n');
+  write(root, 'docs/renders/ezuryseth.png', 'png');
+  if (overrides.testCache !== false) freshCache(root);
+  return root;
+}
+
+function candidate(kind, context, base = 0.5) {
+  return {
+    id: `${kind}:${context}`,
+    kind,
+    context,
+    title: kind,
+    reason: 'test',
+    base,
+    score: agent.scoreFor(base, 0.5),
+    expected: 'test',
+  };
+}
+
+function checkObservation(overrides = {}) {
+  const checks = [
+    { name: 'version_consistency', ok: true, detail: 'agree' },
+    { name: 'short_changelog', ok: true, detail: 'ok' },
+    { name: 'english', ok: true, detail: 'clean' },
+    { name: 'readme_truth', ok: true, detail: 'ok' },
+    { name: 'lint', ok: true, detail: 'clean' },
+    { name: 'tests', ok: true, detail: 'ok' },
+    { name: 'renders_fresh', ok: true, detail: 'ok' },
+    { name: 'memory_valid', ok: true, detail: 'ok' },
+    ...(overrides.checks || []),
+  ];
+  return {
+    version: overrides.version || '2.0.0',
+    tests: { total: 5, passed: 5, failed: 0, skipped: 0, command: 'npm test' },
+    checks,
+    ci: { state: 'unknown', workflows: [], last: null, detail: 'none' },
+    errors: [],
+    deps: { missing: 0, outdated: 0, pinned: 0 },
+    timestamp: new Date().toISOString(),
+  };
+}
+
+function runCli(args, options = {}) {
+  return spawnSync(process.execPath, [CLI, ...args], {
+    cwd: options.cwd || REPO_ROOT,
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: 120000,
+  });
+}
+
+function copyRepo() {
+  const tmp = tempRoot('ezuryseth-agent-copy-');
+  fs.cpSync(REPO_ROOT, tmp, {
+    recursive: true,
+    filter: (source) => {
+      const relative = path.relative(REPO_ROOT, source).split(path.sep).join('/');
+      if (!relative) return true;
+      if (relative === 'node_modules' || relative.startsWith('node_modules/')) return false;
+      if (relative === '.git' || relative.startsWith('.git/')) return false;
+      if (relative === 'dist' || relative.startsWith('dist/')) return false;
+      if (relative === '.agent/test-cache.json') return false;
+      if (relative === '.agent/memory.json') return false;
+      return true;
+    },
+  });
+  const renders = path.join(tmp, 'docs', 'renders');
+  if (fs.existsSync(renders)) {
+    const png = fs.readdirSync(renders).find((name) => name.endsWith('.png'));
+    if (png) {
+      const stamp = new Date();
+      fs.utimesSync(path.join(renders, png), stamp, stamp);
+    }
+  }
+  freshCache(tmp);
+  return tmp;
+}
+
+test.after(() => {
+  for (const dir of sandboxes) {
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* temp cleanup */ }
+  }
+});
+
+test('observe reads the real checks on a clean fixture', () => {
+  const root = makeFixture();
+  const observation = agent.observe({ root, lint: false, ci: false });
+  assert.equal(observation.version, '2.0.0');
+  assert.deepEqual(observation.tests, {
+    total: 5,
+    passed: 5,
+    failed: 0,
+    skipped: 0,
+    command: 'npm test',
+    cached: true,
+    ran_at: observation.tests.ran_at,
+  });
+  const names = observation.checks.map((check) => check.name);
+  assert.deepEqual(names, [
+    'version_consistency',
+    'short_changelog',
+    'english',
+    'readme_truth',
+    'lint',
+    'tests',
+    'renders_fresh',
+    'memory_valid',
+  ]);
+  for (const check of observation.checks) {
+    assert.equal(typeof check.ok, 'boolean', check.name);
+    assert.equal(typeof check.detail, 'string', check.name);
+    assert.equal(check.ok, true, `${check.name}: ${check.detail}`);
+  }
+  assert.deepEqual(observation.ci, {
+    state: 'unknown',
+    workflows: [],
+    last: null,
+    detail: 'no workflow files',
+  });
+  assert.deepEqual(observation.deps, { missing: 0, outdated: 0, pinned: 0 });
+  assert.deepEqual(observation.errors, []);
+  assert.match(observation.timestamp, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
+  assert.deepEqual(agent.decide(observation, { root }), []);
+});
+
+test('observe reports a missing test cache and dependency gaps', () => {
+  const root = makeFixture({
+    testCache: false,
+    dependencies: { systeminformation: '^5.33.19', pinnedlib: '1.2.3' },
+  });
+  const observation = agent.observe({ root, lint: false, ci: false });
+  assert.equal(observation.tests.total, 0);
+  assert.equal(observation.tests.failed, 0);
+  const testsCheck = observation.checks.find((check) => check.name === 'tests');
+  assert.equal(testsCheck.ok, false);
+  assert.match(testsCheck.detail, /no saved test result/);
+  assert.deepEqual(observation.deps, { missing: 2, outdated: 0, pinned: 1 });
+  const candidates = agent.decide(observation, { root });
+  assert.equal(candidates[0].kind, 'refresh_test_cache');
+  assert.equal(candidates[0].base, 0.5);
+});
+
+test('the rate starts at 0.5 and the score uses the learned rate', () => {
+  const empty = agent.emptyMemory();
+  assert.equal(agent.rateFor(empty.stats, 'anything'), 0.5);
+  assert.equal(agent.rate('anything', empty), 0.5);
+  assert.equal(agent.hit_rate(empty), 0);
+  assert.equal(agent.scoreFor(0.8, 0.5), 0.5);
+  assert.equal(agent.scoreFor(1, 0.5), 0.625);
+  assert.equal(agent.scoreFor(0.5, 1), 0.5);
+  assert.equal(agent.scoreFor(0.5, 0), 0.125);
+
+  const observation = checkObservation({
+    checks: [
+      { name: 'version_consistency', ok: false, detail: 'mismatch: package-lock.json (package.json is 2.0.0)' },
+      { name: 'short_changelog', ok: false, detail: 'mismatch: renderer/app.js short changelog is out of date with CHANGELOG.md' },
+      { name: 'tests', ok: false, detail: 'no saved test result yet' },
+      { name: 'renders_fresh', ok: false, detail: 'no renders in docs/renders' },
+    ],
+  });
+  const candidates = agent.decide(observation, { memory: empty });
+  assert.equal(candidates.length, 4);
+  assert.deepEqual(candidates.map((entry) => entry.kind), [
+    'sync_version_consistency',
+    'sync_short_changelog',
+    'refresh_test_cache',
+    'refresh_renders',
+  ]);
+  for (const entry of candidates) {
+    assert.equal(entry.score, agent.scoreFor(entry.base, 0.5));
+    for (const key of ['id', 'kind', 'context', 'title', 'reason', 'base', 'score', 'expected']) {
+      assert.ok(key in entry, `${key} is missing`);
+    }
+  }
+  for (let index = 1; index < candidates.length; index += 1) {
+    assert.ok(candidates[index - 1].score >= candidates[index].score, 'candidates are sorted by score');
+  }
+});
+
+test('successes raise the rate and change the chosen action', () => {
+  const root = makeFixture();
+  const observation = checkObservation({
+    checks: [
+      { name: 'lint', ok: false, detail: '1 lint error(s): app.js:1 no-extra-semi' },
+      { name: 'tests', ok: false, detail: 'tests failing: 2 of 10' },
+    ],
+  });
+  const before = agent.decide(observation, { root });
+  assert.equal(before[0].kind, 'fix_lint_issues');
+  assert.equal(before[0].score, 0.45);
+  const testsBefore = before.find((entry) => entry.kind === 'refresh_test_cache');
+  assert.equal(testsBefore.score, 0.3875);
+
+  const testsCandidate = candidate('refresh_test_cache', 'npm test', 0.62);
+  const summary = agent.learn(testsCandidate, { ok: true, detail: 'npm test passed' }, { root });
+  assert.equal(summary.per_kind.refresh_test_cache.wins, 1);
+  assert.equal(summary.per_kind.refresh_test_cache.rate, 0.6667);
+  assert.equal(agent.hit_rate({ root }), 1);
+
+  const after = agent.decide(observation, { root });
+  assert.equal(after[0].kind, 'refresh_test_cache');
+  assert.equal(after[0].score, 0.465);
+  const testsAfter = after.find((entry) => entry.kind === 'refresh_test_cache');
+  assert.ok(testsAfter.score > testsBefore.score, 'the learned score goes up');
+  assert.equal(agent.rate('refresh_test_cache', { root }), 2 / 3);
+});
+
+test('two failures for the same kind and context block the action', () => {
+  const root = makeFixture({ lockVersion: '1.0.0' });
+  const target = candidate('sync_version_consistency', 'package-lock.json', 0.95);
+  let summary = agent.learn(target, { ok: false, detail: 'first failure' }, { root });
+  assert.equal(summary.blocked.length, 0);
+  assert.equal(summary.per_kind.sync_version_consistency.losses, 1);
+  summary = agent.learn(target, { ok: false, detail: 'second failure' }, { root });
+  assert.equal(summary.blocked.length, 1);
+  assert.deepEqual(
+    { kind: summary.blocked[0].kind, context: summary.blocked[0].context, failures: summary.blocked[0].failures },
+    { kind: 'sync_version_consistency', context: 'package-lock.json', failures: 2 }
+  );
+  assert.match(summary.blocked[0].since, /^\d{4}-\d{2}-\d{2}T/);
+
+  const observation = agent.observe({ root, lint: false, ci: false });
+  const ranked = agent.decide(observation, { root });
+  assert.equal(ranked[0].kind, 'sync_version_consistency', 'decide still ranks every rule');
+
+  const report = agent.run_cycle({ root, dryRun: true, lint: false, ci: false });
+  assert.equal(report.chosen, null, 'the blocked action is skipped and nothing else is needed');
+  assert.equal(report.candidates.length, 0);
+  assert.equal(report.result, null);
+  assert.equal(report.report_line, 'agent: nothing to do · hit rate 0% (0/2) · 1 blocked');
+  assert.equal(read(root, 'package-lock.json').includes('1.0.0'), true, 'the blocked action did not run');
+});
+
+test('a blocked action lets the next candidate run and a success clears the block', () => {
+  const root = makeFixture({ lockVersion: '1.0.0' });
+  const lockCandidate = candidate('sync_version_consistency', 'package-lock.json', 0.95);
+  agent.learn(lockCandidate, { ok: false, detail: 'no' }, { root });
+  agent.learn(lockCandidate, { ok: false, detail: 'no' }, { root });
+  write(root, 'CHANGELOG.md', '## 2.0.0 - 2026-12-29\n\n- **Fresh thing**: a new line.\n');
+  const blockedRun = agent.run_cycle({ root, dryRun: true, lint: false, ci: false });
+  assert.equal(blockedRun.chosen.kind, 'sync_short_changelog', 'the next candidate runs when the top one is blocked');
+  assert.equal(blockedRun.candidates.some((entry) => entry.kind === 'sync_version_consistency'), false);
+
+  const observation = checkObservation({
+    checks: [
+      { name: 'version_consistency', ok: false, detail: 'mismatch: package-lock.json (package.json is 2.0.0)' },
+    ],
+  });
+  const ranked = agent.decide(observation, { root });
+  assert.equal(ranked.length, 1);
+  assert.equal(ranked[0].kind, 'sync_version_consistency');
+
+  const summary = agent.learn(lockCandidate, { ok: true, detail: 'fixed' }, { root });
+  assert.equal(summary.blocked.length, 0, 'a success clears the block');
+  assert.equal(summary.per_kind.sync_version_consistency.wins, 1);
+  assert.equal(summary.per_kind.sync_version_consistency.losses, 2);
+  assert.equal(summary.per_kind.sync_version_consistency.tries, 3);
+  assert.equal(summary.per_kind.sync_version_consistency.rate, 0.4);
+
+  write(root, 'CHANGELOG.md', '## 2.0.0 - 2026-12-29\n\n- **First thing**: the first bullet.\n- **Second thing**: the second bullet.\n- Version 2.0.0.\n');
+  write(root, 'renderer/app.js', "const CURRENT_CHANGELOG = [\n  'first thing: the first bullet.',\n  'second thing: the second bullet.',\n  'version 2.0.0.',\n];\n");
+  const report = agent.run_cycle({ root, dryRun: true, lint: false, ci: false });
+  assert.equal(report.chosen.kind, 'sync_version_consistency');
+  assert.equal(report.chosen.context, 'package-lock.json');
+  assert.equal(report.result.detail, 'would set package-lock.json to 2.0.0');
+});
+
+test('memory persists across runs and keeps the schema', () => {
+  const root = makeFixture();
+  const target = candidate('refresh_test_cache', 'npm test', 0.5);
+  agent.learn(target, { ok: true, detail: 'npm test: 5 pass' }, { root });
+  const raw = read(root, '.agent/memory.json');
+  const saved = JSON.parse(raw);
+  assert.equal(saved.version, 1);
+  assert.deepEqual(Object.keys(saved), ['version', 'stats', 'blocked', 'history']);
+  assert.deepEqual(saved.stats.refresh_test_cache.wins, 1);
+  assert.deepEqual(saved.stats.refresh_test_cache.losses, 0);
+  assert.deepEqual(saved.stats.refresh_test_cache.tries, 1);
+  assert.equal(saved.history.length, 1);
+  assert.deepEqual(Object.keys(saved.history[0]), ['ts', 'kind', 'context', 'score', 'ok', 'detail']);
+  assert.equal(saved.history[0].ok, true);
+  assert.equal(saved.history[0].kind, 'refresh_test_cache');
+  assert.equal(saved.history[0].context, 'npm test');
+  assert.equal(saved.history[0].score, 0.3125);
+  assert.equal(saved.history[0].detail, 'npm test: 5 pass');
+
+  const status = agent.status({ root });
+  assert.equal(status.hit_rate, 1);
+  assert.equal(status.wins, 1);
+  assert.equal(status.tries, 1);
+  assert.equal(status.per_kind.refresh_test_cache.tries, 1);
+  assert.equal(status.per_kind.refresh_test_cache.rate, 0.6667);
+  assert.deepEqual(status.blocked, []);
+  assert.equal(status.last.kind, 'refresh_test_cache');
+  assert.equal(status.valid, true);
+  assert.equal(status.report_line, 'agent: refresh the test cache · hit rate 100% (1/1) · 0 blocked');
+
+  const again = agent.observe({ root, lint: false, ci: false });
+  assert.equal(again.checks.find((check) => check.name === 'memory_valid').ok, true);
+  const leftovers = fs.readdirSync(path.join(root, '.agent')).filter((name) => name.includes('.tmp-'));
+  assert.deepEqual(leftovers, [], 'no temp file is left behind');
+});
+
+test('history is capped at the newest 200 records', () => {
+  const root = makeFixture();
+  const target = candidate('sync_short_changelog', 'renderer/app.js', 0.88);
+  for (let index = 0; index < 205; index += 1) {
+    agent.learn(target, { ok: true, detail: `win ${index}` }, { root });
+  }
+  const saved = JSON.parse(read(root, '.agent/memory.json'));
+  assert.equal(saved.history.length, 200);
+  assert.equal(saved.history[0].detail, 'win 5');
+  assert.equal(saved.history[199].detail, 'win 204');
+  assert.equal(saved.stats.sync_short_changelog.tries, 205);
+  assert.equal(saved.stats.sync_short_changelog.wins, 205);
+  assert.equal(saved.stats.sync_short_changelog.losses, 0);
+});
+
+test('dry run writes no files and leaves memory unchanged', () => {
+  const root = makeFixture({ lockVersion: '1.0.0', readmeVersion: '1.0.0' });
+  const lockBefore = read(root, 'package-lock.json');
+  const readmeBefore = read(root, 'README.md');
+  assert.equal(fs.existsSync(path.join(root, '.agent', 'memory.json')), false);
+
+  const report = agent.run_cycle({ root, dryRun: true, lint: false, ci: false });
+  assert.equal(report.chosen.kind, 'sync_version_consistency');
+  assert.equal(report.chosen.context, 'package-lock.json');
+  assert.equal(report.result.ok, true);
+  assert.equal(report.result.changed, true);
+  assert.match(report.result.detail, /^would set package-lock\.json to 2\.0\.0$/);
+  assert.equal(read(root, 'package-lock.json'), lockBefore);
+  assert.equal(read(root, 'README.md'), readmeBefore);
+  assert.equal(fs.existsSync(path.join(root, '.agent', 'memory.json')), false);
+  assert.equal(report.memory.tries, 0);
+  assert.equal(report.report_line, 'agent: sync package-lock version · hit rate 0% (0/0) · 0 blocked');
+
+  const saved = agent.learn(candidate('refresh_test_cache', 'npm test', 0.5), { ok: true, detail: 'win' }, { root });
+  assert.equal(saved.tries, 1);
+  const memoryBefore = read(root, '.agent/memory.json');
+  const second = agent.run_cycle({ root, dryRun: true, lint: false, ci: false });
+  assert.equal(second.chosen.context, 'package-lock.json');
+  assert.equal(read(root, '.agent/memory.json'), memoryBefore);
+  assert.equal(read(root, 'package-lock.json'), lockBefore);
+
+  const appBefore = read(root, 'renderer/app.js');
+  write(root, 'CHANGELOG.md', '## 2.0.0 - 2026-12-29\n\n- **Fresh thing**: a new line.\n');
+  const dry = agent.act(candidate('sync_short_changelog', 'renderer/app.js', 0.88), { root, dryRun: true });
+  assert.equal(dry.ok, true);
+  assert.equal(dry.changed, true);
+  assert.equal(read(root, 'renderer/app.js'), appBefore);
+});
+
+test('version sync fixes package-lock and README and is idempotent', () => {
+  const root = makeFixture({ lockVersion: '1.0.0', readmeVersion: '1.0.0' });
+  const lockCandidate = candidate('sync_version_consistency', 'package-lock.json', 0.95);
+  const first = agent.act(lockCandidate, { root });
+  assert.deepEqual(first, { ok: true, changed: true, detail: 'set package-lock.json to 2.0.0' });
+  const lock = JSON.parse(read(root, 'package-lock.json'));
+  assert.equal(lock.version, '2.0.0');
+  assert.equal(lock.packages[''].version, '2.0.0');
+  const second = agent.act(lockCandidate, { root });
+  assert.deepEqual(second, { ok: true, changed: false, detail: 'package-lock.json already matches 2.0.0' });
+
+  const readmeCandidate = candidate('sync_version_consistency', 'README.md', 0.92);
+  const readmeFirst = agent.act(readmeCandidate, { root });
+  assert.deepEqual(readmeFirst, { ok: true, changed: true, detail: 'set README.md to 2.0.0' });
+  const readme = read(root, 'README.md');
+  assert.match(readme, /Current local build: \*\*2\.0\.0\*\*/);
+  assert.match(readme, /\[2\.0\.0\]\(https:\/\/github\.com\/ezurinho\/ezuryseth\/releases\/tag\/v2\.0\.0\)/);
+  assert.match(readme, /`Ezuryseth-Setup-2\.0\.0\.exe`/);
+  assert.match(readme, /`Ezuryseth-Portable-2\.0\.0\.exe`/);
+  const readmeSecond = agent.act(readmeCandidate, { root });
+  assert.deepEqual(readmeSecond, { ok: true, changed: false, detail: 'README.md already matches 2.0.0' });
+
+  const observation = agent.observe({ root, lint: false, ci: false });
+  assert.equal(observation.checks.find((check) => check.name === 'version_consistency').ok, true);
+  const unknown = agent.act(candidate('sync_version_consistency', 'other.md', 0.5), { root });
+  assert.equal(unknown.ok, false);
+  assert.match(unknown.detail, /unknown version context/);
+});
+
+test('short changelog sync rebuilds renderer/app.js and is idempotent', () => {
+  const root = makeFixture({
+    changelog: [
+      '## 2.0.0 - 2026-12-29',
+      '',
+      "- **New thing**: it's a fresh \"line\" with `code`.",
+      '- **Second thing**: another line.',
+      '- Version 2.0.0.',
+      '',
+    ].join('\n'),
+  });
+  const observation = agent.observe({ root, lint: false, ci: false });
+  const shortCheck = observation.checks.find((check) => check.name === 'short_changelog');
+  assert.equal(shortCheck.ok, false);
+  assert.equal(agent.decide(observation, { root })[0].kind, 'sync_short_changelog');
+
+  const target = agent.decide(observation, { root })[0];
+  const first = agent.act(target, { root });
+  assert.equal(first.ok, true);
+  assert.equal(first.changed, true);
+  assert.match(first.detail, /synced renderer\/app\.js with the 3 newest CHANGELOG line/);
+  const app = read(root, 'renderer/app.js');
+  const vm = require('node:vm');
+  const arrayText = app.match(/const CURRENT_CHANGELOG = (\[[\s\S]*?\]);/)[1];
+  const notes = vm.runInNewContext(arrayText, {});
+  assert.equal(notes[0], 'new thing: it\'s a fresh "line" with code.');
+  assert.equal(notes[1], 'second thing: another line.');
+  assert.equal(notes[2], 'version 2.0.0.');
+  const after = agent.observe({ root, lint: false, ci: false });
+  assert.equal(after.checks.find((check) => check.name === 'short_changelog').ok, true);
+  const second = agent.act(target, { root });
+  assert.deepEqual(second, { ok: true, changed: false, detail: 'renderer/app.js short changelog already matches CHANGELOG.md' });
+});
+
+test('repair memory archives a broken file and starts fresh', () => {
+  const root = makeFixture();
+  write(root, '.agent/memory.json', '{broken');
+  const observation = agent.observe({ root, lint: false, ci: false });
+  const memoryCheck = observation.checks.find((check) => check.name === 'memory_valid');
+  assert.equal(memoryCheck.ok, false);
+  assert.match(memoryCheck.detail, /not valid JSON/);
+  assert.equal(agent.decide(observation, { root })[0].kind, 'repair_memory_file');
+
+  const dry = agent.act(candidate('repair_memory_file', '.agent/memory.json', 0.9), { root, dryRun: true });
+  assert.equal(dry.ok, true);
+  assert.equal(dry.changed, true);
+  assert.equal(read(root, '.agent/memory.json'), '{broken');
+  assert.equal(fs.readdirSync(path.join(root, '.agent')).filter((name) => name.startsWith('memory.archive-')).length, 0);
+
+  const target = agent.decide(observation, { root })[0];
+  const fixed = agent.act(target, { root });
+  assert.equal(fixed.ok, true);
+  assert.equal(fixed.changed, true);
+  assert.match(fixed.detail, /archived the broken memory file and started fresh/);
+  const fresh = JSON.parse(read(root, '.agent/memory.json'));
+  assert.deepEqual(fresh, { version: 1, stats: {}, blocked: [], history: [] });
+  const archives = fs.readdirSync(path.join(root, '.agent')).filter((name) => name.startsWith('memory.archive-'));
+  assert.equal(archives.length, 1);
+  assert.equal(read(root, `.agent/${archives[0]}`), '{broken');
+  const second = agent.act(target, { root });
+  assert.deepEqual(second, { ok: true, changed: false, detail: '.agent/memory.json is already valid' });
+
+  write(root, '.agent/memory.json', '{"version":2,"stats":{},"blocked":[],"history":[]}');
+  const wrongShape = agent.observe({ root, lint: false, ci: false });
+  assert.equal(wrongShape.checks.find((check) => check.name === 'memory_valid').ok, false);
+  assert.match(wrongShape.checks.find((check) => check.name === 'memory_valid').detail, /unexpected shape/);
+});
+
+test('reset memory archives the old file and starts fresh', () => {
+  const root = makeFixture();
+  const target = candidate('refresh_test_cache', 'npm test', 0.5);
+  agent.learn(target, { ok: true, detail: 'win' }, { root });
+  const before = read(root, '.agent/memory.json');
+  const result = agent.resetMemory({ root });
+  assert.ok(result.archived && fs.existsSync(result.archived));
+  assert.equal(path.basename(result.archived).startsWith('memory.archive-'), true);
+  assert.equal(fs.readFileSync(result.archived, 'utf8'), before);
+  assert.deepEqual(JSON.parse(read(root, '.agent/memory.json')), { version: 1, stats: {}, blocked: [], history: [] });
+  const status = agent.status({ root });
+  assert.equal(status.hit_rate, 0);
+  assert.equal(status.tries, 0);
+  assert.equal(status.report_line, 'agent: nothing to do · hit rate 0% (0/0) · 0 blocked');
+
+  const empty = tempRoot();
+  const resetEmpty = agent.resetMemory({ root: empty });
+  assert.equal(resetEmpty.archived, null);
+  assert.equal(fs.existsSync(path.join(empty, '.agent', 'memory.json')), true);
+});
+
+test('errors list keeps the ten newest failures', () => {
+  const root = makeFixture();
+  for (let index = 0; index < 12; index += 1) {
+    agent.learn(candidate('refresh_renders', `context-${index}`, 0.38), { ok: false, detail: `failed ${index}` }, { root });
+  }
+  freshCache(root, { failed: 2, passed: 3, total: 5, ok: false, failedTests: ['sample one', 'sample two'] });
+  const observation = agent.observe({ root, lint: false, ci: false });
+  assert.equal(observation.errors.length, 10);
+  assert.match(observation.errors[0], /refresh_renders \(context-4\): failed 4/);
+  assert.match(observation.errors[7], /refresh_renders \(context-11\): failed 11/);
+  assert.match(observation.errors[8], /test failed: sample one/);
+  assert.match(observation.errors[9], /test failed: sample two/);
+  const testsCheck = observation.checks.find((check) => check.name === 'tests');
+  assert.equal(testsCheck.ok, false);
+  assert.match(testsCheck.detail, /tests failing: 2 of 5/);
+  const testCandidate = agent.decide(observation, { root }).find((entry) => entry.kind === 'refresh_test_cache');
+  assert.equal(testCandidate.base, 0.62);
+});
+
+test('lint action auto-fixes a fixable error and reports an unfixable one', () => {
+  const root = tempRoot('ezuryseth-agent-lint-');
+  write(root, 'package.json', `${JSON.stringify({ name: 'lint-fixture', version: '1.0.0' }, null, 2)}\n`);
+  fs.copyFileSync(path.join(REPO_ROOT, 'eslint.config.js'), path.join(root, 'eslint.config.js'));
+  const modules = path.join(REPO_ROOT, 'node_modules');
+  fs.symlinkSync(modules, path.join(root, 'node_modules'), 'junction');
+  write(root, 'src/sample.js', 'const value = 1;\nif (!!value) {\n  console.log(value);\n}\n');
+
+  const before = agent.observe({ root, ci: false });
+  const lintBefore = before.checks.find((check) => check.name === 'lint');
+  assert.equal(lintBefore.ok, false);
+  assert.match(lintBefore.detail, /no-extra-boolean-cast/);
+  const target = agent.decide(before, { root }).find((entry) => entry.kind === 'fix_lint_issues');
+  assert.ok(target, 'fix_lint_issues is a candidate');
+  const dry = agent.act(target, { root, dryRun: true });
+  assert.equal(dry.ok, true);
+  assert.equal(dry.changed, true);
+  assert.match(read(root, 'src/sample.js'), /!!value/);
+
+  const fixed = agent.act(target, { root });
+  assert.equal(fixed.ok, true);
+  assert.equal(fixed.changed, true);
+  assert.equal(read(root, 'src/sample.js'), 'const value = 1;\nif (value) {\n  console.log(value);\n}\n');
+  const second = agent.act(target, { root });
+  assert.equal(second.ok, true);
+  assert.equal(second.changed, false);
+  assert.match(second.detail, /eslint is already clean/);
+
+  write(root, 'src/sample.js', 'console.log(missingName);\n');
+  const broken = agent.act(target, { root });
+  assert.equal(broken.ok, false);
+  assert.match(broken.detail, /lint error\(s\) remain after auto-fix/);
+});
+
+test('test cache action runs the suite, saves counts and handles failures', () => {
+  const root = makeFixture({ testCache: false });
+  write(root, 'test/sample.test.js', [
+    "const test = require('node:test');",
+    "const assert = require('node:assert/strict');",
+    "test('adds one and one', () => assert.equal(1 + 1, 2));",
+    "test('adds two and two', () => assert.equal(2 + 2, 4));",
+    "test('a skipped check', { skip: true }, () => {});",
+    '',
+  ].join('\n'));
+  const target = candidate('refresh_test_cache', 'npm test', 0.5);
+  const dry = agent.act(target, { root, dryRun: true });
+  assert.equal(dry.ok, true);
+  assert.equal(dry.changed, true);
+  assert.equal(fs.existsSync(path.join(root, '.agent', 'test-cache.json')), false);
+
+  const result = agent.act(target, { root });
+  assert.equal(result.ok, true);
+  assert.equal(result.changed, true);
+  assert.match(result.detail, /2 pass · 1 skipped · 0 fail \(3 tests\)/);
+  const cache = JSON.parse(read(root, '.agent/test-cache.json'));
+  assert.equal(cache.total, 3);
+  assert.equal(cache.passed, 2);
+  assert.equal(cache.skipped, 1);
+  assert.equal(cache.failed, 0);
+  assert.equal(cache.ok, true);
+  assert.equal(cache.command, 'npm test');
+  const observation = agent.observe({ root, lint: false, ci: false });
+  const testsCheck = observation.checks.find((check) => check.name === 'tests');
+  assert.equal(testsCheck.ok, true);
+  assert.equal(observation.tests.total, 3);
+  assert.equal(observation.tests.passed, 2);
+  assert.equal(observation.tests.skipped, 1);
+
+  write(root, 'test/sample.test.js', [
+    "const test = require('node:test');",
+    "const assert = require('node:assert/strict');",
+    "test('a failing check', () => assert.equal(1, 2));",
+    '',
+  ].join('\n'));
+  const failing = agent.act(target, { root });
+  assert.equal(failing.ok, false);
+  assert.match(failing.detail, /1 fail/);
+  const failedCache = JSON.parse(read(root, '.agent/test-cache.json'));
+  assert.equal(failedCache.failed, 1);
+  assert.equal(failedCache.ok, false);
+  assert.match(failedCache.failedTests[0], /a failing check/);
+
+  const second = agent.run_cycle({ root, lint: false, ci: false });
+  assert.equal(second.chosen.kind, 'refresh_test_cache');
+  assert.equal(second.result.ok, false);
+  assert.equal(second.memory.blocked.length, 0);
+  const third = agent.run_cycle({ root, lint: false, ci: false });
+  assert.equal(third.result.ok, false);
+  assert.equal(third.memory.blocked.length, 1);
+  assert.equal(third.memory.blocked[0].kind, 'refresh_test_cache');
+  assert.equal(third.memory.blocked[0].failures, 2);
+  const fourth = agent.run_cycle({ root, lint: false, ci: false });
+  assert.equal(fourth.chosen, null, 'the failing action is left alone after two failures');
+  assert.match(fourth.report_line, /^agent: nothing to do · hit rate 0% \(0\/2\) · 1 blocked$/);
+});
+
+test('render action dry run and failure report honestly', () => {
+  const root = tempRoot('ezuryseth-agent-renders-');
+  write(root, 'package.json', `${JSON.stringify({ name: 'renders-fixture', version: '1.0.0' }, null, 2)}\n`);
+  const target = candidate('refresh_renders', 'docs/renders', 0.38);
+  const dry = agent.act(target, { root, dryRun: true });
+  assert.equal(dry.ok, true);
+  assert.equal(dry.changed, true);
+  assert.match(dry.detail, /would rebuild the page renders/);
+  const missing = agent.act(target, { root });
+  assert.equal(missing.ok, false);
+  assert.match(missing.detail, /tools\/render-pages\.js is missing/);
+});
+
+test('unknown actions and bad memory shapes fail honestly', () => {
+  const root = makeFixture();
+  const result = agent.act({ kind: 'not_a_kind', context: 'x' }, { root });
+  assert.equal(result.ok, false);
+  assert.equal(result.changed, false);
+  assert.match(result.detail, /unknown action kind/);
+  assert.equal(agent.normalizeMemory(null), null);
+  assert.equal(agent.normalizeMemory({ version: 2, stats: {}, blocked: [], history: [] }), null);
+  assert.equal(agent.normalizeMemory({ version: 1, stats: { a: { wins: -1, losses: 0, tries: 0 } }, blocked: [], history: [] }), null);
+  assert.equal(agent.normalizeMemory({ version: 1, stats: {}, blocked: 'no', history: [] }), null);
+  assert.equal(agent.normalizeMemory({ version: 1, stats: {}, blocked: [], history: [{}] }), null);
+  const valid = agent.normalizeMemory({ version: 1, stats: {}, blocked: [], history: [] });
+  assert.deepEqual(valid, { version: 1, stats: {}, blocked: [], history: [] });
+});
+
+test('status on an empty repo reports the honest idle line', () => {
+  const root = makeFixture();
+  const status = agent.status({ root });
+  assert.equal(status.hit_rate, 0);
+  assert.equal(status.wins, 0);
+  assert.equal(status.tries, 0);
+  assert.deepEqual(status.per_kind, {});
+  assert.deepEqual(status.blocked, []);
+  assert.equal(status.last, null);
+  assert.equal(status.exists, false);
+  assert.equal(status.valid, true);
+  assert.equal(status.report_line, 'agent: nothing to do · hit rate 0% (0/0) · 0 blocked');
+});
+
+test('cli status, run, dry run and reset memory work', () => {
+  const root = makeFixture({ lockVersion: '1.0.0' });
+  const status = runCli(['status', '--json', '--root', root]);
+  assert.equal(status.status, 0, status.stderr);
+  const statusJson = JSON.parse(status.stdout);
+  assert.equal(statusJson.hit_rate, 0);
+  assert.equal(statusJson.report_line, 'agent: nothing to do · hit rate 0% (0/0) · 0 blocked');
+  assert.equal(statusJson.memory_path, path.join(root, '.agent', 'memory.json'));
+
+  const lockBefore = read(root, 'package-lock.json');
+  const dry = runCli(['run', '--dry-run', '--json', '--root', root]);
+  assert.equal(dry.status, 0, dry.stderr);
+  const dryReport = JSON.parse(dry.stdout);
+  assert.equal(dryReport.chosen.kind, 'sync_version_consistency');
+  assert.equal(dryReport.result.detail, 'would set package-lock.json to 2.0.0');
+  assert.match(dryReport.report_line, /^agent: sync package-lock version · hit rate 0% \(0\/0\) · 0 blocked$/);
+  assert.equal(read(root, 'package-lock.json'), lockBefore);
+  assert.equal(fs.existsSync(path.join(root, '.agent', 'memory.json')), false);
+
+  const real = runCli(['run', '--root', root]);
+  assert.equal(real.status, 0, real.stderr);
+  assert.match(real.stdout, /^agent: sync package-lock version · hit rate 100% \(1\/1\) · 0 blocked/m);
+  assert.match(real.stdout, /chosen: sync_version_consistency \(package-lock\.json\) · score 0\.5938/);
+  assert.match(real.stdout, /result: ok · set package-lock\.json to 2\.0\.0/);
+  const saved = JSON.parse(read(root, '.agent/memory.json'));
+  assert.equal(saved.history.length, 1);
+  assert.equal(saved.history[0].ok, true);
+
+  const textStatus = runCli(['status', '--root', root]);
+  assert.equal(textStatus.status, 0, textStatus.stderr);
+  assert.match(textStatus.stdout, /^agent: sync version consistency · hit rate 100% \(1\/1\) · 0 blocked/m);
+  assert.match(textStatus.stdout, /kind: sync_version_consistency · 1\/1 · rate 66\.67%|kind: sync_version_consistency · 1\/1 · rate 67%/);
+
+  const reset = runCli(['reset-memory', '--root', root]);
+  assert.equal(reset.status, 0, reset.stderr);
+  assert.match(reset.stdout, /memory archived to .*memory\.archive-.*\.json and started fresh/);
+  const fresh = JSON.parse(read(root, '.agent/memory.json'));
+  assert.deepEqual(fresh, { version: 1, stats: {}, blocked: [], history: [] });
+  const archives = fs.readdirSync(path.join(root, '.agent')).filter((name) => name.startsWith('memory.archive-'));
+  assert.equal(archives.length, 1);
+
+  const help = runCli(['--help']);
+  assert.equal(help.status, 0);
+  assert.match(help.stdout, /run \[--dry-run\] \[--json\]/);
+  const bad = runCli(['nonsense', '--root', root]);
+  assert.equal(bad.status, 1);
+});
+
+test('the real repo passes the real checks and ranks the real signals', () => {
+  const observation = agent.observe({ root: REPO_ROOT, ci: false });
+  assert.equal(observation.version, PACKAGE.version);
+  assert.match(observation.version, /^\d+\.\d+\.\d+$/);
+  const checks = new Map(observation.checks.map((check) => [check.name, check]));
+  assert.equal(checks.size, 8);
+  for (const name of ['version_consistency', 'short_changelog', 'english', 'readme_truth', 'lint', 'memory_valid']) {
+    assert.equal(checks.get(name).ok, true, `${name}: ${checks.get(name).detail}`);
+  }
+  assert.match(checks.get('version_consistency').detail, new RegExp(PACKAGE.version.replace(/\./g, '\\.')));
+  assert.match(checks.get('english').detail, /clean English/);
+  assert.match(checks.get('readme_truth').detail, /flags, npm scripts and data folder agree/);
+  assert.equal(typeof checks.get('tests').ok, 'boolean');
+  assert.equal(typeof checks.get('renders_fresh').ok, 'boolean');
+  assert.equal(typeof observation.tests.total, 'number');
+  assert.equal(typeof observation.tests.passed, 'number');
+  assert.equal(observation.tests.command, 'npm test');
+  assert.equal(observation.ci.workflows.includes('ci.yml'), true);
+  assert.equal(observation.ci.workflows.includes('windows-release.yml'), true);
+  assert.ok(['unknown', 'success', 'failure', 'pending'].includes(observation.ci.state));
+  assert.equal(typeof observation.deps.missing, 'number');
+  assert.equal(typeof observation.deps.outdated, 'number');
+  assert.equal(typeof observation.deps.pinned, 'number');
+  assert.ok(Array.isArray(observation.errors) && observation.errors.length <= 10);
+  assert.match(observation.timestamp, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
+
+  const candidates = agent.decide(observation);
+  assert.ok(Array.isArray(candidates));
+  for (let index = 1; index < candidates.length; index += 1) {
+    assert.ok(candidates[index - 1].score >= candidates[index].score);
+  }
+  for (const entry of candidates) {
+    assert.ok(['sync_version_consistency', 'sync_short_changelog', 'repair_memory_file', 'fix_lint_issues', 'refresh_test_cache', 'refresh_renders'].includes(entry.kind));
+  }
+
+  const status = agent.status({ root: REPO_ROOT });
+  assert.equal(typeof status.hit_rate, 'number');
+  assert.ok(Array.isArray(status.blocked));
+  assert.equal(typeof status.per_kind, 'object');
+  assert.match(status.report_line, /^agent: .+ · hit rate \d+% \(\d+\/\d+\) · \d+ blocked$/);
+});
+
+test('a real cycle on a copy of the repo fixes the lock and writes memory', { timeout: 180000 }, () => {
+  const tmp = copyRepo();
+  const lockPath = path.join(tmp, 'package-lock.json');
+  const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+  lock.version = '0.0.1';
+  lock.packages[''].version = '0.0.1';
+  fs.writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`);
+
+  const report = agent.run_cycle({ root: tmp, ci: false, lint: false });
+  assert.equal(report.observation.version, PACKAGE.version);
+  assert.equal(report.chosen.kind, 'sync_version_consistency');
+  assert.equal(report.chosen.context, 'package-lock.json');
+  assert.equal(report.result.ok, true);
+  assert.equal(report.result.changed, true);
+  assert.equal(report.result.detail, `set package-lock.json to ${PACKAGE.version}`);
+  const fixed = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+  assert.equal(fixed.version, PACKAGE.version);
+  assert.equal(fixed.packages[''].version, PACKAGE.version);
+  assert.equal(report.memory.hit_rate, 1);
+  assert.equal(report.memory.tries, 1);
+  assert.equal(report.report_line, 'agent: sync package-lock version · hit rate 100% (1/1) · 0 blocked');
+
+  const memoryPath = path.join(tmp, '.agent', 'memory.json');
+  assert.equal(fs.existsSync(memoryPath), true);
+  const saved = JSON.parse(fs.readFileSync(memoryPath, 'utf8'));
+  assert.equal(saved.version, 1);
+  assert.equal(saved.stats.sync_version_consistency.wins, 1);
+  assert.equal(saved.history.length, 1);
+  assert.equal(saved.history[0].ok, true);
+  const leftovers = fs.readdirSync(path.dirname(memoryPath)).filter((name) => name.includes('.tmp-'));
+  assert.deepEqual(leftovers, []);
+
+  const again = agent.run_cycle({ root: tmp, ci: false, lint: false });
+  assert.equal(again.chosen, null, 'the clean copy has nothing left to fix');
+  assert.equal(again.report_line, 'agent: nothing to do · hit rate 100% (1/1) · 0 blocked');
+  assert.equal(again.candidates.length, 0);
+});
+
+test('the app wires the agent panel row, IPC and flags', () => {
+  const main = fs.readFileSync(path.join(REPO_ROOT, 'main.js'), 'utf8');
+  const preload = fs.readFileSync(path.join(REPO_ROOT, 'preload.js'), 'utf8');
+  const html = fs.readFileSync(path.join(REPO_ROOT, 'renderer', 'index.html'), 'utf8');
+  const renderer = fs.readFileSync(path.join(REPO_ROOT, 'renderer', 'agent.js'), 'utf8');
+  const css = fs.readFileSync(path.join(REPO_ROOT, 'renderer', 'redesign.css'), 'utf8');
+
+  assert.match(main, /const repoAgent = require\('\.\/src\/agent'\);/);
+  assert.match(main, /handle\('agent:status', async \(\) => repoAgent\.status\(\)\);/);
+  assert.match(main, /handle\('agent:run', async \(payload\) => \{/);
+  assert.match(main, /payload\.run !== true/);
+  assert.match(main, /app\.isPackaged/);
+  assert.match(main, /ELECTRON_RUN_AS_NODE: '1'/);
+  assert.match(main, /--agent-run\s+run one repo agent cycle and exit/);
+  assert.match(main, /--agent-status\s+print the repo agent status and exit/);
+  assert.match(main, /--dry-run\s+with --agent-run/);
+  assert.match(main, /--json\s+with --agent-run or --agent-status/);
+  assert.match(main, /if \(process\.argv\.includes\('--agent-status'\)\)/);
+  assert.match(main, /if \(process\.argv\.includes\('--agent-run'\)\)/);
+
+  assert.match(preload, /getAgentStatus: \(\) => invoke\('agent:status'\),/);
+  assert.match(preload, /runAgent: \(\) => invoke\('agent:run', \{ run: true \}\),/);
+
+  assert.match(html, /id="agentRow"/);
+  assert.match(html, /id="agentLine"/);
+  assert.match(html, /id="agentRun"/);
+  assert.match(html, /<script src="agent\.js"><\/script>/);
+  assert.ok(html.indexOf('<script src="agent.js">') > html.indexOf('<script src="accounts.js">'));
+
+  assert.match(renderer, /function paintAgent\(\)/);
+  assert.match(renderer, /async function loadAgentStatus\(\)/);
+  assert.match(renderer, /async function runAgentUi\(\)/);
+  assert.match(renderer, /function wireAgent\(\)/);
+  assert.match(renderer, /AGENT_IDLE_LINE = 'agent: nothing to do · hit rate 0% \(0\/0\) · 0 blocked'/);
+
+  assert.match(css, /\.agent-row \{/);
+  assert.match(css, /\.agent-line \{/);
+  assert.match(css, /\.score-card > \.agent-row/);
+  assert.match(css, /@media \(max-width: 640px\)/);
+  assert.match(css, /prefers-reduced-motion: reduce/);
+  assert.match(fs.readFileSync(path.join(REPO_ROOT, 'eslint.config.js'), 'utf8'), /renderer\/agent\.js/);
+  assert.ok(PACKAGE.build.files.includes('.agent/memory.json'));
+});

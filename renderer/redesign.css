@@ -1695,6 +1695,7 @@ input[type="radio"] {
   .score-card > .bottleneck-strip,
   .score-card > .stability-card,
   .score-card > .release-history-card,
+  .score-card > .agent-row,
   .score-card > .score-recommendations,
   .score-card > .score-trend,
   .score-card > .score-note {
@@ -3438,6 +3439,110 @@ input[type="radio"] {
 
 .accounts-card .startup-note {
   grid-column: 1 / -1;
+}
+
+/* ---------- repo agent row ---------- */
+
+.agent-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin-top: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+}
+
+.agent-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  font: 700 11px/1.2 var(--font);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lime);
+  white-space: nowrap;
+}
+
+.agent-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--lime);
+}
+
+.agent-line {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font: 500 11.5px/1.45 var(--mono);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.agent-row[data-tone="warn"] .agent-line {
+  color: var(--amber);
+}
+
+.agent-row[data-state="running"] .agent-dot {
+  animation: agent-blink 900ms steps(2, end) infinite;
+}
+
+@keyframes agent-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.agent-run {
+  flex: none;
+  min-height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: 600 11.5px/1 var(--font);
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease;
+}
+
+.agent-run:hover:not(:disabled) {
+  border-color: var(--lime);
+  color: var(--lime);
+}
+
+.agent-run:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+@media (max-width: 640px) {
+  .agent-row {
+    flex-wrap: wrap;
+  }
+
+  .agent-line {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .agent-run {
+    margin-left: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-row[data-state="running"] .agent-dot {
+    animation: none;
+  }
+
+  .agent-run {
+    transition: none;
+  }
 }
 
 /* ---------- storage ---------- */

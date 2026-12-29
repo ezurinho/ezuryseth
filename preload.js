@@ -48,6 +48,8 @@ contextBridge.exposeInMainWorld('fps', {
   getFeaturesCheck: () => invoke('system:features-check'),
   getWifiProfiles: () => invoke('system:wifi-profiles'),
   getAccountsCheck: () => invoke('system:accounts-check'),
+  getAgentStatus: () => invoke('agent:status'),
+  runAgent: () => invoke('agent:run', { run: true }),
   getDeviceProblems: () => invoke('system:device-problems'),
   getUpdateHistory: () => invoke('system:update-history'),
   getInstalledApps: () => invoke('system:installed-apps'),
