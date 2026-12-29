@@ -859,6 +859,25 @@
             <ul class="stability-list features-list" id="featuresList" hidden></ul>
             <p class="startup-note" id="featuresNote">windows features are grouped by family. change them in control panel &gt; programs &gt; turn windows features on or off.</p>
           </article>
+          <article class="battery-card stability-card wifi-card" id="wifiCard" data-state="idle" data-tone="ok" aria-live="polite">
+            <div class="battery-copy">
+              <span class="battery-kicker">wi-fi profiles</span>
+              <strong id="wifiState">not read yet</strong>
+              <small id="wifiDetail">reads the saved Wi-Fi networks on this PC. read-only and off the boot path.</small>
+              <div class="battery-report-actions">
+                <button class="battery-report-button" id="wifiLoad" type="button">check wi-fi</button>
+                <button class="battery-report-button" id="wifiCopy" type="button" disabled>copy summary</button>
+              </div>
+            </div>
+            <div class="battery-metrics wifi-metrics">
+              <span><small>saved networks</small><strong id="wifiSaved">—</strong></span>
+              <span><small>secure</small><strong id="wifiSecure">—</strong></span>
+              <span><small>weak</small><strong id="wifiWeak">—</strong></span>
+              <span><small>auto connect</small><strong id="wifiAuto">—</strong></span>
+            </div>
+            <ul class="stability-list wifi-list" id="wifiList" hidden></ul>
+            <p class="startup-note" id="wifiNote">saved networks live in settings &gt; network &amp; internet &gt; wi-fi &gt; manage known networks. forget one there if you no longer use it.</p>
+          </article>
           <article class="battery-card release-history-card" id="releaseCard" data-state="loading" aria-live="polite">
             <div class="battery-copy">
               <span class="battery-kicker">build history</span>
@@ -1721,5 +1740,6 @@
   <script src="services.js"></script>
   <script src="path.js"></script>
   <script src="features.js"></script>
+  <script src="wifi.js"></script>
 </body>
 </html>

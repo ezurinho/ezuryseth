@@ -895,3 +895,14 @@ Pass: `test/path-check.test.js` and `test/round113.browser.test.js` pass. Run `n
 6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the optional features. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
 
 Pass: `test/features-check.test.js` and `test/round114.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
+
+## Wi-Fi profiles card (1.96.0)
+
+1. Open **PC health**. The `wi-fi profiles` card sits under the features card with `not read yet`, `check wi-fi`, `copy summary` disabled, four tiles reading `—` and no list yet.
+2. Press **check wi-fi**. The card reads the saved Wi-Fi networks through `netsh wlan show profile name=*`, names the security type and the connection mode and marks the weak ones. On this PC the summary reads `2 saved networks · 2 secure · 0 weak · 1 auto connect.` and the detail line reads `read from the saved Wi-Fi profiles · read-only. nothing is changed.` The tiles show the saved networks, the secure, the weak and the auto connect counts.
+3. Each row shows a saved network with its security type and connection mode and the state on the right (`secure`, `open`, `wep`, `old wpa`, `unknown`). An open network, a WEP network or an old WPA network shows the state in amber and turns the card amber. Unknown security stays calm.
+4. Press **copy summary**. The clipboard starts with `Ezuryseth wi-fi profiles`, then the summary, the detail line and one line per row.
+5. With `Coffee Shop` open and set to connect automatically the open row says `open · no password · connects automatically.` and the state reads `open` in amber.
+6. Set the window to 390 px. The card stays inside the PC health card and the page does not scroll sideways. If the check fails, the card shows `windows did not return the saved Wi-Fi profiles. try again.`, hides the list and keeps `copy summary` disabled. Nothing on the PC is changed.
+
+Pass: `test/wifi-profiles.test.js` and `test/round115.browser.test.js` pass. Run `npm test` and `npm run test:ui`.

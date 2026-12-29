@@ -68,9 +68,9 @@ function publishLocal(options = {}) {
   const explicitDownloads =
     Boolean(options.downloadsDir) || Boolean(process.env.FPSBOOSTER_DOWNLOADS_DIR);
 
-  // Un runner no tiene instalacion local: escribir en su carpeta Downloads solo
-  // puede fallar (el smoke test deja el exe tomado) y a nadie le sirve. Quien
-  // quiera publicar en CI tiene que decir donde.
+  // A CI runner has no local install: writing to its Downloads folder can only
+  // fail (the smoke test keeps the exe busy) and helps no one. A CI job that
+  // wants to publish must name the folder.
   if (process.env.CI && !explicitDownloads) {
     log('CI: skipping the local install.');
     return { skipped: true, reason: 'ci' };

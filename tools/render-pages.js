@@ -851,6 +851,26 @@ function stubBridge() {
           text: 'Ezuryseth features\n16 features on \u00b7 2 legacy \u00b7 0 virtual \u00b7 2 media.\nread from the Windows optional features \u00b7 read-only. nothing is changed.\ndirectplay \u00b7 the old game networking layer. only old games need it. \u00b7 legacy\nlegacy components \u00b7 old directx and directplay parts. only old games need them. \u00b7 legacy\nmedia features \u00b7 plays media files and the legacy media player. 2 parts are on. \u00b7 media\n.net framework 3.5 \u00b7 runs older .net apps. \u00b7 on\n.net framework 4.8 \u00b7 runs modern .net framework apps. \u00b7 on\ncamera \u00b7 lets apps use the camera. \u00b7 on\nprinting features \u00b7 print to pdf, xps and shared printers. 3 parts are on. \u00b7 on\nremote differential compression \u00b7 syncs changed file blocks over the network. \u00b7 on\nsmb direct \u00b7 moves files over smb with rdma. \u00b7 on\nwcf services \u00b7 runs wcf services for .net apps. 2 parts are on. \u00b7 on\nwindows search \u00b7 indexes files for search. \u00b7 on\nwork folders client \u00b7 syncs work files with a server. \u00b7 on',
         },
       }),
+      getWifiProfiles: () => Promise.resolve({
+        ok: true,
+        data: {
+          available: true,
+          readable: true,
+          tone: 'warn',
+          stats: { saved: '6', secure: '3', weak: '3', auto: '3', status: 'check' },
+          rows: [
+            { id: 'wifi:coffee shop', label: 'Coffee Shop', detail: 'open \u00b7 no password \u00b7 connects automatically.', state: 'open', warn: true },
+            { id: 'wifi:old router', label: 'Old Router', detail: 'wep \u00b7 old and broken \u00b7 connects manually.', state: 'wep', warn: true },
+            { id: 'wifi:cabin', label: 'Cabin', detail: 'old wpa \u00b7 uses tkip \u00b7 connects manually.', state: 'old wpa', warn: true },
+            { id: 'wifi:home net', label: 'HomeNet', detail: 'wpa3-personal \u00b7 connects automatically.', state: 'secure', warn: false },
+            { id: 'wifi:office guest', label: 'Office Guest', detail: 'wpa2-enterprise \u00b7 connects manually.', state: 'secure', warn: false },
+            { id: 'wifi:studio 5g', label: 'Studio-5G', detail: 'wpa2-personal \u00b7 connects automatically.', state: 'secure', warn: false },
+          ],
+          summary: '6 saved networks \u00b7 3 secure \u00b7 3 weak \u00b7 3 auto connect.',
+          detail: 'read from the saved Wi-Fi profiles \u00b7 read-only. nothing is changed.',
+          text: 'Ezuryseth wi-fi profiles\n6 saved networks \u00b7 3 secure \u00b7 3 weak \u00b7 3 auto connect.\nread from the saved Wi-Fi profiles \u00b7 read-only. nothing is changed.\nCoffee Shop \u00b7 open \u00b7 no password \u00b7 connects automatically. \u00b7 open\nOld Router \u00b7 wep \u00b7 old and broken \u00b7 connects manually. \u00b7 wep\nCabin \u00b7 old wpa \u00b7 uses tkip \u00b7 connects manually. \u00b7 old wpa\nHomeNet \u00b7 wpa3-personal \u00b7 connects automatically. \u00b7 secure\nOffice Guest \u00b7 wpa2-enterprise \u00b7 connects manually. \u00b7 secure\nStudio-5G \u00b7 wpa2-personal \u00b7 connects automatically. \u00b7 secure',
+        },
+      }),
       scanDuplicates: () => Promise.resolve({
         ok: true,
         data: {
@@ -3111,6 +3131,51 @@ async function main() {
       await featuresPage.locator('#featuresCard').screenshot({ path: path.join(OUT, size.file) });
       console.log(`render: ${size.file} \u00b7 features card inside the PC health card`);
       await featuresPage.close();
+    }
+
+    // Wi-Fi profiles card (1.96.0): one click reads the saved Wi-Fi networks
+    // and names the security type and connection mode; the card stays inside
+    // the PC health card at three widths.
+    for (const size of [
+      { width: 1920, height: 1080, file: 'ezuryseth-wifi-1960-1920x1080.png' },
+      { width: 1440, height: 900, file: 'ezuryseth-wifi-1960-1440x900.png' },
+      { width: 390, height: 844, file: 'ezuryseth-wifi-1960-390x844.png' },
+    ]) {
+      const wifiPage = await browser.newPage({ viewport: { width: size.width, height: size.height } });
+      const wifiErrors = [];
+      wifiPage.on('pageerror', (error) => wifiErrors.push(error.message));
+      await wifiPage.addInitScript(stubBridge(), version);
+      await wifiPage.goto(`http://127.0.0.1:${server.address().port}/renderer/index.html`, { waitUntil: 'domcontentloaded' });
+      await wifiPage.waitForFunction(() => document.querySelector('#briefScore')?.textContent === '82/100');
+      await wifiPage.locator('#wifiLoad').click();
+      await wifiPage.waitForFunction(() => document.querySelectorAll('#wifiList li').length === 6);
+      await wifiPage.waitForTimeout(200);
+      const wifiLayout = await wifiPage.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          health: box('#performanceCard'),
+          card: box('#wifiCard'),
+          rows: document.querySelectorAll('#wifiList li').length,
+          summary: document.querySelector('#wifiState')?.textContent || '',
+          tone: document.querySelector('#wifiCard')?.dataset.tone || '',
+        };
+      });
+      assert.equal(wifiErrors.length, 0, `${size.file}: page errors: ${wifiErrors.join('; ')}`);
+      assert.equal(wifiLayout.rows, 6, `${size.file}: wifi rows`);
+      assert.match(wifiLayout.summary, /3 weak/, `${size.file}: wifi summary`);
+      assert.equal(wifiLayout.tone, 'warn', `${size.file}: wifi tone`);
+      assert.ok(wifiLayout.card.left >= wifiLayout.health.left - 1 && wifiLayout.card.right <= wifiLayout.health.right + 1, `${size.file}: wifi card leaves the PC health card`);
+      assert.ok(wifiLayout.card.left >= 0 && wifiLayout.card.right <= size.width + 1, `${size.file}: wifi card leaves the frame`);
+      assert.ok(wifiLayout.overflow <= 0, `${size.file}: sideways scroll ${wifiLayout.overflow}`);
+      await wifiPage.addStyleTag({ content: '.section-nav, .skip-link, .toast, #bootStatus { display: none !important; } #main { overflow: visible !important; height: auto !important; max-height: none !important; } html, body { height: auto !important; overflow: visible !important; }' });
+      await wifiPage.waitForTimeout(200);
+      await wifiPage.locator('#wifiCard').screenshot({ path: path.join(OUT, size.file) });
+      console.log(`render: ${size.file} \u00b7 wifi card inside the PC health card`);
+      await wifiPage.close();
     }
 
     await browser.close();

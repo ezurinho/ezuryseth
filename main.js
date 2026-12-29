@@ -67,6 +67,7 @@ const { readDefenderCheck } = require('./src/defender-check');
 const { readServicesCheck } = require('./src/services-check');
 const { readPathCheck } = require('./src/path-check');
 const { readFeaturesCheck } = require('./src/features-check');
+const { readWifiProfiles } = require('./src/wifi-profiles');
 const { readDeviceProblems } = require('./src/device-problems');
 const { readUpdateHistory } = require('./src/update-history');
 const { measureSystemSpace } = require('./src/system-space');
@@ -1931,6 +1932,12 @@ function registerIpc() {
       throw new Error('The features check is only available on Windows.');
     }
     return readFeaturesCheck();
+  });
+  handle('system:wifi-profiles', async () => {
+    if (process.platform !== 'win32') {
+      throw new Error('The Wi-Fi profiles check is only available on Windows.');
+    }
+    return readWifiProfiles();
   });
   handle('system:device-problems', () => {
     if (process.platform !== 'win32') throw new Error('The device check is only available on Windows.');

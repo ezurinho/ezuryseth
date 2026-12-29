@@ -6,9 +6,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  'features card: pc health now has a read-only features card that reads the optional windows features that are on and groups them by family. the summary reads like 16 features on · 2 legacy · 0 virtual · 2 media. or 6 features on · 0 legacy · 0 virtual · 0 media. or no optional feature is on., the detail line says the check is read-only, four tiles show the features on, the legacy, the virtual and the media counts, and a copy summary button puts plain lines on the clipboard. each row shows a feature family with a plain line and the state on the right. a legacy feature such as smb1, powershell 2.0, telnet, tftp, directplay, legacy components, internet explorer 11, an ftp server or the fax service turns the card amber and shows the state in amber, and nothing is changed on the pc.',
-  'new src/features-check.js and ipc system:features-check: the check reads the enabled optional features with one hidden powershell call to win32_optionalfeature (no admin rights and no window), groups the parts by family, names the legacy, virtual, media, server and other features, and stops the list at 12 rows. preload.js exposes getfeaturescheck.',
-  'tests and docs: new test/features-check.test.js and test/round114.browser.test.js cover the json parser, the family names, the caption fallback, the real pc shape, a clean pc shape, the legacy, virtual and media shapes, the empty state, the singular line, the 12-row cap, the copy text, the runner calls, the non-windows and failing runner paths and the card at 1920, 1440 and 390 px; docs/research/round-1.95.0.md lists the sources. renders docs/renders/ezuryseth-features-1950-*.png.',
+  'wi-fi profiles card: pc health now has a read-only wi-fi profiles card that reads the saved wi-fi networks on this pc, with the security type and the connection mode. the summary reads like 2 saved networks · 2 secure · 0 weak · 1 auto connect. or 6 saved networks · 3 secure · 3 weak · 3 auto connect. or no saved wi-fi network was found., the detail line says the check is read-only, four tiles show the saved networks, the secure, the weak and the auto connect counts, and a copy summary button puts plain lines on the clipboard. each row shows a saved network with the security type, the connection mode and the state on the right. an open network, a wep network or an old wpa network turns the card amber and shows the state in amber, and nothing is changed on the pc.',
+  'new src/wifi-profiles.js and ipc system:wifi-profiles: the check reads the saved profiles with one hidden netsh wlan show profile name=* call (no admin rights, no window and no key), reads the authentication and cipher values and the connection mode, groups wpa2 and wpa3 as secure, marks open, wep and old wpa as weak, leaves unknown security calm, sorts weak networks first and stops the list at 8 rows. preload.js exposes getwifiprofiles.',
+  'tests and docs: new test/wifi-profiles.test.js and test/round115.browser.test.js cover the netsh parser, the security classifier, the real pc shape, a clean shape, the open, wep and old wpa warnings, the unknown security shape, the empty state, the singular line, the 8-row cap, the copy text, the runner calls, the non-windows and failing runner paths and the card at 1920, 1440 and 390 px; docs/research/round-1.96.0.md lists the sources. renders docs/renders/ezuryseth-wifi-1960-*.png.',
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -356,6 +356,7 @@ function cacheElements() {
   cacheServicesElements();
   cachePathElements();
   cacheFeaturesElements();
+  cacheWifiElements();
   cacheSecurityElements();
   cacheWinSettingsElements();
   cacheRestorePointElements();
@@ -4147,6 +4148,7 @@ function wireStaticEvents() {
   wireServices();
   wirePath();
   wireFeatures();
+  wireWifi();
   wireSecurity();
   wireWinSettings();
   wireRestorePoints();
