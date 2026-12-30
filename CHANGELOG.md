@@ -1,3 +1,10 @@
+## 1.104.0 - 2026-12-29
+
+- **Smarter repo agent**: the repo agent now checks that every dependency declared in `package.json` is locked in `package-lock.json`, and that every version named in `README.md` exists in `CHANGELOG.md`. Its workflow check now also flags a checkout that keeps the token in a workflow that does not push. Recent outcomes older than seven days now drop out of the recent rate, so old wins no longer hide a fresh failure.
+- **New checks and sharper rules**: OBSERVE now runs 20 checks (was 18): the new `deps_locked` and `readme_history` checks join the existing version, changelog, English, README, icon, docs, package, renderer, workflow, lint, test, render, memory and memory health checks. Each kind and context keeps a `recent_at` timestamp for every recent outcome, and the confidence shown in `status` counts only fresh outcomes. The memory schema stays on version 1 and the action list is unchanged.
+- **Tests and docs**: `test/repo-agent.test.js` now covers the dependency lock check, the README history check, the checkout token rule and the seven day recent window; `docs/research/round-1.104.0.md` lists the sources and `docs/VERIFY.md` has the 1.104.0 steps.
+- Version 1.104.0.
+
 ## 1.103.0 - 2026-12-29
 
 - **Smarter repo agent**: the repo agent now checks that every job in `.github/workflows` sets `timeout-minutes`, and that every `node` script file named in `README.md` exists. It can sort out-of-order `CHANGELOG.md` sections into descending order with the new `sort_changelog_sections` action and leaves duplicate versions for a human. The confidence shown in `status` is now low when three of the last five tries failed, even when the current failure streak is short.

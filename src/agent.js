@@ -10,9 +10,10 @@
 // doubles the cooldown up to six hours. The next candidate runs while the top
 // one is blocked. A retry penalty grows with the failure count, a failure
 // streak of two or three failed tries in the last five drops the confidence to
-// low, every real cycle keeps a small copy of the last observation in memory
-// and records how long the action took, so equal scores go to the faster
-// action. The English, lint and CI results are cached for a short time.
+// low, outcomes older than a week drop out of the recent rate, every real
+// cycle keeps a small copy of the last observation in memory and records how
+// long the action took, so equal scores go to the faster action. The English,
+// lint and CI results are cached for a short time.
 
 const fs = require('node:fs');
 const os = require('node:os');
@@ -29,6 +30,7 @@ const ENGLISH_CACHE_REL = path.join('.agent', 'english-cache.json');
 const MEMORY_VERSION = 1;
 const HISTORY_CAP = 200;
 const RECENT_WINDOW = 5;
+const RECENT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 const BLOCK_COOLDOWN_MS = 30 * 60 * 1000;
 const MAX_BLOCK_COOLDOWN_MS = 6 * 60 * 60 * 1000;
 const STALE_BLOCK_MS = 24 * 60 * 60 * 1000;
@@ -178,6 +180,14 @@ function normalizeRecent(value) {
   return value.map((item) => item === true).slice(-RECENT_WINDOW);
 }
 
+function normalizeRecentAt(value, length) {
+  if (!length) return [];
+  const list = Array.isArray(value) ? value.slice(-RECENT_WINDOW) : [];
+  const clean = list.map((item) => (typeof item === 'string' && Number.isFinite(Date.parse(item)) ? item : null));
+  const tail = clean.slice(-length);
+  return [...Array(Math.max(0, length - tail.length)).fill(null), ...tail];
+}
+
 function normalizeCounts(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const wins = Number(value.wins);
@@ -188,12 +198,14 @@ function normalizeCounts(value) {
   const streak = Number(value.streak);
   const avgRaw = value.avg_ms;
   const avg = avgRaw === undefined || avgRaw === null || avgRaw === '' ? null : Number(avgRaw);
+  const recent = normalizeRecent(value.recent);
   return {
     wins,
     losses,
     tries,
     streak: Number.isFinite(streak) && streak >= 0 ? Math.floor(streak) : 0,
-    recent: normalizeRecent(value.recent),
+    recent,
+    recent_at: normalizeRecentAt(value.recent_at, recent.length),
     last: typeof value.last === 'string' ? value.last : null,
     avg_ms: Number.isFinite(avg) && avg >= 0 ? Math.round(avg) : null,
   };
@@ -243,6 +255,7 @@ function normalizeMemory(raw) {
       last: counts.last,
       streak: counts.streak,
       recent: counts.recent,
+      recent_at: counts.recent_at,
       avg_ms: counts.avg_ms,
       contexts,
     };
@@ -286,6 +299,7 @@ function normalizeMemory(raw) {
     const own = capped.filter((entry) => entry.kind === kind);
     if (!stat.recent.length && own.length) {
       stat.recent = normalizeRecent(own.map((entry) => entry.ok));
+      stat.recent_at = normalizeRecentAt(own.map((entry) => entry.ts), stat.recent.length);
     }
     if (!stat.streak) {
       let streak = 0;
@@ -296,7 +310,7 @@ function normalizeMemory(raw) {
       for (const entry of own) {
         const context = entry.context || '';
         const contextCounts = stat.contexts[context]
-          || { wins: 0, losses: 0, tries: 0, streak: 0, recent: [], last: null, avg_ms: null };
+          || { wins: 0, losses: 0, tries: 0, streak: 0, recent: [], recent_at: [], last: null, avg_ms: null };
         contextCounts.tries += 1;
         if (entry.ok) {
           contextCounts.wins += 1;
@@ -306,6 +320,7 @@ function normalizeMemory(raw) {
           contextCounts.streak += 1;
         }
         contextCounts.recent = [...contextCounts.recent, entry.ok].slice(-RECENT_WINDOW);
+        contextCounts.recent_at = [...(contextCounts.recent_at || []), entry.ts].slice(-RECENT_WINDOW);
         contextCounts.last = entry.ts;
         stat.contexts[context] = contextCounts;
       }
@@ -356,30 +371,45 @@ function laplaceRate(entry) {
   return (wins + 1) / (wins + losses + 2);
 }
 
-function recentRateFor(entry) {
+function freshRecent(entry, nowMs = Date.now()) {
   const recent = entry && Array.isArray(entry.recent) ? entry.recent : [];
-  if (!recent.length) return laplaceRate(entry);
-  const wins = recent.filter(Boolean).length;
-  return (wins + 1) / (recent.length + 2);
+  if (!recent.length) return [];
+  const at = normalizeRecentAt(entry.recent_at, recent.length);
+  const kept = [];
+  for (let index = 0; index < recent.length; index += 1) {
+    const ts = Date.parse(at[index] || '');
+    if (Number.isFinite(ts) && nowMs - ts > RECENT_WINDOW_MS) continue;
+    kept.push(recent[index] === true);
+  }
+  return kept;
 }
 
-function entryRate(entry) {
+function recentRateFor(entry, nowMs = Date.now()) {
+  const recent = entry && Array.isArray(entry.recent) ? entry.recent : [];
+  if (!recent.length) return laplaceRate(entry);
+  const kept = freshRecent(entry, nowMs);
+  if (!kept.length) return laplaceRate(entry);
+  const wins = kept.filter(Boolean).length;
+  return (wins + 1) / (kept.length + 2);
+}
+
+function entryRate(entry, nowMs = Date.now()) {
   if (!entry) return 0.5;
-  return (laplaceRate(entry) + recentRateFor(entry)) / 2;
+  return (laplaceRate(entry) + recentRateFor(entry, nowMs)) / 2;
 }
 
 function rateFor(stats, kind) {
   return laplaceRate(stats && stats[kind]);
 }
 
-function effectiveRate(memory, kind, context) {
+function effectiveRate(memory, kind, context, nowMs = Date.now()) {
   const stats = (memory && memory.stats) || {};
   const entry = stats[kind];
-  const kindRate = entryRate(entry);
+  const kindRate = entryRate(entry, nowMs);
   if (!entry || !context || !entry.contexts) return kindRate;
   const contextEntry = entry.contexts[context];
   if (!contextEntry) return kindRate;
-  return (kindRate + entryRate(contextEntry)) / 2;
+  return (kindRate + entryRate(contextEntry, nowMs)) / 2;
 }
 
 function scoreFor(base, rate) {
@@ -449,17 +479,17 @@ function findBlock(memory, kind, context) {
   return memory.blocked.find((entry) => entry.kind === kind && entry.context === context) || null;
 }
 
-function summarizeCounts(entry) {
+function summarizeCounts(entry, nowMs = Date.now()) {
   const avg = entry.avg_ms;
   return {
     wins: entry.wins,
     losses: entry.losses,
     tries: entry.tries,
-    rate: round4(entryRate(entry)),
+    rate: round4(entryRate(entry, nowMs)),
     laplace_rate: round4(laplaceRate(entry)),
-    recent_rate: round4(recentRateFor(entry)),
+    recent_rate: round4(recentRateFor(entry, nowMs)),
     streak: entry.streak || 0,
-    confidence: confidenceFor(entry.tries, entry.streak || 0, entry.recent || []),
+    confidence: confidenceFor(entry.tries, entry.streak || 0, freshRecent(entry, nowMs)),
     avg_ms: typeof avg === 'number' && Number.isFinite(avg) && avg >= 0 ? Math.round(avg) : null,
     last: entry.last || null,
   };
@@ -500,9 +530,9 @@ function summarizeMemory(memory, nowMs = Date.now()) {
     tries += entry.tries;
     const contexts = {};
     for (const [context, contextEntry] of Object.entries(entry.contexts || {})) {
-      contexts[context] = summarizeCounts(contextEntry);
+      contexts[context] = summarizeCounts(contextEntry, nowMs);
     }
-    perKind[kind] = { ...summarizeCounts(entry), contexts };
+    perKind[kind] = { ...summarizeCounts(entry, nowMs), contexts };
   }
   const lastEntry = memory.history.length ? memory.history[memory.history.length - 1] : null;
   const blocked = memory.blocked.map((entry) => ({
@@ -836,6 +866,28 @@ function checkReadmeLinks(root) {
   return { name: 'readme_links', ok: true, detail: `${seen.size} local link(s) resolve` };
 }
 
+function checkReadmeHistory(root) {
+  const readme = readText(path.join(root, 'README.md'));
+  if (readme === null) {
+    return { name: 'readme_history', ok: false, detail: 'README.md is missing' };
+  }
+  const changelog = readText(path.join(root, 'CHANGELOG.md'));
+  if (changelog === null) {
+    return { name: 'readme_history', ok: false, detail: 'CHANGELOG.md is missing' };
+  }
+  const known = new Set([...changelog.matchAll(/^##\s+(\d+\.\d+\.\d+)/gm)].map((match) => match[1]));
+  const named = [...new Set([...readme.matchAll(/\b(\d+\.\d+\.\d+)\b/g)].map((match) => match[1]))];
+  const unknown = named.filter((version) => !known.has(version));
+  if (unknown.length) {
+    return {
+      name: 'readme_history',
+      ok: false,
+      detail: `README names version(s) not in CHANGELOG.md: ${unknown.slice(0, 3).join(', ')}`,
+    };
+  }
+  return { name: 'readme_history', ok: true, detail: `${named.length} README version(s) match CHANGELOG.md` };
+}
+
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 function checkIconAssets(root) {
@@ -935,6 +987,23 @@ function checkPackageFiles(root, pkg) {
     return { name: 'package_files', ok: true, detail: `${parts.join(', ')} exist` };
   }
   return { name: 'package_files', ok: false, detail: problems.join('; ') };
+}
+
+function checkDepsLocked(root, pkg) {
+  const declared = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
+  const names = Object.keys(declared).sort();
+  if (!names.length) {
+    return { name: 'deps_locked', ok: true, detail: 'no dependencies declared' };
+  }
+  const lock = readJson(path.join(root, 'package-lock.json'), null);
+  if (!lock || !lock.packages || typeof lock.packages !== 'object') {
+    return { name: 'deps_locked', ok: false, detail: 'package-lock.json is missing or has no packages' };
+  }
+  const missing = names.filter((name) => !lock.packages[`node_modules/${name}`]);
+  if (missing.length) {
+    return { name: 'deps_locked', ok: false, detail: `missing from package-lock.json: ${missing.slice(0, 3).join(', ')}` };
+  }
+  return { name: 'deps_locked', ok: true, detail: `${names.length} dependency(ies) locked in package-lock.json` };
 }
 
 function checkRendererAssets(root) {
@@ -1076,6 +1145,12 @@ function workflowJobs(text) {
   }));
 }
 
+function workflowPushes(text) {
+  return String(text || '').split(/\r?\n/).some((line) => (
+    !/^\s*#/.test(line) && /git push|gh release create|gh release upload|npm publish|git tag /i.test(line)
+  ));
+}
+
 function checkWorkflowHygiene(root) {
   const folder = path.join(root, '.github', 'workflows');
   let names = [];
@@ -1089,20 +1164,34 @@ function checkWorkflowHygiene(root) {
   }
   const problems = [];
   let jobs = 0;
+  let checkouts = 0;
   for (const name of names) {
     const text = readText(path.join(folder, name));
     if (text === null) continue;
     const relative = `.github/workflows/${name}`;
+    const lines = text.replace(/\r\n/g, '\n').split('\n');
     for (const job of workflowJobs(text)) {
       jobs += 1;
       const hasTimeout = job.lines.some((line) => /^ {4}timeout-minutes:\s*[1-9]\d*\s*$/.test(line));
       if (!hasTimeout) problems.push(`${relative} job ${job.name} has no timeout-minutes`);
     }
+    if (workflowPushes(text)) continue;
+    for (let index = 0; index < lines.length; index += 1) {
+      const line = lines[index];
+      if (/^\s*#/.test(line) || !/^\s*(?:-\s+)?uses:\s*actions\/checkout@/.test(line)) continue;
+      checkouts += 1;
+      const window = lines.slice(index + 1, index + 9).filter((item) => !/^\s*#/.test(item));
+      if (!window.some((item) => item.includes('persist-credentials:'))) {
+        problems.push(`${relative} checkout on line ${index + 1} keeps the token`);
+      }
+    }
   }
   if (problems.length) {
     return { name: 'workflow_hygiene', ok: false, detail: problems.slice(0, 3).join('; ') };
   }
-  return { name: 'workflow_hygiene', ok: true, detail: `${jobs} job(s) set timeout-minutes` };
+  const parts = [`${jobs} job(s) set timeout-minutes`];
+  if (checkouts) parts.push(`${checkouts} checkout(s) drop the token`);
+  return { name: 'workflow_hygiene', ok: true, detail: parts.join(' · ') };
 }
 
 function memoryIssues(memory, nowMs = Date.now()) {
@@ -1484,9 +1573,11 @@ function observe(options = {}) {
     timedCheck(() => checkEnglish(root)),
     timedCheck(() => checkReadmeTruth(root, pkg)),
     timedCheck(() => checkReadmeLinks(root)),
+    timedCheck(() => checkReadmeHistory(root)),
     timedCheck(() => checkIconAssets(root)),
     timedCheck(() => checkDocsFreshness(root, version)),
     timedCheck(() => checkPackageFiles(root, pkg)),
+    timedCheck(() => checkDepsLocked(root, pkg)),
     timedCheck(() => checkRendererAssets(root)),
     timedCheck(() => checkWorkflowTargets(root, pkg)),
     timedCheck(() => checkWorkflowPins(root)),
@@ -1537,7 +1628,7 @@ function decide(observation, options = {}) {
   const add = (kind, context, title, reason, base, expected) => {
     const block = findBlock(memory, kind, context);
     const retrying = Boolean(block) && !isBlockedAt(block, nowMs);
-    let score = scoreFor(base, effectiveRate(memory, kind, context));
+    let score = scoreFor(base, effectiveRate(memory, kind, context, nowMs));
     const penalty = retrying ? retryPenaltyFor(block.failures) : 1;
     if (retrying) score = round4(score * penalty);
     const candidate = {
@@ -2114,7 +2205,7 @@ function learn(candidate, result, options = {}) {
     : null;
 
   const stat = memory.stats[kind]
-    || { wins: 0, losses: 0, tries: 0, last: null, streak: 0, recent: [], contexts: {} };
+    || { wins: 0, losses: 0, tries: 0, last: null, streak: 0, recent: [], recent_at: [], contexts: {} };
   stat.tries += 1;
   if (ok) {
     stat.wins += 1;
@@ -2125,10 +2216,11 @@ function learn(candidate, result, options = {}) {
   }
   stat.last = ts;
   stat.recent = [...(stat.recent || []), ok].slice(-RECENT_WINDOW);
+  stat.recent_at = [...normalizeRecentAt(stat.recent_at, Math.min((stat.recent || []).length, RECENT_WINDOW) - 1), ts].slice(-RECENT_WINDOW);
   if (durationMs !== null) stat.avg_ms = nextAverageMs(stat.avg_ms, durationMs, stat.tries);
   if (!stat.contexts) stat.contexts = {};
   const contextEntry = stat.contexts[context]
-    || { wins: 0, losses: 0, tries: 0, streak: 0, recent: [], last: null };
+    || { wins: 0, losses: 0, tries: 0, streak: 0, recent: [], recent_at: [], last: null };
   contextEntry.tries += 1;
   if (ok) {
     contextEntry.wins += 1;
@@ -2139,6 +2231,7 @@ function learn(candidate, result, options = {}) {
   }
   contextEntry.last = ts;
   contextEntry.recent = [...(contextEntry.recent || []), ok].slice(-RECENT_WINDOW);
+  contextEntry.recent_at = [...normalizeRecentAt(contextEntry.recent_at, Math.min((contextEntry.recent || []).length, RECENT_WINDOW) - 1), ts].slice(-RECENT_WINDOW);
   if (durationMs !== null) contextEntry.avg_ms = nextAverageMs(contextEntry.avg_ms, durationMs, contextEntry.tries);
   stat.contexts[context] = contextEntry;
   memory.stats[kind] = stat;
@@ -2355,6 +2448,7 @@ module.exports = {
   ENGLISH_CACHE_REL,
   HISTORY_CAP,
   RECENT_WINDOW,
+  RECENT_WINDOW_MS,
   BLOCK_COOLDOWN_MS,
   MAX_BLOCK_COOLDOWN_MS,
   STALE_BLOCK_MS,
