@@ -1,3 +1,10 @@
+## 1.102.0 - 2026-12-29
+
+- **Smarter repo agent**: the repo agent now checks that every GitHub Actions `uses:` line in `.github/workflows` is pinned to a full commit SHA, and that `CHANGELOG.md` versions are unique and listed in descending order. It remembers how long each action took, shows the average time in `status` and picks the faster action when two actions tie on score and base. A clean English copy check is cached in `.agent/english-cache.json` until a copy file changes, so the next observation skips that scan.
+- **New checks and sharper rules**: OBSERVE now runs 17 checks (was 15): the new `workflow_pins` and `changelog_order` checks join the existing version, changelog, English, README, icon, docs, package, renderer, workflow, lint, test, render, memory and memory health checks. Both new checks report the gap and never edit workflow files or the changelog. LEARN now saves the average action time per kind and context (`avg_ms`) and the duration of each history record (`duration_ms`). The memory schema stays on version 1 and the action list is unchanged.
+- **Tests and docs**: `test/repo-agent.test.js` now covers the workflow pin check, the changelog order check, the learned action durations, the speed tie-break and the English cache; `docs/research/round-1.102.0.md` lists the sources and `docs/VERIFY.md` has the 1.102.0 steps.
+- Version 1.102.0.
+
 ## 1.101.0 - 2026-12-29
 
 - **Smarter repo agent**: the repo agent now catches broken page assets and workflow links. OBSERVE checks that every local script and stylesheet in `renderer/index.html` exists, and that every `npm run` script, `node` file and `python3` file named in `.github/workflows` exists in the repo. The retry penalty now grows with the failure count (0.85 at two failures, 0.72 at three, 0.61 at four, down to 0.4 at most), so an action that keeps failing waits behind healthy actions for longer, and a failure streak of two drops the confidence shown in `status` to low until a success resets it. A CI result from `gh` is cached in `.agent/ci-cache.json` for two minutes, so repeated observations skip the network call.

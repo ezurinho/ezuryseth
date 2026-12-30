@@ -10,8 +10,9 @@
 // doubles the cooldown up to six hours. The next candidate runs while the top
 // one is blocked. A retry penalty grows with the failure count, a failure
 // streak of two drops the confidence to low, every real cycle keeps a small
-// copy of the last observation in memory, and the lint and CI results are
-// cached for a short time.
+// copy of the last observation in memory and records how long the action took,
+// so equal scores go to the faster action. The English, lint and CI results
+// are cached for a short time.
 
 const fs = require('node:fs');
 const os = require('node:os');
@@ -24,6 +25,7 @@ const MEMORY_REL = path.join('.agent', 'memory.json');
 const TEST_CACHE_REL = path.join('.agent', 'test-cache.json');
 const LINT_CACHE_REL = path.join('.agent', 'lint-cache.json');
 const CI_CACHE_REL = path.join('.agent', 'ci-cache.json');
+const ENGLISH_CACHE_REL = path.join('.agent', 'english-cache.json');
 const MEMORY_VERSION = 1;
 const HISTORY_CAP = 200;
 const RECENT_WINDOW = 5;
@@ -36,6 +38,7 @@ const CONFIDENCE_MEDIUM_TRIES = 3;
 const CONFIDENCE_HIGH_TRIES = 8;
 const TEST_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const CI_CACHE_TTL_MS = 2 * 60 * 1000;
+const ENGLISH_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const RENDER_TOLERANCE_MS = 60 * 1000;
 const ICON_TIMEOUT_MS = 60 * 1000;
 const TEST_TIMEOUT_MS = 10 * 60 * 1000;
@@ -103,6 +106,10 @@ function lintCachePathFor(root) {
 
 function ciCachePathFor(root) {
   return path.join(root, CI_CACHE_REL);
+}
+
+function englishCachePathFor(root) {
+  return path.join(root, ENGLISH_CACHE_REL);
 }
 
 function readText(file) {
@@ -178,6 +185,8 @@ function normalizeCounts(value) {
   if (!Number.isFinite(wins) || !Number.isFinite(losses) || !Number.isFinite(tries)) return null;
   if (wins < 0 || losses < 0 || tries < 0) return null;
   const streak = Number(value.streak);
+  const avgRaw = value.avg_ms;
+  const avg = avgRaw === undefined || avgRaw === null || avgRaw === '' ? null : Number(avgRaw);
   return {
     wins,
     losses,
@@ -185,6 +194,7 @@ function normalizeCounts(value) {
     streak: Number.isFinite(streak) && streak >= 0 ? Math.floor(streak) : 0,
     recent: normalizeRecent(value.recent),
     last: typeof value.last === 'string' ? value.last : null,
+    avg_ms: Number.isFinite(avg) && avg >= 0 ? Math.round(avg) : null,
   };
 }
 
@@ -232,6 +242,7 @@ function normalizeMemory(raw) {
       last: counts.last,
       streak: counts.streak,
       recent: counts.recent,
+      avg_ms: counts.avg_ms,
       contexts,
     };
   }
@@ -253,14 +264,19 @@ function normalizeMemory(raw) {
   for (const item of raw.history) {
     if (!item || typeof item !== 'object') return null;
     if (typeof item.kind !== 'string' || typeof item.ts !== 'string') return null;
-    history.push({
+    const entry = {
       ts: item.ts,
       kind: item.kind,
       context: typeof item.context === 'string' ? item.context : '',
       score: Number(item.score) || 0,
       ok: item.ok === true,
       detail: typeof item.detail === 'string' ? item.detail : '',
-    });
+    };
+    const duration = Number(item.duration_ms);
+    if (item.duration_ms !== undefined && item.duration_ms !== null && Number.isFinite(duration) && duration >= 0) {
+      entry.duration_ms = Math.round(duration);
+    }
+    history.push(entry);
   }
   const capped = history.slice(-HISTORY_CAP);
   // Old memory files only kept the totals. Fill the recent window, the failure
@@ -279,7 +295,7 @@ function normalizeMemory(raw) {
       for (const entry of own) {
         const context = entry.context || '';
         const contextCounts = stat.contexts[context]
-          || { wins: 0, losses: 0, tries: 0, streak: 0, recent: [], last: null };
+          || { wins: 0, losses: 0, tries: 0, streak: 0, recent: [], last: null, avg_ms: null };
         contextCounts.tries += 1;
         if (entry.ok) {
           contextCounts.wins += 1;
@@ -432,6 +448,7 @@ function findBlock(memory, kind, context) {
 }
 
 function summarizeCounts(entry) {
+  const avg = entry.avg_ms;
   return {
     wins: entry.wins,
     losses: entry.losses,
@@ -441,8 +458,35 @@ function summarizeCounts(entry) {
     recent_rate: round4(recentRateFor(entry)),
     streak: entry.streak || 0,
     confidence: confidenceFor(entry.tries, entry.streak || 0),
+    avg_ms: typeof avg === 'number' && Number.isFinite(avg) && avg >= 0 ? Math.round(avg) : null,
     last: entry.last || null,
   };
+}
+
+function averageMsFor(memory, kind) {
+  const entry = memory && memory.stats ? memory.stats[kind] : null;
+  const value = entry && entry.avg_ms;
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+function nextAverageMs(previous, durationMs, tries) {
+  const prior = typeof previous === 'number' && Number.isFinite(previous) && previous >= 0 ? previous : 0;
+  return Math.round(((prior * (tries - 1)) + durationMs) / tries);
+}
+
+function rankCandidates(candidates, memory) {
+  const speedOf = (entry) => {
+    const value = averageMsFor(memory, entry.kind);
+    return value === null ? Infinity : value;
+  };
+  return [...candidates].sort((left, right) => {
+    if (right.score !== left.score) return right.score - left.score;
+    if (right.base !== left.base) return right.base - left.base;
+    const leftSpeed = speedOf(left);
+    const rightSpeed = speedOf(right);
+    if (leftSpeed !== rightSpeed) return leftSpeed - rightSpeed;
+    return left.kind.localeCompare(right.kind) || left.context.localeCompare(right.context);
+  });
 }
 
 function summarizeMemory(memory, nowMs = Date.now()) {
@@ -592,21 +636,107 @@ function checkShortChangelog(root) {
   };
 }
 
-function checkEnglish(root) {
+function englishSignature(root, gate) {
+  const files = [...gate.targets(root)];
+  const testFolder = path.join(root, 'test');
   try {
-    const gate = require('../tools/check-english.js');
-    const findings = gate.check(root);
-    if (findings.length === 0) {
-      return { name: 'english', ok: true, detail: 'all copy files are clean English' };
+    for (const name of fs.readdirSync(testFolder)) {
+      if (name.endsWith('.js') && name !== 'english-gate.test.js') files.push(path.join('test', name));
     }
-    return {
-      name: 'english',
-      ok: false,
-      detail: `${findings.length} finding(s): ${findings[0]}`,
-    };
+  } catch { /* a repo without tests has nothing extra to watch */ }
+  let newest = 0;
+  let size = 0;
+  let count = 0;
+  for (const relative of files) {
+    try {
+      const stat = fs.statSync(path.join(root, relative));
+      if (!stat.isFile()) continue;
+      count += 1;
+      size += stat.size;
+      if (stat.mtimeMs > newest) newest = stat.mtimeMs;
+    } catch { /* a missing file changes the count on the next run */ }
+  }
+  return { sig: `${count}:${Math.round(newest)}:${size}`, count };
+}
+
+function checkChangelogOrder(root) {
+  const changelog = readText(path.join(root, 'CHANGELOG.md'));
+  if (changelog === null) {
+    return { name: 'changelog_order', ok: false, detail: 'CHANGELOG.md is missing' };
+  }
+  const versions = [];
+  for (const line of changelog.replace(/\r\n/g, '\n').split('\n')) {
+    const match = line.match(/^##\s+(\d+)\.(\d+)\.(\d+)(?:\s|$)/);
+    if (match) {
+      versions.push({
+        raw: `${match[1]}.${match[2]}.${match[3]}`,
+        parts: [Number(match[1]), Number(match[2]), Number(match[3])],
+      });
+    }
+  }
+  if (!versions.length) {
+    return { name: 'changelog_order', ok: false, detail: 'CHANGELOG.md has no version headings' };
+  }
+  const problems = [];
+  const seen = new Set();
+  for (let index = 0; index < versions.length; index += 1) {
+    const current = versions[index];
+    if (seen.has(current.raw)) problems.push(`${current.raw} appears more than once`);
+    seen.add(current.raw);
+    if (index > 0) {
+      const previous = versions[index - 1];
+      const order = current.parts[0] - previous.parts[0]
+        || current.parts[1] - previous.parts[1]
+        || current.parts[2] - previous.parts[2];
+      if (order > 0) problems.push(`${current.raw} is newer than ${previous.raw} above it`);
+    }
+  }
+  if (problems.length) {
+    return { name: 'changelog_order', ok: false, detail: problems.slice(0, 3).join('; ') };
+  }
+  return { name: 'changelog_order', ok: true, detail: `${versions.length} version(s) in descending order` };
+}
+
+function checkEnglish(root) {
+  let gate;
+  try {
+    gate = require('../tools/check-english.js');
   } catch (error) {
     return { name: 'english', ok: false, detail: `english check failed: ${error.message}` };
   }
+  const cachePath = englishCachePathFor(root);
+  const signature = englishSignature(root, gate);
+  const cache = readJson(cachePath, null);
+  if (cache && cache.version === 1 && cache.ok === true && cache.sig === signature.sig && typeof cache.detail === 'string') {
+    const ts = Date.parse(cache.ts);
+    if (Number.isFinite(ts) && (Date.now() - ts) <= ENGLISH_CACHE_TTL_MS) {
+      return { name: 'english', ok: true, detail: `${cache.detail} (cached)` };
+    }
+  }
+  let findings;
+  try {
+    findings = gate.check(root);
+  } catch (error) {
+    return { name: 'english', ok: false, detail: `english check failed: ${error.message}` };
+  }
+  if (findings.length === 0) {
+    const detail = 'all copy files are clean English';
+    writeFileAtomic(cachePath, `${JSON.stringify({
+      version: 1,
+      ts: new Date().toISOString(),
+      ok: true,
+      sig: signature.sig,
+      files: signature.count,
+      detail,
+    }, null, 2)}\n`);
+    return { name: 'english', ok: true, detail };
+  }
+  try { fs.rmSync(cachePath, { force: true }); } catch { /* best effort */ }
+  return {
+    name: 'english',
+    ok: false,
+    detail: `${findings.length} finding(s): ${findings[0]}`,
+  };
 }
 
 function helpFlagsFromMain(root) {
@@ -846,6 +976,66 @@ function checkWorkflowTargets(root, pkg) {
     ok: true,
     detail: `${checked.size} workflow command(s) point to real scripts and files`,
   };
+}
+
+function workflowActionUses(text) {
+  const uses = [];
+  let blockIndent = null;
+  for (const line of String(text || '').split(/\r?\n/)) {
+    const trimmed = line.trim();
+    const indent = line.match(/^\s*/)[0].length;
+    if (blockIndent !== null) {
+      if (!trimmed) continue;
+      if (indent > blockIndent) continue;
+      blockIndent = null;
+    }
+    if (/:\s*[|>][+-]?\s*$/.test(line) && !/^\s*#/.test(line)) {
+      blockIndent = indent;
+      continue;
+    }
+    if (/^\s*#/.test(line)) continue;
+    const match = line.match(/^\s*(?:-\s+)?uses:\s*['"]?([^\s'"#]+)['"]?/);
+    if (match) uses.push(match[1]);
+  }
+  return uses;
+}
+
+function checkWorkflowPins(root) {
+  const folder = path.join(root, '.github', 'workflows');
+  let names = [];
+  try {
+    names = fs.readdirSync(folder).filter((name) => /\.ya?ml$/.test(name)).sort();
+  } catch {
+    names = [];
+  }
+  if (!names.length) {
+    return { name: 'workflow_pins', ok: true, detail: 'no workflow files to check' };
+  }
+  const pinned = /^[\w.-]+\/[\w.-]+(?:\/[^@\s]*)?@[0-9a-fA-F]{40}$/;
+  const problems = [];
+  const seen = new Set();
+  let uses = 0;
+  for (const name of names) {
+    const text = readText(path.join(folder, name));
+    if (text === null) continue;
+    const relative = `.github/workflows/${name}`;
+    for (const ref of workflowActionUses(text)) {
+      if (seen.has(ref)) continue;
+      seen.add(ref);
+      uses += 1;
+      if (ref.startsWith('./') || ref.startsWith('../')) {
+        if (!fs.existsSync(path.join(root, ref))) problems.push(`${relative} uses missing local action ${ref}`);
+      } else if (ref.startsWith('docker://')) {
+        problems.push(`${relative} uses docker action ${ref} without a commit pin`);
+      } else if (!pinned.test(ref)) {
+        problems.push(`${relative} uses ${ref} without a full commit SHA`);
+      }
+    }
+  }
+  if (problems.length) {
+    return { name: 'workflow_pins', ok: false, detail: problems.slice(0, 3).join('; ') };
+  }
+  return { name: 'workflow_pins', ok: true, detail: `${uses} action use(s) pinned to commit SHAs` };
 }
 
 function memoryIssues(memory, nowMs = Date.now()) {
@@ -1223,6 +1413,7 @@ function observe(options = {}) {
   const checks = [
     timedCheck(() => checkVersionConsistency(root, pkg)),
     timedCheck(() => checkShortChangelog(root)),
+    timedCheck(() => checkChangelogOrder(root)),
     timedCheck(() => checkEnglish(root)),
     timedCheck(() => checkReadmeTruth(root, pkg)),
     timedCheck(() => checkReadmeLinks(root)),
@@ -1231,6 +1422,7 @@ function observe(options = {}) {
     timedCheck(() => checkPackageFiles(root, pkg)),
     timedCheck(() => checkRendererAssets(root)),
     timedCheck(() => checkWorkflowTargets(root, pkg)),
+    timedCheck(() => checkWorkflowPins(root)),
     timedCheck(() => checkLint(root, options)),
     timedCheck(() => testsState.check),
     timedCheck(() => renders.check),
@@ -1410,13 +1602,7 @@ function decide(observation, options = {}) {
     }
   }
 
-  candidates.sort((left, right) => (
-    right.score - left.score
-    || right.base - left.base
-    || left.kind.localeCompare(right.kind)
-    || left.context.localeCompare(right.context)
-  ));
-  return candidates;
+  return rankCandidates(candidates, memory);
 }
 
 function actSyncVersion(root, context, dryRun) {
@@ -1797,6 +1983,11 @@ function learn(candidate, result, options = {}) {
   const context = String((candidate && candidate.context) || '');
   const detail = String((result && result.detail) || '').slice(0, 500);
   const score = candidate && Number.isFinite(candidate.score) ? candidate.score : 0;
+  const rawDuration = options.durationMs;
+  const durationMs = rawDuration !== undefined && rawDuration !== null
+    && Number.isFinite(Number(rawDuration)) && Number(rawDuration) >= 0
+    ? Math.round(Number(rawDuration))
+    : null;
 
   const stat = memory.stats[kind]
     || { wins: 0, losses: 0, tries: 0, last: null, streak: 0, recent: [], contexts: {} };
@@ -1810,6 +2001,7 @@ function learn(candidate, result, options = {}) {
   }
   stat.last = ts;
   stat.recent = [...(stat.recent || []), ok].slice(-RECENT_WINDOW);
+  if (durationMs !== null) stat.avg_ms = nextAverageMs(stat.avg_ms, durationMs, stat.tries);
   if (!stat.contexts) stat.contexts = {};
   const contextEntry = stat.contexts[context]
     || { wins: 0, losses: 0, tries: 0, streak: 0, recent: [], last: null };
@@ -1823,10 +2015,13 @@ function learn(candidate, result, options = {}) {
   }
   contextEntry.last = ts;
   contextEntry.recent = [...(contextEntry.recent || []), ok].slice(-RECENT_WINDOW);
+  if (durationMs !== null) contextEntry.avg_ms = nextAverageMs(contextEntry.avg_ms, durationMs, contextEntry.tries);
   stat.contexts[context] = contextEntry;
   memory.stats[kind] = stat;
 
-  memory.history.push({ ts, kind, context, score, ok, detail });
+  const record = { ts, kind, context, score, ok, detail };
+  if (durationMs !== null) record.duration_ms = durationMs;
+  memory.history.push(record);
   if (memory.history.length > HISTORY_CAP) {
     memory.history = memory.history.slice(memory.history.length - HISTORY_CAP);
   }
@@ -1965,9 +2160,11 @@ function run_cycle(options = {}) {
   let memoryAfter = memoryBefore;
   let summary = summarizeMemory(memoryBefore, nowMs);
   if (chosen) {
+    const startedAct = Date.now();
     result = act(chosen, { dryRun, root, now: nowMs });
+    const durationMs = Date.now() - startedAct;
     if (!dryRun) {
-      learn(chosen, result, { root, memoryPath: file, now: nowMs });
+      learn(chosen, result, { root, memoryPath: file, now: nowMs, durationMs });
     }
   }
   if (!dryRun) {
@@ -2013,6 +2210,8 @@ module.exports = {
   cooldownForFailures,
   cooldownUntilMs,
   retryPenaltyFor,
+  averageMsFor,
+  rankCandidates,
   isBlockedAt,
   memoryIssues,
   observationSummary,
@@ -2024,10 +2223,12 @@ module.exports = {
   testCachePathFor,
   lintCachePathFor,
   ciCachePathFor,
+  englishCachePathFor,
   MEMORY_REL,
   TEST_CACHE_REL,
   LINT_CACHE_REL,
   CI_CACHE_REL,
+  ENGLISH_CACHE_REL,
   HISTORY_CAP,
   RECENT_WINDOW,
   BLOCK_COOLDOWN_MS,
@@ -2036,5 +2237,6 @@ module.exports = {
   RETRY_PENALTY,
   RETRY_PENALTY_FLOOR,
   CI_CACHE_TTL_MS,
+  ENGLISH_CACHE_TTL_MS,
   KIND_LABELS,
 };

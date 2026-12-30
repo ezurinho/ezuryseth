@@ -86,11 +86,13 @@ function printStatus(summary) {
   const kinds = Object.entries(summary.per_kind || {});
   if (kinds.length) {
     for (const [kind, entry] of kinds) {
-      const extra = [
+      const parts = [
         `confidence ${entry.confidence || 'low'}`,
         `streak ${entry.streak || 0}`,
         `recent ${Math.round((entry.recent_rate !== undefined ? entry.recent_rate : entry.rate) * 100)}%`,
-      ].join(' · ');
+      ];
+      if (typeof entry.avg_ms === 'number' && Number.isFinite(entry.avg_ms)) parts.push(`avg ${entry.avg_ms} ms`);
+      const extra = parts.join(' · ');
       console.log(`kind: ${kind} · ${entry.wins}/${entry.tries} · rate ${Math.round(entry.rate * 100)}% · ${extra}`);
       const contexts = Object.entries(entry.contexts || {});
       for (const [context, contextEntry] of contexts) {

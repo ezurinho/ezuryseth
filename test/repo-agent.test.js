@@ -147,6 +147,7 @@ function checkObservation(overrides = {}) {
   const checks = [
     { name: 'version_consistency', ok: true, detail: 'agree' },
     { name: 'short_changelog', ok: true, detail: 'ok' },
+    { name: 'changelog_order', ok: true, detail: 'ok' },
     { name: 'english', ok: true, detail: 'clean' },
     { name: 'readme_truth', ok: true, detail: 'ok' },
     { name: 'readme_links', ok: true, detail: '1 local link(s) resolve' },
@@ -155,6 +156,7 @@ function checkObservation(overrides = {}) {
     { name: 'package_files', ok: true, detail: 'build files and script targets exist' },
     { name: 'renderer_assets', ok: true, detail: 'renderer assets resolve' },
     { name: 'workflow_targets', ok: true, detail: 'workflow targets exist' },
+    { name: 'workflow_pins', ok: true, detail: 'ok' },
     { name: 'lint', ok: true, detail: 'clean' },
     { name: 'tests', ok: true, detail: 'ok' },
     { name: 'renders_fresh', ok: true, detail: 'ok' },
@@ -194,6 +196,8 @@ function copyRepo() {
       if (relative === 'dist' || relative.startsWith('dist/')) return false;
       if (relative === '.agent/test-cache.json') return false;
       if (relative === '.agent/lint-cache.json') return false;
+      if (relative === '.agent/ci-cache.json') return false;
+      if (relative === '.agent/english-cache.json') return false;
       if (relative === '.agent/memory.json') return false;
       return true;
     },
@@ -232,6 +236,7 @@ test('observe reads the real checks on a clean fixture', () => {
   assert.deepEqual(names, [
     'version_consistency',
     'short_changelog',
+    'changelog_order',
     'english',
     'readme_truth',
     'readme_links',
@@ -240,6 +245,7 @@ test('observe reads the real checks on a clean fixture', () => {
     'package_files',
     'renderer_assets',
     'workflow_targets',
+    'workflow_pins',
     'lint',
     'tests',
     'renders_fresh',
@@ -258,8 +264,10 @@ test('observe reads the real checks on a clean fixture', () => {
   assert.match(observation.checks.find((check) => check.name === 'icon_assets').detail, /match scripts\/make-icon\.js/);
   assert.equal(observation.checks.find((check) => check.name === 'docs_freshness').detail, 'research note and VERIFY section exist for 2.0.0');
   assert.equal(observation.checks.find((check) => check.name === 'package_files').detail, '0 build file(s), 1 script target(s) exist');
+  assert.equal(observation.checks.find((check) => check.name === 'changelog_order').detail, '1 version(s) in descending order');
   assert.equal(observation.checks.find((check) => check.name === 'renderer_assets').detail, '0 renderer script(s) and style(s) resolve');
   assert.equal(observation.checks.find((check) => check.name === 'workflow_targets').detail, 'no workflow files to check');
+  assert.equal(observation.checks.find((check) => check.name === 'workflow_pins').detail, 'no workflow files to check');
   assert.equal(observation.checks.find((check) => check.name === 'memory_health').detail, 'memory is tidy (0 kind(s), 0 block(s))');
   assert.deepEqual(observation.ci, {
     state: 'unknown',
@@ -840,8 +848,8 @@ test('the real repo passes the real checks and ranks the real signals', () => {
   assert.equal(observation.version, PACKAGE.version);
   assert.match(observation.version, /^\d+\.\d+\.\d+$/);
   const checks = new Map(observation.checks.map((check) => [check.name, check]));
-  assert.equal(checks.size, 15);
-  for (const name of ['version_consistency', 'short_changelog', 'english', 'readme_truth', 'readme_links', 'icon_assets', 'docs_freshness', 'package_files', 'renderer_assets', 'workflow_targets', 'lint', 'memory_valid', 'memory_health']) {
+  assert.equal(checks.size, 17);
+  for (const name of ['version_consistency', 'short_changelog', 'changelog_order', 'english', 'readme_truth', 'readme_links', 'icon_assets', 'docs_freshness', 'package_files', 'renderer_assets', 'workflow_targets', 'workflow_pins', 'lint', 'memory_valid', 'memory_health']) {
     assert.equal(checks.get(name).ok, true, `${name}: ${checks.get(name).detail}`);
   }
   assert.match(checks.get('version_consistency').detail, new RegExp(PACKAGE.version.replace(/\./g, '\\.')));
@@ -853,6 +861,8 @@ test('the real repo passes the real checks and ranks the real signals', () => {
   assert.match(checks.get('package_files').detail, /build file\(s\), \d+ script target\(s\) exist/);
   assert.match(checks.get('renderer_assets').detail, /\d+ renderer script\(s\) and style\(s\) resolve/);
   assert.match(checks.get('workflow_targets').detail, /\d+ workflow command\(s\) point to real scripts and files/);
+  assert.match(checks.get('changelog_order').detail, /\d+ version\(s\) in descending order/);
+  assert.match(checks.get('workflow_pins').detail, /\d+ action use\(s\) pinned to commit SHAs/);
   assert.match(checks.get('memory_health').detail, /memory is tidy/);
   assert.ok(observation.checks.every((check) => typeof check.duration_ms === 'number'));
   assert.equal(typeof observation.duration_ms, 'number');
@@ -1135,11 +1145,11 @@ test('a blocked action waits for the cooldown and retries with a penalty', () =>
 test('status shows per-kind confidence, streak, recent rate and contexts', () => {
   const root = makeFixture();
   const target = candidate('refresh_renders', 'docs/renders', 0.38);
-  agent.learn(target, { ok: true, detail: 'one' }, { root });
+  agent.learn(target, { ok: true, detail: 'one' }, { root, durationMs: 30 });
   assert.equal(agent.status({ root }).per_kind.refresh_renders.confidence, 'low');
-  agent.learn(target, { ok: true, detail: 'two' }, { root });
+  agent.learn(target, { ok: true, detail: 'two' }, { root, durationMs: 50 });
   assert.equal(agent.status({ root }).per_kind.refresh_renders.confidence, 'low');
-  agent.learn(target, { ok: true, detail: 'three' }, { root });
+  agent.learn(target, { ok: true, detail: 'three' }, { root, durationMs: 40 });
   assert.equal(agent.status({ root }).per_kind.refresh_renders.confidence, 'medium');
   for (let index = 0; index < 5; index += 1) {
     agent.learn(target, { ok: true, detail: `more ${index}` }, { root });
@@ -1147,10 +1157,12 @@ test('status shows per-kind confidence, streak, recent rate and contexts', () =>
   const status = agent.status({ root });
   assert.equal(status.per_kind.refresh_renders.tries, 8);
   assert.equal(status.per_kind.refresh_renders.confidence, 'high');
+  assert.equal(status.per_kind.refresh_renders.avg_ms, 40);
   assert.equal(status.per_kind.refresh_renders.contexts['docs/renders'].confidence, 'high');
+  assert.equal(status.per_kind.refresh_renders.contexts['docs/renders'].avg_ms, 40);
   const text = runCli(['status', '--root', root]);
   assert.equal(text.status, 0, text.stderr);
-  assert.match(text.stdout, /kind: refresh_renders · 8\/8 · rate 88% · confidence high · streak 0 · recent 86%/);
+  assert.match(text.stdout, /kind: refresh_renders · 8\/8 · rate 88% · confidence high · streak 0 · recent 86% · avg 40 ms/);
   assert.match(text.stdout, /context docs\/renders · 8\/8 · rate 88% · confidence high/);
 });
 
@@ -1476,8 +1488,8 @@ test('a real cycle saves the last observation and skips unchanged writes', () =>
   assert.equal(saved.history.length, 1);
   const observed = saved.last_observation;
   assert.equal(observed.version, '2.0.0');
-  assert.equal(observed.checks_total, 15);
-  assert.equal(observed.checks_ok, 14);
+  assert.equal(observed.checks_total, 17);
+  assert.equal(observed.checks_ok, 16);
   assert.deepEqual(observed.failed, ['version_consistency']);
   assert.deepEqual(observed.tests, { total: 5, passed: 5, failed: 0 });
   assert.equal(observed.ci, 'unknown');
@@ -1488,13 +1500,13 @@ test('a real cycle saves the last observation and skips unchanged writes', () =>
   assert.deepEqual(status.last_observation, observed);
   const text = runCli(['status', '--root', root]);
   assert.equal(text.status, 0, text.stderr);
-  assert.match(text.stdout, /observed: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z · 14\/15 checks ok · failed: version_consistency/);
+  assert.match(text.stdout, /observed: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z · 16\/17 checks ok · failed: version_consistency/);
 
   const second = agent.run_cycle({ root, lint: false, ci: false });
   assert.equal(second.chosen, null);
   const afterIdle = JSON.parse(read(root, '.agent/memory.json'));
   assert.equal(afterIdle.history.length, 1);
-  assert.equal(afterIdle.last_observation.checks_ok, 15);
+  assert.equal(afterIdle.last_observation.checks_ok, 17);
   assert.deepEqual(afterIdle.last_observation.failed, []);
   const before = read(root, '.agent/memory.json');
   const third = agent.run_cycle({ root, lint: false, ci: false });
@@ -1710,4 +1722,176 @@ test('ci results are cached for two minutes and refreshed after', () => {
   const wrongSlug = agent.observe({ root, lint: false });
   assert.equal(wrongSlug.ci.detail.endsWith('(cached)'), false);
   assert.notEqual(wrongSlug.ci.last && wrongSlug.ci.last.workflow, 'other-workflow');
+});
+
+test('workflow pins and changelog order checks report real gaps', () => {
+  const root = makeFixture();
+  const observeClean = () => {
+    freshCache(root);
+    return agent.observe({ root, lint: false, ci: false });
+  };
+  write(root, '.github/workflows/ci.yml', [
+    'name: CI',
+    'jobs:',
+    '  test:',
+    '    steps:',
+    '      - uses: actions/checkout@v7',
+    '      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0',
+    '      - uses: ./local-action',
+    '      - run: |',
+    '          echo "uses: actions/fake@v1"',
+    '',
+  ].join('\n'));
+  const broken = observeClean();
+  const pinCheck = broken.checks.find((check) => check.name === 'workflow_pins');
+  assert.equal(pinCheck.ok, false);
+  assert.match(pinCheck.detail, /ci\.yml uses actions\/checkout@v7 without a full commit SHA/);
+  assert.match(pinCheck.detail, /ci\.yml uses missing local action \.\/local-action/);
+  assert.equal(/actions\/fake/.test(pinCheck.detail), false, 'a uses line inside a run block is not an action');
+  assert.deepEqual(agent.decide(broken, { root }), []);
+  write(root, 'local-action/action.yml', 'name: Local\n');
+  write(root, '.github/workflows/ci.yml', [
+    'name: CI',
+    'jobs:',
+    '  test:',
+    '    steps:',
+    '      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0',
+    '      - uses: ./local-action',
+    '',
+  ].join('\n'));
+  const pinsOk = observeClean().checks.find((check) => check.name === 'workflow_pins');
+  assert.equal(pinsOk.ok, true);
+  assert.equal(pinsOk.detail, '2 action use(s) pinned to commit SHAs');
+
+  write(root, 'CHANGELOG.md', [
+    '## 2.0.0 - 2026-12-29',
+    '',
+    '- **First thing**: the first bullet.',
+    '- **Second thing**: the second bullet.',
+    '- Version 2.0.0.',
+    '',
+    '## 1.9.0 - 2026-12-28',
+    '',
+    '- **Older**: one line.',
+    '',
+    '## 1.10.0 - 2026-12-27',
+    '',
+    '- **Newer**: two lines.',
+    '',
+    '## 1.9.0 - 2026-12-26',
+    '',
+    '- **Repeat**: three lines.',
+    '',
+  ].join('\n'));
+  const orderBroken = observeClean();
+  const orderCheck = orderBroken.checks.find((check) => check.name === 'changelog_order');
+  assert.equal(orderCheck.ok, false);
+  assert.match(orderCheck.detail, /1\.10\.0 is newer than 1\.9\.0 above it/);
+  assert.match(orderCheck.detail, /1\.9\.0 appears more than once/);
+  assert.deepEqual(agent.decide(orderBroken, { root }), []);
+});
+
+test('action durations are learned and break ties between equal actions', () => {
+  const memory = agent.emptyMemory();
+  memory.stats.sync_version_consistency = {
+    wins: 1,
+    losses: 0,
+    tries: 1,
+    last: '2026-12-30T10:00:00.000Z',
+    streak: 0,
+    recent: [true],
+    avg_ms: 120,
+    contexts: {},
+  };
+  memory.stats.refresh_test_cache = {
+    wins: 1,
+    losses: 0,
+    tries: 1,
+    last: '2026-12-30T10:00:00.000Z',
+    streak: 0,
+    recent: [true],
+    avg_ms: 15,
+    contexts: {},
+  };
+  assert.equal(agent.averageMsFor(memory, 'refresh_test_cache'), 15);
+  assert.equal(agent.averageMsFor(memory, 'fix_lint_issues'), null);
+  const ranked = agent.rankCandidates([
+    { kind: 'sync_version_consistency', context: 'package-lock.json', score: 0.5, base: 0.8 },
+    { kind: 'fix_lint_issues', context: 'eslint', score: 0.5, base: 0.8 },
+    { kind: 'refresh_test_cache', context: 'npm test', score: 0.5, base: 0.8 },
+  ], memory);
+  assert.deepEqual(ranked.map((entry) => entry.kind), [
+    'refresh_test_cache',
+    'sync_version_consistency',
+    'fix_lint_issues',
+  ]);
+  const higherScore = agent.rankCandidates([
+    { kind: 'sync_version_consistency', context: 'package-lock.json', score: 0.5, base: 0.8 },
+    { kind: 'refresh_test_cache', context: 'npm test', score: 0.6, base: 0.8 },
+  ], memory);
+  assert.equal(higherScore[0].kind, 'refresh_test_cache', 'the score still comes first');
+  const higherBase = agent.rankCandidates([
+    { kind: 'refresh_test_cache', context: 'npm test', score: 0.5, base: 0.7 },
+    { kind: 'sync_version_consistency', context: 'package-lock.json', score: 0.5, base: 0.8 },
+  ], memory);
+  assert.equal(higherBase[0].kind, 'sync_version_consistency', 'the base still comes before the speed');
+
+  const root = makeFixture({ lockVersion: '1.0.0' });
+  const target = candidate('refresh_test_cache', 'npm test', 0.5);
+  agent.learn(target, { ok: true, detail: 'one' }, { root, durationMs: 30 });
+  const summary = agent.learn(target, { ok: true, detail: 'two' }, { root, durationMs: 50 });
+  assert.equal(summary.per_kind.refresh_test_cache.avg_ms, 40);
+  assert.equal(summary.per_kind.refresh_test_cache.contexts['npm test'].avg_ms, 40);
+  const saved = JSON.parse(read(root, '.agent/memory.json'));
+  assert.equal(saved.stats.refresh_test_cache.avg_ms, 40);
+  assert.equal(saved.stats.refresh_test_cache.contexts['npm test'].avg_ms, 40);
+  assert.equal(saved.history[1].duration_ms, 50);
+  const status = agent.status({ root });
+  assert.equal(status.per_kind.refresh_test_cache.avg_ms, 40);
+  const text = runCli(['status', '--root', root]);
+  assert.equal(text.status, 0, text.stderr);
+  assert.match(text.stdout, /kind: refresh_test_cache · 2\/2 · rate 75% · confidence low · streak 0 · recent 75% · avg 40 ms/);
+
+  const cycle = agent.run_cycle({ root, ci: false, lint: false });
+  assert.equal(cycle.chosen.kind, 'sync_version_consistency');
+  const afterCycle = JSON.parse(read(root, '.agent/memory.json'));
+  assert.equal(typeof afterCycle.stats.sync_version_consistency.avg_ms, 'number');
+  assert.ok(afterCycle.stats.sync_version_consistency.avg_ms >= 0);
+  assert.equal(typeof afterCycle.history[afterCycle.history.length - 1].duration_ms, 'number');
+});
+
+test('english check is cached until a copy file changes', () => {
+  const root = makeFixture();
+  const cachePath = agent.englishCachePathFor(root);
+  assert.equal(cachePath, path.join(root, '.agent', 'english-cache.json'));
+  const first = agent.observe({ root, lint: false, ci: false }).checks.find((check) => check.name === 'english');
+  assert.equal(first.ok, true);
+  assert.equal(first.detail, 'all copy files are clean English');
+  assert.equal(fs.existsSync(cachePath), true);
+  const cache = JSON.parse(read(root, '.agent/english-cache.json'));
+  assert.equal(cache.version, 1);
+  assert.equal(cache.ok, true);
+  assert.equal(typeof cache.files, 'number');
+  assert.match(cache.sig, /^\d+:\d+:\d+$/);
+  const second = agent.observe({ root, lint: false, ci: false }).checks.find((check) => check.name === 'english');
+  assert.equal(second.ok, true);
+  assert.equal(second.detail, 'all copy files are clean English (cached)');
+
+  const readme = read(root, 'README.md');
+  write(root, 'README.md', `${readme}\nEl equipo revisa la ventana.\n`);
+  const broken = agent.observe({ root, lint: false, ci: false }).checks.find((check) => check.name === 'english');
+  assert.equal(broken.ok, false);
+  assert.match(broken.detail, /finding\(s\)/);
+  assert.equal(fs.existsSync(cachePath), false, 'a failing check removes the cached clean result');
+
+  write(root, 'README.md', readme);
+  const fixed = agent.observe({ root, lint: false, ci: false }).checks.find((check) => check.name === 'english');
+  assert.equal(fixed.ok, true);
+  assert.equal(fixed.detail, 'all copy files are clean English');
+  const stale = JSON.parse(read(root, '.agent/english-cache.json'));
+  stale.ts = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString();
+  write(root, '.agent/english-cache.json', `${JSON.stringify(stale, null, 2)}\n`);
+  const again = agent.observe({ root, lint: false, ci: false }).checks.find((check) => check.name === 'english');
+  assert.equal(again.ok, true);
+  assert.equal(again.detail, 'all copy files are clean English');
 });
