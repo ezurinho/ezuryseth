@@ -102,7 +102,7 @@ function stubBridge() {
     window.__accountsFail = false;
     window.__accountsMode = 'real';
     window.fps = new Proxy({
-      getInfo: () => ok({ isAdmin: true, version: '1.99.0' }),
+      getInfo: () => ok({ isAdmin: true, version: '1.100.0' }),
       getPrefs: () => ok({ scanSkip: [], keepList: [], restorePointPick: false, tempPick: true }),
       savePrefs: (patch) => ok(patch),
       getDiskInfo: () => ok({ root: 'C:\\', total: 500 * 1024 * 1024 * 1024, free: 120 * 1024 * 1024 * 1024, freePercent: 24 }),

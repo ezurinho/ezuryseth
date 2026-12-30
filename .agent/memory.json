@@ -2,24 +2,26 @@
   "version": 1,
   "stats": {
     "sync_short_changelog": {
-      "wins": 1,
+      "wins": 2,
       "losses": 0,
-      "tries": 1,
-      "last": "2026-12-29T21:08:00.336Z",
+      "tries": 2,
+      "last": "2026-12-30T04:20:23.953Z",
       "streak": 0,
       "recent": [
+        true,
         true
       ],
       "contexts": {
         "renderer/app.js": {
-          "wins": 1,
+          "wins": 2,
           "losses": 0,
-          "tries": 1,
+          "tries": 2,
           "streak": 0,
           "recent": [
+            true,
             true
           ],
-          "last": "2026-12-29T21:08:00.336Z"
+          "last": "2026-12-30T04:20:23.953Z"
         }
       }
     },
@@ -143,6 +145,31 @@
       "score": 0.1414,
       "ok": true,
       "detail": "rebuilt the page renders in docs/renders"
+    },
+    {
+      "ts": "2026-12-30T04:20:23.953Z",
+      "kind": "sync_short_changelog",
+      "context": "renderer/app.js",
+      "score": 0.66,
+      "ok": true,
+      "detail": "synced renderer/app.js with the 3 newest CHANGELOG line(s)"
     }
-  ]
+  ],
+  "last_observation": {
+    "timestamp": "2026-12-30T04:20:26.880Z",
+    "version": "1.100.0",
+    "checks_total": 13,
+    "checks_ok": 11,
+    "failed": [
+      "short_changelog",
+      "tests"
+    ],
+    "tests": {
+      "total": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    "ci": "success",
+    "errors": 2
+  }
 }

@@ -1,3 +1,10 @@
+## 1.100.0 - 2026-12-29
+
+- **Smarter repo agent**: the repo agent now backs off further after every failed retry: the 30 minute cooldown doubles with each new failure up to six hours, so a broken action is tried less often over time. Every real cycle saves a small copy of the last observation in `.agent/memory.json` (version, checks passed, failed check names, test counts, CI state and error count) and skips the write when nothing changed, so the agent stays useful when there is nothing to fix. `status` and the CLI show the last observation line.
+- **New checks and memory action**: OBSERVE now checks that the current version has a research note in `docs/research/` and a section in `docs/VERIFY.md`, checks that the `main` entry, the `build.files` list and the `node` script targets in `package.json` exist on disk, and checks the memory for stale blocks (cooldown over for more than a day) and records for unknown action kinds. The new `prune_memory` action removes those stale records safely and is idempotent. OBSERVE also times every check and caches a clean lint result in `.agent/lint-cache.json` until a source file changes, so the next observation skips the ESLint run.
+- **Tests and docs**: `test/repo-agent.test.js` now covers the new checks, the memory prune action, the cooldown backoff, the saved last observation, the lint cache and the check timings; `docs/research/round-1.100.0.md` lists the sources and `docs/VERIFY.md` has the 1.100.0 steps.
+- Version 1.100.0.
+
 ## 1.99.0 - 2026-12-29
 
 - **Smarter repo agent**: the repo agent now learns per context and reacts faster. Each action kind keeps a per-context record, a failure streak that resets on success and the last five outcomes, so a recent failure pulls the rate down sooner than the plain Laplace prior. A blocked action now cools down for 30 minutes before it can retry, returns with a small retry penalty, and the next candidate runs while the top action is blocked. `status` shows the confidence (low, medium or high), the streak, the recent rate and the context rates for every kind.

@@ -114,6 +114,15 @@ function printStatus(summary) {
   } else {
     console.log('last: no history yet');
   }
+  const observed = summary.last_observation;
+  if (observed) {
+    const failed = Array.isArray(observed.failed) && observed.failed.length
+      ? `failed: ${observed.failed.join(', ')}`
+      : 'all checks ok';
+    console.log(`observed: ${observed.timestamp || 'unknown'} · ${observed.checks_ok}/${observed.checks_total} checks ok · ${failed}`);
+  } else {
+    console.log('observed: no cycle saved yet');
+  }
   if (summary.valid === false) console.log('warning: the memory file is not valid; run reset-memory');
 }
 

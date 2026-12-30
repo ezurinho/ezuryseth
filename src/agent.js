@@ -6,8 +6,10 @@
 // one, and LEARN saves the outcome in .agent/memory.json so the next choice is
 // better. The rate blends the Laplace prior with the last few outcomes and
 // with the rate for the exact action context. A failure streak resets on
-// success, two failures in a row block the action for a cooldown, and the next
-// candidate runs while the top one is blocked.
+// success, two failures in a row block the action, and each failed retry
+// doubles the cooldown up to six hours. The next candidate runs while the top
+// one is blocked. Every real cycle keeps a small copy of the last observation
+// in memory, and the lint result is cached until a source file changes.
 
 const fs = require('node:fs');
 const os = require('node:os');
@@ -18,10 +20,13 @@ const { spawnSync } = require('node:child_process');
 const ROOT = path.resolve(__dirname, '..');
 const MEMORY_REL = path.join('.agent', 'memory.json');
 const TEST_CACHE_REL = path.join('.agent', 'test-cache.json');
+const LINT_CACHE_REL = path.join('.agent', 'lint-cache.json');
 const MEMORY_VERSION = 1;
 const HISTORY_CAP = 200;
 const RECENT_WINDOW = 5;
 const BLOCK_COOLDOWN_MS = 30 * 60 * 1000;
+const MAX_BLOCK_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+const STALE_BLOCK_MS = 24 * 60 * 60 * 1000;
 const RETRY_PENALTY = 0.85;
 const CONFIDENCE_MEDIUM_TRIES = 3;
 const CONFIDENCE_HIGH_TRIES = 8;
@@ -41,6 +46,7 @@ const KIND_LABELS = {
   rebuild_icon: 'rebuild the app icon',
   refresh_test_cache: 'refresh the test cache',
   refresh_renders: 'rebuild the page renders',
+  prune_memory: 'prune the agent memory',
 };
 
 const TEST_SOURCES = [
@@ -61,6 +67,19 @@ const RENDER_SOURCES = [
   'tools/render-pages.js',
 ];
 
+const LINT_SOURCES = [
+  'main.js',
+  'preload.js',
+  'package.json',
+  'package-lock.json',
+  'eslint.config.js',
+  'src',
+  'renderer',
+  'scripts',
+  'test',
+  'tools',
+];
+
 function resolveRoot(options = {}) {
   return options && options.root ? path.resolve(options.root) : ROOT;
 }
@@ -71,6 +90,10 @@ function memoryPathFor(root) {
 
 function testCachePathFor(root) {
   return path.join(root, TEST_CACHE_REL);
+}
+
+function lintCachePathFor(root) {
+  return path.join(root, LINT_CACHE_REL);
 }
 
 function readText(file) {
@@ -153,6 +176,25 @@ function normalizeCounts(value) {
     streak: Number.isFinite(streak) && streak >= 0 ? Math.floor(streak) : 0,
     recent: normalizeRecent(value.recent),
     last: typeof value.last === 'string' ? value.last : null,
+  };
+}
+
+function normalizeObservation(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const tests = value.tests && typeof value.tests === 'object' ? value.tests : {};
+  return {
+    timestamp: typeof value.timestamp === 'string' ? value.timestamp : null,
+    version: typeof value.version === 'string' ? value.version : '',
+    checks_total: Number(value.checks_total) || 0,
+    checks_ok: Number(value.checks_ok) || 0,
+    failed: Array.isArray(value.failed) ? value.failed.filter((name) => typeof name === 'string') : [],
+    tests: {
+      total: Number(tests.total) || 0,
+      passed: Number(tests.passed) || 0,
+      failed: Number(tests.failed) || 0,
+    },
+    ci: typeof value.ci === 'string' ? value.ci : 'unknown',
+    errors: Number(value.errors) || 0,
   };
 }
 
@@ -243,7 +285,14 @@ function normalizeMemory(raw) {
       }
     }
   }
-  return { version: MEMORY_VERSION, stats, blocked, history: capped };
+  let lastObservation = null;
+  if (raw.last_observation !== undefined && raw.last_observation !== null) {
+    lastObservation = normalizeObservation(raw.last_observation);
+    if (!lastObservation) return null;
+  }
+  const memory = { version: MEMORY_VERSION, stats, blocked, history: capped };
+  if (lastObservation) memory.last_observation = lastObservation;
+  return memory;
 }
 
 function inspectMemory(file) {
@@ -339,6 +388,12 @@ function confidenceFor(tries) {
   return 'low';
 }
 
+function cooldownForFailures(failures) {
+  const count = Math.max(2, Math.floor(Number(failures) || 2));
+  const factor = 2 ** Math.min(count - 2, 4);
+  return Math.min(BLOCK_COOLDOWN_MS * factor, MAX_BLOCK_COOLDOWN_MS);
+}
+
 function cooldownUntilMs(entry) {
   if (!entry) return 0;
   if (typeof entry.until === 'string') {
@@ -347,7 +402,7 @@ function cooldownUntilMs(entry) {
   }
   if (typeof entry.since === 'string') {
     const parsed = Date.parse(entry.since);
-    if (Number.isFinite(parsed)) return parsed + BLOCK_COOLDOWN_MS;
+    if (Number.isFinite(parsed)) return parsed + cooldownForFailures(entry.failures);
   }
   return Infinity;
 }
@@ -401,6 +456,7 @@ function summarizeMemory(memory, nowMs = Date.now()) {
     blocked,
     blocked_active: blocked.filter((entry) => entry.active).length,
     last: lastEntry ? { ...lastEntry } : null,
+    last_observation: memory.last_observation ? { ...memory.last_observation } : null,
     history_count: memory.history.length,
   };
 }
@@ -650,6 +706,105 @@ function checkIconAssets(root) {
   return { name: 'icon_assets', ok: false, detail: problems.join('; ') };
 }
 
+function isKnownKind(kind) {
+  return Object.prototype.hasOwnProperty.call(KIND_LABELS, kind);
+}
+
+function checkDocsFreshness(root, version) {
+  if (!version) {
+    return { name: 'docs_freshness', ok: false, detail: 'package.json has no version to look up' };
+  }
+  const problems = [];
+  const note = `docs/research/round-${version}.md`;
+  const noteText = readText(path.join(root, 'docs', 'research', `round-${version}.md`));
+  if (noteText === null) problems.push(`${note} is missing`);
+  else if (!noteText.trim()) problems.push(`${note} is empty`);
+  const verify = readText(path.join(root, 'docs', 'VERIFY.md'));
+  const escaped = version.replace(/\./g, '\\.');
+  const hasSection = verify !== null && new RegExp(`^##\\s+.*\\(${escaped}\\)\\s*$`, 'm').test(verify);
+  if (verify === null) problems.push('docs/VERIFY.md is missing');
+  else if (!hasSection) problems.push(`docs/VERIFY.md has no section for ${version}`);
+  if (!problems.length) {
+    return { name: 'docs_freshness', ok: true, detail: `research note and VERIFY section exist for ${version}` };
+  }
+  return { name: 'docs_freshness', ok: false, detail: problems.join('; ') };
+}
+
+function scriptTargets(pkg) {
+  const targets = [];
+  for (const [name, command] of Object.entries((pkg && pkg.scripts) || {})) {
+    for (const part of String(command || '').split(/&&|;|\|\|/)) {
+      const words = part.trim().split(/\s+/);
+      if (words[0] !== 'node') continue;
+      const file = words.slice(1).find((word) => /\.(js|mjs|cjs)$/.test(word) && !word.startsWith('-'));
+      if (file) targets.push({ name, file });
+    }
+  }
+  return targets;
+}
+
+function checkPackageFiles(root, pkg) {
+  const problems = [];
+  const main = typeof pkg.main === 'string' ? pkg.main : '';
+  if (main && !fs.existsSync(path.join(root, main))) problems.push(`main entry ${main} is missing`);
+  const files = Array.isArray(pkg.build && pkg.build.files) ? pkg.build.files : [];
+  for (const entry of files) {
+    const pattern = String(entry || '');
+    if (!pattern) continue;
+    const clean = pattern.replace(/\\/g, '/').replace(/\/\*\*?\/?\*?$/, '');
+    if (!fs.existsSync(path.join(root, clean))) problems.push(`build file ${pattern} is missing`);
+  }
+  const targets = scriptTargets(pkg);
+  for (const target of targets) {
+    if (!fs.existsSync(path.join(root, target.file))) {
+      problems.push(`script ${target.name} points to missing ${target.file}`);
+    }
+  }
+  if (!problems.length) {
+    const parts = [];
+    if (main) parts.push('main entry');
+    parts.push(`${files.length} build file(s)`, `${targets.length} script target(s)`);
+    return { name: 'package_files', ok: true, detail: `${parts.join(', ')} exist` };
+  }
+  return { name: 'package_files', ok: false, detail: problems.join('; ') };
+}
+
+function memoryIssues(memory, nowMs = Date.now()) {
+  const staleBlocks = [];
+  const unknownBlocks = [];
+  for (const entry of (memory && memory.blocked) || []) {
+    if (!isKnownKind(entry.kind)) {
+      unknownBlocks.push(entry);
+    } else if (!isBlockedAt(entry, nowMs) && nowMs - cooldownUntilMs(entry) > STALE_BLOCK_MS) {
+      staleBlocks.push(entry);
+    }
+  }
+  const unknownStats = Object.keys((memory && memory.stats) || {}).filter((kind) => !isKnownKind(kind));
+  const unknownHistory = ((memory && memory.history) || []).filter((entry) => !isKnownKind(entry.kind)).length;
+  return { staleBlocks, unknownBlocks, unknownStats, unknownHistory };
+}
+
+function checkMemoryHealth(memoryState, nowMs = Date.now()) {
+  if (!memoryState.valid) {
+    return { name: 'memory_health', ok: false, detail: 'memory file is not valid' };
+  }
+  const memory = memoryState.memory;
+  const issues = memoryIssues(memory, nowMs);
+  const parts = [];
+  if (issues.staleBlocks.length) parts.push(`${issues.staleBlocks.length} stale block(s)`);
+  const unknownCount = issues.unknownBlocks.length + issues.unknownStats.length + issues.unknownHistory;
+  if (unknownCount) parts.push(`${unknownCount} record(s) for unknown kind(s)`);
+  if (!parts.length) {
+    const kinds = Object.keys(memory.stats).length;
+    return {
+      name: 'memory_health',
+      ok: true,
+      detail: `memory is tidy (${kinds} kind(s), ${memory.blocked.length} block(s))`,
+    };
+  }
+  return { name: 'memory_health', ok: false, detail: `memory needs pruning: ${parts.join(', ')}` };
+}
+
 function nodeCommand(extraEnv = {}) {
   const env = { ...process.env, ...extraEnv };
   // Inside Electron, process.execPath is electron.exe. The switch below makes
@@ -723,6 +878,19 @@ function checkLint(root, options) {
   if (options && options.lint === false) {
     return { name: 'lint', ok: true, detail: 'lint skipped by option' };
   }
+  const cachePath = lintCachePathFor(root);
+  const source = newestMtime(root, LINT_SOURCES, (file) => /\.(js|mjs|cjs|json)$/.test(file));
+  const cache = readJson(cachePath, null);
+  if (cache && cache.version === 1 && cache.ok === true && typeof cache.detail === 'string') {
+    const ts = Date.parse(cache.ts);
+    const freshBySource = Number.isFinite(Number(cache.newest))
+      && source.newest <= Number(cache.newest)
+      && source.count === Number(cache.files);
+    const freshByAge = Number.isFinite(ts) && (Date.now() - ts) <= TEST_CACHE_TTL_MS;
+    if (freshBySource && freshByAge) {
+      return { name: 'lint', ok: true, detail: `${cache.detail} (cached)` };
+    }
+  }
   const run = runEslint(root, ['--cache', '--cache-location', eslintCachePath(root)]);
   if (!run.ok) {
     return { name: 'lint', ok: false, detail: run.detail };
@@ -730,8 +898,19 @@ function checkLint(root, options) {
   const summary = lintSummary(run.results);
   if (summary.errors === 0) {
     const warningNote = summary.warnings ? ` · ${summary.warnings} warning(s)` : '';
-    return { name: 'lint', ok: true, detail: `eslint is clean${warningNote}` };
+    const detail = `eslint is clean${warningNote}`;
+    writeFileAtomic(cachePath, `${JSON.stringify({
+      version: 1,
+      ts: new Date().toISOString(),
+      ok: true,
+      newest: source.newest,
+      files: source.count,
+      newest_file: source.newestFile || '',
+      detail,
+    }, null, 2)}\n`);
+    return { name: 'lint', ok: true, detail };
   }
+  try { fs.rmSync(cachePath, { force: true }); } catch { /* best effort */ }
   return {
     name: 'lint',
     ok: false,
@@ -761,6 +940,7 @@ function listFilesRecursive(folder) {
 function newestMtime(root, relatives, filter) {
   let newest = 0;
   let newestFile = '';
+  let count = 0;
   for (const relative of relatives) {
     const full = path.join(root, relative);
     let stat;
@@ -774,6 +954,7 @@ function newestMtime(root, relatives, filter) {
       if (filter && !filter(file)) continue;
       try {
         const mtime = fs.statSync(file).mtimeMs;
+        count += 1;
         if (mtime > newest) {
           newest = mtime;
           newestFile = path.relative(root, file).split(path.sep).join('/');
@@ -781,7 +962,7 @@ function newestMtime(root, relatives, filter) {
       } catch { /* skip unreadable file */ }
     }
   }
-  return { newest, newestFile };
+  return { newest, newestFile, count };
 }
 
 function readTests(root) {
@@ -921,7 +1102,14 @@ function readCi(root, pkg, options) {
   return { state, workflows, last, detail };
 }
 
+function timedCheck(run) {
+  const started = Date.now();
+  const check = run();
+  return { ...check, duration_ms: Date.now() - started };
+}
+
 function observe(options = {}) {
+  const started = Date.now();
   const root = resolveRoot(options);
   const pkg = readJson(path.join(root, 'package.json'), {}) || {};
   const version = typeof pkg.version === 'string' ? pkg.version : '';
@@ -930,22 +1118,26 @@ function observe(options = {}) {
   const testsState = readTests(root);
   const renders = readRenders(root);
   const ci = readCi(root, pkg, options);
+  const nowMs = options.now !== undefined ? toMs(options.now) : Date.now();
 
   const checks = [
-    checkVersionConsistency(root, pkg),
-    checkShortChangelog(root),
-    checkEnglish(root),
-    checkReadmeTruth(root, pkg),
-    checkReadmeLinks(root),
-    checkIconAssets(root),
-    checkLint(root, options),
-    testsState.check,
-    renders.check,
-    {
+    timedCheck(() => checkVersionConsistency(root, pkg)),
+    timedCheck(() => checkShortChangelog(root)),
+    timedCheck(() => checkEnglish(root)),
+    timedCheck(() => checkReadmeTruth(root, pkg)),
+    timedCheck(() => checkReadmeLinks(root)),
+    timedCheck(() => checkIconAssets(root)),
+    timedCheck(() => checkDocsFreshness(root, version)),
+    timedCheck(() => checkPackageFiles(root, pkg)),
+    timedCheck(() => checkLint(root, options)),
+    timedCheck(() => testsState.check),
+    timedCheck(() => renders.check),
+    timedCheck(() => ({
       name: 'memory_valid',
       ok: memoryState.valid,
       detail: memoryState.detail,
-    },
+    })),
+    timedCheck(() => checkMemoryHealth(memoryState, nowMs)),
   ];
 
   const errors = [];
@@ -967,6 +1159,7 @@ function observe(options = {}) {
     errors: errors.slice(-10),
     deps: readDeps(root, pkg),
     timestamp: new Date().toISOString(),
+    duration_ms: Date.now() - started,
   };
 }
 
@@ -1094,6 +1287,21 @@ function decide(observation, options = {}) {
       0.38,
       'docs/renders matches the renderer'
     );
+  }
+
+  const healthCheck = checks.get('memory_health');
+  if (healthCheck && !healthCheck.ok) {
+    const detail = String(healthCheck.detail || '');
+    if (detail.includes('stale block') || detail.includes('unknown kind')) {
+      add(
+        'prune_memory',
+        '.agent/memory.json',
+        'prune the agent memory',
+        detail,
+        0.3,
+        '.agent/memory.json has no stale blocks or unknown kinds'
+      );
+    }
   }
 
   candidates.sort((left, right) => (
@@ -1412,9 +1620,43 @@ function actRebuildIcon(root, dryRun) {
   };
 }
 
+function actPruneMemory(root, dryRun, nowMs = Date.now()) {
+  const file = memoryPathFor(root);
+  const state = inspectMemory(file);
+  if (!state.valid) {
+    return { ok: false, changed: false, detail: 'the memory file is not valid; repair it first' };
+  }
+  const memory = state.memory;
+  const issues = memoryIssues(memory, nowMs);
+  const staleKeys = new Set(issues.staleBlocks.map((entry) => `${entry.kind}\u0000${entry.context}`));
+  const unknownCount = issues.unknownBlocks.length + issues.unknownStats.length + issues.unknownHistory;
+  if (!issues.staleBlocks.length && !unknownCount) {
+    return { ok: true, changed: false, detail: 'memory is already tidy' };
+  }
+  const parts = [];
+  if (issues.staleBlocks.length) parts.push(`${issues.staleBlocks.length} stale block(s)`);
+  if (unknownCount) parts.push(`${unknownCount} record(s) for unknown kind(s)`);
+  const summaryText = parts.join(' and ');
+  if (dryRun) {
+    return { ok: true, changed: true, detail: `would prune ${summaryText}` };
+  }
+  const stats = {};
+  for (const [kind, entry] of Object.entries(memory.stats)) {
+    if (isKnownKind(kind)) stats[kind] = entry;
+  }
+  const blocked = memory.blocked.filter((entry) => (
+    isKnownKind(entry.kind) && !staleKeys.has(`${entry.kind}\u0000${entry.context}`)
+  ));
+  const history = memory.history.filter((entry) => isKnownKind(entry.kind));
+  const next = { ...memory, stats, blocked, history };
+  writeFileAtomic(file, `${JSON.stringify(next, null, 2)}\n`);
+  return { ok: true, changed: true, detail: `pruned ${summaryText}` };
+}
+
 function act(candidate, options = {}) {
   const root = resolveRoot(options);
   const dryRun = options.dryRun === true;
+  const nowMs = options.now !== undefined ? toMs(options.now) : Date.now();
   const kind = candidate && candidate.kind;
   const context = candidate && candidate.context;
   switch (kind) {
@@ -1432,6 +1674,8 @@ function act(candidate, options = {}) {
       return actRefreshTestCache(root, dryRun);
     case 'refresh_renders':
       return actRefreshRenders(root, dryRun);
+    case 'prune_memory':
+      return actPruneMemory(root, dryRun, nowMs);
     default:
       return { ok: false, changed: false, detail: `unknown action kind: ${kind || '(none)'}` };
   }
@@ -1485,15 +1729,16 @@ function learn(candidate, result, options = {}) {
   if (ok) {
     if (blockedIndex !== -1) memory.blocked.splice(blockedIndex, 1);
   } else if (contextEntry.streak >= 2 || blockedIndex !== -1) {
-    const until = isoFromMs(toMs(ts) + BLOCK_COOLDOWN_MS);
-    if (blockedIndex === -1) {
-      memory.blocked.push({ kind, context, failures: contextEntry.streak, since: ts, until });
+    const previous = blockedIndex === -1 ? null : memory.blocked[blockedIndex];
+    const failures = previous ? Math.max(contextEntry.streak, previous.failures + 1) : contextEntry.streak;
+    const until = isoFromMs(toMs(ts) + cooldownForFailures(failures));
+    if (!previous) {
+      memory.blocked.push({ kind, context, failures, since: ts, until });
     } else {
-      const previous = memory.blocked[blockedIndex];
       memory.blocked[blockedIndex] = {
         kind,
         context,
-        failures: Math.max(contextEntry.streak, previous.failures + 1),
+        failures,
         since: previous.since || ts,
         until,
       };
@@ -1536,6 +1781,54 @@ function resetMemory(options = {}) {
   return { archived, memory_path: file };
 }
 
+function observationSummary(observation) {
+  const checks = Array.isArray(observation && observation.checks) ? observation.checks : [];
+  const failed = checks.filter((check) => !check.ok).map((check) => check.name);
+  const tests = (observation && observation.tests) || {};
+  return {
+    version: String((observation && observation.version) || ''),
+    checks_total: checks.length,
+    checks_ok: checks.length - failed.length,
+    failed,
+    tests: {
+      total: Number(tests.total) || 0,
+      passed: Number(tests.passed) || 0,
+      failed: Number(tests.failed) || 0,
+    },
+    ci: String((observation && observation.ci && observation.ci.state) || 'unknown'),
+    errors: Array.isArray(observation && observation.errors) ? observation.errors.length : 0,
+  };
+}
+
+function observationSignature(summary) {
+  return JSON.stringify([
+    summary.version,
+    summary.checks_total,
+    summary.checks_ok,
+    summary.failed,
+    summary.tests,
+    summary.ci,
+    summary.errors,
+  ]);
+}
+
+function recordObservation(file, memory, observation) {
+  const summary = observationSummary(observation);
+  const existing = memory.last_observation;
+  if (existing && observationSignature(existing) === observationSignature(summary)) {
+    return memory;
+  }
+  const next = {
+    ...memory,
+    last_observation: {
+      timestamp: String((observation && observation.timestamp) || new Date().toISOString()),
+      ...summary,
+    },
+  };
+  writeFileAtomic(file, `${JSON.stringify(next, null, 2)}\n`);
+  return next;
+}
+
 function run_cycle(options = {}) {
   const root = resolveRoot(options);
   const dryRun = options.dryRun === true;
@@ -1566,14 +1859,18 @@ function run_cycle(options = {}) {
   let memoryAfter = memoryBefore;
   let summary = summarizeMemory(memoryBefore, nowMs);
   if (chosen) {
-    result = act(chosen, { dryRun, root });
+    result = act(chosen, { dryRun, root, now: nowMs });
     if (!dryRun) {
-      summary = learn(chosen, result, { root, memoryPath: file, now: nowMs });
-      memoryAfter = memoryBefore;
+      learn(chosen, result, { root, memoryPath: file, now: nowMs });
     }
   }
+  if (!dryRun) {
+    const current = loadValidMemory(file) || memoryBefore;
+    memoryAfter = recordObservation(file, current, observation);
+    summary = summarizeMemory(memoryAfter, nowMs);
+  }
   const label = chosen ? chosen.title : 'nothing to do';
-  const updated = dryRun ? memoryBefore : (loadValidMemory(file) || memoryAfter);
+  const updated = dryRun ? memoryBefore : memoryAfter;
   return {
     observation,
     candidates: available,
@@ -1607,19 +1904,26 @@ module.exports = {
   recentRateFor,
   scoreFor,
   confidenceFor,
+  cooldownForFailures,
   cooldownUntilMs,
   isBlockedAt,
+  memoryIssues,
+  observationSummary,
   emptyMemory,
   normalizeMemory,
   summarizeMemory,
   resetMemory,
   memoryPathFor,
   testCachePathFor,
+  lintCachePathFor,
   MEMORY_REL,
   TEST_CACHE_REL,
+  LINT_CACHE_REL,
   HISTORY_CAP,
   RECENT_WINDOW,
   BLOCK_COOLDOWN_MS,
+  MAX_BLOCK_COOLDOWN_MS,
+  STALE_BLOCK_MS,
   RETRY_PENALTY,
   KIND_LABELS,
 };

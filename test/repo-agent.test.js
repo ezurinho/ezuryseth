@@ -105,6 +105,9 @@ function makeFixture(overrides = {}) {
   ].join('\n'));
   write(root, 'renderer/index.html', '<!doctype html>\n');
   write(root, 'docs/renders/ezuryseth.png', 'png');
+  write(root, 'docs/VERIFY.md', `# Verify\n\n## Feature (${version})\n\n1. Check the feature.\n`);
+  write(root, 'docs/research/round-' + version + '.md', `# Round ${version} research\n\nNotes for ${version}.\n`);
+  write(root, 'scripts/run-tests.mjs', "import process from 'node:process';\nprocess.exit(0);\n");
   write(root, 'scripts/make-icon.js', [
     "const fs = require('node:fs');",
     "const path = require('node:path');",
@@ -148,10 +151,13 @@ function checkObservation(overrides = {}) {
     { name: 'readme_truth', ok: true, detail: 'ok' },
     { name: 'readme_links', ok: true, detail: '1 local link(s) resolve' },
     { name: 'icon_assets', ok: true, detail: 'ok' },
+    { name: 'docs_freshness', ok: true, detail: 'research note and VERIFY section exist' },
+    { name: 'package_files', ok: true, detail: 'build files and script targets exist' },
     { name: 'lint', ok: true, detail: 'clean' },
     { name: 'tests', ok: true, detail: 'ok' },
     { name: 'renders_fresh', ok: true, detail: 'ok' },
     { name: 'memory_valid', ok: true, detail: 'ok' },
+    { name: 'memory_health', ok: true, detail: 'memory is tidy' },
     ...(overrides.checks || []),
   ];
   return {
@@ -185,6 +191,7 @@ function copyRepo() {
       if (relative === '.git' || relative.startsWith('.git/')) return false;
       if (relative === 'dist' || relative.startsWith('dist/')) return false;
       if (relative === '.agent/test-cache.json') return false;
+      if (relative === '.agent/lint-cache.json') return false;
       if (relative === '.agent/memory.json') return false;
       return true;
     },
@@ -227,18 +234,27 @@ test('observe reads the real checks on a clean fixture', () => {
     'readme_truth',
     'readme_links',
     'icon_assets',
+    'docs_freshness',
+    'package_files',
     'lint',
     'tests',
     'renders_fresh',
     'memory_valid',
+    'memory_health',
   ]);
   for (const check of observation.checks) {
     assert.equal(typeof check.ok, 'boolean', check.name);
     assert.equal(typeof check.detail, 'string', check.name);
+    assert.equal(typeof check.duration_ms, 'number', check.name);
+    assert.ok(check.duration_ms >= 0, check.name);
     assert.equal(check.ok, true, `${check.name}: ${check.detail}`);
   }
+  assert.equal(typeof observation.duration_ms, 'number');
   assert.equal(observation.checks.find((check) => check.name === 'readme_links').detail, '1 local link(s) resolve');
   assert.match(observation.checks.find((check) => check.name === 'icon_assets').detail, /match scripts\/make-icon\.js/);
+  assert.equal(observation.checks.find((check) => check.name === 'docs_freshness').detail, 'research note and VERIFY section exist for 2.0.0');
+  assert.equal(observation.checks.find((check) => check.name === 'package_files').detail, '0 build file(s), 1 script target(s) exist');
+  assert.equal(observation.checks.find((check) => check.name === 'memory_health').detail, 'memory is tidy (0 kind(s), 0 block(s))');
   assert.deepEqual(observation.ci, {
     state: 'unknown',
     workflows: [],
@@ -796,6 +812,7 @@ test('cli status, run, dry run and reset memory work', () => {
   assert.equal(textStatus.status, 0, textStatus.stderr);
   assert.match(textStatus.stdout, /^agent: sync version consistency · hit rate 100% \(1\/1\) · 0 blocked/m);
   assert.match(textStatus.stdout, /kind: sync_version_consistency · 1\/1 · rate 66\.67%|kind: sync_version_consistency · 1\/1 · rate 67%/);
+  assert.match(textStatus.stdout, /observed: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z · \d+\/\d+ checks ok · failed: version_consistency/);
 
   const reset = runCli(['reset-memory', '--root', root]);
   assert.equal(reset.status, 0, reset.stderr);
@@ -817,8 +834,8 @@ test('the real repo passes the real checks and ranks the real signals', () => {
   assert.equal(observation.version, PACKAGE.version);
   assert.match(observation.version, /^\d+\.\d+\.\d+$/);
   const checks = new Map(observation.checks.map((check) => [check.name, check]));
-  assert.equal(checks.size, 10);
-  for (const name of ['version_consistency', 'short_changelog', 'english', 'readme_truth', 'readme_links', 'icon_assets', 'lint', 'memory_valid']) {
+  assert.equal(checks.size, 13);
+  for (const name of ['version_consistency', 'short_changelog', 'english', 'readme_truth', 'readme_links', 'icon_assets', 'docs_freshness', 'package_files', 'lint', 'memory_valid', 'memory_health']) {
     assert.equal(checks.get(name).ok, true, `${name}: ${checks.get(name).detail}`);
   }
   assert.match(checks.get('version_consistency').detail, new RegExp(PACKAGE.version.replace(/\./g, '\\.')));
@@ -826,6 +843,11 @@ test('the real repo passes the real checks and ranks the real signals', () => {
   assert.match(checks.get('readme_truth').detail, /flags, npm scripts and data folder agree/);
   assert.match(checks.get('readme_links').detail, /local link\(s\) resolve/);
   assert.match(checks.get('icon_assets').detail, /match scripts\/make-icon\.js/);
+  assert.match(checks.get('docs_freshness').detail, new RegExp(`research note and VERIFY section exist for ${PACKAGE.version.replace(/\./g, '\\.')}`));
+  assert.match(checks.get('package_files').detail, /build file\(s\), \d+ script target\(s\) exist/);
+  assert.match(checks.get('memory_health').detail, /memory is tidy/);
+  assert.ok(observation.checks.every((check) => typeof check.duration_ms === 'number'));
+  assert.equal(typeof observation.duration_ms, 'number');
   assert.equal(typeof checks.get('tests').ok, 'boolean');
   assert.equal(typeof checks.get('renders_fresh').ok, 'boolean');
   assert.equal(typeof observation.tests.total, 'number');
@@ -1093,10 +1115,10 @@ test('a blocked action waits for the cooldown and retries with a penalty', () =>
   assert.equal(retryRun.result.ok, true);
   assert.equal(retryRun.result.detail, 'would set package-lock.json to 2.0.0');
 
-  // A failed retry extends the cooldown and raises the failure count.
+  // A failed retry doubles the cooldown and raises the failure count.
   const failed = agent.learn(lock, { ok: false, detail: 'no 3' }, { root, now: t0 + 31 * 60 * 1000 });
   assert.equal(failed.blocked[0].failures, 3);
-  assert.equal(failed.blocked[0].until, '2026-12-29T23:01:00.000Z');
+  assert.equal(failed.blocked[0].until, '2026-12-29T23:31:00.000Z');
   // A successful retry clears the block.
   const cleared = agent.learn(lock, { ok: true, detail: 'fixed' }, { root, now: t0 + 62 * 60 * 1000 });
   assert.equal(cleared.blocked.length, 0);
@@ -1280,4 +1302,232 @@ test('a real cycle on a copy of the repo rebuilds a missing icon', { timeout: 18
   assert.equal(report.memory.per_kind.rebuild_icon.wins, 1);
   const saved = JSON.parse(fs.readFileSync(path.join(tmp, '.agent', 'memory.json'), 'utf8'));
   assert.equal(saved.stats.rebuild_icon.contexts['assets/icon.ico'].wins, 1);
+});
+
+test('docs freshness and package files checks report real gaps', () => {
+  const root = makeFixture();
+  const observeClean = () => {
+    freshCache(root);
+    return agent.observe({ root, lint: false, ci: false });
+  };
+  fs.rmSync(path.join(root, 'docs', 'research', 'round-2.0.0.md'));
+  const noNote = observeClean();
+  const noteCheck = noNote.checks.find((check) => check.name === 'docs_freshness');
+  assert.equal(noteCheck.ok, false);
+  assert.match(noteCheck.detail, /docs\/research\/round-2\.0\.0\.md is missing/);
+  assert.deepEqual(agent.decide(noNote, { root }), []);
+  write(root, 'docs/research/round-2.0.0.md', '   \n');
+  const emptyNote = observeClean().checks.find((check) => check.name === 'docs_freshness');
+  assert.equal(emptyNote.ok, false);
+  assert.match(emptyNote.detail, /is empty/);
+  write(root, 'docs/research/round-2.0.0.md', '# Notes\n');
+  write(root, 'docs/VERIFY.md', '# Verify\n\n## Other (1.0.0)\n');
+  const noSection = observeClean().checks.find((check) => check.name === 'docs_freshness');
+  assert.equal(noSection.ok, false);
+  assert.match(noSection.detail, /docs\/VERIFY\.md has no section for 2\.0\.0/);
+  write(root, 'docs/VERIFY.md', '# Verify\n\n## Feature (2.0.0)\n');
+  assert.equal(observeClean().checks.find((check) => check.name === 'docs_freshness').ok, true);
+
+  fs.rmSync(path.join(root, 'scripts', 'run-tests.mjs'));
+  const missingScript = observeClean();
+  const scriptCheck = missingScript.checks.find((check) => check.name === 'package_files');
+  assert.equal(scriptCheck.ok, false);
+  assert.match(scriptCheck.detail, /script test points to missing scripts\/run-tests\.mjs/);
+  assert.deepEqual(agent.decide(missingScript, { root }), []);
+  write(root, 'scripts/run-tests.mjs', 'process.exit(0);\n');
+  const pkg = JSON.parse(read(root, 'package.json'));
+  pkg.main = 'main.js';
+  pkg.build.files = ['main.js', 'src/**/*', 'assets/icon.png'];
+  write(root, 'package.json', `${JSON.stringify(pkg, null, 2)}\n`);
+  const missingMain = observeClean().checks.find((check) => check.name === 'package_files');
+  assert.equal(missingMain.ok, false);
+  assert.match(missingMain.detail, /main entry main\.js is missing/);
+  assert.match(missingMain.detail, /build file main\.js is missing/);
+  assert.match(missingMain.detail, /build file src\/\*\*\/\* is missing/);
+  write(root, 'main.js', "'use strict';\n");
+  write(root, 'src/app.js', "'use strict';\n");
+  const fixed = observeClean().checks.find((check) => check.name === 'package_files');
+  assert.equal(fixed.ok, true);
+  assert.equal(fixed.detail, 'main entry, 3 build file(s), 1 script target(s) exist');
+});
+
+test('prune memory removes stale blocks and unknown kinds and is idempotent', () => {
+  const root = makeFixture();
+  const now = Date.parse('2026-12-30T12:00:00.000Z');
+  const staleSince = new Date(now - 3 * 24 * 60 * 60 * 1000).toISOString();
+  const activeSince = new Date(now - 10 * 60 * 1000).toISOString();
+  const activeUntil = new Date(now + 20 * 60 * 1000).toISOString();
+  write(root, '.agent/memory.json', `${JSON.stringify({
+    version: 1,
+    stats: {
+      refresh_test_cache: { wins: 2, losses: 0, tries: 2, last: staleSince, streak: 0, recent: [true, true], contexts: {} },
+      old_action: { wins: 1, losses: 1, tries: 2, last: staleSince, streak: 0, recent: [true, false], contexts: {} },
+    },
+    blocked: [
+      { kind: 'refresh_renders', context: 'docs/renders', failures: 2, since: staleSince, until: staleSince },
+      { kind: 'refresh_test_cache', context: 'npm test', failures: 2, since: activeSince, until: activeUntil },
+      { kind: 'old_action', context: 'old', failures: 2, since: activeSince, until: activeUntil },
+    ],
+    history: [
+      { ts: staleSince, kind: 'refresh_test_cache', context: 'npm test', score: 0.5, ok: true, detail: 'win' },
+      { ts: staleSince, kind: 'old_action', context: 'old', score: 0.5, ok: false, detail: 'old fail' },
+    ],
+  }, null, 2)}\n`);
+  const before = agent.observe({ root, lint: false, ci: false, now });
+  const health = before.checks.find((check) => check.name === 'memory_health');
+  assert.equal(health.ok, false);
+  assert.match(health.detail, /1 stale block\(s\)/);
+  assert.match(health.detail, /3 record\(s\) for unknown kind\(s\)/);
+  const ranked = agent.decide(before, { root, now });
+  assert.equal(ranked[0].kind, 'prune_memory');
+  assert.equal(ranked[0].context, '.agent/memory.json');
+  assert.equal(ranked[0].base, 0.3);
+  assert.equal(ranked[0].score, 0.3 * (0.25 + 0.75 * 0.5));
+
+  const dry = agent.act(ranked[0], { root, dryRun: true, now });
+  assert.equal(dry.ok, true);
+  assert.equal(dry.changed, true);
+  assert.match(dry.detail, /would prune 1 stale block\(s\) and 3 record\(s\) for unknown kind\(s\)/);
+  const untouched = JSON.parse(read(root, '.agent/memory.json'));
+  assert.equal(untouched.blocked.length, 3);
+
+  const pruned = agent.act(ranked[0], { root, now });
+  assert.equal(pruned.ok, true);
+  assert.equal(pruned.changed, true);
+  assert.equal(pruned.detail, 'pruned 1 stale block(s) and 3 record(s) for unknown kind(s)');
+  const saved = JSON.parse(read(root, '.agent/memory.json'));
+  assert.deepEqual(Object.keys(saved.stats), ['refresh_test_cache']);
+  assert.deepEqual(saved.blocked.map((entry) => entry.kind), ['refresh_test_cache']);
+  assert.equal(saved.blocked[0].context, 'npm test');
+  assert.deepEqual(saved.history.map((entry) => entry.kind), ['refresh_test_cache']);
+
+  const again = agent.act(ranked[0], { root, now });
+  assert.deepEqual(again, { ok: true, changed: false, detail: 'memory is already tidy' });
+  freshCache(root);
+  const after = agent.observe({ root, lint: false, ci: false, now });
+  const tidy = after.checks.find((check) => check.name === 'memory_health');
+  assert.equal(tidy.ok, true);
+  assert.equal(tidy.detail, 'memory is tidy (1 kind(s), 1 block(s))');
+  assert.deepEqual(agent.decide(after, { root, now }), []);
+
+  write(root, '.agent/memory.json', '{broken');
+  const invalid = agent.observe({ root, lint: false, ci: false, now });
+  const invalidHealth = invalid.checks.find((check) => check.name === 'memory_health');
+  assert.equal(invalidHealth.ok, false);
+  assert.equal(invalidHealth.detail, 'memory file is not valid');
+  assert.deepEqual(agent.decide(invalid, { root, now }).map((entry) => entry.kind), ['repair_memory_file']);
+  const refused = agent.act(ranked[0], { root, now });
+  assert.equal(refused.ok, false);
+  assert.match(refused.detail, /repair it first/);
+});
+
+test('each failed retry doubles the cooldown up to six hours', () => {
+  assert.equal(agent.cooldownForFailures(1), agent.BLOCK_COOLDOWN_MS);
+  assert.equal(agent.cooldownForFailures(2), 30 * 60 * 1000);
+  assert.equal(agent.cooldownForFailures(3), 60 * 60 * 1000);
+  assert.equal(agent.cooldownForFailures(4), 120 * 60 * 1000);
+  assert.equal(agent.cooldownForFailures(5), 240 * 60 * 1000);
+  assert.equal(agent.cooldownForFailures(6), 360 * 60 * 1000);
+  assert.equal(agent.cooldownForFailures(12), agent.MAX_BLOCK_COOLDOWN_MS);
+
+  const root = makeFixture();
+  const target = candidate('refresh_renders', 'docs/renders', 0.38);
+  const t0 = Date.parse('2026-12-30T10:00:00.000Z');
+  let summary = agent.learn(target, { ok: false, detail: 'fail 1' }, { root, now: t0 });
+  assert.equal(summary.blocked.length, 0);
+  summary = agent.learn(target, { ok: false, detail: 'fail 2' }, { root, now: t0 + 1000 });
+  assert.equal(summary.blocked[0].failures, 2);
+  assert.equal(summary.blocked[0].until, '2026-12-30T10:30:01.000Z');
+  summary = agent.learn(target, { ok: false, detail: 'fail 3' }, { root, now: Date.parse('2026-12-30T10:31:00.000Z') });
+  assert.equal(summary.blocked[0].failures, 3);
+  assert.equal(summary.blocked[0].until, '2026-12-30T11:31:00.000Z');
+  summary = agent.learn(target, { ok: false, detail: 'fail 4' }, { root, now: Date.parse('2026-12-30T11:32:00.000Z') });
+  assert.equal(summary.blocked[0].failures, 4);
+  assert.equal(summary.blocked[0].until, '2026-12-30T13:32:00.000Z');
+  summary = agent.learn(target, { ok: false, detail: 'fail 5' }, { root, now: Date.parse('2026-12-30T13:33:00.000Z') });
+  assert.equal(summary.blocked[0].failures, 5);
+  assert.equal(summary.blocked[0].until, '2026-12-30T17:33:00.000Z');
+  summary = agent.learn(target, { ok: false, detail: 'fail 6' }, { root, now: Date.parse('2026-12-30T17:34:00.000Z') });
+  assert.equal(summary.blocked[0].failures, 6);
+  assert.equal(summary.blocked[0].until, '2026-12-30T23:34:00.000Z');
+  summary = agent.learn(target, { ok: false, detail: 'fail 7' }, { root, now: Date.parse('2026-12-30T23:35:00.000Z') });
+  assert.equal(summary.blocked[0].failures, 7);
+  assert.equal(summary.blocked[0].until, '2026-12-31T05:35:00.000Z');
+});
+
+test('a real cycle saves the last observation and skips unchanged writes', () => {
+  const root = makeFixture({ lockVersion: '1.0.0' });
+  assert.equal(fs.existsSync(path.join(root, '.agent', 'memory.json')), false);
+  const dry = agent.run_cycle({ root, dryRun: true, lint: false, ci: false });
+  assert.equal(dry.chosen.kind, 'sync_version_consistency');
+  assert.equal(fs.existsSync(path.join(root, '.agent', 'memory.json')), false);
+
+  const first = agent.run_cycle({ root, lint: false, ci: false });
+  assert.equal(first.result.ok, true);
+  const saved = JSON.parse(read(root, '.agent/memory.json'));
+  assert.equal(saved.history.length, 1);
+  const observed = saved.last_observation;
+  assert.equal(observed.version, '2.0.0');
+  assert.equal(observed.checks_total, 13);
+  assert.equal(observed.checks_ok, 12);
+  assert.deepEqual(observed.failed, ['version_consistency']);
+  assert.deepEqual(observed.tests, { total: 5, passed: 5, failed: 0 });
+  assert.equal(observed.ci, 'unknown');
+  assert.equal(observed.errors, 0);
+  assert.match(observed.timestamp, /^\d{4}-\d{2}-\d{2}T/);
+
+  const status = agent.status({ root });
+  assert.deepEqual(status.last_observation, observed);
+  const text = runCli(['status', '--root', root]);
+  assert.equal(text.status, 0, text.stderr);
+  assert.match(text.stdout, /observed: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z · 12\/13 checks ok · failed: version_consistency/);
+
+  const second = agent.run_cycle({ root, lint: false, ci: false });
+  assert.equal(second.chosen, null);
+  const afterIdle = JSON.parse(read(root, '.agent/memory.json'));
+  assert.equal(afterIdle.history.length, 1);
+  assert.equal(afterIdle.last_observation.checks_ok, 13);
+  assert.deepEqual(afterIdle.last_observation.failed, []);
+  const before = read(root, '.agent/memory.json');
+  const third = agent.run_cycle({ root, lint: false, ci: false });
+  assert.equal(third.chosen, null);
+  assert.equal(read(root, '.agent/memory.json'), before, 'an unchanged observation is not written again');
+});
+
+test('lint results are cached until a source file changes', () => {
+  const root = tempRoot('ezuryseth-agent-lintcache-');
+  write(root, 'package.json', `${JSON.stringify({ name: 'lint-cache-fixture', version: '1.0.0' }, null, 2)}\n`);
+  fs.copyFileSync(path.join(REPO_ROOT, 'eslint.config.js'), path.join(root, 'eslint.config.js'));
+  const modules = path.join(REPO_ROOT, 'node_modules');
+  fs.symlinkSync(modules, path.join(root, 'node_modules'), 'junction');
+  write(root, 'src/sample.js', 'const value = 1;\nconsole.log(value);\n');
+  const cachePath = path.join(root, '.agent', 'lint-cache.json');
+  assert.equal(fs.existsSync(cachePath), false);
+
+  const first = agent.observe({ root, ci: false });
+  const lintFirst = first.checks.find((check) => check.name === 'lint');
+  assert.equal(lintFirst.ok, true, lintFirst.detail);
+  assert.equal(lintFirst.detail, 'eslint is clean');
+  assert.equal(fs.existsSync(cachePath), true);
+  const cache = JSON.parse(read(root, '.agent/lint-cache.json'));
+  assert.equal(cache.version, 1);
+  assert.equal(cache.ok, true);
+
+  const second = agent.observe({ root, ci: false });
+  const lintSecond = second.checks.find((check) => check.name === 'lint');
+  assert.equal(lintSecond.ok, true);
+  assert.equal(lintSecond.detail, 'eslint is clean (cached)');
+
+  write(root, 'src/sample.js', 'const value = 2;\nconsole.log(value);\n');
+  const third = agent.observe({ root, ci: false });
+  const lintThird = third.checks.find((check) => check.name === 'lint');
+  assert.equal(lintThird.ok, true);
+  assert.equal(lintThird.detail, 'eslint is clean');
+
+  write(root, 'src/sample.js', 'if (!!value) {\n  console.log(value);\n}\n');
+  const broken = agent.observe({ root, ci: false });
+  const lintBroken = broken.checks.find((check) => check.name === 'lint');
+  assert.equal(lintBroken.ok, false);
+  assert.match(lintBroken.detail, /no-extra-boolean-cast/);
+  assert.equal(fs.existsSync(cachePath), false, 'a failing lint run removes the cached clean result');
 });
