@@ -83,7 +83,10 @@ function makeFixture(overrides = {}) {
     '',
     'Verify against `SHA256SUMS.txt`. Settings stay in %APPDATA%\\Ezuryseth.',
     '',
+    'Docs: [PRIVACY.md](PRIVACY.md).',
+    '',
   ].join('\n'));
+  write(root, 'PRIVACY.md', '# Privacy\n');
   write(root, 'CHANGELOG.md', overrides.changelog || [
     `## ${version} - 2026-12-29`,
     '',
@@ -102,6 +105,24 @@ function makeFixture(overrides = {}) {
   ].join('\n'));
   write(root, 'renderer/index.html', '<!doctype html>\n');
   write(root, 'docs/renders/ezuryseth.png', 'png');
+  write(root, 'scripts/make-icon.js', [
+    "const fs = require('node:fs');",
+    "const path = require('node:path');",
+    "const dir = path.join(__dirname, '..', 'assets');",
+    'fs.mkdirSync(dir, { recursive: true });',
+    "fs.writeFileSync(path.join(dir, 'icon.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]));",
+    "const ico = Buffer.alloc(22);",
+    'ico.writeUInt16LE(0, 0); ico.writeUInt16LE(1, 2); ico.writeUInt16LE(1, 4);',
+    "fs.writeFileSync(path.join(dir, 'icon.ico'), ico);",
+    '',
+  ].join('\n'));
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9, 9, 9, 9]);
+  const ico = Buffer.alloc(22);
+  ico.writeUInt16LE(0, 0);
+  ico.writeUInt16LE(1, 2);
+  ico.writeUInt16LE(1, 4);
+  write(root, 'assets/icon.png', png);
+  write(root, 'assets/icon.ico', ico);
   if (overrides.testCache !== false) freshCache(root);
   return root;
 }
@@ -125,6 +146,8 @@ function checkObservation(overrides = {}) {
     { name: 'short_changelog', ok: true, detail: 'ok' },
     { name: 'english', ok: true, detail: 'clean' },
     { name: 'readme_truth', ok: true, detail: 'ok' },
+    { name: 'readme_links', ok: true, detail: '1 local link(s) resolve' },
+    { name: 'icon_assets', ok: true, detail: 'ok' },
     { name: 'lint', ok: true, detail: 'clean' },
     { name: 'tests', ok: true, detail: 'ok' },
     { name: 'renders_fresh', ok: true, detail: 'ok' },
@@ -168,10 +191,9 @@ function copyRepo() {
   });
   const renders = path.join(tmp, 'docs', 'renders');
   if (fs.existsSync(renders)) {
-    const png = fs.readdirSync(renders).find((name) => name.endsWith('.png'));
-    if (png) {
-      const stamp = new Date();
-      fs.utimesSync(path.join(renders, png), stamp, stamp);
+    const stamp = new Date();
+    for (const name of fs.readdirSync(renders)) {
+      if (name.endsWith('.png')) fs.utimesSync(path.join(renders, name), stamp, stamp);
     }
   }
   freshCache(tmp);
@@ -203,6 +225,8 @@ test('observe reads the real checks on a clean fixture', () => {
     'short_changelog',
     'english',
     'readme_truth',
+    'readme_links',
+    'icon_assets',
     'lint',
     'tests',
     'renders_fresh',
@@ -213,6 +237,8 @@ test('observe reads the real checks on a clean fixture', () => {
     assert.equal(typeof check.detail, 'string', check.name);
     assert.equal(check.ok, true, `${check.name}: ${check.detail}`);
   }
+  assert.equal(observation.checks.find((check) => check.name === 'readme_links').detail, '1 local link(s) resolve');
+  assert.match(observation.checks.find((check) => check.name === 'icon_assets').detail, /match scripts\/make-icon\.js/);
   assert.deepEqual(observation.ci, {
     state: 'unknown',
     workflows: [],
@@ -378,6 +404,10 @@ test('memory persists across runs and keeps the schema', () => {
   assert.deepEqual(saved.stats.refresh_test_cache.wins, 1);
   assert.deepEqual(saved.stats.refresh_test_cache.losses, 0);
   assert.deepEqual(saved.stats.refresh_test_cache.tries, 1);
+  assert.equal(saved.stats.refresh_test_cache.streak, 0);
+  assert.deepEqual(saved.stats.refresh_test_cache.recent, [true]);
+  assert.equal(saved.stats.refresh_test_cache.contexts['npm test'].wins, 1);
+  assert.equal(saved.stats.refresh_test_cache.contexts['npm test'].tries, 1);
   assert.equal(saved.history.length, 1);
   assert.deepEqual(Object.keys(saved.history[0]), ['ts', 'kind', 'context', 'score', 'ok', 'detail']);
   assert.equal(saved.history[0].ok, true);
@@ -392,7 +422,14 @@ test('memory persists across runs and keeps the schema', () => {
   assert.equal(status.tries, 1);
   assert.equal(status.per_kind.refresh_test_cache.tries, 1);
   assert.equal(status.per_kind.refresh_test_cache.rate, 0.6667);
+  assert.equal(status.per_kind.refresh_test_cache.laplace_rate, 0.6667);
+  assert.equal(status.per_kind.refresh_test_cache.recent_rate, 0.6667);
+  assert.equal(status.per_kind.refresh_test_cache.streak, 0);
+  assert.equal(status.per_kind.refresh_test_cache.confidence, 'low');
+  assert.equal(status.per_kind.refresh_test_cache.contexts['npm test'].wins, 1);
+  assert.equal(status.per_kind.refresh_test_cache.contexts['npm test'].rate, 0.6667);
   assert.deepEqual(status.blocked, []);
+  assert.equal(status.blocked_active, 0);
   assert.equal(status.last.kind, 'refresh_test_cache');
   assert.equal(status.valid, true);
   assert.equal(status.report_line, 'agent: refresh the test cache · hit rate 100% (1/1) · 0 blocked');
@@ -780,13 +817,15 @@ test('the real repo passes the real checks and ranks the real signals', () => {
   assert.equal(observation.version, PACKAGE.version);
   assert.match(observation.version, /^\d+\.\d+\.\d+$/);
   const checks = new Map(observation.checks.map((check) => [check.name, check]));
-  assert.equal(checks.size, 8);
-  for (const name of ['version_consistency', 'short_changelog', 'english', 'readme_truth', 'lint', 'memory_valid']) {
+  assert.equal(checks.size, 10);
+  for (const name of ['version_consistency', 'short_changelog', 'english', 'readme_truth', 'readme_links', 'icon_assets', 'lint', 'memory_valid']) {
     assert.equal(checks.get(name).ok, true, `${name}: ${checks.get(name).detail}`);
   }
   assert.match(checks.get('version_consistency').detail, new RegExp(PACKAGE.version.replace(/\./g, '\\.')));
   assert.match(checks.get('english').detail, /clean English/);
   assert.match(checks.get('readme_truth').detail, /flags, npm scripts and data folder agree/);
+  assert.match(checks.get('readme_links').detail, /local link\(s\) resolve/);
+  assert.match(checks.get('icon_assets').detail, /match scripts\/make-icon\.js/);
   assert.equal(typeof checks.get('tests').ok, 'boolean');
   assert.equal(typeof checks.get('renders_fresh').ok, 'boolean');
   assert.equal(typeof observation.tests.total, 'number');
@@ -807,7 +846,7 @@ test('the real repo passes the real checks and ranks the real signals', () => {
     assert.ok(candidates[index - 1].score >= candidates[index].score);
   }
   for (const entry of candidates) {
-    assert.ok(['sync_version_consistency', 'sync_short_changelog', 'repair_memory_file', 'fix_lint_issues', 'refresh_test_cache', 'refresh_renders'].includes(entry.kind));
+    assert.ok(['sync_version_consistency', 'sync_short_changelog', 'repair_memory_file', 'fix_lint_issues', 'rebuild_icon', 'refresh_test_cache', 'refresh_renders'].includes(entry.kind));
   }
 
   const status = agent.status({ root: REPO_ROOT });
@@ -897,4 +936,348 @@ test('the app wires the agent panel row, IPC and flags', () => {
   assert.match(css, /prefers-reduced-motion: reduce/);
   assert.match(fs.readFileSync(path.join(REPO_ROOT, 'eslint.config.js'), 'utf8'), /renderer\/agent\.js/);
   assert.ok(PACKAGE.build.files.includes('.agent/memory.json'));
+});
+
+test('context-aware rates rank a working context higher than a failing one', () => {
+  const root = makeFixture({ lockVersion: '1.0.0', readmeVersion: '1.0.0' });
+  const lock = candidate('sync_version_consistency', 'package-lock.json', 0.95);
+  const readme = candidate('sync_version_consistency', 'README.md', 0.92);
+  for (let index = 0; index < 3; index += 1) {
+    agent.learn(lock, { ok: true, detail: 'fixed lock' }, { root });
+  }
+  agent.learn(readme, { ok: false, detail: 'readme locked' }, { root });
+  agent.learn(readme, { ok: false, detail: 'readme locked' }, { root });
+  const memory = JSON.parse(read(root, '.agent/memory.json'));
+  const kindRate = agent.rate('sync_version_consistency', memory);
+  const lockRate = agent.rate('sync_version_consistency', memory, 'package-lock.json');
+  const readmeRate = agent.rate('sync_version_consistency', memory, 'README.md');
+  assert.ok(lockRate > kindRate, 'the working context beats the kind average');
+  assert.ok(kindRate > readmeRate, 'the failing context falls below the kind average');
+  assert.ok(Math.abs(kindRate - 4 / 7) < 1e-9);
+  assert.ok(Math.abs(lockRate - (4 / 7 + 0.8) / 2) < 1e-9);
+  assert.ok(Math.abs(readmeRate - (4 / 7 + 0.25) / 2) < 1e-9);
+
+  const observation = agent.observe({ root, lint: false, ci: false });
+  const ranked = agent.decide(observation, { root });
+  assert.equal(ranked.length, 2);
+  assert.equal(ranked[0].context, 'package-lock.json');
+  assert.ok(ranked[0].score > ranked[1].score);
+  assert.equal(ranked[0].score, agent.scoreFor(0.95, lockRate));
+  assert.equal(ranked[1].score, agent.scoreFor(0.92, readmeRate));
+
+  const status = agent.status({ root });
+  assert.equal(status.per_kind.sync_version_consistency.contexts['package-lock.json'].rate, 0.8);
+  assert.equal(status.per_kind.sync_version_consistency.contexts['README.md'].rate, 0.25);
+  assert.equal(status.per_kind.sync_version_consistency.contexts['README.md'].streak, 2);
+});
+
+test('recent outcomes move the rate faster than the plain Laplace prior', () => {
+  const root = makeFixture();
+  const target = candidate('refresh_test_cache', 'npm test', 0.5);
+  for (let index = 0; index < 10; index += 1) {
+    agent.learn(target, { ok: true, detail: `win ${index}` }, { root });
+  }
+  let memory = JSON.parse(read(root, '.agent/memory.json'));
+  assert.equal(agent.rate('refresh_test_cache', memory), (11 / 12 + 6 / 7) / 2);
+  for (let index = 0; index < 3; index += 1) {
+    agent.learn(target, { ok: false, detail: `loss ${index}` }, { root });
+  }
+  memory = JSON.parse(read(root, '.agent/memory.json'));
+  const entry = memory.stats.refresh_test_cache;
+  assert.equal(agent.rateFor(memory.stats, 'refresh_test_cache'), 11 / 15);
+  assert.equal(agent.recentRateFor(entry), 3 / 7);
+  assert.equal(agent.rate('refresh_test_cache', memory), (11 / 15 + 3 / 7) / 2);
+  assert.ok(agent.rate('refresh_test_cache', memory) < agent.rateFor(memory.stats, 'refresh_test_cache'));
+
+  const status = agent.status({ root });
+  assert.equal(status.per_kind.refresh_test_cache.laplace_rate, 0.7333);
+  assert.equal(status.per_kind.refresh_test_cache.recent_rate, 0.4286);
+  assert.equal(status.per_kind.refresh_test_cache.rate, 0.581);
+  assert.equal(status.per_kind.refresh_test_cache.streak, 3);
+
+  const observation = checkObservation({
+    checks: [
+      { name: 'tests', ok: false, detail: 'test result is stale: last run unknown' },
+      { name: 'icon_assets', ok: false, detail: 'assets/icon.ico is missing' },
+    ],
+  });
+  const withRecent = agent.decide(observation, { memory });
+  assert.equal(withRecent[0].kind, 'rebuild_icon', 'recent losses drop the test action below the healthy one');
+  assert.equal(withRecent[1].kind, 'refresh_test_cache');
+  assert.equal(withRecent[1].score, 0.3429);
+
+  const flat = JSON.parse(JSON.stringify(memory));
+  flat.history = [];
+  flat.stats.refresh_test_cache.recent = [];
+  flat.stats.refresh_test_cache.contexts['npm test'].recent = [];
+  const laplaceOnly = agent.decide(observation, { memory: flat });
+  assert.equal(laplaceOnly[0].kind, 'refresh_test_cache', 'without the recent window the old prior still wins');
+  assert.equal(laplaceOnly[0].score, 0.4);
+});
+
+test('the failure streak resets on success and counts again after it', () => {
+  const root = makeFixture();
+  const target = candidate('refresh_renders', 'docs/renders', 0.38);
+  let summary = agent.learn(target, { ok: false, detail: 'fail 1' }, { root });
+  assert.equal(summary.per_kind.refresh_renders.streak, 1);
+  assert.equal(summary.per_kind.refresh_renders.contexts['docs/renders'].streak, 1);
+  assert.equal(summary.blocked.length, 0);
+  summary = agent.learn(target, { ok: false, detail: 'fail 2' }, { root });
+  assert.equal(summary.per_kind.refresh_renders.streak, 2);
+  assert.equal(summary.blocked.length, 1);
+  assert.equal(summary.blocked[0].failures, 2);
+  assert.match(summary.blocked[0].until, /^\d{4}-\d{2}-\d{2}T/);
+  summary = agent.learn(target, { ok: true, detail: 'worked' }, { root });
+  assert.equal(summary.per_kind.refresh_renders.streak, 0);
+  assert.equal(summary.per_kind.refresh_renders.contexts['docs/renders'].streak, 0);
+  assert.equal(summary.blocked.length, 0, 'success clears the block and the streak');
+  summary = agent.learn(target, { ok: false, detail: 'fail 3' }, { root });
+  assert.equal(summary.per_kind.refresh_renders.streak, 1, 'the streak starts again after a success');
+  assert.equal(summary.blocked.length, 0, 'one failure after a success does not block');
+  const saved = JSON.parse(read(root, '.agent/memory.json'));
+  assert.deepEqual(saved.stats.refresh_renders.recent, [false, false, true, false]);
+});
+
+test('a blocked action waits for the cooldown and retries with a penalty', () => {
+  const root = makeFixture({ lockVersion: '1.0.0' });
+  write(root, 'CHANGELOG.md', '## 2.0.0 - 2026-12-29\n\n- **Fresh thing**: a new line.\n');
+  const lock = candidate('sync_version_consistency', 'package-lock.json', 0.95);
+  const t0 = Date.parse('2026-12-29T22:00:00.000Z');
+  for (let index = 0; index < 3; index += 1) {
+    agent.learn(lock, { ok: true, detail: 'fixed' }, { root, now: t0 - 60 * 60 * 1000 });
+  }
+  agent.learn(lock, { ok: false, detail: 'no 1' }, { root, now: t0 });
+  const summary = agent.learn(lock, { ok: false, detail: 'no 2' }, { root, now: t0 });
+  assert.equal(summary.blocked.length, 1);
+  assert.equal(summary.blocked[0].until, '2026-12-29T22:30:00.000Z');
+
+  // Inside the cooldown the top action is skipped and the next one runs.
+  const inside = agent.run_cycle({ root, dryRun: true, lint: false, ci: false, now: t0 + 10 * 60 * 1000 });
+  assert.equal(inside.chosen.kind, 'sync_short_changelog');
+  assert.equal(inside.explored, true, 'the agent explores the lower-ranked action');
+  assert.equal(inside.skipped.length, 1);
+  assert.equal(inside.skipped[0].kind, 'sync_version_consistency');
+  assert.equal(inside.skipped[0].until, '2026-12-29T22:30:00.000Z');
+  const statusInside = agent.status({ root, now: t0 + 10 * 60 * 1000 });
+  assert.equal(statusInside.blocked_active, 1);
+  assert.equal(statusInside.blocked[0].active, true);
+
+  // Still blocked right before the cooldown ends.
+  const before = agent.run_cycle({ root, dryRun: true, lint: false, ci: false, now: t0 + 29 * 60 * 1000 });
+  assert.equal(before.chosen.kind, 'sync_short_changelog');
+  assert.equal(before.skipped.length, 1);
+
+  // After the cooldown the action returns with a retry penalty and is marked retrying.
+  const after = agent.decide(agent.observe({ root, lint: false, ci: false }), { root, now: t0 + 31 * 60 * 1000 });
+  const retry = after.find((entry) => entry.context === 'package-lock.json');
+  assert.equal(retry.retrying, true);
+  const baseScore = agent.scoreFor(0.95, agent.rate('sync_version_consistency', { root }, 'package-lock.json'));
+  assert.equal(retry.score, Math.round(baseScore * agent.RETRY_PENALTY * 10000) / 10000);
+  assert.ok(retry.score < 0.55, 'the retry penalty lets the healthy action go first');
+  const statusAfter = agent.status({ root, now: t0 + 31 * 60 * 1000 });
+  assert.equal(statusAfter.blocked_active, 0);
+  assert.equal(statusAfter.blocked[0].active, false);
+  const run = agent.run_cycle({ root, dryRun: true, lint: false, ci: false, now: t0 + 31 * 60 * 1000 });
+  assert.equal(run.chosen.kind, 'sync_short_changelog');
+  assert.equal(run.skipped.length, 0);
+  assert.equal(run.candidates.find((entry) => entry.context === 'package-lock.json').retrying, true);
+
+  // Fix the short changelog so the retry is the only useful action left.
+  const fixed = agent.act(candidate('sync_short_changelog', 'renderer/app.js', 0.88), { root });
+  assert.equal(fixed.ok, true);
+  freshCache(root);
+  const retryRun = agent.run_cycle({ root, dryRun: true, lint: false, ci: false, now: t0 + 31 * 60 * 1000 });
+  assert.equal(retryRun.chosen.kind, 'sync_version_consistency');
+  assert.equal(retryRun.chosen.context, 'package-lock.json');
+  assert.equal(retryRun.chosen.retrying, true);
+  assert.equal(retryRun.result.ok, true);
+  assert.equal(retryRun.result.detail, 'would set package-lock.json to 2.0.0');
+
+  // A failed retry extends the cooldown and raises the failure count.
+  const failed = agent.learn(lock, { ok: false, detail: 'no 3' }, { root, now: t0 + 31 * 60 * 1000 });
+  assert.equal(failed.blocked[0].failures, 3);
+  assert.equal(failed.blocked[0].until, '2026-12-29T23:01:00.000Z');
+  // A successful retry clears the block.
+  const cleared = agent.learn(lock, { ok: true, detail: 'fixed' }, { root, now: t0 + 62 * 60 * 1000 });
+  assert.equal(cleared.blocked.length, 0);
+});
+
+test('status shows per-kind confidence, streak, recent rate and contexts', () => {
+  const root = makeFixture();
+  const target = candidate('refresh_renders', 'docs/renders', 0.38);
+  agent.learn(target, { ok: true, detail: 'one' }, { root });
+  assert.equal(agent.status({ root }).per_kind.refresh_renders.confidence, 'low');
+  agent.learn(target, { ok: true, detail: 'two' }, { root });
+  assert.equal(agent.status({ root }).per_kind.refresh_renders.confidence, 'low');
+  agent.learn(target, { ok: true, detail: 'three' }, { root });
+  assert.equal(agent.status({ root }).per_kind.refresh_renders.confidence, 'medium');
+  for (let index = 0; index < 5; index += 1) {
+    agent.learn(target, { ok: true, detail: `more ${index}` }, { root });
+  }
+  const status = agent.status({ root });
+  assert.equal(status.per_kind.refresh_renders.tries, 8);
+  assert.equal(status.per_kind.refresh_renders.confidence, 'high');
+  assert.equal(status.per_kind.refresh_renders.contexts['docs/renders'].confidence, 'high');
+  const text = runCli(['status', '--root', root]);
+  assert.equal(text.status, 0, text.stderr);
+  assert.match(text.stdout, /kind: refresh_renders · 8\/8 · rate 88% · confidence high · streak 0 · recent 86%/);
+  assert.match(text.stdout, /context docs\/renders · 8\/8 · rate 88% · confidence high/);
+});
+
+test('icon check catches bad files and rebuild_icon rebuilds them', () => {
+  const root = makeFixture();
+  fs.rmSync(path.join(root, 'assets', 'icon.ico'));
+  const before = agent.observe({ root, lint: false, ci: false });
+  const iconCheck = before.checks.find((check) => check.name === 'icon_assets');
+  assert.equal(iconCheck.ok, false);
+  assert.match(iconCheck.detail, /assets\/icon\.ico is missing/);
+  const ranked = agent.decide(before, { root });
+  assert.equal(ranked[0].kind, 'rebuild_icon');
+  assert.equal(ranked[0].context, 'assets/icon.ico');
+  assert.equal(ranked[0].base, 0.6);
+
+  const dry = agent.act(ranked[0], { root, dryRun: true });
+  assert.equal(dry.ok, true);
+  assert.equal(dry.changed, true);
+  assert.match(dry.detail, /would rebuild assets\/icon\.png and assets\/icon\.ico/);
+  assert.equal(fs.existsSync(path.join(root, 'assets', 'icon.ico')), false);
+
+  const real = agent.act(ranked[0], { root });
+  assert.equal(real.ok, true);
+  assert.equal(real.changed, true);
+  assert.equal(real.detail, 'rebuilt assets/icon.png and assets/icon.ico');
+  const after = agent.observe({ root, lint: false, ci: false });
+  assert.equal(after.checks.find((check) => check.name === 'icon_assets').ok, true);
+
+  const again = agent.act(ranked[0], { root });
+  assert.deepEqual(again, { ok: true, changed: false, detail: 'assets/icon.png and assets/icon.ico were already up to date' });
+
+  write(root, 'assets/icon.png', 'not a png');
+  const badPng = agent.observe({ root, lint: false, ci: false }).checks.find((check) => check.name === 'icon_assets');
+  assert.equal(badPng.ok, false);
+  assert.match(badPng.detail, /not a PNG/);
+  const fixed = agent.act(ranked[0], { root });
+  assert.equal(fixed.ok, true);
+  assert.equal(fixed.changed, true);
+
+  const empty = tempRoot('ezuryseth-agent-icon-');
+  const missing = agent.act(ranked[0], { root: empty });
+  assert.equal(missing.ok, false);
+  assert.match(missing.detail, /scripts\/make-icon\.js is missing/);
+});
+
+test('the renders check flags any render older than the renderer', () => {
+  const root = makeFixture();
+  write(root, 'docs/renders/ezuryseth-extra.png', 'png');
+  const old = new Date(Date.now() - 10 * 60 * 1000);
+  fs.utimesSync(path.join(root, 'docs/renders/ezuryseth-extra.png'), old, old);
+  const stale = agent.observe({ root, lint: false, ci: false }).checks.find((check) => check.name === 'renders_fresh');
+  assert.equal(stale.ok, false);
+  assert.match(stale.detail, /renders are older than/);
+  const now = new Date();
+  fs.utimesSync(path.join(root, 'docs/renders/ezuryseth-extra.png'), now, now);
+  const fresh = agent.observe({ root, lint: false, ci: false }).checks.find((check) => check.name === 'renders_fresh');
+  assert.equal(fresh.ok, true);
+  assert.equal(fresh.detail, '2 renders match the renderer');
+});
+
+test('readme links check reports broken local links', () => {
+  const root = makeFixture();
+  const ok = agent.observe({ root, lint: false, ci: false }).checks.find((check) => check.name === 'readme_links');
+  assert.equal(ok.ok, true);
+  assert.equal(ok.detail, '1 local link(s) resolve');
+  write(root, 'README.md', `${read(root, 'README.md')}\nSee [the missing guide](docs/NOPE.md#part).\n`);
+  const broken = agent.observe({ root, lint: false, ci: false });
+  const linkCheck = broken.checks.find((check) => check.name === 'readme_links');
+  assert.equal(linkCheck.ok, false);
+  assert.match(linkCheck.detail, /broken local link\(s\): docs\/NOPE\.md/);
+  assert.deepEqual(agent.decide(broken, { root }), []);
+});
+
+test('old memory files gain recent outcomes, streaks and contexts from history', () => {
+  const legacy = {
+    version: 1,
+    stats: {
+      sync_short_changelog: { wins: 1, losses: 2, tries: 3, last: '2026-12-29T20:00:00.000Z' },
+    },
+    blocked: [
+      { kind: 'sync_short_changelog', context: 'renderer/app.js', failures: 2, since: '2026-12-29T20:00:00.000Z' },
+    ],
+    history: [
+      { ts: '2026-12-29T19:00:00.000Z', kind: 'sync_short_changelog', context: 'renderer/app.js', score: 0.5, ok: true, detail: 'win' },
+      { ts: '2026-12-29T19:30:00.000Z', kind: 'sync_short_changelog', context: 'renderer/app.js', score: 0.5, ok: false, detail: 'fail' },
+      { ts: '2026-12-29T20:00:00.000Z', kind: 'sync_short_changelog', context: 'renderer/app.js', score: 0.5, ok: false, detail: 'fail' },
+    ],
+  };
+  const memory = agent.normalizeMemory(legacy);
+  assert.deepEqual(memory.stats.sync_short_changelog.recent, [true, false, false]);
+  assert.equal(memory.stats.sync_short_changelog.streak, 2);
+  assert.equal(memory.stats.sync_short_changelog.contexts['renderer/app.js'].wins, 1);
+  assert.equal(memory.stats.sync_short_changelog.contexts['renderer/app.js'].losses, 2);
+  assert.equal(memory.stats.sync_short_changelog.contexts['renderer/app.js'].streak, 2);
+  assert.equal(memory.blocked[0].until, null);
+  const since = Date.parse('2026-12-29T20:00:00.000Z');
+  assert.equal(agent.cooldownUntilMs(memory.blocked[0]), since + agent.BLOCK_COOLDOWN_MS);
+  assert.equal(agent.isBlockedAt(memory.blocked[0], since + 60 * 1000), true);
+  assert.equal(agent.isBlockedAt(memory.blocked[0], since + agent.BLOCK_COOLDOWN_MS + 1), false);
+  const active = agent.summarizeMemory(memory, since + 60 * 1000);
+  assert.equal(active.blocked[0].active, true);
+  assert.equal(active.blocked_active, 1);
+  const expired = agent.summarizeMemory(memory, since + agent.BLOCK_COOLDOWN_MS + 1);
+  assert.equal(expired.blocked[0].active, false);
+  assert.equal(expired.blocked_active, 0);
+});
+
+test('cli run prints skipped and explored actions while the top one is blocked', () => {
+  const root = makeFixture({ lockVersion: '1.0.0' });
+  write(root, 'CHANGELOG.md', '## 2.0.0 - 2026-12-29\n\n- **Fresh thing**: a new line.\n');
+  const since = new Date().toISOString();
+  const until = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+  write(root, '.agent/memory.json', `${JSON.stringify({
+    version: 1,
+    stats: {
+      sync_version_consistency: {
+        wins: 3,
+        losses: 2,
+        tries: 5,
+        last: since,
+        streak: 2,
+        recent: [true, true, true, false, false],
+        contexts: {
+          'package-lock.json': {
+            wins: 3,
+            losses: 2,
+            tries: 5,
+            streak: 2,
+            recent: [true, true, true, false, false],
+            last: since,
+          },
+        },
+      },
+    },
+    blocked: [{ kind: 'sync_version_consistency', context: 'package-lock.json', failures: 2, since, until }],
+    history: [],
+  }, null, 2)}\n`);
+  const result = runCli(['run', '--dry-run', '--root', root]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /^agent: sync the short changelog · hit rate 60% \(3\/5\) · 1 blocked/m);
+  assert.match(result.stdout, /skipped: sync_version_consistency \(package-lock\.json\) · blocked until /);
+  assert.match(result.stdout, /chosen: sync_short_changelog \(renderer\/app\.js\) · score 0\.55/);
+  assert.match(result.stdout, /explored: sync_short_changelog \(renderer\/app\.js\) · the top action is blocked/);
+});
+
+test('a real cycle on a copy of the repo rebuilds a missing icon', { timeout: 180000 }, () => {
+  const tmp = copyRepo();
+  fs.rmSync(path.join(tmp, 'assets', 'icon.ico'));
+  const report = agent.run_cycle({ root: tmp, ci: false, lint: false });
+  assert.equal(report.chosen.kind, 'rebuild_icon');
+  assert.equal(report.chosen.context, 'assets/icon.ico');
+  assert.equal(report.result.ok, true);
+  assert.equal(report.result.changed, true);
+  assert.equal(fs.existsSync(path.join(tmp, 'assets', 'icon.ico')), true);
+  assert.equal(fs.existsSync(path.join(tmp, 'assets', 'icon.png')), true);
+  assert.equal(report.memory.tries, 1);
+  assert.equal(report.memory.per_kind.rebuild_icon.wins, 1);
+  const saved = JSON.parse(fs.readFileSync(path.join(tmp, '.agent', 'memory.json'), 'utf8'));
+  assert.equal(saved.stats.rebuild_icon.contexts['assets/icon.ico'].wins, 1);
 });

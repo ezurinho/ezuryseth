@@ -57,8 +57,17 @@ function relativeToCwd(file) {
 
 function printRun(report) {
   console.log(report.report_line);
+  if (Array.isArray(report.skipped) && report.skipped.length) {
+    for (const entry of report.skipped) {
+      console.log(`skipped: ${entry.kind} (${entry.context}) · blocked until ${entry.until || 'unknown'}`);
+    }
+  }
   if (report.chosen) {
-    console.log(`chosen: ${report.chosen.kind} (${report.chosen.context}) · score ${report.chosen.score}`);
+    const retry = report.chosen.retrying ? ' · retry after cooldown' : '';
+    console.log(`chosen: ${report.chosen.kind} (${report.chosen.context}) · score ${report.chosen.score}${retry}`);
+  }
+  if (report.explored && report.chosen) {
+    console.log(`explored: ${report.chosen.kind} (${report.chosen.context}) · the top action is blocked`);
   }
   if (report.result) {
     console.log(`result: ${report.result.ok ? 'ok' : 'failed'} · ${report.result.detail}`);
@@ -77,14 +86,24 @@ function printStatus(summary) {
   const kinds = Object.entries(summary.per_kind || {});
   if (kinds.length) {
     for (const [kind, entry] of kinds) {
-      console.log(`kind: ${kind} · ${entry.wins}/${entry.tries} · rate ${Math.round(entry.rate * 100)}%`);
+      const extra = [
+        `confidence ${entry.confidence || 'low'}`,
+        `streak ${entry.streak || 0}`,
+        `recent ${Math.round((entry.recent_rate !== undefined ? entry.recent_rate : entry.rate) * 100)}%`,
+      ].join(' · ');
+      console.log(`kind: ${kind} · ${entry.wins}/${entry.tries} · rate ${Math.round(entry.rate * 100)}% · ${extra}`);
+      const contexts = Object.entries(entry.contexts || {});
+      for (const [context, contextEntry] of contexts) {
+        console.log(`  context ${context} · ${contextEntry.wins}/${contextEntry.tries} · rate ${Math.round(contextEntry.rate * 100)}% · confidence ${contextEntry.confidence || 'low'}`);
+      }
     }
   } else {
     console.log('kinds: no decisions saved yet');
   }
   if (summary.blocked && summary.blocked.length) {
     for (const entry of summary.blocked) {
-      console.log(`blocked: ${entry.kind} (${entry.context}) · ${entry.failures} failure(s) since ${entry.since || 'unknown'}`);
+      const state = entry.active === false ? 'cooldown over' : 'blocked';
+      console.log(`${state}: ${entry.kind} (${entry.context}) · ${entry.failures} failure(s) since ${entry.since || 'unknown'} · retry after ${entry.until || 'unknown'}`);
     }
   } else {
     console.log('blocked: none');

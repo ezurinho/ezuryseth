@@ -918,14 +918,16 @@ Pass: `test/wifi-profiles.test.js` and `test/round115.browser.test.js` pass. Run
 
 Pass: `test/accounts-check.test.js` and `test/round116.browser.test.js` pass. Run `npm test` and `npm run test:ui`.
 
-## Repo agent (1.98.0)
+## Repo agent (1.99.0)
 
-1. Run `node tools/agent-cli.mjs status` and check the line `agent: ... · hit rate NN% (wins/tries) · N blocked`. With no memory yet it reads `agent: nothing to do · hit rate 0% (0/0) · 0 blocked`.
+1. Run `node tools/agent-cli.mjs status` and check the line `agent: ... · hit rate NN% (wins/tries) · N blocked`. With no memory yet it reads `agent: nothing to do · hit rate 0% (0/0) · 0 blocked`. Each kind line shows the confidence (`low`, `medium` or `high`), the failure streak, the recent rate and one line per context.
 2. Run `node tools/agent-cli.mjs run --dry-run --json`. The report names the chosen action and the result says what it would change. Check that `.agent/memory.json` did not change.
-3. Run `node tools/agent-cli.mjs run`. The agent acts on the best action, saves one history record in `.agent/memory.json`, updates the hit rate and prints the same line as the panel.
-4. Run `node tools/agent-cli.mjs run` again. A fixed repo reads `agent: nothing to do · hit rate ...` or picks the next useful action (a stale test cache or stale renders).
-5. Run `node tools/agent-cli.mjs reset-memory`. The old memory file is copied to `.agent/memory.archive-<timestamp>.json` and `.agent/memory.json` starts fresh with hit rate 0% (0/0).
-6. Open the app in dark and light. The one-line repo agent row sits in PC health under the build history card, reads `agent: <last decision> · hit rate NN% (wins/tries) · N blocked` and has a `run` button. Set the window to 390 px: the line wraps inside the row and the page does not scroll sideways.
-7. Run `npm test` and `npm run test:ui`. The agent tests cover the loop, the score formula, the two-failure block, the dry run and the real repo checks.
+3. Run `node tools/agent-cli.mjs run`. The agent acts on the best action, saves one history record in `.agent/memory.json`, updates the hit rate and the context stats and prints the same line as the panel.
+4. Break a local link in `README.md` or delete `assets/icon.ico` and run `node tools/agent-cli.mjs run --dry-run`. A broken link shows in `check failed: readme_links`; a render older than the renderer shows in `check failed: renders_fresh`; a missing icon is fixed by the `rebuild_icon` action, which runs `node scripts/make-icon.js` without a window.
+5. Let an action fail twice in a row: it shows as `blocked` with a `retry after` time 30 minutes ahead, and while it is blocked the next candidate runs (`explored:` in the CLI output). After the cooldown it retries with a small score penalty; a success clears the block and the streak, and the next failure starts the streak again at one.
+6. Run `node tools/agent-cli.mjs run` again on a clean repo. It reads `agent: nothing to do · hit rate ...` or picks the next useful action (a stale test cache or stale renders).
+7. Run `node tools/agent-cli.mjs reset-memory`. The old memory file is copied to `.agent/memory.archive-<timestamp>.json` and `.agent/memory.json` starts fresh with hit rate 0% (0/0).
+8. Open the app in dark and light. The one-line repo agent row sits in PC health under the build history card, reads `agent: <last decision> · hit rate NN% (wins/tries) · N blocked` and has a `run` button. Set the window to 390 px: the line wraps inside the row and the page does not scroll sideways.
+9. Run `npm test` and `npm run test:ui`. The agent tests cover the loop, the score formula, context-aware and recency-weighted rates, the failure streak reset, the two-failure block, the cooldown and retry penalty, exploration while the top action is blocked, per-kind confidence, the icon action, the README link check, the dry run and the real repo checks.
 
 Pass: `test/repo-agent.test.js` and `test/round117.browser.test.js` pass. Run `npm test` and `npm run test:ui`.

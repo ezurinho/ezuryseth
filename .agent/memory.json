@@ -5,13 +5,77 @@
       "wins": 1,
       "losses": 0,
       "tries": 1,
-      "last": "2026-12-29T21:08:00.336Z"
+      "last": "2026-12-29T21:08:00.336Z",
+      "streak": 0,
+      "recent": [
+        true
+      ],
+      "contexts": {
+        "renderer/app.js": {
+          "wins": 1,
+          "losses": 0,
+          "tries": 1,
+          "streak": 0,
+          "recent": [
+            true
+          ],
+          "last": "2026-12-29T21:08:00.336Z"
+        }
+      }
     },
     "refresh_test_cache": {
-      "wins": 1,
+      "wins": 4,
       "losses": 0,
-      "tries": 1,
-      "last": "2026-12-29T21:43:03.000Z"
+      "tries": 4,
+      "last": "2026-12-30T00:17:52.604Z",
+      "streak": 0,
+      "recent": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "contexts": {
+        "npm test": {
+          "wins": 4,
+          "losses": 0,
+          "tries": 4,
+          "streak": 0,
+          "recent": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "last": "2026-12-30T00:17:52.604Z"
+        }
+      }
+    },
+    "refresh_renders": {
+      "wins": 1,
+      "losses": 2,
+      "tries": 3,
+      "last": "2026-12-30T01:03:37.175Z",
+      "streak": 0,
+      "recent": [
+        false,
+        false,
+        true
+      ],
+      "contexts": {
+        "docs/renders": {
+          "wins": 1,
+          "losses": 2,
+          "tries": 3,
+          "streak": 0,
+          "recent": [
+            false,
+            false,
+            true
+          ],
+          "last": "2026-12-30T01:03:37.175Z"
+        }
+      }
     }
   },
   "blocked": [],
@@ -31,6 +95,54 @@
       "score": 0.3125,
       "ok": true,
       "detail": "npm test: 879 pass · 4 skipped · 0 fail (883 tests)"
+    },
+    {
+      "ts": "2026-12-29T23:40:12.389Z",
+      "kind": "refresh_test_cache",
+      "context": "npm test",
+      "score": 0.375,
+      "ok": true,
+      "detail": "npm test: 889 pass · 4 skipped · 0 fail (893 tests)"
+    },
+    {
+      "ts": "2026-12-29T23:49:17.718Z",
+      "kind": "refresh_renders",
+      "context": "docs/renders",
+      "score": 0.2375,
+      "ok": false,
+      "detail": "render-pages did not run: spawnSync C:\\Program Files\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "ts": "2026-12-30T00:07:53.045Z",
+      "kind": "refresh_test_cache",
+      "context": "npm test",
+      "score": 0.4063,
+      "ok": true,
+      "detail": "npm test: 890 pass · 4 skipped · 0 fail (894 tests)"
+    },
+    {
+      "ts": "2026-12-30T00:17:52.604Z",
+      "kind": "refresh_test_cache",
+      "context": "npm test",
+      "score": 0.425,
+      "ok": true,
+      "detail": "npm test: 890 pass · 4 skipped · 0 fail (894 tests)"
+    },
+    {
+      "ts": "2026-12-30T00:31:55.216Z",
+      "kind": "refresh_renders",
+      "context": "docs/renders",
+      "score": 0.19,
+      "ok": false,
+      "detail": "renders are older than renderer/app.js (172 images)"
+    },
+    {
+      "ts": "2026-12-30T01:03:37.175Z",
+      "kind": "refresh_renders",
+      "context": "docs/renders",
+      "score": 0.1414,
+      "ok": true,
+      "detail": "rebuilt the page renders in docs/renders"
     }
   ]
 }

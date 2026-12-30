@@ -4,8 +4,10 @@
 // it is not a chatbot. OBSERVE reads the real repo checks, DECIDE ranks the
 // safe actions with rules and the learned success rate, ACT applies the best
 // one, and LEARN saves the outcome in .agent/memory.json so the next choice is
-// better. An action that fails twice in a row for the same context is left
-// alone until it works again.
+// better. The rate blends the Laplace prior with the last few outcomes and
+// with the rate for the exact action context. A failure streak resets on
+// success, two failures in a row block the action for a cooldown, and the next
+// candidate runs while the top one is blocked.
 
 const fs = require('node:fs');
 const os = require('node:os');
@@ -18,10 +20,16 @@ const MEMORY_REL = path.join('.agent', 'memory.json');
 const TEST_CACHE_REL = path.join('.agent', 'test-cache.json');
 const MEMORY_VERSION = 1;
 const HISTORY_CAP = 200;
+const RECENT_WINDOW = 5;
+const BLOCK_COOLDOWN_MS = 30 * 60 * 1000;
+const RETRY_PENALTY = 0.85;
+const CONFIDENCE_MEDIUM_TRIES = 3;
+const CONFIDENCE_HIGH_TRIES = 8;
 const TEST_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const RENDER_TOLERANCE_MS = 60 * 1000;
+const ICON_TIMEOUT_MS = 60 * 1000;
 const TEST_TIMEOUT_MS = 10 * 60 * 1000;
-const RENDER_TIMEOUT_MS = 15 * 60 * 1000;
+const RENDER_TIMEOUT_MS = 45 * 60 * 1000;
 const LINT_TIMEOUT_MS = 2 * 60 * 1000;
 const CHANGELOG_NOTE_LIMIT = 3;
 
@@ -30,6 +38,7 @@ const KIND_LABELS = {
   sync_short_changelog: 'sync the short changelog',
   repair_memory_file: 'repair the agent memory',
   fix_lint_issues: 'auto-fix lint findings',
+  rebuild_icon: 'rebuild the app icon',
   refresh_test_cache: 'refresh the test cache',
   refresh_renders: 'rebuild the page renders',
 };
@@ -72,6 +81,14 @@ function readText(file) {
   }
 }
 
+function readBinary(file) {
+  try {
+    return fs.readFileSync(file);
+  } catch {
+    return null;
+  }
+}
+
 function readJson(file, fallback = null) {
   const text = readText(file);
   if (text === null) return fallback;
@@ -102,6 +119,43 @@ function emptyMemory() {
   return { version: MEMORY_VERSION, stats: {}, blocked: [], history: [] };
 }
 
+function toMs(value) {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (value instanceof Date && Number.isFinite(value.getTime())) return value.getTime();
+  if (typeof value === 'string') {
+    const parsed = Date.parse(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return Date.now();
+}
+
+function isoFromMs(ms) {
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+}
+
+function normalizeRecent(value) {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => item === true).slice(-RECENT_WINDOW);
+}
+
+function normalizeCounts(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const wins = Number(value.wins);
+  const losses = Number(value.losses);
+  const tries = Number(value.tries);
+  if (!Number.isFinite(wins) || !Number.isFinite(losses) || !Number.isFinite(tries)) return null;
+  if (wins < 0 || losses < 0 || tries < 0) return null;
+  const streak = Number(value.streak);
+  return {
+    wins,
+    losses,
+    tries,
+    streak: Number.isFinite(streak) && streak >= 0 ? Math.floor(streak) : 0,
+    recent: normalizeRecent(value.recent),
+    last: typeof value.last === 'string' ? value.last : null,
+  };
+}
+
 function normalizeMemory(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   if (raw.version !== MEMORY_VERSION) return null;
@@ -109,16 +163,25 @@ function normalizeMemory(raw) {
   const stats = {};
   for (const [kind, value] of Object.entries(raw.stats)) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-    const wins = Number(value.wins);
-    const losses = Number(value.losses);
-    const tries = Number(value.tries);
-    if (!Number.isFinite(wins) || !Number.isFinite(losses) || !Number.isFinite(tries)) return null;
-    if (wins < 0 || losses < 0 || tries < 0) return null;
+    const counts = normalizeCounts(value);
+    if (!counts) return null;
+    const contexts = {};
+    if (value.contexts !== undefined) {
+      if (!value.contexts || typeof value.contexts !== 'object' || Array.isArray(value.contexts)) return null;
+      for (const [context, contextValue] of Object.entries(value.contexts)) {
+        const contextCounts = normalizeCounts(contextValue);
+        if (!contextCounts) return null;
+        contexts[context] = contextCounts;
+      }
+    }
     stats[kind] = {
-      wins,
-      losses,
-      tries,
-      last: typeof value.last === 'string' ? value.last : null,
+      wins: counts.wins,
+      losses: counts.losses,
+      tries: counts.tries,
+      last: counts.last,
+      streak: counts.streak,
+      recent: counts.recent,
+      contexts,
     };
   }
   if (!Array.isArray(raw.blocked)) return null;
@@ -131,6 +194,7 @@ function normalizeMemory(raw) {
       context: item.context,
       failures: Number(item.failures) || 0,
       since: typeof item.since === 'string' ? item.since : null,
+      until: typeof item.until === 'string' ? item.until : null,
     });
   }
   if (!Array.isArray(raw.history)) return null;
@@ -147,7 +211,39 @@ function normalizeMemory(raw) {
       detail: typeof item.detail === 'string' ? item.detail : '',
     });
   }
-  return { version: MEMORY_VERSION, stats, blocked, history: history.slice(-HISTORY_CAP) };
+  const capped = history.slice(-HISTORY_CAP);
+  // Old memory files only kept the totals. Fill the recent window, the failure
+  // streak and the per-context counts from the saved history.
+  for (const [kind, stat] of Object.entries(stats)) {
+    const own = capped.filter((entry) => entry.kind === kind);
+    if (!stat.recent.length && own.length) {
+      stat.recent = normalizeRecent(own.map((entry) => entry.ok));
+    }
+    if (!stat.streak) {
+      let streak = 0;
+      for (let index = own.length - 1; index >= 0 && !own[index].ok; index -= 1) streak += 1;
+      stat.streak = streak;
+    }
+    if (!Object.keys(stat.contexts).length && own.length) {
+      for (const entry of own) {
+        const context = entry.context || '';
+        const contextCounts = stat.contexts[context]
+          || { wins: 0, losses: 0, tries: 0, streak: 0, recent: [], last: null };
+        contextCounts.tries += 1;
+        if (entry.ok) {
+          contextCounts.wins += 1;
+          contextCounts.streak = 0;
+        } else {
+          contextCounts.losses += 1;
+          contextCounts.streak += 1;
+        }
+        contextCounts.recent = [...contextCounts.recent, entry.ok].slice(-RECENT_WINDOW);
+        contextCounts.last = entry.ts;
+        stat.contexts[context] = contextCounts;
+      }
+    }
+  }
+  return { version: MEMORY_VERSION, stats, blocked, history: capped };
 }
 
 function inspectMemory(file) {
@@ -179,32 +275,55 @@ function loadValidMemory(file) {
   return state.exists && state.valid ? state.memory : null;
 }
 
+function laplaceRate(entry) {
+  const wins = Number(entry && entry.wins) || 0;
+  const losses = Number(entry && entry.losses) || 0;
+  return (wins + 1) / (wins + losses + 2);
+}
+
+function recentRateFor(entry) {
+  const recent = entry && Array.isArray(entry.recent) ? entry.recent : [];
+  if (!recent.length) return laplaceRate(entry);
+  const wins = recent.filter(Boolean).length;
+  return (wins + 1) / (recent.length + 2);
+}
+
+function entryRate(entry) {
+  if (!entry) return 0.5;
+  return (laplaceRate(entry) + recentRateFor(entry)) / 2;
+}
+
 function rateFor(stats, kind) {
-  const entry = (stats && stats[kind]) || { wins: 0, losses: 0 };
-  return (entry.wins + 1) / (entry.wins + entry.losses + 2);
+  return laplaceRate(stats && stats[kind]);
+}
+
+function effectiveRate(memory, kind, context) {
+  const stats = (memory && memory.stats) || {};
+  const entry = stats[kind];
+  const kindRate = entryRate(entry);
+  if (!entry || !context || !entry.contexts) return kindRate;
+  const contextEntry = entry.contexts[context];
+  if (!contextEntry) return kindRate;
+  return (kindRate + entryRate(contextEntry)) / 2;
 }
 
 function scoreFor(base, rate) {
   return round4(base * (0.25 + 0.75 * rate));
 }
 
-function rate(kind, memoryOrOptions) {
-  let memory;
+function memoryFrom(memoryOrOptions) {
   if (memoryOrOptions && typeof memoryOrOptions === 'object' && memoryOrOptions.stats) {
-    memory = normalizeMemory(memoryOrOptions) || emptyMemory();
-  } else {
-    memory = loadMemory(memoryOrOptions || {});
+    return normalizeMemory(memoryOrOptions) || emptyMemory();
   }
-  return rateFor(memory.stats, kind);
+  return loadMemory(memoryOrOptions || {});
+}
+
+function rate(kind, memoryOrOptions, context) {
+  return effectiveRate(memoryFrom(memoryOrOptions), kind, context);
 }
 
 function hit_rate(memoryOrOptions) {
-  let memory;
-  if (memoryOrOptions && typeof memoryOrOptions === 'object' && memoryOrOptions.stats) {
-    memory = normalizeMemory(memoryOrOptions) || emptyMemory();
-  } else {
-    memory = loadMemory(memoryOrOptions || {});
-  }
+  const memory = memoryFrom(memoryOrOptions);
   let wins = 0;
   let tries = 0;
   for (const entry of Object.values(memory.stats)) {
@@ -214,28 +333,73 @@ function hit_rate(memoryOrOptions) {
   return tries > 0 ? round4(wins / tries) : 0;
 }
 
-function summarizeMemory(memory) {
+function confidenceFor(tries) {
+  if (tries >= CONFIDENCE_HIGH_TRIES) return 'high';
+  if (tries >= CONFIDENCE_MEDIUM_TRIES) return 'medium';
+  return 'low';
+}
+
+function cooldownUntilMs(entry) {
+  if (!entry) return 0;
+  if (typeof entry.until === 'string') {
+    const parsed = Date.parse(entry.until);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  if (typeof entry.since === 'string') {
+    const parsed = Date.parse(entry.since);
+    if (Number.isFinite(parsed)) return parsed + BLOCK_COOLDOWN_MS;
+  }
+  return Infinity;
+}
+
+function isBlockedAt(entry, nowMs = Date.now()) {
+  if (!entry) return false;
+  return nowMs < cooldownUntilMs(entry);
+}
+
+function findBlock(memory, kind, context) {
+  return memory.blocked.find((entry) => entry.kind === kind && entry.context === context) || null;
+}
+
+function summarizeCounts(entry) {
+  return {
+    wins: entry.wins,
+    losses: entry.losses,
+    tries: entry.tries,
+    rate: round4(entryRate(entry)),
+    laplace_rate: round4(laplaceRate(entry)),
+    recent_rate: round4(recentRateFor(entry)),
+    streak: entry.streak || 0,
+    confidence: confidenceFor(entry.tries),
+    last: entry.last || null,
+  };
+}
+
+function summarizeMemory(memory, nowMs = Date.now()) {
   let wins = 0;
   let tries = 0;
   const perKind = {};
   for (const [kind, entry] of Object.entries(memory.stats)) {
     wins += entry.wins;
     tries += entry.tries;
-    perKind[kind] = {
-      wins: entry.wins,
-      losses: entry.losses,
-      tries: entry.tries,
-      rate: round4(rateFor(memory.stats, kind)),
-      last: entry.last || null,
-    };
+    const contexts = {};
+    for (const [context, contextEntry] of Object.entries(entry.contexts || {})) {
+      contexts[context] = summarizeCounts(contextEntry);
+    }
+    perKind[kind] = { ...summarizeCounts(entry), contexts };
   }
   const lastEntry = memory.history.length ? memory.history[memory.history.length - 1] : null;
+  const blocked = memory.blocked.map((entry) => ({
+    ...entry,
+    active: isBlockedAt(entry, nowMs),
+  }));
   return {
     hit_rate: tries > 0 ? round4(wins / tries) : 0,
     wins,
     tries,
     per_kind: perKind,
-    blocked: memory.blocked.map((entry) => ({ ...entry })),
+    blocked,
+    blocked_active: blocked.filter((entry) => entry.active).length,
     last: lastEntry ? { ...lastEntry } : null,
     history_count: memory.history.length,
   };
@@ -414,6 +578,76 @@ function checkReadmeTruth(root, pkg) {
     return { name: 'readme_truth', ok: true, detail: `${accepted.size} flags, npm scripts and data folder agree` };
   }
   return { name: 'readme_truth', ok: false, detail: failures.join('; ') };
+}
+
+function checkReadmeLinks(root) {
+  const readme = readText(path.join(root, 'README.md'));
+  if (readme === null) {
+    return { name: 'readme_links', ok: false, detail: 'README.md is missing' };
+  }
+  const links = [...readme.matchAll(/\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)].map((match) => match[1]);
+  const local = links.filter((target) => !/^(?:[a-z][a-z0-9+.-]*:|#|\/\/)/i.test(target));
+  const seen = new Set();
+  const broken = [];
+  for (const target of local) {
+    const clean = target.split('#')[0].split('?')[0];
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    let full;
+    try {
+      full = path.join(root, decodeURIComponent(clean));
+    } catch {
+      broken.push(clean);
+      continue;
+    }
+    if (!fs.existsSync(full)) broken.push(clean);
+  }
+  if (broken.length) {
+    return {
+      name: 'readme_links',
+      ok: false,
+      detail: `broken local link(s): ${broken.slice(0, 3).join(', ')}`,
+    };
+  }
+  return { name: 'readme_links', ok: true, detail: `${seen.size} local link(s) resolve` };
+}
+
+const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+function checkIconAssets(root) {
+  const pngPath = path.join(root, 'assets', 'icon.png');
+  const icoPath = path.join(root, 'assets', 'icon.ico');
+  const png = readBinary(pngPath);
+  const ico = readBinary(icoPath);
+  const problems = [];
+  if (!png || png.length < PNG_MAGIC.length) {
+    problems.push('assets/icon.png is missing');
+  } else if (!png.subarray(0, PNG_MAGIC.length).equals(PNG_MAGIC)) {
+    problems.push('assets/icon.png is not a PNG');
+  }
+  if (!ico || ico.length < 6) {
+    problems.push('assets/icon.ico is missing');
+  } else if (ico.readUInt16LE(0) !== 0 || ico.readUInt16LE(2) !== 1 || ico.readUInt16LE(4) < 1) {
+    problems.push('assets/icon.ico is not an ICO');
+  }
+  if (png && ico) {
+    try {
+      const generator = fs.statSync(path.join(root, 'scripts', 'make-icon.js')).mtimeMs;
+      const pngMtime = fs.statSync(pngPath).mtimeMs;
+      const icoMtime = fs.statSync(icoPath).mtimeMs;
+      if (Math.min(pngMtime, icoMtime) + RENDER_TOLERANCE_MS < generator) {
+        problems.push('the icon files are older than scripts/make-icon.js');
+      }
+    } catch { /* a missing generator is reported by the action */ }
+  }
+  if (!problems.length) {
+    return {
+      name: 'icon_assets',
+      ok: true,
+      detail: 'assets/icon.png and assets/icon.ico match scripts/make-icon.js',
+    };
+  }
+  return { name: 'icon_assets', ok: false, detail: problems.join('; ') };
 }
 
 function nodeCommand(extraEnv = {}) {
@@ -602,12 +836,18 @@ function readRenders(root) {
   } catch {
     renders = [];
   }
-  const renderMtime = newestMtime(root, ['docs/renders'], (file) => file.endsWith('.png'));
   const source = newestMtime(root, RENDER_SOURCES, (file) => /\.(js|html|css)$/.test(file));
   if (!renders.length) {
     return { check: { name: 'renders_fresh', ok: false, detail: 'no renders in docs/renders' }, count: 0 };
   }
-  const stale = source.newest > renderMtime.newest + RENDER_TOLERANCE_MS;
+  let oldest = Infinity;
+  for (const name of renders) {
+    try {
+      const mtime = fs.statSync(path.join(renderFolder, name)).mtimeMs;
+      if (mtime < oldest) oldest = mtime;
+    } catch { /* skip unreadable render */ }
+  }
+  const stale = !Number.isFinite(oldest) || source.newest > oldest + RENDER_TOLERANCE_MS;
   if (stale) {
     return {
       check: {
@@ -689,12 +929,15 @@ function observe(options = {}) {
   const memoryState = inspectMemory(memoryFile);
   const testsState = readTests(root);
   const renders = readRenders(root);
+  const ci = readCi(root, pkg, options);
 
   const checks = [
     checkVersionConsistency(root, pkg),
     checkShortChangelog(root),
     checkEnglish(root),
     checkReadmeTruth(root, pkg),
+    checkReadmeLinks(root),
+    checkIconAssets(root),
     checkLint(root, options),
     testsState.check,
     renders.check,
@@ -712,12 +955,15 @@ function observe(options = {}) {
   if (testsState.cache && Array.isArray(testsState.cache.failedTests)) {
     for (const name of testsState.cache.failedTests) errors.push(`test failed: ${name}`);
   }
+  if (ci.state === 'failure' && ci.last) {
+    errors.push(`ci: ${ci.last.workflow} failed`);
+  }
 
   return {
     version,
     tests: testsState.tests,
     checks,
-    ci: readCi(root, pkg, options),
+    ci,
     errors: errors.slice(-10),
     deps: readDeps(root, pkg),
     timestamp: new Date().toISOString(),
@@ -728,22 +974,28 @@ function decide(observation, options = {}) {
   const memory = options.memory
     ? (normalizeMemory(options.memory) || emptyMemory())
     : loadMemory(options);
-  const stats = memory.stats;
+  const nowMs = options.now !== undefined ? toMs(options.now) : Date.now();
   const checks = new Map((observation && observation.checks ? observation.checks : []).map((check) => [check.name, check]));
   const version = (observation && observation.version) || '';
   const candidates = [];
 
   const add = (kind, context, title, reason, base, expected) => {
-    candidates.push({
+    const block = findBlock(memory, kind, context);
+    const retrying = Boolean(block) && !isBlockedAt(block, nowMs);
+    let score = scoreFor(base, effectiveRate(memory, kind, context));
+    if (retrying) score = round4(score * RETRY_PENALTY);
+    const candidate = {
       id: `${kind}:${context}`,
       kind,
       context,
       title,
       reason,
       base,
-      score: scoreFor(base, rateFor(stats, kind)),
+      score,
       expected,
-    });
+    };
+    if (retrying) candidate.retrying = true;
+    candidates.push(candidate);
   };
 
   const versionCheck = checks.get('version_consistency');
@@ -817,6 +1069,18 @@ function decide(observation, options = {}) {
       String(testsCheck.detail || 'the test result is missing or stale'),
       failing ? 0.62 : 0.5,
       'npm test passes and .agent/test-cache.json is fresh'
+    );
+  }
+
+  const iconCheck = checks.get('icon_assets');
+  if (iconCheck && !iconCheck.ok) {
+    add(
+      'rebuild_icon',
+      'assets/icon.ico',
+      'rebuild the app icon',
+      String(iconCheck.detail || 'the app icon files are missing or out of date'),
+      0.6,
+      'assets/icon.png and assets/icon.ico match scripts/make-icon.js'
     );
   }
 
@@ -1110,6 +1374,44 @@ function actRefreshRenders(root, dryRun) {
   };
 }
 
+function actRebuildIcon(root, dryRun) {
+  const script = path.join(root, 'scripts', 'make-icon.js');
+  if (!fs.existsSync(script)) return { ok: false, changed: false, detail: 'scripts/make-icon.js is missing' };
+  if (dryRun) {
+    return { ok: true, changed: true, detail: 'would rebuild assets/icon.png and assets/icon.ico with node scripts/make-icon.js' };
+  }
+  const beforePng = readBinary(path.join(root, 'assets', 'icon.png'));
+  const beforeIco = readBinary(path.join(root, 'assets', 'icon.ico'));
+  const { command, env } = nodeCommand();
+  const result = spawnSync(command, ['scripts/make-icon.js'], {
+    cwd: root,
+    env,
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: ICON_TIMEOUT_MS,
+    maxBuffer: 8 * 1024 * 1024,
+  });
+  if (result.error) return { ok: false, changed: false, detail: `make-icon did not run: ${result.error.message}` };
+  if (result.status !== 0) {
+    const tail = String(result.stderr || result.stdout || '').trim().split('\n').slice(-2).join(' ');
+    return { ok: false, changed: false, detail: `make-icon failed (exit ${result.status}): ${tail || 'no output'}` };
+  }
+  const check = checkIconAssets(root);
+  const afterPng = readBinary(path.join(root, 'assets', 'icon.png'));
+  const afterIco = readBinary(path.join(root, 'assets', 'icon.ico'));
+  const changed = !beforePng || !beforeIco || !afterPng || !afterIco
+    || !beforePng.equals(afterPng)
+    || !beforeIco.equals(afterIco);
+  if (!check.ok) return { ok: false, changed, detail: check.detail };
+  return {
+    ok: true,
+    changed,
+    detail: changed
+      ? 'rebuilt assets/icon.png and assets/icon.ico'
+      : 'assets/icon.png and assets/icon.ico were already up to date',
+  };
+}
+
 function act(candidate, options = {}) {
   const root = resolveRoot(options);
   const dryRun = options.dryRun === true;
@@ -1124,6 +1426,8 @@ function act(candidate, options = {}) {
       return actRepairMemory(root, dryRun);
     case 'fix_lint_issues':
       return actFixLint(root, dryRun);
+    case 'rebuild_icon':
+      return actRebuildIcon(root, dryRun);
     case 'refresh_test_cache':
       return actRefreshTestCache(root, dryRun);
     case 'refresh_renders':
@@ -1137,18 +1441,39 @@ function learn(candidate, result, options = {}) {
   const root = resolveRoot(options);
   const file = options.memoryPath ? path.resolve(options.memoryPath) : memoryPathFor(root);
   const memory = loadValidMemory(file) || normalizeMemory(options.memory) || emptyMemory();
-  const ts = new Date().toISOString();
+  const ts = options.now !== undefined ? new Date(toMs(options.now)).toISOString() : new Date().toISOString();
   const ok = Boolean(result && result.ok === true);
   const kind = String((candidate && candidate.kind) || 'unknown');
   const context = String((candidate && candidate.context) || '');
   const detail = String((result && result.detail) || '').slice(0, 500);
   const score = candidate && Number.isFinite(candidate.score) ? candidate.score : 0;
 
-  const stat = memory.stats[kind] || { wins: 0, losses: 0, tries: 0, last: null };
+  const stat = memory.stats[kind]
+    || { wins: 0, losses: 0, tries: 0, last: null, streak: 0, recent: [], contexts: {} };
   stat.tries += 1;
-  if (ok) stat.wins += 1;
-  else stat.losses += 1;
+  if (ok) {
+    stat.wins += 1;
+    stat.streak = 0;
+  } else {
+    stat.losses += 1;
+    stat.streak = (stat.streak || 0) + 1;
+  }
   stat.last = ts;
+  stat.recent = [...(stat.recent || []), ok].slice(-RECENT_WINDOW);
+  if (!stat.contexts) stat.contexts = {};
+  const contextEntry = stat.contexts[context]
+    || { wins: 0, losses: 0, tries: 0, streak: 0, recent: [], last: null };
+  contextEntry.tries += 1;
+  if (ok) {
+    contextEntry.wins += 1;
+    contextEntry.streak = 0;
+  } else {
+    contextEntry.losses += 1;
+    contextEntry.streak = (contextEntry.streak || 0) + 1;
+  }
+  contextEntry.last = ts;
+  contextEntry.recent = [...(contextEntry.recent || []), ok].slice(-RECENT_WINDOW);
+  stat.contexts[context] = contextEntry;
   memory.stats[kind] = stat;
 
   memory.history.push({ ts, kind, context, score, ok, detail });
@@ -1156,36 +1481,35 @@ function learn(candidate, result, options = {}) {
     memory.history = memory.history.slice(memory.history.length - HISTORY_CAP);
   }
 
-  const pair = memory.history.filter((entry) => entry.kind === kind && entry.context === context);
-  let streak = 0;
-  for (let index = pair.length - 1; index >= 0 && !pair[index].ok; index -= 1) streak += 1;
-
   const blockedIndex = memory.blocked.findIndex((entry) => entry.kind === kind && entry.context === context);
   if (ok) {
     if (blockedIndex !== -1) memory.blocked.splice(blockedIndex, 1);
-  } else if (streak >= 2 || blockedIndex !== -1) {
+  } else if (contextEntry.streak >= 2 || blockedIndex !== -1) {
+    const until = isoFromMs(toMs(ts) + BLOCK_COOLDOWN_MS);
     if (blockedIndex === -1) {
-      memory.blocked.push({ kind, context, failures: streak, since: ts });
+      memory.blocked.push({ kind, context, failures: contextEntry.streak, since: ts, until });
     } else {
       const previous = memory.blocked[blockedIndex];
       memory.blocked[blockedIndex] = {
         kind,
         context,
-        failures: Math.max(streak, previous.failures + 1),
+        failures: Math.max(contextEntry.streak, previous.failures + 1),
         since: previous.since || ts,
+        until,
       };
     }
   }
 
   writeFileAtomic(file, `${JSON.stringify(memory, null, 2)}\n`);
-  return summarizeMemory(memory);
+  return summarizeMemory(memory, toMs(ts));
 }
 
 function status(options = {}) {
   const root = resolveRoot(options);
   const file = options.memoryPath ? path.resolve(options.memoryPath) : memoryPathFor(root);
   const state = inspectMemory(file);
-  const summary = summarizeMemory(state.memory);
+  const nowMs = options.now !== undefined ? toMs(options.now) : Date.now();
+  const summary = summarizeMemory(state.memory, nowMs);
   const last = summary.last;
   const label = last ? (KIND_LABELS[last.kind] || last.kind) : 'nothing to do';
   return {
@@ -1215,20 +1539,36 @@ function resetMemory(options = {}) {
 function run_cycle(options = {}) {
   const root = resolveRoot(options);
   const dryRun = options.dryRun === true;
+  const nowMs = options.now !== undefined ? toMs(options.now) : Date.now();
   const observation = observe(options);
   const file = options.memoryPath ? path.resolve(options.memoryPath) : memoryPathFor(root);
   const memoryBefore = inspectMemory(file).memory;
-  const all = decide(observation, { memory: memoryBefore });
-  const blockedKeys = new Set(memoryBefore.blocked.map((entry) => `${entry.kind}|${entry.context}`));
-  const available = all.filter((candidate) => !blockedKeys.has(`${candidate.kind}|${candidate.context}`));
+  const all = decide(observation, { memory: memoryBefore, now: nowMs });
+  const skipped = [];
+  const available = [];
+  for (const candidate of all) {
+    const block = findBlock(memoryBefore, candidate.kind, candidate.context);
+    if (block && isBlockedAt(block, nowMs)) {
+      skipped.push({
+        kind: candidate.kind,
+        context: candidate.context,
+        reason: 'blocked',
+        failures: block.failures,
+        until: block.until || isoFromMs(cooldownUntilMs(block)),
+      });
+    } else {
+      available.push(candidate);
+    }
+  }
   const chosen = available[0] || null;
+  const explored = Boolean(chosen && all.length && chosen.id !== all[0].id);
   let result = null;
   let memoryAfter = memoryBefore;
-  let summary = summarizeMemory(memoryBefore);
+  let summary = summarizeMemory(memoryBefore, nowMs);
   if (chosen) {
     result = act(chosen, { dryRun, root });
     if (!dryRun) {
-      summary = learn(chosen, result, { root, memoryPath: file });
+      summary = learn(chosen, result, { root, memoryPath: file, now: nowMs });
       memoryAfter = memoryBefore;
     }
   }
@@ -1237,6 +1577,8 @@ function run_cycle(options = {}) {
   return {
     observation,
     candidates: available,
+    skipped,
+    explored,
     chosen,
     result,
     memory: {
@@ -1260,7 +1602,13 @@ module.exports = {
   hit_rate,
   rate,
   rateFor,
+  effectiveRate,
+  laplaceRate,
+  recentRateFor,
   scoreFor,
+  confidenceFor,
+  cooldownUntilMs,
+  isBlockedAt,
   emptyMemory,
   normalizeMemory,
   summarizeMemory,
@@ -1270,5 +1618,8 @@ module.exports = {
   MEMORY_REL,
   TEST_CACHE_REL,
   HISTORY_CAP,
+  RECENT_WINDOW,
+  BLOCK_COOLDOWN_MS,
+  RETRY_PENALTY,
   KIND_LABELS,
 };
