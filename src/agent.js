@@ -8,8 +8,10 @@
 // with the rate for the exact action context. A failure streak resets on
 // success, two failures in a row block the action, and each failed retry
 // doubles the cooldown up to six hours. The next candidate runs while the top
-// one is blocked. Every real cycle keeps a small copy of the last observation
-// in memory, and the lint result is cached until a source file changes.
+// one is blocked. A retry penalty grows with the failure count, a failure
+// streak of two drops the confidence to low, every real cycle keeps a small
+// copy of the last observation in memory, and the lint and CI results are
+// cached for a short time.
 
 const fs = require('node:fs');
 const os = require('node:os');
@@ -21,6 +23,7 @@ const ROOT = path.resolve(__dirname, '..');
 const MEMORY_REL = path.join('.agent', 'memory.json');
 const TEST_CACHE_REL = path.join('.agent', 'test-cache.json');
 const LINT_CACHE_REL = path.join('.agent', 'lint-cache.json');
+const CI_CACHE_REL = path.join('.agent', 'ci-cache.json');
 const MEMORY_VERSION = 1;
 const HISTORY_CAP = 200;
 const RECENT_WINDOW = 5;
@@ -28,9 +31,11 @@ const BLOCK_COOLDOWN_MS = 30 * 60 * 1000;
 const MAX_BLOCK_COOLDOWN_MS = 6 * 60 * 60 * 1000;
 const STALE_BLOCK_MS = 24 * 60 * 60 * 1000;
 const RETRY_PENALTY = 0.85;
+const RETRY_PENALTY_FLOOR = 0.4;
 const CONFIDENCE_MEDIUM_TRIES = 3;
 const CONFIDENCE_HIGH_TRIES = 8;
 const TEST_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const CI_CACHE_TTL_MS = 2 * 60 * 1000;
 const RENDER_TOLERANCE_MS = 60 * 1000;
 const ICON_TIMEOUT_MS = 60 * 1000;
 const TEST_TIMEOUT_MS = 10 * 60 * 1000;
@@ -94,6 +99,10 @@ function testCachePathFor(root) {
 
 function lintCachePathFor(root) {
   return path.join(root, LINT_CACHE_REL);
+}
+
+function ciCachePathFor(root) {
+  return path.join(root, CI_CACHE_REL);
 }
 
 function readText(file) {
@@ -382,7 +391,8 @@ function hit_rate(memoryOrOptions) {
   return tries > 0 ? round4(wins / tries) : 0;
 }
 
-function confidenceFor(tries) {
+function confidenceFor(tries, streak = 0) {
+  if (Number(streak) >= 2) return 'low';
   if (tries >= CONFIDENCE_HIGH_TRIES) return 'high';
   if (tries >= CONFIDENCE_MEDIUM_TRIES) return 'medium';
   return 'low';
@@ -392,6 +402,11 @@ function cooldownForFailures(failures) {
   const count = Math.max(2, Math.floor(Number(failures) || 2));
   const factor = 2 ** Math.min(count - 2, 4);
   return Math.min(BLOCK_COOLDOWN_MS * factor, MAX_BLOCK_COOLDOWN_MS);
+}
+
+function retryPenaltyFor(failures) {
+  const count = Math.max(2, Math.floor(Number(failures) || 2));
+  return Math.max(RETRY_PENALTY_FLOOR, round4(RETRY_PENALTY ** (count - 1)));
 }
 
 function cooldownUntilMs(entry) {
@@ -425,7 +440,7 @@ function summarizeCounts(entry) {
     laplace_rate: round4(laplaceRate(entry)),
     recent_rate: round4(recentRateFor(entry)),
     streak: entry.streak || 0,
-    confidence: confidenceFor(entry.tries),
+    confidence: confidenceFor(entry.tries, entry.streak || 0),
     last: entry.last || null,
   };
 }
@@ -769,6 +784,70 @@ function checkPackageFiles(root, pkg) {
   return { name: 'package_files', ok: false, detail: problems.join('; ') };
 }
 
+function checkRendererAssets(root) {
+  const html = readText(path.join(root, 'renderer', 'index.html'));
+  if (html === null) {
+    return { name: 'renderer_assets', ok: false, detail: 'renderer/index.html is missing' };
+  }
+  const refs = [...html.matchAll(/<(?:script[^>]*\ssrc|link[^>]*\shref)="([^"]+)"/g)].map((match) => match[1]);
+  const local = refs.filter((ref) => !/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(ref));
+  const seen = new Set();
+  const missing = [];
+  for (const ref of local) {
+    const clean = ref.split('#')[0].split('?')[0];
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    if (!fs.existsSync(path.join(root, 'renderer', clean))) missing.push(clean);
+  }
+  if (missing.length) {
+    return { name: 'renderer_assets', ok: false, detail: `missing renderer file(s): ${missing.slice(0, 3).join(', ')}` };
+  }
+  return { name: 'renderer_assets', ok: true, detail: `${seen.size} renderer script(s) and style(s) resolve` };
+}
+
+function checkWorkflowTargets(root, pkg) {
+  const folder = path.join(root, '.github', 'workflows');
+  let names = [];
+  try {
+    names = fs.readdirSync(folder).filter((name) => /\.ya?ml$/.test(name)).sort();
+  } catch {
+    names = [];
+  }
+  if (!names.length) {
+    return { name: 'workflow_targets', ok: true, detail: 'no workflow files to check' };
+  }
+  const scripts = (pkg && pkg.scripts) || {};
+  const missing = [];
+  const checked = new Set();
+  for (const name of names) {
+    const text = readText(path.join(folder, name));
+    if (text === null) continue;
+    const relative = `.github/workflows/${name}`;
+    for (const match of text.matchAll(/\bnpm run ([a-z][a-z0-9:-]*)/g)) {
+      const script = match[1];
+      const key = `npm:${script}`;
+      if (checked.has(key)) continue;
+      checked.add(key);
+      if (!scripts[script]) missing.push(`${relative} names missing npm script ${script}`);
+    }
+    for (const match of text.matchAll(/\b(?:node|python3?)\s+(?:--?[\w-]+\s+)*([A-Za-z0-9_./-]+\.(?:js|mjs|cjs|py))/g)) {
+      const file = match[1];
+      const key = `file:${file}`;
+      if (checked.has(key)) continue;
+      checked.add(key);
+      if (!fs.existsSync(path.join(root, file))) missing.push(`${relative} runs missing file ${file}`);
+    }
+  }
+  if (missing.length) {
+    return { name: 'workflow_targets', ok: false, detail: missing.slice(0, 3).join('; ') };
+  }
+  return {
+    name: 'workflow_targets',
+    ok: true,
+    detail: `${checked.size} workflow command(s) point to real scripts and files`,
+  };
+}
+
 function memoryIssues(memory, nowMs = Date.now()) {
   const staleBlocks = [];
   const unknownBlocks = [];
@@ -1072,32 +1151,53 @@ function readCi(root, pkg, options) {
   let last = null;
   let detail = workflows.length ? `${workflows.length} workflow file(s) present` : 'no workflow files';
   const enabled = (!options || options.ci !== false) && workflows.length > 0 && Boolean(pkg && pkg.repository);
-  if (enabled) {
-    try {
-      const result = spawnSync(
-        'gh',
-        ['run', 'list', '--repo', slug, '--limit', '1', '--json', 'conclusion,status,headSha,workflowName'],
-        { encoding: 'utf8', windowsHide: true, timeout: 4000 }
-      );
-      if (!result.error && result.status === 0 && String(result.stdout || '').trim()) {
-        const runs = JSON.parse(result.stdout);
-        if (Array.isArray(runs) && runs.length) {
-          const run = runs[0];
-          last = {
-            workflow: run.workflowName || '',
-            status: run.status || '',
-            conclusion: run.conclusion || '',
-            headSha: run.headSha || '',
-          };
-          if (run.status && run.status !== 'completed') state = 'pending';
-          else if (run.conclusion === 'success') state = 'success';
-          else if (run.conclusion === 'failure') state = 'failure';
-          detail = `${last.workflow}: ${last.conclusion || last.status || 'unknown'}`;
-        }
-      }
-    } catch {
-      state = 'unknown';
+  if (!enabled) return { state, workflows, last, detail };
+
+  const cachePath = ciCachePathFor(root);
+  const cache = readJson(cachePath, null);
+  if (cache && cache.version === 1 && cache.slug === slug && cache.last && typeof cache.last === 'object') {
+    const ts = Date.parse(cache.ts);
+    if (Number.isFinite(ts) && (Date.now() - ts) <= CI_CACHE_TTL_MS) {
+      return {
+        state: typeof cache.state === 'string' ? cache.state : 'unknown',
+        workflows,
+        last: { ...cache.last },
+        detail: `${cache.detail || 'cached result'} (cached)`,
+      };
     }
+  }
+  try {
+    const result = spawnSync(
+      'gh',
+      ['run', 'list', '--repo', slug, '--limit', '1', '--json', 'conclusion,status,headSha,workflowName'],
+      { encoding: 'utf8', windowsHide: true, timeout: 4000 }
+    );
+    if (!result.error && result.status === 0 && String(result.stdout || '').trim()) {
+      const runs = JSON.parse(result.stdout);
+      if (Array.isArray(runs) && runs.length) {
+        const run = runs[0];
+        last = {
+          workflow: run.workflowName || '',
+          status: run.status || '',
+          conclusion: run.conclusion || '',
+          headSha: run.headSha || '',
+        };
+        if (run.status && run.status !== 'completed') state = 'pending';
+        else if (run.conclusion === 'success') state = 'success';
+        else if (run.conclusion === 'failure') state = 'failure';
+        detail = `${last.workflow}: ${last.conclusion || last.status || 'unknown'}`;
+        writeFileAtomic(cachePath, `${JSON.stringify({
+          version: 1,
+          ts: new Date().toISOString(),
+          slug,
+          state,
+          last,
+          detail,
+        }, null, 2)}\n`);
+      }
+    }
+  } catch {
+    state = 'unknown';
   }
   return { state, workflows, last, detail };
 }
@@ -1129,6 +1229,8 @@ function observe(options = {}) {
     timedCheck(() => checkIconAssets(root)),
     timedCheck(() => checkDocsFreshness(root, version)),
     timedCheck(() => checkPackageFiles(root, pkg)),
+    timedCheck(() => checkRendererAssets(root)),
+    timedCheck(() => checkWorkflowTargets(root, pkg)),
     timedCheck(() => checkLint(root, options)),
     timedCheck(() => testsState.check),
     timedCheck(() => renders.check),
@@ -1176,7 +1278,8 @@ function decide(observation, options = {}) {
     const block = findBlock(memory, kind, context);
     const retrying = Boolean(block) && !isBlockedAt(block, nowMs);
     let score = scoreFor(base, effectiveRate(memory, kind, context));
-    if (retrying) score = round4(score * RETRY_PENALTY);
+    const penalty = retrying ? retryPenaltyFor(block.failures) : 1;
+    if (retrying) score = round4(score * penalty);
     const candidate = {
       id: `${kind}:${context}`,
       kind,
@@ -1187,7 +1290,10 @@ function decide(observation, options = {}) {
       score,
       expected,
     };
-    if (retrying) candidate.retrying = true;
+    if (retrying) {
+      candidate.retrying = true;
+      candidate.retry_penalty = penalty;
+    }
     candidates.push(candidate);
   };
 
@@ -1906,6 +2012,7 @@ module.exports = {
   confidenceFor,
   cooldownForFailures,
   cooldownUntilMs,
+  retryPenaltyFor,
   isBlockedAt,
   memoryIssues,
   observationSummary,
@@ -1916,14 +2023,18 @@ module.exports = {
   memoryPathFor,
   testCachePathFor,
   lintCachePathFor,
+  ciCachePathFor,
   MEMORY_REL,
   TEST_CACHE_REL,
   LINT_CACHE_REL,
+  CI_CACHE_REL,
   HISTORY_CAP,
   RECENT_WINDOW,
   BLOCK_COOLDOWN_MS,
   MAX_BLOCK_COOLDOWN_MS,
   STALE_BLOCK_MS,
   RETRY_PENALTY,
+  RETRY_PENALTY_FLOOR,
+  CI_CACHE_TTL_MS,
   KIND_LABELS,
 };

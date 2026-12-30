@@ -63,7 +63,7 @@ function printRun(report) {
     }
   }
   if (report.chosen) {
-    const retry = report.chosen.retrying ? ' · retry after cooldown' : '';
+    const retry = report.chosen.retrying ? ` · retry after cooldown (penalty ${report.chosen.retry_penalty})` : '';
     console.log(`chosen: ${report.chosen.kind} (${report.chosen.context}) · score ${report.chosen.score}${retry}`);
   }
   if (report.explored && report.chosen) {

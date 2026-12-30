@@ -1,3 +1,10 @@
+## 1.101.0 - 2026-12-29
+
+- **Smarter repo agent**: the repo agent now catches broken page assets and workflow links. OBSERVE checks that every local script and stylesheet in `renderer/index.html` exists, and that every `npm run` script, `node` file and `python3` file named in `.github/workflows` exists in the repo. The retry penalty now grows with the failure count (0.85 at two failures, 0.72 at three, 0.61 at four, down to 0.4 at most), so an action that keeps failing waits behind healthy actions for longer, and a failure streak of two drops the confidence shown in `status` to low until a success resets it. A CI result from `gh` is cached in `.agent/ci-cache.json` for two minutes, so repeated observations skip the network call.
+- **New checks and sharper rules**: OBSERVE now runs 15 checks (was 13): the new `renderer_assets` and `workflow_targets` checks join the existing version, changelog, English, README, icon, docs, package, lint, test, render, memory and memory health checks. The CLI prints the retry penalty on a post-cooldown retry. The memory schema stays on version 1 and the action list is unchanged.
+- **Tests and docs**: `test/repo-agent.test.js` now covers the renderer asset check, the workflow target check, the failure-scaled retry penalty, the streak-aware confidence and the CI cache; `docs/research/round-1.101.0.md` lists the sources and `docs/VERIFY.md` has the 1.101.0 steps.
+- Version 1.101.0.
+
 ## 1.100.0 - 2026-12-29
 
 - **Smarter repo agent**: the repo agent now backs off further after every failed retry: the 30 minute cooldown doubles with each new failure up to six hours, so a broken action is tried less often over time. Every real cycle saves a small copy of the last observation in `.agent/memory.json` (version, checks passed, failed check names, test counts, CI state and error count) and skips the write when nothing changed, so the agent stays useful when there is nothing to fix. `status` and the CLI show the last observation line.

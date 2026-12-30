@@ -30,4 +30,5 @@ Thumbs.db
 # Repo agent scratch (memory.json stays tracked)
 .agent/test-cache.json
 .agent/lint-cache.json
+.agent/ci-cache.json
 .agent/memory.archive-*.json

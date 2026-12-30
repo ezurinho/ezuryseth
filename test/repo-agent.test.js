@@ -153,6 +153,8 @@ function checkObservation(overrides = {}) {
     { name: 'icon_assets', ok: true, detail: 'ok' },
     { name: 'docs_freshness', ok: true, detail: 'research note and VERIFY section exist' },
     { name: 'package_files', ok: true, detail: 'build files and script targets exist' },
+    { name: 'renderer_assets', ok: true, detail: 'renderer assets resolve' },
+    { name: 'workflow_targets', ok: true, detail: 'workflow targets exist' },
     { name: 'lint', ok: true, detail: 'clean' },
     { name: 'tests', ok: true, detail: 'ok' },
     { name: 'renders_fresh', ok: true, detail: 'ok' },
@@ -236,6 +238,8 @@ test('observe reads the real checks on a clean fixture', () => {
     'icon_assets',
     'docs_freshness',
     'package_files',
+    'renderer_assets',
+    'workflow_targets',
     'lint',
     'tests',
     'renders_fresh',
@@ -254,6 +258,8 @@ test('observe reads the real checks on a clean fixture', () => {
   assert.match(observation.checks.find((check) => check.name === 'icon_assets').detail, /match scripts\/make-icon\.js/);
   assert.equal(observation.checks.find((check) => check.name === 'docs_freshness').detail, 'research note and VERIFY section exist for 2.0.0');
   assert.equal(observation.checks.find((check) => check.name === 'package_files').detail, '0 build file(s), 1 script target(s) exist');
+  assert.equal(observation.checks.find((check) => check.name === 'renderer_assets').detail, '0 renderer script(s) and style(s) resolve');
+  assert.equal(observation.checks.find((check) => check.name === 'workflow_targets').detail, 'no workflow files to check');
   assert.equal(observation.checks.find((check) => check.name === 'memory_health').detail, 'memory is tidy (0 kind(s), 0 block(s))');
   assert.deepEqual(observation.ci, {
     state: 'unknown',
@@ -834,8 +840,8 @@ test('the real repo passes the real checks and ranks the real signals', () => {
   assert.equal(observation.version, PACKAGE.version);
   assert.match(observation.version, /^\d+\.\d+\.\d+$/);
   const checks = new Map(observation.checks.map((check) => [check.name, check]));
-  assert.equal(checks.size, 13);
-  for (const name of ['version_consistency', 'short_changelog', 'english', 'readme_truth', 'readme_links', 'icon_assets', 'docs_freshness', 'package_files', 'lint', 'memory_valid', 'memory_health']) {
+  assert.equal(checks.size, 15);
+  for (const name of ['version_consistency', 'short_changelog', 'english', 'readme_truth', 'readme_links', 'icon_assets', 'docs_freshness', 'package_files', 'renderer_assets', 'workflow_targets', 'lint', 'memory_valid', 'memory_health']) {
     assert.equal(checks.get(name).ok, true, `${name}: ${checks.get(name).detail}`);
   }
   assert.match(checks.get('version_consistency').detail, new RegExp(PACKAGE.version.replace(/\./g, '\\.')));
@@ -845,6 +851,8 @@ test('the real repo passes the real checks and ranks the real signals', () => {
   assert.match(checks.get('icon_assets').detail, /match scripts\/make-icon\.js/);
   assert.match(checks.get('docs_freshness').detail, new RegExp(`research note and VERIFY section exist for ${PACKAGE.version.replace(/\./g, '\\.')}`));
   assert.match(checks.get('package_files').detail, /build file\(s\), \d+ script target\(s\) exist/);
+  assert.match(checks.get('renderer_assets').detail, /\d+ renderer script\(s\) and style\(s\) resolve/);
+  assert.match(checks.get('workflow_targets').detail, /\d+ workflow command\(s\) point to real scripts and files/);
   assert.match(checks.get('memory_health').detail, /memory is tidy/);
   assert.ok(observation.checks.every((check) => typeof check.duration_ms === 'number'));
   assert.equal(typeof observation.duration_ms, 'number');
@@ -1468,8 +1476,8 @@ test('a real cycle saves the last observation and skips unchanged writes', () =>
   assert.equal(saved.history.length, 1);
   const observed = saved.last_observation;
   assert.equal(observed.version, '2.0.0');
-  assert.equal(observed.checks_total, 13);
-  assert.equal(observed.checks_ok, 12);
+  assert.equal(observed.checks_total, 15);
+  assert.equal(observed.checks_ok, 14);
   assert.deepEqual(observed.failed, ['version_consistency']);
   assert.deepEqual(observed.tests, { total: 5, passed: 5, failed: 0 });
   assert.equal(observed.ci, 'unknown');
@@ -1480,13 +1488,13 @@ test('a real cycle saves the last observation and skips unchanged writes', () =>
   assert.deepEqual(status.last_observation, observed);
   const text = runCli(['status', '--root', root]);
   assert.equal(text.status, 0, text.stderr);
-  assert.match(text.stdout, /observed: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z · 12\/13 checks ok · failed: version_consistency/);
+  assert.match(text.stdout, /observed: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z · 14\/15 checks ok · failed: version_consistency/);
 
   const second = agent.run_cycle({ root, lint: false, ci: false });
   assert.equal(second.chosen, null);
   const afterIdle = JSON.parse(read(root, '.agent/memory.json'));
   assert.equal(afterIdle.history.length, 1);
-  assert.equal(afterIdle.last_observation.checks_ok, 13);
+  assert.equal(afterIdle.last_observation.checks_ok, 15);
   assert.deepEqual(afterIdle.last_observation.failed, []);
   const before = read(root, '.agent/memory.json');
   const third = agent.run_cycle({ root, lint: false, ci: false });
@@ -1530,4 +1538,176 @@ test('lint results are cached until a source file changes', () => {
   assert.equal(lintBroken.ok, false);
   assert.match(lintBroken.detail, /no-extra-boolean-cast/);
   assert.equal(fs.existsSync(cachePath), false, 'a failing lint run removes the cached clean result');
+});
+
+test('renderer assets and workflow targets checks report real gaps', () => {
+  const root = makeFixture();
+  const observeClean = () => {
+    freshCache(root);
+    return agent.observe({ root, lint: false, ci: false });
+  };
+  write(root, 'renderer/index.html', [
+    '<!doctype html>',
+    '<link rel="stylesheet" href="styles.css">',
+    '<script src="app.js"></script>',
+    '<script src="https://example.com/remote.js"></script>',
+    '<script src="app.js?v=2"></script>',
+    '<script src="extra.js"></script>',
+    '',
+  ].join('\n'));
+  const missing = observeClean();
+  const assetCheck = missing.checks.find((check) => check.name === 'renderer_assets');
+  assert.equal(assetCheck.ok, false);
+  assert.match(assetCheck.detail, /missing renderer file\(s\): styles\.css, extra\.js/);
+  assert.deepEqual(agent.decide(missing, { root }), []);
+  write(root, 'renderer/styles.css', 'body { color: #111; }\n');
+  write(root, 'renderer/extra.js', "'use strict';\n");
+  const assetsOk = observeClean().checks.find((check) => check.name === 'renderer_assets');
+  assert.equal(assetsOk.ok, true);
+  assert.equal(assetsOk.detail, '3 renderer script(s) and style(s) resolve');
+
+  write(root, '.github/workflows/ci.yml', [
+    'name: CI',
+    'jobs:',
+    '  test:',
+    '    steps:',
+    '      - run: npm run lint',
+    '      - run: node tools/check-readme.js && python3 tools/check_action_pins.py --self-test',
+    '      - run: npm run lint',
+    '',
+  ].join('\n'));
+  const broken = observeClean();
+  const workflowCheck = broken.checks.find((check) => check.name === 'workflow_targets');
+  assert.equal(workflowCheck.ok, false);
+  assert.match(workflowCheck.detail, /names missing npm script lint/);
+  assert.match(workflowCheck.detail, /runs missing file tools\/check-readme\.js/);
+  assert.match(workflowCheck.detail, /runs missing file tools\/check_action_pins\.py/);
+  assert.deepEqual(agent.decide(broken, { root }), []);
+  const pkg = JSON.parse(read(root, 'package.json'));
+  pkg.scripts.lint = 'eslint .';
+  write(root, 'package.json', `${JSON.stringify(pkg, null, 2)}\n`);
+  write(root, 'tools/check-readme.js', "'use strict';\n");
+  write(root, 'tools/check_action_pins.py', 'print("ok")\n');
+  const ok = observeClean().checks.find((check) => check.name === 'workflow_targets');
+  assert.equal(ok.ok, true);
+  assert.equal(ok.detail, '3 workflow command(s) point to real scripts and files');
+});
+
+test('higher failure counts lower the retry penalty and a streak drops confidence', () => {
+  assert.equal(agent.retryPenaltyFor(2), 0.85);
+  assert.equal(agent.retryPenaltyFor(3), 0.7225);
+  assert.equal(agent.retryPenaltyFor(4), 0.6141);
+  assert.equal(agent.retryPenaltyFor(5), 0.522);
+  assert.equal(agent.retryPenaltyFor(6), 0.4437);
+  assert.equal(agent.retryPenaltyFor(7), agent.RETRY_PENALTY_FLOOR);
+  assert.equal(agent.retryPenaltyFor(20), agent.RETRY_PENALTY_FLOOR);
+  assert.equal(agent.confidenceFor(10, 0), 'high');
+  assert.equal(agent.confidenceFor(10, 1), 'high');
+  assert.equal(agent.confidenceFor(10, 2), 'low');
+  assert.equal(agent.confidenceFor(5, 2), 'low');
+  assert.equal(agent.confidenceFor(2, 0), 'low');
+
+  const root = makeFixture({ lockVersion: '1.0.0' });
+  const lock = candidate('sync_version_consistency', 'package-lock.json', 0.95);
+  const t0 = Date.parse('2026-12-30T10:00:00.000Z');
+  for (let index = 0; index < 8; index += 1) {
+    agent.learn(lock, { ok: true, detail: 'fixed' }, { root, now: t0 });
+  }
+  let status = agent.status({ root });
+  assert.equal(status.per_kind.sync_version_consistency.confidence, 'high');
+  for (let index = 0; index < 2; index += 1) {
+    agent.learn(lock, { ok: false, detail: `no ${index}` }, { root, now: t0 + 1000 });
+  }
+  status = agent.status({ root });
+  assert.equal(status.per_kind.sync_version_consistency.streak, 2);
+  assert.equal(status.per_kind.sync_version_consistency.confidence, 'low');
+  assert.equal(status.per_kind.sync_version_consistency.contexts['package-lock.json'].confidence, 'low');
+  agent.learn(lock, { ok: true, detail: 'fixed again' }, { root, now: t0 + 2000 });
+  status = agent.status({ root });
+  assert.equal(status.per_kind.sync_version_consistency.confidence, 'high');
+
+  const memory = agent.emptyMemory();
+  memory.stats.sync_version_consistency = {
+    wins: 0,
+    losses: 4,
+    tries: 4,
+    last: '2026-12-30T10:00:00.000Z',
+    streak: 4,
+    recent: [false, false, false, false],
+    contexts: {
+      'package-lock.json': {
+        wins: 0,
+        losses: 4,
+        tries: 4,
+        streak: 4,
+        recent: [false, false, false, false],
+        last: '2026-12-30T10:00:00.000Z',
+      },
+    },
+  };
+  memory.blocked = [{
+    kind: 'sync_version_consistency',
+    context: 'package-lock.json',
+    failures: 4,
+    since: '2026-12-30T10:00:00.000Z',
+    until: '2026-12-30T10:30:00.000Z',
+  }];
+  const observation = checkObservation({
+    checks: [
+      { name: 'version_consistency', ok: false, detail: 'mismatch: package-lock.json (package.json is 2.0.0)' },
+      { name: 'renders_fresh', ok: false, detail: 'renders are older than renderer/app.js' },
+    ],
+  });
+  const ranked = agent.decide(observation, { memory, now: t0 + 60 * 60 * 1000 });
+  const retry = ranked.find((entry) => entry.context === 'package-lock.json');
+  assert.equal(retry.retrying, true);
+  assert.equal(retry.retry_penalty, 0.6141);
+  const baseScore = agent.scoreFor(0.95, agent.rate('sync_version_consistency', memory, 'package-lock.json'));
+  assert.equal(retry.score, Math.round(baseScore * 0.6141 * 10000) / 10000);
+  assert.equal(ranked[0].kind, 'refresh_renders', 'the healthy lower action goes first after four failures');
+});
+
+test('ci results are cached for two minutes and refreshed after', () => {
+  const root = makeFixture();
+  write(root, '.github/workflows/ci.yml', 'name: CI\n');
+  const cachePath = agent.ciCachePathFor(root);
+  assert.equal(cachePath, path.join(root, '.agent', 'ci-cache.json'));
+  write(root, '.agent/ci-cache.json', `${JSON.stringify({
+    version: 1,
+    ts: new Date().toISOString(),
+    slug: 'ezurinho/ezuryseth',
+    state: 'success',
+    last: { workflow: 'CI', status: 'completed', conclusion: 'success', headSha: 'abc123' },
+    detail: 'CI: success',
+  }, null, 2)}\n`);
+  const cached = agent.observe({ root, lint: false });
+  assert.equal(cached.ci.state, 'success');
+  assert.equal(cached.ci.last.workflow, 'CI');
+  assert.equal(cached.ci.last.headSha, 'abc123');
+  assert.equal(cached.ci.detail, 'CI: success (cached)');
+  assert.deepEqual(cached.ci.workflows, ['ci.yml']);
+
+  write(root, '.agent/ci-cache.json', `${JSON.stringify({
+    version: 1,
+    ts: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+    slug: 'ezurinho/ezuryseth',
+    state: 'failure',
+    last: { workflow: 'stale-workflow', status: 'completed', conclusion: 'failure', headSha: 'old' },
+    detail: 'stale-workflow: failure',
+  }, null, 2)}\n`);
+  const stale = agent.observe({ root, lint: false });
+  assert.equal(stale.ci.detail.endsWith('(cached)'), false);
+  assert.notEqual(stale.ci.last && stale.ci.last.workflow, 'stale-workflow');
+
+  write(root, '.agent/ci-cache.json', `${JSON.stringify({
+    version: 1,
+    ts: new Date().toISOString(),
+    slug: 'someone/else',
+    state: 'success',
+    last: { workflow: 'other-workflow', status: 'completed', conclusion: 'success', headSha: 'zzz' },
+    detail: 'other-workflow: success',
+  }, null, 2)}\n`);
+  const wrongSlug = agent.observe({ root, lint: false });
+  assert.equal(wrongSlug.ci.detail.endsWith('(cached)'), false);
+  assert.notEqual(wrongSlug.ci.last && wrongSlug.ci.last.workflow, 'other-workflow');
 });
