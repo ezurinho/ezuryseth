@@ -1,3 +1,10 @@
+## 1.103.0 - 2026-12-29
+
+- **Smarter repo agent**: the repo agent now checks that every job in `.github/workflows` sets `timeout-minutes`, and that every `node` script file named in `README.md` exists. It can sort out-of-order `CHANGELOG.md` sections into descending order with the new `sort_changelog_sections` action and leaves duplicate versions for a human. The confidence shown in `status` is now low when three of the last five tries failed, even when the current failure streak is short.
+- **New check and sharper rules**: OBSERVE now runs 18 checks (was 17): the new `workflow_hygiene` check joins the existing version, changelog, English, README, icon, docs, package, renderer, workflow, lint, test, render, memory and memory health checks. The `sort_changelog_sections` action only reorders whole version sections, is idempotent, and refuses duplicates or non-version headings. The memory schema stays on version 1.
+- **Tests and docs**: `test/repo-agent.test.js` now covers the workflow hygiene check, the changelog sort action, the recency-aware confidence and the README node file check; `docs/research/round-1.103.0.md` lists the sources and `docs/VERIFY.md` has the 1.103.0 steps.
+- Version 1.103.0.
+
 ## 1.102.0 - 2026-12-29
 
 - **Smarter repo agent**: the repo agent now checks that every GitHub Actions `uses:` line in `.github/workflows` is pinned to a full commit SHA, and that `CHANGELOG.md` versions are unique and listed in descending order. It remembers how long each action took, shows the average time in `status` and picks the faster action when two actions tie on score and base. A clean English copy check is cached in `.agent/english-cache.json` until a copy file changes, so the next observation skips that scan.

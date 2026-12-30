@@ -9,10 +9,10 @@
 // success, two failures in a row block the action, and each failed retry
 // doubles the cooldown up to six hours. The next candidate runs while the top
 // one is blocked. A retry penalty grows with the failure count, a failure
-// streak of two drops the confidence to low, every real cycle keeps a small
-// copy of the last observation in memory and records how long the action took,
-// so equal scores go to the faster action. The English, lint and CI results
-// are cached for a short time.
+// streak of two or three failed tries in the last five drops the confidence to
+// low, every real cycle keeps a small copy of the last observation in memory
+// and records how long the action took, so equal scores go to the faster
+// action. The English, lint and CI results are cached for a short time.
 
 const fs = require('node:fs');
 const os = require('node:os');
@@ -55,6 +55,7 @@ const KIND_LABELS = {
   refresh_test_cache: 'refresh the test cache',
   refresh_renders: 'rebuild the page renders',
   prune_memory: 'prune the agent memory',
+  sort_changelog_sections: 'sort the changelog sections',
 };
 
 const TEST_SOURCES = [
@@ -407,8 +408,9 @@ function hit_rate(memoryOrOptions) {
   return tries > 0 ? round4(wins / tries) : 0;
 }
 
-function confidenceFor(tries, streak = 0) {
-  if (Number(streak) >= 2) return 'low';
+function confidenceFor(tries, streak = 0, recent = []) {
+  const recentLosses = Array.isArray(recent) ? recent.filter((item) => item === false).length : 0;
+  if (Number(streak) >= 2 || recentLosses >= 3) return 'low';
   if (tries >= CONFIDENCE_HIGH_TRIES) return 'high';
   if (tries >= CONFIDENCE_MEDIUM_TRIES) return 'medium';
   return 'low';
@@ -457,7 +459,7 @@ function summarizeCounts(entry) {
     laplace_rate: round4(laplaceRate(entry)),
     recent_rate: round4(recentRateFor(entry)),
     streak: entry.streak || 0,
-    confidence: confidenceFor(entry.tries, entry.streak || 0),
+    confidence: confidenceFor(entry.tries, entry.streak || 0, entry.recent || []),
     avg_ms: typeof avg === 'number' && Number.isFinite(avg) && avg >= 0 ? Math.round(avg) : null,
     last: entry.last || null,
   };
@@ -659,21 +661,37 @@ function englishSignature(root, gate) {
   return { sig: `${count}:${Math.round(newest)}:${size}`, count };
 }
 
+function parseChangelogSections(changelog) {
+  const lines = String(changelog || '').replace(/\r\n/g, '\n').split('\n');
+  const sections = [];
+  let preamble = '';
+  let current = null;
+  for (const line of lines) {
+    if (/^##\s+/.test(line)) {
+      if (current) sections.push(current);
+      const version = line.match(/^##\s+(\d+)\.(\d+)\.(\d+)(?:\s|$)/);
+      current = {
+        heading: line,
+        raw: version ? `${version[1]}.${version[2]}.${version[3]}` : null,
+        parts: version ? [Number(version[1]), Number(version[2]), Number(version[3])] : null,
+        lines: [line],
+      };
+    } else if (current) {
+      current.lines.push(line);
+    } else {
+      preamble += `${line}\n`;
+    }
+  }
+  if (current) sections.push(current);
+  return { preamble, sections };
+}
+
 function checkChangelogOrder(root) {
   const changelog = readText(path.join(root, 'CHANGELOG.md'));
   if (changelog === null) {
     return { name: 'changelog_order', ok: false, detail: 'CHANGELOG.md is missing' };
   }
-  const versions = [];
-  for (const line of changelog.replace(/\r\n/g, '\n').split('\n')) {
-    const match = line.match(/^##\s+(\d+)\.(\d+)\.(\d+)(?:\s|$)/);
-    if (match) {
-      versions.push({
-        raw: `${match[1]}.${match[2]}.${match[3]}`,
-        parts: [Number(match[1]), Number(match[2]), Number(match[3])],
-      });
-    }
-  }
+  const versions = parseChangelogSections(changelog).sections.filter((section) => section.parts);
   if (!versions.length) {
     return { name: 'changelog_order', ok: false, detail: 'CHANGELOG.md has no version headings' };
   }
@@ -762,6 +780,11 @@ function checkReadmeTruth(root, pkg) {
     .map((match) => match[1])
     .filter((name) => !scripts[name]);
   if (missingScripts.length) failures.push(`missing npm scripts: ${missingScripts.join(', ')}`);
+
+  const nodeFiles = [...readme.matchAll(/\bnode\s+(?:--?[\w-]+\s+)*([A-Za-z0-9_./-]+\.(?:js|mjs|cjs))/g)]
+    .map((match) => match[1]);
+  const missingFiles = [...new Set(nodeFiles)].filter((file) => !fs.existsSync(path.join(root, file)));
+  if (missingFiles.length) failures.push(`README names missing files: ${missingFiles.join(', ')}`);
 
   const accepted = helpFlagsFromMain(root);
   const documented = new Set([...readme.matchAll(/(?<![\w-])--([a-z][a-z0-9-]*)/g)].map((match) => match[1]));
@@ -1036,6 +1059,50 @@ function checkWorkflowPins(root) {
     return { name: 'workflow_pins', ok: false, detail: problems.slice(0, 3).join('; ') };
   }
   return { name: 'workflow_pins', ok: true, detail: `${uses} action use(s) pinned to commit SHAs` };
+}
+
+function workflowJobs(text) {
+  const lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
+  const start = lines.findIndex((line) => line.trim() === 'jobs:');
+  if (start === -1) return [];
+  const heads = [];
+  for (let index = start + 1; index < lines.length; index += 1) {
+    const match = lines[index].match(/^ {2}([^\s:#][^:#]*?):\s*$/);
+    if (match) heads.push({ name: match[1].trim(), head: index });
+  }
+  return heads.map((job, position) => ({
+    name: job.name,
+    lines: lines.slice(job.head, position + 1 < heads.length ? heads[position + 1].head : lines.length),
+  }));
+}
+
+function checkWorkflowHygiene(root) {
+  const folder = path.join(root, '.github', 'workflows');
+  let names = [];
+  try {
+    names = fs.readdirSync(folder).filter((name) => /\.ya?ml$/.test(name)).sort();
+  } catch {
+    names = [];
+  }
+  if (!names.length) {
+    return { name: 'workflow_hygiene', ok: true, detail: 'no workflow files to check' };
+  }
+  const problems = [];
+  let jobs = 0;
+  for (const name of names) {
+    const text = readText(path.join(folder, name));
+    if (text === null) continue;
+    const relative = `.github/workflows/${name}`;
+    for (const job of workflowJobs(text)) {
+      jobs += 1;
+      const hasTimeout = job.lines.some((line) => /^ {4}timeout-minutes:\s*[1-9]\d*\s*$/.test(line));
+      if (!hasTimeout) problems.push(`${relative} job ${job.name} has no timeout-minutes`);
+    }
+  }
+  if (problems.length) {
+    return { name: 'workflow_hygiene', ok: false, detail: problems.slice(0, 3).join('; ') };
+  }
+  return { name: 'workflow_hygiene', ok: true, detail: `${jobs} job(s) set timeout-minutes` };
 }
 
 function memoryIssues(memory, nowMs = Date.now()) {
@@ -1423,6 +1490,7 @@ function observe(options = {}) {
     timedCheck(() => checkRendererAssets(root)),
     timedCheck(() => checkWorkflowTargets(root, pkg)),
     timedCheck(() => checkWorkflowPins(root)),
+    timedCheck(() => checkWorkflowHygiene(root)),
     timedCheck(() => checkLint(root, options)),
     timedCheck(() => testsState.check),
     timedCheck(() => renders.check),
@@ -1524,6 +1592,21 @@ function decide(observation, options = {}) {
       0.88,
       'renderer/app.js lists the newest CHANGELOG lines'
     );
+  }
+
+  const orderCheck = checks.get('changelog_order');
+  if (orderCheck && !orderCheck.ok) {
+    const detail = String(orderCheck.detail || '');
+    if (detail.includes('newer than') && !detail.includes('appears more than once')) {
+      add(
+        'sort_changelog_sections',
+        'CHANGELOG.md',
+        'sort the changelog sections',
+        detail,
+        0.42,
+        'CHANGELOG.md lists versions in descending order'
+      );
+    }
   }
 
   const memoryCheck = checks.get('memory_valid');
@@ -1671,6 +1754,45 @@ function actSyncShortChangelog(root, dryRun) {
     ok: true,
     changed: true,
     detail: `${dryRun ? 'would sync' : 'synced'} renderer/app.js with the ${expected.length} newest CHANGELOG line(s)`,
+  };
+}
+
+function actSortChangelog(root, dryRun) {
+  const file = path.join(root, 'CHANGELOG.md');
+  const text = readText(file);
+  if (text === null) return { ok: false, changed: false, detail: 'CHANGELOG.md is missing' };
+  const { preamble, sections } = parseChangelogSections(text);
+  if (!sections.length) return { ok: false, changed: false, detail: 'CHANGELOG.md has no version sections' };
+  const nonVersion = sections.find((section) => !section.parts);
+  if (nonVersion) {
+    return {
+      ok: false,
+      changed: false,
+      detail: `CHANGELOG.md has a section that is not a version heading: ${nonVersion.heading.trim()}`,
+    };
+  }
+  const seen = new Set();
+  for (const section of sections) {
+    if (seen.has(section.raw)) return { ok: false, changed: false, detail: `duplicate version ${section.raw} needs a manual fix` };
+    seen.add(section.raw);
+  }
+  const sorted = [...sections].sort((left, right) => (
+    right.parts[0] - left.parts[0]
+    || right.parts[1] - left.parts[1]
+    || right.parts[2] - left.parts[2]
+  ));
+  const order = sorted.map((section) => section.raw).join(',');
+  if (order === sections.map((section) => section.raw).join(',')) {
+    return { ok: true, changed: false, detail: 'CHANGELOG.md is already in descending order' };
+  }
+  const body = sorted.map((section) => section.lines.join('\n').replace(/\n+$/, '')).join('\n\n');
+  const head = preamble.replace(/\n+$/, '');
+  const next = `${head ? `${head}\n\n` : ''}${body}\n`;
+  if (!dryRun) writeFileAtomic(file, next);
+  return {
+    ok: true,
+    changed: true,
+    detail: `${dryRun ? 'would sort' : 'sorted'} ${sections.length} CHANGELOG section(s) into descending order`,
   };
 }
 
@@ -1968,6 +2090,8 @@ function act(candidate, options = {}) {
       return actRefreshRenders(root, dryRun);
     case 'prune_memory':
       return actPruneMemory(root, dryRun, nowMs);
+    case 'sort_changelog_sections':
+      return actSortChangelog(root, dryRun);
     default:
       return { ok: false, changed: false, detail: `unknown action kind: ${kind || '(none)'}` };
   }

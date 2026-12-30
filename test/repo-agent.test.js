@@ -157,6 +157,7 @@ function checkObservation(overrides = {}) {
     { name: 'renderer_assets', ok: true, detail: 'renderer assets resolve' },
     { name: 'workflow_targets', ok: true, detail: 'workflow targets exist' },
     { name: 'workflow_pins', ok: true, detail: 'ok' },
+    { name: 'workflow_hygiene', ok: true, detail: 'ok' },
     { name: 'lint', ok: true, detail: 'clean' },
     { name: 'tests', ok: true, detail: 'ok' },
     { name: 'renders_fresh', ok: true, detail: 'ok' },
@@ -246,6 +247,7 @@ test('observe reads the real checks on a clean fixture', () => {
     'renderer_assets',
     'workflow_targets',
     'workflow_pins',
+    'workflow_hygiene',
     'lint',
     'tests',
     'renders_fresh',
@@ -268,6 +270,7 @@ test('observe reads the real checks on a clean fixture', () => {
   assert.equal(observation.checks.find((check) => check.name === 'renderer_assets').detail, '0 renderer script(s) and style(s) resolve');
   assert.equal(observation.checks.find((check) => check.name === 'workflow_targets').detail, 'no workflow files to check');
   assert.equal(observation.checks.find((check) => check.name === 'workflow_pins').detail, 'no workflow files to check');
+  assert.equal(observation.checks.find((check) => check.name === 'workflow_hygiene').detail, 'no workflow files to check');
   assert.equal(observation.checks.find((check) => check.name === 'memory_health').detail, 'memory is tidy (0 kind(s), 0 block(s))');
   assert.deepEqual(observation.ci, {
     state: 'unknown',
@@ -848,8 +851,8 @@ test('the real repo passes the real checks and ranks the real signals', () => {
   assert.equal(observation.version, PACKAGE.version);
   assert.match(observation.version, /^\d+\.\d+\.\d+$/);
   const checks = new Map(observation.checks.map((check) => [check.name, check]));
-  assert.equal(checks.size, 17);
-  for (const name of ['version_consistency', 'short_changelog', 'changelog_order', 'english', 'readme_truth', 'readme_links', 'icon_assets', 'docs_freshness', 'package_files', 'renderer_assets', 'workflow_targets', 'workflow_pins', 'lint', 'memory_valid', 'memory_health']) {
+  assert.equal(checks.size, 18);
+  for (const name of ['version_consistency', 'short_changelog', 'changelog_order', 'english', 'readme_truth', 'readme_links', 'icon_assets', 'docs_freshness', 'package_files', 'renderer_assets', 'workflow_targets', 'workflow_pins', 'workflow_hygiene', 'lint', 'memory_valid', 'memory_health']) {
     assert.equal(checks.get(name).ok, true, `${name}: ${checks.get(name).detail}`);
   }
   assert.match(checks.get('version_consistency').detail, new RegExp(PACKAGE.version.replace(/\./g, '\\.')));
@@ -863,6 +866,7 @@ test('the real repo passes the real checks and ranks the real signals', () => {
   assert.match(checks.get('workflow_targets').detail, /\d+ workflow command\(s\) point to real scripts and files/);
   assert.match(checks.get('changelog_order').detail, /\d+ version\(s\) in descending order/);
   assert.match(checks.get('workflow_pins').detail, /\d+ action use\(s\) pinned to commit SHAs/);
+  assert.match(checks.get('workflow_hygiene').detail, /\d+ job\(s\) set timeout-minutes/);
   assert.match(checks.get('memory_health').detail, /memory is tidy/);
   assert.ok(observation.checks.every((check) => typeof check.duration_ms === 'number'));
   assert.equal(typeof observation.duration_ms, 'number');
@@ -1488,8 +1492,8 @@ test('a real cycle saves the last observation and skips unchanged writes', () =>
   assert.equal(saved.history.length, 1);
   const observed = saved.last_observation;
   assert.equal(observed.version, '2.0.0');
-  assert.equal(observed.checks_total, 17);
-  assert.equal(observed.checks_ok, 16);
+  assert.equal(observed.checks_total, 18);
+  assert.equal(observed.checks_ok, 17);
   assert.deepEqual(observed.failed, ['version_consistency']);
   assert.deepEqual(observed.tests, { total: 5, passed: 5, failed: 0 });
   assert.equal(observed.ci, 'unknown');
@@ -1500,13 +1504,13 @@ test('a real cycle saves the last observation and skips unchanged writes', () =>
   assert.deepEqual(status.last_observation, observed);
   const text = runCli(['status', '--root', root]);
   assert.equal(text.status, 0, text.stderr);
-  assert.match(text.stdout, /observed: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z · 16\/17 checks ok · failed: version_consistency/);
+  assert.match(text.stdout, /observed: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z · 17\/18 checks ok · failed: version_consistency/);
 
   const second = agent.run_cycle({ root, lint: false, ci: false });
   assert.equal(second.chosen, null);
   const afterIdle = JSON.parse(read(root, '.agent/memory.json'));
   assert.equal(afterIdle.history.length, 1);
-  assert.equal(afterIdle.last_observation.checks_ok, 17);
+  assert.equal(afterIdle.last_observation.checks_ok, 18);
   assert.deepEqual(afterIdle.last_observation.failed, []);
   const before = read(root, '.agent/memory.json');
   const third = agent.run_cycle({ root, lint: false, ci: false });
@@ -1894,4 +1898,167 @@ test('english check is cached until a copy file changes', () => {
   const again = agent.observe({ root, lint: false, ci: false }).checks.find((check) => check.name === 'english');
   assert.equal(again.ok, true);
   assert.equal(again.detail, 'all copy files are clean English');
+});
+
+test('workflow hygiene check flags a job without timeout-minutes', () => {
+  const root = makeFixture();
+  write(root, '.github/workflows/ci.yml', [
+    'name: CI',
+    'jobs:',
+    '  test:',
+    '    timeout-minutes: 10',
+    '    steps:',
+    '      - run: npm test',
+    '  slow:',
+    '    steps:',
+    '      - run: npm test',
+    '',
+  ].join('\n'));
+  const broken = agent.observe({ root, lint: false, ci: false });
+  const hygiene = broken.checks.find((check) => check.name === 'workflow_hygiene');
+  assert.equal(hygiene.ok, false);
+  assert.match(hygiene.detail, /ci\.yml job slow has no timeout-minutes/);
+  assert.equal(/job test/.test(hygiene.detail), false, 'a job with a timeout passes');
+  assert.deepEqual(agent.decide(broken, { root }), []);
+  write(root, '.github/workflows/ci.yml', [
+    'name: CI',
+    'jobs:',
+    '  test:',
+    '    timeout-minutes: 10',
+    '    steps:',
+    '      - run: npm test',
+    '  slow:',
+    '    timeout-minutes: 5',
+    '    steps:',
+    '      - run: npm test',
+    '',
+  ].join('\n'));
+  const fixed = agent.observe({ root, lint: false, ci: false }).checks.find((check) => check.name === 'workflow_hygiene');
+  assert.equal(fixed.ok, true);
+  assert.equal(fixed.detail, '2 job(s) set timeout-minutes');
+});
+
+test('changelog order action sorts sections and refuses duplicates', () => {
+  const root = makeFixture();
+  const outOfOrder = [
+    '# Changelog',
+    '',
+    '## 2.0.0 - 2026-12-29',
+    '',
+    '- **First thing**: the first bullet.',
+    '- **Second thing**: the second bullet.',
+    '- Version 2.0.0.',
+    '',
+    '## 1.9.0 - 2026-12-28',
+    '',
+    '- **Older**: one line.',
+    '',
+    '## 1.10.0 - 2026-12-27',
+    '',
+    '- **Newer**: two lines.',
+    '',
+  ].join('\n');
+  write(root, 'CHANGELOG.md', outOfOrder);
+  const broken = agent.observe({ root, lint: false, ci: false });
+  const orderCheck = broken.checks.find((check) => check.name === 'changelog_order');
+  assert.equal(orderCheck.ok, false);
+  assert.match(orderCheck.detail, /1\.10\.0 is newer than 1\.9\.0 above it/);
+  const candidates = agent.decide(broken, { root });
+  assert.equal(candidates.length, 1);
+  assert.equal(candidates[0].kind, 'sort_changelog_sections');
+  assert.equal(candidates[0].context, 'CHANGELOG.md');
+  assert.equal(candidates[0].base, 0.42);
+
+  const dry = agent.run_cycle({ root, dryRun: true, lint: false, ci: false });
+  assert.equal(dry.chosen.kind, 'sort_changelog_sections');
+  assert.equal(dry.result.detail, 'would sort 3 CHANGELOG section(s) into descending order');
+  assert.equal(read(root, 'CHANGELOG.md'), outOfOrder);
+
+  const real = agent.run_cycle({ root, lint: false, ci: false });
+  assert.equal(real.chosen.kind, 'sort_changelog_sections');
+  assert.equal(real.result.ok, true);
+  assert.equal(real.result.changed, true);
+  assert.equal(real.result.detail, 'sorted 3 CHANGELOG section(s) into descending order');
+  const sorted = read(root, 'CHANGELOG.md');
+  assert.match(sorted, /^# Changelog\n\n## 2\.0\.0 - 2026-12-29/);
+  assert.ok(sorted.indexOf('## 1.10.0') < sorted.indexOf('## 1.9.0'), 'the newer section comes first');
+  const after = agent.observe({ root, lint: false, ci: false });
+  const afterOrder = after.checks.find((check) => check.name === 'changelog_order');
+  assert.equal(afterOrder.ok, true);
+  assert.equal(afterOrder.detail, '3 version(s) in descending order');
+  assert.deepEqual(agent.decide(after, { root }), []);
+  const again = agent.act(candidate('sort_changelog_sections', 'CHANGELOG.md', 0.42), { root });
+  assert.deepEqual(again, { ok: true, changed: false, detail: 'CHANGELOG.md is already in descending order' });
+
+  write(root, 'CHANGELOG.md', [
+    '## 2.0.0 - 2026-12-29',
+    '',
+    '- **First thing**: the first bullet.',
+    '- **Second thing**: the second bullet.',
+    '- Version 2.0.0.',
+    '',
+    '## 1.9.0 - 2026-12-28',
+    '',
+    '- **Older**: one line.',
+    '',
+    '## 1.9.0 - 2026-12-27',
+    '',
+    '- **Repeat**: two lines.',
+    '',
+  ].join('\n'));
+  const duplicates = agent.observe({ root, lint: false, ci: false });
+  const duplicateCheck = duplicates.checks.find((check) => check.name === 'changelog_order');
+  assert.equal(duplicateCheck.ok, false);
+  assert.match(duplicateCheck.detail, /1\.9\.0 appears more than once/);
+  assert.deepEqual(agent.decide(duplicates, { root }), [], 'duplicates need a manual fix');
+  const refused = agent.act(candidate('sort_changelog_sections', 'CHANGELOG.md', 0.42), { root });
+  assert.equal(refused.ok, false);
+  assert.equal(refused.changed, false);
+  assert.equal(refused.detail, 'duplicate version 1.9.0 needs a manual fix');
+
+  write(root, 'CHANGELOG.md', '## Unreleased\n\n- **Soon**: one line.\n\n## 2.0.0 - 2026-12-29\n\n- **First thing**: the first bullet.\n- **Second thing**: the second bullet.\n- Version 2.0.0.\n');
+  const nonVersion = agent.act(candidate('sort_changelog_sections', 'CHANGELOG.md', 0.42), { root });
+  assert.equal(nonVersion.ok, false);
+  assert.match(nonVersion.detail, /not a version heading: ## Unreleased/);
+});
+
+test('confidence drops when three of the last five tries failed', () => {
+  assert.equal(agent.confidenceFor(10, 0, [true, true, false, false, false]), 'low');
+  assert.equal(agent.confidenceFor(10, 0, [true, true, true, false, false]), 'high');
+  assert.equal(agent.confidenceFor(3, 0, [false, false, true]), 'medium');
+  assert.equal(agent.confidenceFor(2, 0, [true, true]), 'low');
+  const root = makeFixture();
+  const target = candidate('refresh_renders', 'docs/renders', 0.38);
+  for (let index = 0; index < 8; index += 1) {
+    agent.learn(target, { ok: true, detail: `win ${index}` }, { root });
+  }
+  assert.equal(agent.status({ root }).per_kind.refresh_renders.confidence, 'high');
+  agent.learn(target, { ok: false, detail: 'fail 1' }, { root });
+  agent.learn(target, { ok: false, detail: 'fail 2' }, { root });
+  agent.learn(target, { ok: true, detail: 'win again' }, { root });
+  agent.learn(target, { ok: false, detail: 'fail 3' }, { root });
+  const status = agent.status({ root });
+  assert.equal(status.per_kind.refresh_renders.streak, 1);
+  assert.equal(status.per_kind.refresh_renders.confidence, 'low');
+  assert.equal(status.per_kind.refresh_renders.contexts['docs/renders'].confidence, 'low');
+  const text = runCli(['status', '--root', root]);
+  assert.equal(text.status, 0, text.stderr);
+  assert.match(text.stdout, /kind: refresh_renders · 9\/12 · rate 57% · confidence low · streak 1 · recent 43%/);
+});
+
+test('readme truth catches a missing node tool file', () => {
+  const root = makeFixture();
+  const ok = agent.observe({ root, lint: false, ci: false }).checks.find((check) => check.name === 'readme_truth');
+  assert.equal(ok.ok, true);
+  const readme = read(root, 'README.md');
+  write(root, 'README.md', `${readme}\nRun \`node tools/missing-tool.mjs\` to check the copy.\n`);
+  const broken = agent.observe({ root, lint: false, ci: false });
+  const truth = broken.checks.find((check) => check.name === 'readme_truth');
+  assert.equal(truth.ok, false);
+  assert.match(truth.detail, /README names missing files: tools\/missing-tool\.mjs/);
+  assert.deepEqual(agent.decide(broken, { root }), []);
+  write(root, 'tools/missing-tool.mjs', 'export {};\n');
+  const fixed = agent.observe({ root, lint: false, ci: false }).checks.find((check) => check.name === 'readme_truth');
+  assert.equal(fixed.ok, true);
+  assert.match(fixed.detail, /flags, npm scripts and data folder agree/);
 });
