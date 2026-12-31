@@ -10,10 +10,13 @@
 // doubles the cooldown up to six hours. The next candidate runs while the top
 // one is blocked. A retry penalty grows with the failure count, a failure
 // streak of two or three failed tries in the last five drops the confidence to
-// low, outcomes older than a week drop out of the recent rate, every real
-// cycle keeps a small copy of the last observation in memory and records how
-// long the action took, so equal scores go to the faster action. The English,
-// lint and CI results are cached for a short time.
+// low, while four tries with three fresh wins in a row earn high confidence
+// early. Outcomes older than a week drop out of the recent rate and the status
+// shows a trend per kind (up, down or flat) from the fresh rate against the
+// long-run rate. Every real cycle keeps a small copy of the last observation,
+// including the slowest check and its time, and records how long the action
+// took, so equal scores go to the faster action. The English, lint and CI
+// results are cached for a short time.
 
 const fs = require('node:fs');
 const os = require('node:os');
@@ -37,7 +40,10 @@ const STALE_BLOCK_MS = 24 * 60 * 60 * 1000;
 const RETRY_PENALTY = 0.85;
 const RETRY_PENALTY_FLOOR = 0.4;
 const CONFIDENCE_MEDIUM_TRIES = 3;
+const CONFIDENCE_FAST_TRIES = 4;
+const CONFIDENCE_FAST_WINS = 3;
 const CONFIDENCE_HIGH_TRIES = 8;
+const TREND_STEP = 0.1;
 const TEST_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const CI_CACHE_TTL_MS = 2 * 60 * 1000;
 const ENGLISH_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -58,6 +64,7 @@ const KIND_LABELS = {
   refresh_renders: 'rebuild the page renders',
   prune_memory: 'prune the agent memory',
   sort_changelog_sections: 'sort the changelog sections',
+  fix_workflow_permissions: 'add workflow permissions',
 };
 
 const TEST_SOURCES = [
@@ -211,6 +218,12 @@ function normalizeCounts(value) {
   };
 }
 
+function nonNegativeNumber(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const number = Number(value);
+  return Number.isFinite(number) && number >= 0 ? Math.round(number) : null;
+}
+
 function normalizeObservation(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const tests = value.tests && typeof value.tests === 'object' ? value.tests : {};
@@ -227,6 +240,9 @@ function normalizeObservation(value) {
     },
     ci: typeof value.ci === 'string' ? value.ci : 'unknown',
     errors: Number(value.errors) || 0,
+    slowest_check: typeof value.slowest_check === 'string' ? value.slowest_check : null,
+    slowest_ms: nonNegativeNumber(value.slowest_ms),
+    observe_ms: nonNegativeNumber(value.observe_ms),
   };
 }
 
@@ -439,11 +455,25 @@ function hit_rate(memoryOrOptions) {
 }
 
 function confidenceFor(tries, streak = 0, recent = []) {
-  const recentLosses = Array.isArray(recent) ? recent.filter((item) => item === false).length : 0;
+  const list = Array.isArray(recent) ? recent : [];
+  const recentLosses = list.filter((item) => item === false).length;
   if (Number(streak) >= 2 || recentLosses >= 3) return 'low';
+  let trailingWins = 0;
+  for (let index = list.length - 1; index >= 0 && list[index] === true; index -= 1) trailingWins += 1;
+  if (tries >= CONFIDENCE_FAST_TRIES && trailingWins >= CONFIDENCE_FAST_WINS) return 'high';
   if (tries >= CONFIDENCE_HIGH_TRIES) return 'high';
   if (tries >= CONFIDENCE_MEDIUM_TRIES) return 'medium';
   return 'low';
+}
+
+function trendFor(entry, nowMs = Date.now()) {
+  if (!entry) return 'flat';
+  const fresh = freshRecent(entry, nowMs);
+  if (fresh.length < 2) return 'flat';
+  const delta = recentRateFor(entry, nowMs) - laplaceRate(entry);
+  if (delta >= TREND_STEP) return 'up';
+  if (delta <= -TREND_STEP) return 'down';
+  return 'flat';
 }
 
 function cooldownForFailures(failures) {
@@ -488,6 +518,7 @@ function summarizeCounts(entry, nowMs = Date.now()) {
     rate: round4(entryRate(entry, nowMs)),
     laplace_rate: round4(laplaceRate(entry)),
     recent_rate: round4(recentRateFor(entry, nowMs)),
+    trend: trendFor(entry, nowMs),
     streak: entry.streak || 0,
     confidence: confidenceFor(entry.tries, entry.streak || 0, freshRecent(entry, nowMs)),
     avg_ms: typeof avg === 'number' && Number.isFinite(avg) && avg >= 0 ? Math.round(avg) : null,
@@ -1151,6 +1182,25 @@ function workflowPushes(text) {
   ));
 }
 
+function actionlintPin(text) {
+  const lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (/^\s*#/.test(line) || !/^\s*(?:-\s+)?uses:\s*raven-actions\/actionlint@/.test(line)) continue;
+    const indent = line.match(/^\s*/)[0].length;
+    let version = null;
+    for (let next = index + 1; next < lines.length; next += 1) {
+      const follower = lines[next];
+      if (!follower.trim() || /^\s*#/.test(follower)) continue;
+      if (follower.match(/^\s*/)[0].length <= indent) break;
+      const match = follower.match(/^\s+version:\s*(\S+)\s*$/);
+      if (match) version = match[1].replace(/^['"]|['"]$/g, '');
+    }
+    return { present: true, version };
+  }
+  return { present: false, version: null };
+}
+
 function checkWorkflowHygiene(root) {
   const folder = path.join(root, '.github', 'workflows');
   let names = [];
@@ -1165,6 +1215,7 @@ function checkWorkflowHygiene(root) {
   const problems = [];
   let jobs = 0;
   let checkouts = 0;
+  let lintPins = 0;
   for (const name of names) {
     const text = readText(path.join(folder, name));
     if (text === null) continue;
@@ -1174,6 +1225,13 @@ function checkWorkflowHygiene(root) {
       jobs += 1;
       const hasTimeout = job.lines.some((line) => /^ {4}timeout-minutes:\s*[1-9]\d*\s*$/.test(line));
       if (!hasTimeout) problems.push(`${relative} job ${job.name} has no timeout-minutes`);
+    }
+    if (text.includes('check_action_pins.py')) {
+      const lint = actionlintPin(text);
+      if (!lint.present) problems.push(`${relative} has no actionlint step`);
+      else if (!lint.version) problems.push(`${relative} actionlint step has no pinned version`);
+      else if (lint.version === 'latest') problems.push(`${relative} actionlint version is not pinned`);
+      else lintPins += 1;
     }
     if (workflowPushes(text)) continue;
     for (let index = 0; index < lines.length; index += 1) {
@@ -1191,7 +1249,65 @@ function checkWorkflowHygiene(root) {
   }
   const parts = [`${jobs} job(s) set timeout-minutes`];
   if (checkouts) parts.push(`${checkouts} checkout(s) drop the token`);
+  if (lintPins) parts.push(`${lintPins} actionlint pin(s) hold`);
   return { name: 'workflow_hygiene', ok: true, detail: parts.join(' · ') };
+}
+
+function topLevelPermissions(text) {
+  const lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
+  for (let index = 0; index < lines.length; index += 1) {
+    const match = lines[index].match(/^permissions:\s*(.*)$/);
+    if (!match) continue;
+    const inline = match[1].replace(/\s+#.*$/, '').trim();
+    if (inline === 'write-all') return { present: true, writeAll: true, empty: false };
+    if (inline) return { present: true, writeAll: false, empty: false };
+    let scopes = 0;
+    for (let next = index + 1; next < lines.length; next += 1) {
+      const line = lines[next];
+      if (!line.trim() || /^\s*#/.test(line)) continue;
+      if (!/^\s/.test(line)) break;
+      if (/^\s+[\w-]+:\s*(?:read|write|none)\s*(?:#.*)?$/.test(line)) scopes += 1;
+    }
+    return { present: true, writeAll: false, empty: scopes === 0 };
+  }
+  return { present: false, writeAll: false, empty: false };
+}
+
+function workflowFiles(root) {
+  const folder = path.join(root, '.github', 'workflows');
+  try {
+    return fs.readdirSync(folder).filter((name) => /\.ya?ml$/.test(name)).sort();
+  } catch {
+    return [];
+  }
+}
+
+function checkWorkflowPermissions(root) {
+  const names = workflowFiles(root);
+  if (!names.length) {
+    return { name: 'workflow_permissions', ok: true, detail: 'no workflow files to check' };
+  }
+  const folder = path.join(root, '.github', 'workflows');
+  const problems = [];
+  let declared = 0;
+  for (const name of names) {
+    const text = readText(path.join(folder, name));
+    if (text === null) continue;
+    const relative = `.github/workflows/${name}`;
+    const perms = topLevelPermissions(text);
+    if (!perms.present) problems.push(`${relative} has no top-level permissions`);
+    else if (perms.writeAll) problems.push(`${relative} grants write-all at the top level`);
+    else if (perms.empty) problems.push(`${relative} has an empty top-level permissions block`);
+    else declared += 1;
+  }
+  if (problems.length) {
+    return { name: 'workflow_permissions', ok: false, detail: problems.slice(0, 3).join('; ') };
+  }
+  return {
+    name: 'workflow_permissions',
+    ok: true,
+    detail: `${declared} workflow file(s) declare top-level permissions`,
+  };
 }
 
 function memoryIssues(memory, nowMs = Date.now()) {
@@ -1554,6 +1670,17 @@ function timedCheck(run) {
   return { ...check, duration_ms: Date.now() - started };
 }
 
+function slowestCheck(checks) {
+  let slowest = null;
+  for (const check of checks) {
+    if (typeof check.duration_ms !== 'number') continue;
+    if (!slowest || check.duration_ms > slowest.duration_ms) {
+      slowest = { name: check.name, duration_ms: check.duration_ms };
+    }
+  }
+  return slowest;
+}
+
 function observe(options = {}) {
   const started = Date.now();
   const root = resolveRoot(options);
@@ -1582,6 +1709,7 @@ function observe(options = {}) {
     timedCheck(() => checkWorkflowTargets(root, pkg)),
     timedCheck(() => checkWorkflowPins(root)),
     timedCheck(() => checkWorkflowHygiene(root)),
+    timedCheck(() => checkWorkflowPermissions(root)),
     timedCheck(() => checkLint(root, options)),
     timedCheck(() => testsState.check),
     timedCheck(() => renders.check),
@@ -1608,6 +1736,7 @@ function observe(options = {}) {
     version,
     tests: testsState.tests,
     checks,
+    slowest: slowestCheck(checks),
     ci,
     errors: errors.slice(-10),
     deps: readDeps(root, pkg),
@@ -1772,6 +1901,21 @@ function decide(observation, options = {}) {
         detail,
         0.3,
         '.agent/memory.json has no stale blocks or unknown kinds'
+      );
+    }
+  }
+
+  const permissionsCheck = checks.get('workflow_permissions');
+  if (permissionsCheck && !permissionsCheck.ok) {
+    const detail = String(permissionsCheck.detail || '');
+    if (detail.includes('has no top-level permissions')) {
+      add(
+        'fix_workflow_permissions',
+        '.github/workflows',
+        'add workflow permissions',
+        detail,
+        0.58,
+        'every workflow declares top-level permissions'
       );
     }
   }
@@ -2125,6 +2269,55 @@ function actRebuildIcon(root, dryRun) {
   };
 }
 
+function actFixWorkflowPermissions(root, dryRun) {
+  const folder = path.join(root, '.github', 'workflows');
+  const missing = [];
+  const manual = [];
+  for (const name of workflowFiles(root)) {
+    const text = readText(path.join(folder, name));
+    if (text === null) continue;
+    const perms = topLevelPermissions(text);
+    if (!perms.present) missing.push(name);
+    else if (perms.writeAll || perms.empty) manual.push(`.github/workflows/${name}`);
+  }
+  if (!missing.length) {
+    if (manual.length) {
+      return { ok: false, changed: false, detail: `${manual[0]} needs a hand edit for its top-level permissions` };
+    }
+    return { ok: true, changed: false, detail: 'every workflow already declares top-level permissions' };
+  }
+  if (dryRun) {
+    return {
+      ok: true,
+      changed: true,
+      detail: `would add top-level permissions to ${missing.length} workflow file(s)`,
+    };
+  }
+  for (const name of missing) {
+    const file = path.join(folder, name);
+    const text = readText(file);
+    const lines = text.replace(/\r\n/g, '\n').split('\n');
+    const jobsIndex = lines.findIndex((line) => /^jobs:\s*$/.test(line));
+    let next;
+    if (jobsIndex === -1) {
+      next = `${text.replace(/\r\n/g, '\n').replace(/\n+$/, '')}\n\npermissions:\n  contents: read\n`;
+    } else {
+      const before = lines.slice(0, jobsIndex);
+      while (before.length && !before[before.length - 1].trim()) before.pop();
+      const after = lines.slice(jobsIndex);
+      const head = before.length ? `${before.join('\n')}\n\n` : '';
+      next = `${head}permissions:\n  contents: read\n\n${after.join('\n')}`;
+      if (!next.endsWith('\n')) next += '\n';
+    }
+    writeFileAtomic(file, next);
+  }
+  return {
+    ok: true,
+    changed: true,
+    detail: `added top-level permissions to ${missing.length} workflow file(s)`,
+  };
+}
+
 function actPruneMemory(root, dryRun, nowMs = Date.now()) {
   const file = memoryPathFor(root);
   const state = inspectMemory(file);
@@ -2183,6 +2376,8 @@ function act(candidate, options = {}) {
       return actPruneMemory(root, dryRun, nowMs);
     case 'sort_changelog_sections':
       return actSortChangelog(root, dryRun);
+    case 'fix_workflow_permissions':
+      return actFixWorkflowPermissions(root, dryRun);
     default:
       return { ok: false, changed: false, detail: `unknown action kind: ${kind || '(none)'}` };
   }
@@ -2303,6 +2498,7 @@ function observationSummary(observation) {
   const checks = Array.isArray(observation && observation.checks) ? observation.checks : [];
   const failed = checks.filter((check) => !check.ok).map((check) => check.name);
   const tests = (observation && observation.tests) || {};
+  const slowest = slowestCheck(checks);
   return {
     version: String((observation && observation.version) || ''),
     checks_total: checks.length,
@@ -2315,6 +2511,9 @@ function observationSummary(observation) {
     },
     ci: String((observation && observation.ci && observation.ci.state) || 'unknown'),
     errors: Array.isArray(observation && observation.errors) ? observation.errors.length : 0,
+    slowest_check: slowest ? slowest.name : null,
+    slowest_ms: slowest ? slowest.duration_ms : null,
+    observe_ms: nonNegativeNumber(observation && observation.duration_ms) || 0,
   };
 }
 
@@ -2424,6 +2623,8 @@ module.exports = {
   recentRateFor,
   scoreFor,
   confidenceFor,
+  trendFor,
+  slowestCheck,
   cooldownForFailures,
   cooldownUntilMs,
   retryPenaltyFor,
@@ -2454,6 +2655,9 @@ module.exports = {
   STALE_BLOCK_MS,
   RETRY_PENALTY,
   RETRY_PENALTY_FLOOR,
+  CONFIDENCE_FAST_TRIES,
+  CONFIDENCE_FAST_WINS,
+  TREND_STEP,
   CI_CACHE_TTL_MS,
   ENGLISH_CACHE_TTL_MS,
   KIND_LABELS,

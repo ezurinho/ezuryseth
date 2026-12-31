@@ -92,11 +92,12 @@ function printStatus(summary) {
         `recent ${Math.round((entry.recent_rate !== undefined ? entry.recent_rate : entry.rate) * 100)}%`,
       ];
       if (typeof entry.avg_ms === 'number' && Number.isFinite(entry.avg_ms)) parts.push(`avg ${entry.avg_ms} ms`);
+      parts.push(`trend ${entry.trend || 'flat'}`);
       const extra = parts.join(' · ');
       console.log(`kind: ${kind} · ${entry.wins}/${entry.tries} · rate ${Math.round(entry.rate * 100)}% · ${extra}`);
       const contexts = Object.entries(entry.contexts || {});
       for (const [context, contextEntry] of contexts) {
-        console.log(`  context ${context} · ${contextEntry.wins}/${contextEntry.tries} · rate ${Math.round(contextEntry.rate * 100)}% · confidence ${contextEntry.confidence || 'low'}`);
+        console.log(`  context ${context} · ${contextEntry.wins}/${contextEntry.tries} · rate ${Math.round(contextEntry.rate * 100)}% · confidence ${contextEntry.confidence || 'low'} · trend ${contextEntry.trend || 'flat'}`);
       }
     }
   } else {
@@ -121,7 +122,10 @@ function printStatus(summary) {
     const failed = Array.isArray(observed.failed) && observed.failed.length
       ? `failed: ${observed.failed.join(', ')}`
       : 'all checks ok';
-    console.log(`observed: ${observed.timestamp || 'unknown'} · ${observed.checks_ok}/${observed.checks_total} checks ok · ${failed}`);
+    const timing = observed.slowest_check && typeof observed.slowest_ms === 'number'
+      ? ` · slowest ${observed.slowest_check} ${observed.slowest_ms} ms`
+      : '';
+    console.log(`observed: ${observed.timestamp || 'unknown'} · ${observed.checks_ok}/${observed.checks_total} checks ok · ${failed}${timing}`);
   } else {
     console.log('observed: no cycle saved yet');
   }

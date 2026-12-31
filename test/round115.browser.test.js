@@ -70,7 +70,7 @@ function stubBridge() {
     window.__wifiFail = false;
     window.__wifiMode = 'real';
     window.fps = new Proxy({
-      getInfo: () => ok({ isAdmin: true, version: '1.104.0' }),
+      getInfo: () => ok({ isAdmin: true, version: '1.105.0' }),
       getPrefs: () => ok({ scanSkip: [], keepList: [], restorePointPick: false, tempPick: true }),
       savePrefs: (patch) => ok(patch),
       getDiskInfo: () => ok({ root: 'C:\\', total: 500 * 1024 * 1024 * 1024, free: 120 * 1024 * 1024 * 1024, freePercent: 24 }),

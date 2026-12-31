@@ -2,10 +2,10 @@
   "version": 1,
   "stats": {
     "sync_short_changelog": {
-      "wins": 6,
+      "wins": 7,
       "losses": 0,
-      "tries": 6,
-      "last": "2026-12-30T16:37:05.991Z",
+      "tries": 7,
+      "last": "2026-12-31T00:19:45.298Z",
       "streak": 0,
       "recent": [
         true,
@@ -18,15 +18,15 @@
         null,
         null,
         null,
-        null,
-        "2026-12-30T16:37:05.991Z"
+        "2026-12-30T16:37:05.991Z",
+        "2026-12-31T00:19:45.298Z"
       ],
       "avg_ms": 3,
       "contexts": {
         "renderer/app.js": {
-          "wins": 6,
+          "wins": 7,
           "losses": 0,
-          "tries": 6,
+          "tries": 7,
           "streak": 0,
           "recent": [
             true,
@@ -39,10 +39,10 @@
             null,
             null,
             null,
-            null,
-            "2026-12-30T16:37:05.991Z"
+            "2026-12-30T16:37:05.991Z",
+            "2026-12-31T00:19:45.298Z"
           ],
-          "last": "2026-12-30T16:37:05.991Z",
+          "last": "2026-12-31T00:19:45.298Z",
           "avg_ms": 3
         }
       }
@@ -236,13 +236,22 @@
       "ok": true,
       "detail": "synced renderer/app.js with the 3 newest CHANGELOG line(s)",
       "duration_ms": 7
+    },
+    {
+      "ts": "2026-12-31T00:19:45.298Z",
+      "kind": "sync_short_changelog",
+      "context": "renderer/app.js",
+      "score": 0.7916,
+      "ok": true,
+      "detail": "synced renderer/app.js with the 3 newest CHANGELOG line(s)",
+      "duration_ms": 5
     }
   ],
   "last_observation": {
-    "timestamp": "2026-12-30T16:37:06.112Z",
-    "version": "1.104.0",
-    "checks_total": 20,
-    "checks_ok": 17,
+    "timestamp": "2026-12-31T00:19:45.425Z",
+    "version": "1.105.0",
+    "checks_total": 21,
+    "checks_ok": 18,
     "failed": [
       "short_changelog",
       "tests",
@@ -254,6 +263,9 @@
       "failed": 0
     },
     "ci": "success",
-    "errors": 2
+    "errors": 2,
+    "slowest_check": "english",
+    "slowest_ms": 13,
+    "observe_ms": 148
   }
 }
