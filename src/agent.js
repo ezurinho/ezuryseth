@@ -17,10 +17,13 @@
 // flat) from the fresh rate against the long-run rate. Every real cycle keeps
 // a small copy of the last observation, including the slowest check and its
 // time, and records how long the action took, so equal scores go to the faster
-// action. Each kind and context also remembers when it last failed. Every
-// workflow must declare a top-level concurrency block, the permission check
-// flags pull_request_target, and the icon check requires a square PNG of at
-// least 256x256. The English, lint and CI results are cached for a short time.
+// action. Each kind and context also remembers when it last failed. A context
+// rate pulls harder on the score as the context gets more tries, so one lucky
+// result in a new context does not swing the choice. Every workflow must
+// declare a top-level concurrency block (the agent can add one), the
+// permission check flags pull_request_target, the icon check requires a square
+// PNG of at least 256x256, and every renderer file must be loaded by the page.
+// The English, lint and CI results are cached for a short time.
 
 const fs = require('node:fs');
 const os = require('node:os');
@@ -49,6 +52,7 @@ const CONFIDENCE_FAST_TRIES = 4;
 const CONFIDENCE_FAST_WINS = 3;
 const CONFIDENCE_HIGH_TRIES = 8;
 const TREND_STEP = 0.1;
+const CONTEXT_PRIOR = 2;
 const TEST_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const CI_CACHE_TTL_MS = 2 * 60 * 1000;
 const ENGLISH_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -70,6 +74,7 @@ const KIND_LABELS = {
   prune_memory: 'prune the agent memory',
   sort_changelog_sections: 'sort the changelog sections',
   fix_workflow_permissions: 'add workflow permissions',
+  fix_workflow_concurrency: 'add workflow concurrency',
 };
 
 const TEST_SOURCES = [
@@ -463,7 +468,10 @@ function effectiveRate(memory, kind, context, nowMs = Date.now()) {
   if (!entry || !context || !entry.contexts) return kindRate;
   const contextEntry = entry.contexts[context];
   if (!contextEntry) return kindRate;
-  return (kindRate + entryRate(contextEntry, nowMs)) / 2;
+  const contextRate = entryRate(contextEntry, nowMs);
+  const tries = Number(contextEntry.tries) || 0;
+  const weight = tries / (tries + CONTEXT_PRIOR);
+  return kindRate + weight * (contextRate - kindRate);
 }
 
 function scoreFor(base, rate) {
@@ -1087,18 +1095,37 @@ function checkDepsLocked(root, pkg) {
   return { name: 'deps_locked', ok: true, detail: `${names.length} dependency(ies) locked in package-lock.json` };
 }
 
+function rendererFiles(root) {
+  try {
+    return fs.readdirSync(path.join(root, 'renderer')).filter((name) => /\.(js|css)$/.test(name)).sort();
+  } catch {
+    return [];
+  }
+}
+
+function localRendererRefs(root, html) {
+  const refs = [...html.matchAll(/<(?:script[^>]*\ssrc|link[^>]*\shref)="([^"]+)"/g)].map((match) => match[1]);
+  for (const name of rendererFiles(root)) {
+    if (!name.endsWith('.js')) continue;
+    const source = readText(path.join(root, 'renderer', name));
+    if (source === null) continue;
+    for (const match of source.matchAll(/\.src\s*=\s*['"]([^'"]+\.(?:js|css))['"]/g)) refs.push(match[1]);
+  }
+  return refs
+    .filter((ref) => !/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(ref))
+    .map((ref) => ref.split('#')[0].split('?')[0])
+    .filter(Boolean);
+}
+
 function checkRendererAssets(root) {
   const html = readText(path.join(root, 'renderer', 'index.html'));
   if (html === null) {
     return { name: 'renderer_assets', ok: false, detail: 'renderer/index.html is missing' };
   }
-  const refs = [...html.matchAll(/<(?:script[^>]*\ssrc|link[^>]*\shref)="([^"]+)"/g)].map((match) => match[1]);
-  const local = refs.filter((ref) => !/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(ref));
   const seen = new Set();
   const missing = [];
-  for (const ref of local) {
-    const clean = ref.split('#')[0].split('?')[0];
-    if (!clean || seen.has(clean)) continue;
+  for (const clean of localRendererRefs(root, html)) {
+    if (seen.has(clean)) continue;
     seen.add(clean);
     if (!fs.existsSync(path.join(root, 'renderer', clean))) missing.push(clean);
   }
@@ -1106,6 +1133,20 @@ function checkRendererAssets(root) {
     return { name: 'renderer_assets', ok: false, detail: `missing renderer file(s): ${missing.slice(0, 3).join(', ')}` };
   }
   return { name: 'renderer_assets', ok: true, detail: `${seen.size} renderer script(s) and style(s) resolve` };
+}
+
+function checkRendererFiles(root) {
+  const html = readText(path.join(root, 'renderer', 'index.html'));
+  if (html === null) {
+    return { name: 'renderer_files', ok: false, detail: 'renderer/index.html is missing' };
+  }
+  const used = new Set(localRendererRefs(root, html));
+  const files = rendererFiles(root);
+  const unused = files.filter((name) => !used.has(name));
+  if (unused.length) {
+    return { name: 'renderer_files', ok: false, detail: `unused renderer file(s): ${unused.slice(0, 3).join(', ')}` };
+  }
+  return { name: 'renderer_files', ok: true, detail: `${files.length} renderer file(s) are used by the page` };
 }
 
 function checkRendererIds(root) {
@@ -1910,6 +1951,7 @@ function observe(options = {}) {
     timedCheck(() => checkDepsLocked(root, pkg)),
     timedCheck(() => checkRendererAssets(root)),
     timedCheck(() => checkRendererIds(root)),
+    timedCheck(() => checkRendererFiles(root)),
     timedCheck(() => checkWorkflowTargets(root, pkg)),
     timedCheck(() => checkWorkflowPins(root)),
     timedCheck(() => checkWorkflowHygiene(root)),
@@ -2122,6 +2164,21 @@ function decide(observation, options = {}) {
         detail,
         0.58,
         'every workflow declares top-level permissions'
+      );
+    }
+  }
+
+  const concurrencyCheck = checks.get('workflow_concurrency');
+  if (concurrencyCheck && !concurrencyCheck.ok) {
+    const detail = String(concurrencyCheck.detail || '');
+    if (detail.includes('has no top-level concurrency')) {
+      add(
+        'fix_workflow_concurrency',
+        '.github/workflows',
+        'add workflow concurrency',
+        detail,
+        0.55,
+        'every workflow declares top-level concurrency'
       );
     }
   }
@@ -2527,6 +2584,56 @@ function actFixWorkflowPermissions(root, dryRun) {
   };
 }
 
+function actFixWorkflowConcurrency(root, dryRun) {
+  const folder = path.join(root, '.github', 'workflows');
+  const missing = [];
+  const manual = [];
+  for (const name of workflowFiles(root)) {
+    const text = readText(path.join(folder, name));
+    if (text === null) continue;
+    const concurrency = topLevelConcurrency(text);
+    if (!concurrency.present) missing.push(name);
+    else if (concurrency.empty) manual.push(`.github/workflows/${name}`);
+  }
+  if (!missing.length) {
+    if (manual.length) {
+      return { ok: false, changed: false, detail: `${manual[0]} needs a hand edit for its concurrency block` };
+    }
+    return { ok: true, changed: false, detail: 'every workflow already declares top-level concurrency' };
+  }
+  if (dryRun) {
+    return {
+      ok: true,
+      changed: true,
+      detail: `would add top-level concurrency to ${missing.length} workflow file(s)`,
+    };
+  }
+  const block = 'concurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: false\n';
+  for (const name of missing) {
+    const file = path.join(folder, name);
+    const text = readText(file);
+    const lines = text.replace(/\r\n/g, '\n').split('\n');
+    const jobsIndex = lines.findIndex((line) => /^jobs:\s*$/.test(line));
+    let next;
+    if (jobsIndex === -1) {
+      next = `${text.replace(/\r\n/g, '\n').replace(/\n+$/, '')}\n\n${block}`;
+    } else {
+      const before = lines.slice(0, jobsIndex);
+      while (before.length && !before[before.length - 1].trim()) before.pop();
+      const after = lines.slice(jobsIndex);
+      const head = before.length ? `${before.join('\n')}\n\n` : '';
+      next = `${head}${block}\n${after.join('\n')}`;
+      if (!next.endsWith('\n')) next += '\n';
+    }
+    writeFileAtomic(file, next);
+  }
+  return {
+    ok: true,
+    changed: true,
+    detail: `added top-level concurrency to ${missing.length} workflow file(s)`,
+  };
+}
+
 function actPruneMemory(root, dryRun, nowMs = Date.now()) {
   const file = memoryPathFor(root);
   const state = inspectMemory(file);
@@ -2587,6 +2694,8 @@ function act(candidate, options = {}) {
       return actSortChangelog(root, dryRun);
     case 'fix_workflow_permissions':
       return actFixWorkflowPermissions(root, dryRun);
+    case 'fix_workflow_concurrency':
+      return actFixWorkflowConcurrency(root, dryRun);
     default:
       return { ok: false, changed: false, detail: `unknown action kind: ${kind || '(none)'}` };
   }
@@ -2871,6 +2980,7 @@ module.exports = {
   CONFIDENCE_FAST_TRIES,
   CONFIDENCE_FAST_WINS,
   TREND_STEP,
+  CONTEXT_PRIOR,
   CI_CACHE_TTL_MS,
   ENGLISH_CACHE_TTL_MS,
   KIND_LABELS,

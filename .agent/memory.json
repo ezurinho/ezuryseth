@@ -2,10 +2,10 @@
   "version": 1,
   "stats": {
     "sync_short_changelog": {
-      "wins": 9,
+      "wins": 10,
       "losses": 0,
-      "tries": 9,
-      "last": "2026-12-31T01:59:56.004Z",
+      "tries": 10,
+      "last": "2026-12-31T03:24:53.613Z",
       "last_failure": null,
       "streak": 0,
       "recent": [
@@ -16,18 +16,18 @@
         true
       ],
       "recent_at": [
-        null,
         "2026-12-30T16:37:05.991Z",
         "2026-12-31T00:19:45.298Z",
         "2026-12-31T01:25:46.779Z",
-        "2026-12-31T01:59:56.004Z"
+        "2026-12-31T01:59:56.004Z",
+        "2026-12-31T03:24:53.613Z"
       ],
-      "avg_ms": 4,
+      "avg_ms": 5,
       "contexts": {
         "renderer/app.js": {
-          "wins": 9,
+          "wins": 10,
           "losses": 0,
-          "tries": 9,
+          "tries": 10,
           "streak": 0,
           "recent": [
             true,
@@ -37,15 +37,15 @@
             true
           ],
           "recent_at": [
-            null,
             "2026-12-30T16:37:05.991Z",
             "2026-12-31T00:19:45.298Z",
             "2026-12-31T01:25:46.779Z",
-            "2026-12-31T01:59:56.004Z"
+            "2026-12-31T01:59:56.004Z",
+            "2026-12-31T03:24:53.613Z"
           ],
-          "last": "2026-12-31T01:59:56.004Z",
+          "last": "2026-12-31T03:24:53.613Z",
           "last_failure": null,
-          "avg_ms": 4
+          "avg_ms": 5
         }
       }
     },
@@ -269,13 +269,22 @@
       "ok": true,
       "detail": "synced renderer/app.js with the 3 newest CHANGELOG line(s)",
       "duration_ms": 13
+    },
+    {
+      "ts": "2026-12-31T03:24:53.613Z",
+      "kind": "sync_short_changelog",
+      "context": "renderer/app.js",
+      "score": 0.8029,
+      "ok": true,
+      "detail": "synced renderer/app.js with the 3 newest CHANGELOG line(s)",
+      "duration_ms": 14
     }
   ],
   "last_observation": {
-    "timestamp": "2026-12-31T01:59:58.353Z",
-    "version": "1.107.0",
-    "checks_total": 24,
-    "checks_ok": 21,
+    "timestamp": "2026-12-31T03:24:58.212Z",
+    "version": "1.108.0",
+    "checks_total": 25,
+    "checks_ok": 22,
     "failed": [
       "short_changelog",
       "tests",
@@ -286,10 +295,10 @@
       "passed": 0,
       "failed": 0
     },
-    "ci": "success",
+    "ci": "unknown",
     "errors": 2,
-    "slowest_check": "renderer_ids",
-    "slowest_ms": 545,
-    "observe_ms": 2349
+    "slowest_check": "renderer_assets",
+    "slowest_ms": 180,
+    "observe_ms": 4604
   }
 }

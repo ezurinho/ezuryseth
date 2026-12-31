@@ -1,3 +1,10 @@
+## 1.108.0 - 2026-12-29
+
+- **Smarter repo agent**: the repo agent can now add a missing top-level `concurrency` block to a workflow with the new `fix_workflow_concurrency` action (group `${{ github.workflow }}-${{ github.ref }}`, `cancel-in-progress: false`, inserted before `jobs:`), and leaves an empty block for a human. It also checks that every script and style file in `renderer/` is loaded by the page, either in `renderer/index.html` or by name from `renderer/*.js`, so dead chunks do not pile up; the renderer asset check now also checks the scripts that `renderer/*.js` loads by name. A context rate now pulls harder on the score as the context gets more tries (weight `tries / (tries + 2)`), so one lucky result in a new context does not swing the choice.
+- **New check, action and sharper rules**: OBSERVE now runs 25 checks (was 24): the new `renderer_files` check joins the existing version, changelog, English, README, icon, docs, package, dependency, renderer, workflow, lint, test, render, memory and memory health checks. `renderer_assets` now checks static and dynamic renderer scripts. The memory schema stays on version 1.
+- **Tests and docs**: `test/repo-agent.test.js` now covers the renderer file check, the dynamic renderer asset check, the workflow concurrency action and the context smoothing rule; `docs/research/round-1.108.0.md` lists the sources and `docs/VERIFY.md` has the 1.108.0 steps.
+- Version 1.108.0.
+
 ## 1.107.0 - 2026-12-29
 
 - **Smarter repo agent**: the repo agent now checks that every GitHub workflow declares a top-level `concurrency` block, so overlapping runs of the same workflow do not race each other. Its permission check now also flags `pull_request_target`, a trigger that runs with the base repo token and needs a human review. The icon check now reads the PNG header and requires a square icon of at least 256x256. Each kind and context in the status now remembers when it last failed (`last_failure`).

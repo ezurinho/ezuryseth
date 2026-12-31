@@ -113,7 +113,7 @@ function makeFixture(overrides = {}) {
     '];',
     '',
   ].join('\n'));
-  write(root, 'renderer/index.html', '<!doctype html>\n');
+  write(root, 'renderer/index.html', '<!doctype html>\n<script src="app.js"></script>\n');
   write(root, 'docs/renders/ezuryseth.png', 'png');
   write(root, 'docs/VERIFY.md', `# Verify\n\n## Feature (${version})\n\n1. Check the feature.\n`);
   write(root, 'docs/research/round-' + version + '.md', `# Round ${version} research\n\nNotes for ${version}.\n`);
@@ -174,6 +174,7 @@ function checkObservation(overrides = {}) {
     { name: 'deps_locked', ok: true, detail: 'deps locked' },
     { name: 'renderer_assets', ok: true, detail: 'renderer assets resolve' },
     { name: 'renderer_ids', ok: true, detail: 'renderer ids match' },
+    { name: 'renderer_files', ok: true, detail: 'renderer files used' },
     { name: 'workflow_targets', ok: true, detail: 'workflow targets exist' },
     { name: 'workflow_pins', ok: true, detail: 'ok' },
     { name: 'workflow_hygiene', ok: true, detail: 'ok' },
@@ -270,6 +271,7 @@ test('observe reads the real checks on a clean fixture', () => {
     'deps_locked',
     'renderer_assets',
     'renderer_ids',
+    'renderer_files',
     'workflow_targets',
     'workflow_pins',
     'workflow_hygiene',
@@ -297,8 +299,9 @@ test('observe reads the real checks on a clean fixture', () => {
   assert.equal(observation.checks.find((check) => check.name === 'readme_history').detail, '1 README version(s) match CHANGELOG.md');
   assert.equal(observation.checks.find((check) => check.name === 'deps_locked').detail, 'no dependencies declared');
   assert.equal(observation.checks.find((check) => check.name === 'changelog_order').detail, '1 version(s) in descending order');
-  assert.equal(observation.checks.find((check) => check.name === 'renderer_assets').detail, '0 renderer script(s) and style(s) resolve');
+  assert.equal(observation.checks.find((check) => check.name === 'renderer_assets').detail, '1 renderer script(s) and style(s) resolve');
   assert.equal(observation.checks.find((check) => check.name === 'renderer_ids').detail, '0 element reference(s) match renderer/index.html');
+  assert.equal(observation.checks.find((check) => check.name === 'renderer_files').detail, '1 renderer file(s) are used by the page');
   assert.equal(observation.checks.find((check) => check.name === 'workflow_targets').detail, 'no workflow files to check');
   assert.equal(observation.checks.find((check) => check.name === 'workflow_pins').detail, 'no workflow files to check');
   assert.equal(observation.checks.find((check) => check.name === 'workflow_hygiene').detail, 'no workflow files to check');
@@ -893,8 +896,8 @@ test('the real repo passes the real checks and ranks the real signals', () => {
   assert.equal(observation.version, PACKAGE.version);
   assert.match(observation.version, /^\d+\.\d+\.\d+$/);
   const checks = new Map(observation.checks.map((check) => [check.name, check]));
-  assert.equal(checks.size, 24);
-  for (const name of ['version_consistency', 'short_changelog', 'changelog_order', 'english', 'readme_truth', 'readme_links', 'readme_history', 'icon_assets', 'docs_freshness', 'package_files', 'deps_locked', 'renderer_assets', 'renderer_ids', 'workflow_targets', 'workflow_pins', 'workflow_hygiene', 'workflow_permissions', 'workflow_node', 'workflow_concurrency', 'lint', 'memory_valid', 'memory_health']) {
+  assert.equal(checks.size, 25);
+  for (const name of ['version_consistency', 'short_changelog', 'changelog_order', 'english', 'readme_truth', 'readme_links', 'readme_history', 'icon_assets', 'docs_freshness', 'package_files', 'deps_locked', 'renderer_assets', 'renderer_ids', 'renderer_files', 'workflow_targets', 'workflow_pins', 'workflow_hygiene', 'workflow_permissions', 'workflow_node', 'workflow_concurrency', 'lint', 'memory_valid', 'memory_health']) {
     assert.equal(checks.get(name).ok, true, `${name}: ${checks.get(name).detail}`);
   }
   assert.match(checks.get('version_consistency').detail, new RegExp(PACKAGE.version.replace(/\./g, '\\.')));
@@ -906,6 +909,7 @@ test('the real repo passes the real checks and ranks the real signals', () => {
   assert.match(checks.get('package_files').detail, /build file\(s\), \d+ script target\(s\) exist/);
   assert.match(checks.get('renderer_assets').detail, /\d+ renderer script\(s\) and style\(s\) resolve/);
   assert.match(checks.get('renderer_ids').detail, /\d+ element reference\(s\) match renderer\/index\.html/);
+  assert.match(checks.get('renderer_files').detail, /\d+ renderer file\(s\) are used by the page/);
   assert.match(checks.get('workflow_targets').detail, /\d+ workflow command\(s\) point to real scripts and files/);
   assert.match(checks.get('changelog_order').detail, /\d+ version\(s\) in descending order/);
   assert.match(checks.get('workflow_pins').detail, /\d+ action use\(s\) pinned to commit SHAs/);
@@ -1050,7 +1054,7 @@ test('context-aware rates rank a working context higher than a failing one', () 
   assert.ok(lockRate > kindRate, 'the working context beats the kind average');
   assert.ok(kindRate > readmeRate, 'the failing context falls below the kind average');
   assert.ok(Math.abs(kindRate - 4 / 7) < 1e-9);
-  assert.ok(Math.abs(lockRate - (4 / 7 + 0.8) / 2) < 1e-9);
+  assert.ok(Math.abs(lockRate - (4 / 7 + (3 / 5) * (0.8 - 4 / 7))) < 1e-9);
   assert.ok(Math.abs(readmeRate - (4 / 7 + 0.25) / 2) < 1e-9);
 
   const observation = agent.observe({ root, lint: false, ci: false });
@@ -1546,8 +1550,8 @@ test('a real cycle saves the last observation and skips unchanged writes', () =>
   assert.equal(saved.history.length, 1);
   const observed = saved.last_observation;
   assert.equal(observed.version, '2.0.0');
-  assert.equal(observed.checks_total, 24);
-  assert.equal(observed.checks_ok, 23);
+  assert.equal(observed.checks_total, 25);
+  assert.equal(observed.checks_ok, 24);
   assert.deepEqual(observed.failed, ['version_consistency']);
   assert.deepEqual(observed.tests, { total: 5, passed: 5, failed: 0 });
   assert.equal(observed.ci, 'unknown');
@@ -1561,13 +1565,13 @@ test('a real cycle saves the last observation and skips unchanged writes', () =>
   assert.deepEqual(status.last_observation, observed);
   const text = runCli(['status', '--root', root]);
   assert.equal(text.status, 0, text.stderr);
-  assert.match(text.stdout, /observed: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z · 23\/24 checks ok · failed: version_consistency · slowest [a-z_]+ \d+ ms/);
+  assert.match(text.stdout, /observed: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z · 24\/25 checks ok · failed: version_consistency · slowest [a-z_]+ \d+ ms/);
 
   const second = agent.run_cycle({ root, lint: false, ci: false });
   assert.equal(second.chosen, null);
   const afterIdle = JSON.parse(read(root, '.agent/memory.json'));
   assert.equal(afterIdle.history.length, 1);
-  assert.equal(afterIdle.last_observation.checks_ok, 24);
+  assert.equal(afterIdle.last_observation.checks_ok, 25);
   assert.deepEqual(afterIdle.last_observation.failed, []);
   const before = read(root, '.agent/memory.json');
   const third = agent.run_cycle({ root, lint: false, ci: false });
@@ -1643,6 +1647,8 @@ test('renderer assets and workflow targets checks report real gaps', () => {
     'name: CI',
     'permissions:',
     '  contents: read',
+    'concurrency:',
+    '  group: ci',
     'jobs:',
     '  test:',
     '    steps:',
@@ -1797,6 +1803,8 @@ test('workflow pins and changelog order checks report real gaps', () => {
     'name: CI',
     'permissions:',
     '  contents: read',
+    'concurrency:',
+    '  group: ci',
     'jobs:',
     '  test:',
     '    steps:',
@@ -1819,6 +1827,8 @@ test('workflow pins and changelog order checks report real gaps', () => {
     'name: CI',
     'permissions:',
     '  contents: read',
+    'concurrency:',
+    '  group: ci',
     'jobs:',
     '  test:',
     '    steps:',
@@ -1969,6 +1979,8 @@ test('workflow hygiene check flags missing timeouts and token-keeping checkouts'
     'name: CI',
     'permissions:',
     '  contents: read',
+    'concurrency:',
+    '  group: ci',
     'jobs:',
     '  test:',
     '    timeout-minutes: 10',
@@ -1984,13 +1996,15 @@ test('workflow hygiene check flags missing timeouts and token-keeping checkouts'
   const hygiene = broken.checks.find((check) => check.name === 'workflow_hygiene');
   assert.equal(hygiene.ok, false);
   assert.match(hygiene.detail, /ci\.yml job slow has no timeout-minutes/);
-  assert.match(hygiene.detail, /ci\.yml checkout on line 8 keeps the token/);
+  assert.match(hygiene.detail, /ci\.yml checkout on line 10 keeps the token/);
   assert.equal(/job test/.test(hygiene.detail), false, 'a job with a timeout passes');
   assert.deepEqual(agent.decide(broken, { root }), []);
   write(root, '.github/workflows/ci.yml', [
     'name: CI',
     'permissions:',
     '  contents: read',
+    'concurrency:',
+    '  group: ci',
     'jobs:',
     '  test:',
     '    timeout-minutes: 10',
@@ -2229,6 +2243,8 @@ test('workflow permissions check and action add a top-level block', () => {
     'name: CI',
     'on:',
     '  push:',
+    'concurrency:',
+    '  group: ci',
     '',
     'jobs:',
     '  test:',
@@ -2269,7 +2285,7 @@ test('workflow permissions check and action add a top-level block', () => {
   const again = agent.act(candidate('fix_workflow_permissions', '.github/workflows', 0.58), { root });
   assert.deepEqual(again, { ok: true, changed: false, detail: 'every workflow already declares top-level permissions' });
 
-  write(root, '.github/workflows/broad.yml', 'name: Broad\npermissions: write-all\njobs:\n  test:\n    timeout-minutes: 5\n    steps:\n      - run: npm test\n');
+  write(root, '.github/workflows/broad.yml', 'name: Broad\npermissions: write-all\nconcurrency:\n  group: broad\njobs:\n  test:\n    timeout-minutes: 5\n    steps:\n      - run: npm test\n');
   const broad = observe();
   const broadCheck = broad.checks.find((entry) => entry.name === 'workflow_permissions');
   assert.equal(broadCheck.ok, false);
@@ -2280,16 +2296,16 @@ test('workflow permissions check and action add a top-level block', () => {
   assert.equal(refused.changed, false);
   assert.match(refused.detail, /broad\.yml needs a hand edit/);
 
-  write(root, '.github/workflows/broad.yml', 'name: Broad\npermissions:\n  contents: read\njobs:\n  test:\n    timeout-minutes: 5\n    steps:\n      - run: npm test\n');
-  write(root, '.github/workflows/empty.yml', 'name: Empty\npermissions:\njobs:\n  test:\n    timeout-minutes: 5\n    steps:\n      - run: npm test\n');
+  write(root, '.github/workflows/broad.yml', 'name: Broad\npermissions:\n  contents: read\nconcurrency:\n  group: broad\njobs:\n  test:\n    timeout-minutes: 5\n    steps:\n      - run: npm test\n');
+  write(root, '.github/workflows/empty.yml', 'name: Empty\npermissions:\nconcurrency:\n  group: empty\njobs:\n  test:\n    timeout-minutes: 5\n    steps:\n      - run: npm test\n');
   const empty = observe();
   const emptyCheck = empty.checks.find((entry) => entry.name === 'workflow_permissions');
   assert.equal(emptyCheck.ok, false);
   assert.equal(emptyCheck.detail, '.github/workflows/empty.yml has an empty top-level permissions block');
   assert.deepEqual(agent.decide(empty, { root }), [], 'an empty block needs a human');
 
-  write(root, '.github/workflows/empty.yml', 'name: Empty\npermissions: read-all\njobs:\n  test:\n    timeout-minutes: 5\n    steps:\n      - run: npm test\n');
-  write(root, '.github/workflows/write.yml', 'name: Write\npermissions:\n  contents: write\njobs:\n  test:\n    timeout-minutes: 5\n    steps:\n      - run: npm test\n');
+  write(root, '.github/workflows/empty.yml', 'name: Empty\npermissions: read-all\nconcurrency:\n  group: empty\njobs:\n  test:\n    timeout-minutes: 5\n    steps:\n      - run: npm test\n');
+  write(root, '.github/workflows/write.yml', 'name: Write\npermissions:\n  contents: write\nconcurrency:\n  group: write\njobs:\n  test:\n    timeout-minutes: 5\n    steps:\n      - run: npm test\n');
   const writeCheck = observe().checks.find((entry) => entry.name === 'workflow_permissions');
   assert.equal(writeCheck.ok, false);
   assert.equal(writeCheck.detail, '.github/workflows/write.yml grants contents: write without a push');
@@ -2297,7 +2313,7 @@ test('workflow permissions check and action add a top-level block', () => {
   const writeRefused = agent.act(candidate('fix_workflow_permissions', '.github/workflows', 0.58), { root });
   assert.equal(writeRefused.ok, false);
   assert.match(writeRefused.detail, /write\.yml needs a hand edit/);
-  write(root, '.github/workflows/write.yml', 'name: Write\npermissions:\n  contents: write\njobs:\n  test:\n    timeout-minutes: 5\n    steps:\n      - run: git push origin main\n');
+  write(root, '.github/workflows/write.yml', 'name: Write\npermissions:\n  contents: write\nconcurrency:\n  group: write\njobs:\n  test:\n    timeout-minutes: 5\n    steps:\n      - run: git push origin main\n');
   const allOk = observe();
   const allOkCheck = allOk.checks.find((entry) => entry.name === 'workflow_permissions');
   assert.equal(allOkCheck.ok, true);
@@ -2480,6 +2496,8 @@ test('workflow node check flags missing and mixed node versions', () => {
     'name: CI',
     'permissions:',
     '  contents: read',
+    'concurrency:',
+    '  group: ci',
     'jobs:',
     '  test:',
     '    timeout-minutes: 10',
@@ -2507,6 +2525,8 @@ test('workflow node check flags missing and mixed node versions', () => {
     'name: CI',
     'permissions:',
     '  contents: read',
+    'concurrency:',
+    '  group: ci',
     'jobs:',
     '  test:',
     '    timeout-minutes: 10',
@@ -2519,12 +2539,12 @@ test('workflow node check flags missing and mixed node versions', () => {
     '      - run: npm test',
     '',
   ].join('\n'));
-  write(root, '.github/workflows/release.yml', 'name: Release\npermissions:\n  contents: read\njobs:\n  release:\n    timeout-minutes: 10\n    steps:\n      - run: npm test\n');
+  write(root, '.github/workflows/release.yml', 'name: Release\npermissions:\n  contents: read\nconcurrency:\n  group: release\njobs:\n  release:\n    timeout-minutes: 10\n    steps:\n      - run: npm test\n');
   check = observe().checks.find((entry) => entry.name === 'workflow_node');
   assert.equal(check.ok, true);
   assert.equal(check.detail, '1 setup-node step(s) agree on Node 22');
-  write(root, '.github/workflows/ci.yml', 'name: CI\npermissions:\n  contents: read\njobs:\n  test:\n    timeout-minutes: 10\n    steps:\n      - run: npm test\n');
-  write(root, '.github/workflows/release.yml', 'name: Release\npermissions:\n  contents: read\njobs:\n  release:\n    timeout-minutes: 10\n    steps:\n      - run: npm test\n');
+  write(root, '.github/workflows/ci.yml', 'name: CI\npermissions:\n  contents: read\nconcurrency:\n  group: ci\njobs:\n  test:\n    timeout-minutes: 10\n    steps:\n      - run: npm test\n');
+  write(root, '.github/workflows/release.yml', 'name: Release\npermissions:\n  contents: read\nconcurrency:\n  group: release\njobs:\n  release:\n    timeout-minutes: 10\n    steps:\n      - run: npm test\n');
   check = observe().checks.find((entry) => entry.name === 'workflow_node');
   assert.equal(check.ok, true);
   assert.equal(check.detail, 'no setup-node steps to check');
@@ -2587,11 +2607,21 @@ test('workflow concurrency check flags missing and empty blocks', () => {
   let check = observe().checks.find((entry) => entry.name === 'workflow_concurrency');
   assert.equal(check.ok, false);
   assert.equal(check.detail, '.github/workflows/ci.yml has no top-level concurrency');
-  assert.deepEqual(agent.decide(observe(), { root }), []);
+  const ranked = agent.decide(observe(), { root });
+  assert.equal(ranked.length, 1);
+  assert.equal(ranked[0].kind, 'fix_workflow_concurrency');
+  assert.equal(ranked[0].context, '.github/workflows');
+  assert.equal(ranked[0].base, 0.55);
+  assert.equal(ranked[0].title, 'add workflow concurrency');
   write(root, '.github/workflows/ci.yml', workflow('concurrency:'));
   check = observe().checks.find((entry) => entry.name === 'workflow_concurrency');
   assert.equal(check.ok, false);
   assert.equal(check.detail, '.github/workflows/ci.yml has an empty top-level concurrency block');
+  assert.deepEqual(agent.decide(observe(), { root }), [], 'an empty concurrency block needs a human');
+  const emptyRefused = agent.act(candidate('fix_workflow_concurrency', '.github/workflows', 0.55), { root });
+  assert.equal(emptyRefused.ok, false);
+  assert.equal(emptyRefused.changed, false);
+  assert.match(emptyRefused.detail, /ci\.yml needs a hand edit for its concurrency block/);
   write(root, '.github/workflows/ci.yml', workflow('concurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: true'));
   check = observe().checks.find((entry) => entry.name === 'workflow_concurrency');
   assert.equal(check.ok, true);
@@ -2600,6 +2630,64 @@ test('workflow concurrency check flags missing and empty blocks', () => {
   check = observe().checks.find((entry) => entry.name === 'workflow_concurrency');
   assert.equal(check.ok, true);
   assert.equal(check.detail, '2 workflow file(s) declare concurrency');
+});
+
+test('workflow concurrency action adds a safe top-level block', () => {
+  const root = makeFixture();
+  const observe = () => {
+    freshCache(root);
+    return agent.observe({ root, lint: false, ci: false });
+  };
+  write(root, '.github/workflows/ci.yml', [
+    'name: CI',
+    'on:',
+    '  push:',
+    'permissions:',
+    '  contents: read',
+    'jobs:',
+    '  test:',
+    '    timeout-minutes: 10',
+    '    steps:',
+    '      - run: npm test',
+    '',
+  ].join('\n'));
+  const broken = observe();
+  const check = broken.checks.find((entry) => entry.name === 'workflow_concurrency');
+  assert.equal(check.ok, false);
+  assert.equal(check.detail, '.github/workflows/ci.yml has no top-level concurrency');
+  const ranked = agent.decide(broken, { root });
+  assert.equal(ranked.length, 1);
+  assert.equal(ranked[0].kind, 'fix_workflow_concurrency');
+  assert.equal(ranked[0].base, 0.55);
+  assert.equal(agent.KIND_LABELS.fix_workflow_concurrency, 'add workflow concurrency');
+
+  const dry = agent.run_cycle({ root, dryRun: true, lint: false, ci: false });
+  assert.equal(dry.chosen.kind, 'fix_workflow_concurrency');
+  assert.equal(dry.result.detail, 'would add top-level concurrency to 1 workflow file(s)');
+  assert.equal(read(root, '.github/workflows/ci.yml').includes('concurrency:'), false);
+
+  const real = agent.run_cycle({ root, lint: false, ci: false });
+  assert.equal(real.chosen.kind, 'fix_workflow_concurrency');
+  assert.equal(real.result.ok, true);
+  assert.equal(real.result.changed, true);
+  assert.equal(real.result.detail, 'added top-level concurrency to 1 workflow file(s)');
+  const fixed = read(root, '.github/workflows/ci.yml');
+  assert.match(fixed, /permissions:\n {2}contents: read\n\nconcurrency:\n {2}group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.ref \}\}\n {2}cancel-in-progress: false\n\njobs:/);
+  const after = observe();
+  const okCheck = after.checks.find((entry) => entry.name === 'workflow_concurrency');
+  assert.equal(okCheck.ok, true);
+  assert.equal(okCheck.detail, '1 workflow file(s) declare concurrency');
+  assert.deepEqual(agent.decide(after, { root }), []);
+  const again = agent.act(candidate('fix_workflow_concurrency', '.github/workflows', 0.55), { root });
+  assert.deepEqual(again, { ok: true, changed: false, detail: 'every workflow already declares top-level concurrency' });
+
+  write(root, '.github/workflows/bare.yml', 'name: Bare\npermissions:\n  contents: read\n');
+  const bare = observe();
+  assert.equal(bare.checks.find((entry) => entry.name === 'workflow_concurrency').detail, '.github/workflows/bare.yml has no top-level concurrency');
+  const bareFixed = agent.act(candidate('fix_workflow_concurrency', '.github/workflows', 0.55), { root });
+  assert.equal(bareFixed.ok, true);
+  assert.equal(bareFixed.changed, true);
+  assert.match(read(root, '.github/workflows/bare.yml'), /permissions:\n {2}contents: read\n\nconcurrency:\n {2}group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.ref \}\}\n {2}cancel-in-progress: false\n$/);
 });
 
 test('workflow permissions flags pull_request_target and leaves it for a human', () => {
@@ -2614,6 +2702,8 @@ test('workflow permissions flags pull_request_target and leaves it for a human',
     '  pull_request_target:',
     'permissions:',
     '  contents: read',
+    'concurrency:',
+    '  group: target',
     'jobs:',
     '  test:',
     '    timeout-minutes: 5',
@@ -2630,12 +2720,12 @@ test('workflow permissions flags pull_request_target and leaves it for a human',
   assert.equal(refused.changed, false);
   assert.match(refused.detail, /target\.yml needs a hand edit/);
 
-  write(root, '.github/workflows/target.yml', 'name: Target\non:\n  pull_request_target:\njobs:\n  test:\n    timeout-minutes: 5\n    steps:\n      - run: npm test\n');
+  write(root, '.github/workflows/target.yml', 'name: Target\non:\n  pull_request_target:\nconcurrency:\n  group: target\njobs:\n  test:\n    timeout-minutes: 5\n    steps:\n      - run: npm test\n');
   check = observe().checks.find((entry) => entry.name === 'workflow_permissions');
   assert.equal(check.ok, false);
   assert.equal(check.detail, '.github/workflows/target.yml uses pull_request_target');
   assert.deepEqual(agent.decide(observe(), { root }), [], 'a pull_request_target workflow is never patched automatically');
-  assert.match(read(root, '.github/workflows/target.yml'), /^name: Target\non:\n {2}pull_request_target:\njobs:/);
+  assert.match(read(root, '.github/workflows/target.yml'), /^name: Target\non:\n {2}pull_request_target:\nconcurrency:\n {2}group: target\njobs:/);
 });
 
 test('icon check requires a square PNG at least 256x256', () => {
@@ -2690,4 +2780,70 @@ test('status remembers the last failure for each kind and context', () => {
   summary = agent.status({ root, now: okAt + 60000 });
   assert.equal(summary.per_kind.refresh_test_cache.last_failure, '2026-12-30T11:01:00.000Z');
   assert.equal(summary.per_kind.refresh_test_cache.contexts['npm test'].last_failure, '2026-12-30T11:01:00.000Z');
+});
+
+test('renderer files check flags files no page loads', () => {
+  const root = makeFixture();
+  const observe = () => {
+    freshCache(root);
+    return agent.observe({ root, lint: false, ci: false });
+  };
+  let check = observe().checks.find((entry) => entry.name === 'renderer_files');
+  assert.equal(check.ok, true);
+  assert.equal(check.detail, '1 renderer file(s) are used by the page');
+  write(root, 'renderer/dead.js', "'use strict';\n");
+  write(root, 'renderer/dead.css', 'body { color: #111; }\n');
+  check = observe().checks.find((entry) => entry.name === 'renderer_files');
+  assert.equal(check.ok, false);
+  assert.equal(check.detail, 'unused renderer file(s): dead.css, dead.js');
+  assert.deepEqual(agent.decide(observe(), { root }), [], 'an unused renderer file needs a human');
+  write(root, 'renderer/app.js', `${read(root, 'renderer/app.js')}const chunk = document.createElement('script');\nchunk.src = 'dead.js';\n`);
+  check = observe().checks.find((entry) => entry.name === 'renderer_files');
+  assert.equal(check.ok, false);
+  assert.equal(check.detail, 'unused renderer file(s): dead.css');
+  write(root, 'renderer/index.html', `${read(root, 'renderer/index.html')}<link rel="stylesheet" href="dead.css">\n`);
+  check = observe().checks.find((entry) => entry.name === 'renderer_files');
+  assert.equal(check.ok, true);
+  assert.equal(check.detail, '3 renderer file(s) are used by the page');
+  write(root, 'renderer/app.js', read(root, 'renderer/app.js').replace("chunk.src = 'dead.js';", "chunk.src = 'missing-chunk.js';"));
+  const assets = observe().checks.find((entry) => entry.name === 'renderer_assets');
+  assert.equal(assets.ok, false);
+  assert.equal(assets.detail, 'missing renderer file(s): missing-chunk.js');
+  check = observe().checks.find((entry) => entry.name === 'renderer_files');
+  assert.equal(check.ok, false);
+  assert.equal(check.detail, 'unused renderer file(s): dead.js');
+  write(root, 'renderer/missing-chunk.js', "'use strict';\n");
+  write(root, 'renderer/app.js', read(root, 'renderer/app.js').replace("chunk.src = 'missing-chunk.js';", "chunk.src = 'dead.js';\nchunk.src = 'missing-chunk.js';"));
+  const fixed = observe();
+  assert.equal(fixed.checks.find((entry) => entry.name === 'renderer_assets').detail, '4 renderer script(s) and style(s) resolve');
+  assert.equal(fixed.checks.find((entry) => entry.name === 'renderer_files').detail, '4 renderer file(s) are used by the page');
+});
+
+test('a context rate counts more as the context gets more tries', () => {
+  assert.equal(agent.CONTEXT_PRIOR, 2);
+  const memory = agent.emptyMemory();
+  memory.stats.refresh_test_cache = {
+    wins: 1,
+    losses: 3,
+    tries: 4,
+    streak: 0,
+    recent: [true, false, false, false],
+    contexts: {
+      'one try': { wins: 1, losses: 0, tries: 1, streak: 0, recent: [true] },
+      'two tries': { wins: 2, losses: 0, tries: 2, streak: 0, recent: [true, true] },
+      'four tries': { wins: 4, losses: 0, tries: 4, streak: 0, recent: [true, true, true, true] },
+      'no tries': { wins: 0, losses: 0, tries: 0, streak: 0, recent: [] },
+    },
+  };
+  const kind = agent.rate('refresh_test_cache', memory);
+  assert.ok(Math.abs(kind - 1 / 3) < 1e-9);
+  const one = agent.rate('refresh_test_cache', memory, 'one try');
+  const two = agent.rate('refresh_test_cache', memory, 'two tries');
+  const four = agent.rate('refresh_test_cache', memory, 'four tries');
+  const none = agent.rate('refresh_test_cache', memory, 'no tries');
+  assert.ok(Math.abs(one - (1 / 3 + (1 / 3) * (2 / 3 - 1 / 3))) < 1e-9, 'one try pulls a third');
+  assert.ok(Math.abs(two - (1 / 3 + 0.5 * (0.75 - 1 / 3))) < 1e-9, 'two tries keep half weight');
+  assert.ok(Math.abs(four - (1 / 3 + (2 / 3) * (5 / 6 - 1 / 3))) < 1e-9, 'four tries pull two thirds');
+  assert.equal(none, kind, 'a context with no tries leaves the kind rate alone');
+  assert.ok(kind < one && one < two && two < four, 'more context evidence pulls the rate higher');
 });
