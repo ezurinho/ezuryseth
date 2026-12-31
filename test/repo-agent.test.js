@@ -27,6 +27,16 @@ function read(root, relative) {
   return fs.readFileSync(path.join(root, relative), 'utf8');
 }
 
+function pngStub(width, height) {
+  const png = Buffer.alloc(24);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png, 0);
+  png.writeUInt32BE(13, 8);
+  png.write('IHDR', 12, 'ascii');
+  png.writeUInt32BE(width, 16);
+  png.writeUInt32BE(height, 20);
+  return png;
+}
+
 function tempRoot(prefix = 'ezuryseth-agent-') {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   sandboxes.push(root);
@@ -113,13 +123,19 @@ function makeFixture(overrides = {}) {
     "const path = require('node:path');",
     "const dir = path.join(__dirname, '..', 'assets');",
     'fs.mkdirSync(dir, { recursive: true });',
-    "fs.writeFileSync(path.join(dir, 'icon.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]));",
+    'const png = Buffer.alloc(24);',
+    'Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png, 0);',
+    'png.writeUInt32BE(13, 8);',
+    "png.write('IHDR', 12, 'ascii');",
+    'png.writeUInt32BE(256, 16);',
+    'png.writeUInt32BE(256, 20);',
+    "fs.writeFileSync(path.join(dir, 'icon.png'), png);",
     "const ico = Buffer.alloc(22);",
     'ico.writeUInt16LE(0, 0); ico.writeUInt16LE(1, 2); ico.writeUInt16LE(1, 4);',
     "fs.writeFileSync(path.join(dir, 'icon.ico'), ico);",
     '',
   ].join('\n'));
-  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9, 9, 9, 9]);
+  const png = pngStub(256, 256);
   const ico = Buffer.alloc(22);
   ico.writeUInt16LE(0, 0);
   ico.writeUInt16LE(1, 2);
@@ -163,6 +179,7 @@ function checkObservation(overrides = {}) {
     { name: 'workflow_hygiene', ok: true, detail: 'ok' },
     { name: 'workflow_permissions', ok: true, detail: 'workflow permissions declared' },
     { name: 'workflow_node', ok: true, detail: 'node versions agree' },
+    { name: 'workflow_concurrency', ok: true, detail: 'workflow concurrency declared' },
     { name: 'lint', ok: true, detail: 'clean' },
     { name: 'tests', ok: true, detail: 'ok' },
     { name: 'renders_fresh', ok: true, detail: 'ok' },
@@ -258,6 +275,7 @@ test('observe reads the real checks on a clean fixture', () => {
     'workflow_hygiene',
     'workflow_permissions',
     'workflow_node',
+    'workflow_concurrency',
     'lint',
     'tests',
     'renders_fresh',
@@ -273,7 +291,7 @@ test('observe reads the real checks on a clean fixture', () => {
   }
   assert.equal(typeof observation.duration_ms, 'number');
   assert.equal(observation.checks.find((check) => check.name === 'readme_links').detail, '1 local link(s) resolve');
-  assert.match(observation.checks.find((check) => check.name === 'icon_assets').detail, /match scripts\/make-icon\.js/);
+  assert.equal(observation.checks.find((check) => check.name === 'icon_assets').detail, 'assets/icon.png (256x256) and assets/icon.ico match scripts/make-icon.js');
   assert.equal(observation.checks.find((check) => check.name === 'docs_freshness').detail, 'research note and VERIFY section exist for 2.0.0');
   assert.equal(observation.checks.find((check) => check.name === 'package_files').detail, '0 build file(s), 1 script target(s) exist');
   assert.equal(observation.checks.find((check) => check.name === 'readme_history').detail, '1 README version(s) match CHANGELOG.md');
@@ -286,6 +304,7 @@ test('observe reads the real checks on a clean fixture', () => {
   assert.equal(observation.checks.find((check) => check.name === 'workflow_hygiene').detail, 'no workflow files to check');
   assert.equal(observation.checks.find((check) => check.name === 'workflow_permissions').detail, 'no workflow files to check');
   assert.equal(observation.checks.find((check) => check.name === 'workflow_node').detail, 'no workflow files to check');
+  assert.equal(observation.checks.find((check) => check.name === 'workflow_concurrency').detail, 'no workflow files to check');
   assert.equal(observation.checks.find((check) => check.name === 'memory_health').detail, 'memory is tidy (0 kind(s), 0 block(s))');
   assert.equal(typeof observation.slowest.name, 'string');
   assert.equal(typeof observation.slowest.duration_ms, 'number');
@@ -459,6 +478,7 @@ test('memory persists across runs and keeps the schema', () => {
   assert.deepEqual(saved.stats.refresh_test_cache.losses, 0);
   assert.deepEqual(saved.stats.refresh_test_cache.tries, 1);
   assert.equal(saved.stats.refresh_test_cache.streak, 0);
+  assert.equal(saved.stats.refresh_test_cache.last_failure, null);
   assert.deepEqual(saved.stats.refresh_test_cache.recent, [true]);
   assert.equal(saved.stats.refresh_test_cache.contexts['npm test'].wins, 1);
   assert.equal(saved.stats.refresh_test_cache.contexts['npm test'].tries, 1);
@@ -479,6 +499,7 @@ test('memory persists across runs and keeps the schema', () => {
   assert.equal(status.per_kind.refresh_test_cache.laplace_rate, 0.6667);
   assert.equal(status.per_kind.refresh_test_cache.recent_rate, 0.6667);
   assert.equal(status.per_kind.refresh_test_cache.streak, 0);
+  assert.equal(status.per_kind.refresh_test_cache.last_failure, null);
   assert.equal(status.per_kind.refresh_test_cache.confidence, 'low');
   assert.equal(status.per_kind.refresh_test_cache.contexts['npm test'].wins, 1);
   assert.equal(status.per_kind.refresh_test_cache.contexts['npm test'].rate, 0.6667);
@@ -872,15 +893,15 @@ test('the real repo passes the real checks and ranks the real signals', () => {
   assert.equal(observation.version, PACKAGE.version);
   assert.match(observation.version, /^\d+\.\d+\.\d+$/);
   const checks = new Map(observation.checks.map((check) => [check.name, check]));
-  assert.equal(checks.size, 23);
-  for (const name of ['version_consistency', 'short_changelog', 'changelog_order', 'english', 'readme_truth', 'readme_links', 'readme_history', 'icon_assets', 'docs_freshness', 'package_files', 'deps_locked', 'renderer_assets', 'renderer_ids', 'workflow_targets', 'workflow_pins', 'workflow_hygiene', 'workflow_permissions', 'workflow_node', 'lint', 'memory_valid', 'memory_health']) {
+  assert.equal(checks.size, 24);
+  for (const name of ['version_consistency', 'short_changelog', 'changelog_order', 'english', 'readme_truth', 'readme_links', 'readme_history', 'icon_assets', 'docs_freshness', 'package_files', 'deps_locked', 'renderer_assets', 'renderer_ids', 'workflow_targets', 'workflow_pins', 'workflow_hygiene', 'workflow_permissions', 'workflow_node', 'workflow_concurrency', 'lint', 'memory_valid', 'memory_health']) {
     assert.equal(checks.get(name).ok, true, `${name}: ${checks.get(name).detail}`);
   }
   assert.match(checks.get('version_consistency').detail, new RegExp(PACKAGE.version.replace(/\./g, '\\.')));
   assert.match(checks.get('english').detail, /clean English/);
   assert.match(checks.get('readme_truth').detail, /flags, npm scripts and data folder agree/);
   assert.match(checks.get('readme_links').detail, /local link\(s\) resolve/);
-  assert.match(checks.get('icon_assets').detail, /match scripts\/make-icon\.js/);
+  assert.match(checks.get('icon_assets').detail, /assets\/icon\.png \(256x256\) and assets\/icon\.ico match scripts\/make-icon\.js/);
   assert.match(checks.get('docs_freshness').detail, new RegExp(`research note and VERIFY section exist for ${PACKAGE.version.replace(/\./g, '\\.')}`));
   assert.match(checks.get('package_files').detail, /build file\(s\), \d+ script target\(s\) exist/);
   assert.match(checks.get('renderer_assets').detail, /\d+ renderer script\(s\) and style\(s\) resolve/);
@@ -893,6 +914,7 @@ test('the real repo passes the real checks and ranks the real signals', () => {
   assert.match(checks.get('workflow_hygiene').detail, /\d+ actionlint pin\(s\) hold/);
   assert.match(checks.get('workflow_permissions').detail, /\d+ workflow file\(s\) declare top-level permissions/);
   assert.match(checks.get('workflow_node').detail, /\d+ setup-node step\(s\) agree on Node \d+/);
+  assert.match(checks.get('workflow_concurrency').detail, /\d+ workflow file\(s\) declare concurrency/);
   assert.equal(typeof observation.slowest.name, 'string');
   assert.equal(typeof observation.slowest.duration_ms, 'number');
   assert.match(checks.get('readme_history').detail, /\d+ README version\(s\) match CHANGELOG\.md/);
@@ -1288,9 +1310,11 @@ test('old memory files gain recent outcomes, streaks and contexts from history',
   const memory = agent.normalizeMemory(legacy);
   assert.deepEqual(memory.stats.sync_short_changelog.recent, [true, false, false]);
   assert.equal(memory.stats.sync_short_changelog.streak, 2);
+  assert.equal(memory.stats.sync_short_changelog.last_failure, '2026-12-29T20:00:00.000Z');
   assert.equal(memory.stats.sync_short_changelog.contexts['renderer/app.js'].wins, 1);
   assert.equal(memory.stats.sync_short_changelog.contexts['renderer/app.js'].losses, 2);
   assert.equal(memory.stats.sync_short_changelog.contexts['renderer/app.js'].streak, 2);
+  assert.equal(memory.stats.sync_short_changelog.contexts['renderer/app.js'].last_failure, '2026-12-29T20:00:00.000Z');
   assert.equal(memory.blocked[0].until, null);
   const since = Date.parse('2026-12-29T20:00:00.000Z');
   assert.equal(agent.cooldownUntilMs(memory.blocked[0]), since + agent.BLOCK_COOLDOWN_MS);
@@ -1522,8 +1546,8 @@ test('a real cycle saves the last observation and skips unchanged writes', () =>
   assert.equal(saved.history.length, 1);
   const observed = saved.last_observation;
   assert.equal(observed.version, '2.0.0');
-  assert.equal(observed.checks_total, 23);
-  assert.equal(observed.checks_ok, 22);
+  assert.equal(observed.checks_total, 24);
+  assert.equal(observed.checks_ok, 23);
   assert.deepEqual(observed.failed, ['version_consistency']);
   assert.deepEqual(observed.tests, { total: 5, passed: 5, failed: 0 });
   assert.equal(observed.ci, 'unknown');
@@ -1537,13 +1561,13 @@ test('a real cycle saves the last observation and skips unchanged writes', () =>
   assert.deepEqual(status.last_observation, observed);
   const text = runCli(['status', '--root', root]);
   assert.equal(text.status, 0, text.stderr);
-  assert.match(text.stdout, /observed: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z · 22\/23 checks ok · failed: version_consistency · slowest [a-z_]+ \d+ ms/);
+  assert.match(text.stdout, /observed: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z · 23\/24 checks ok · failed: version_consistency · slowest [a-z_]+ \d+ ms/);
 
   const second = agent.run_cycle({ root, lint: false, ci: false });
   assert.equal(second.chosen, null);
   const afterIdle = JSON.parse(read(root, '.agent/memory.json'));
   assert.equal(afterIdle.history.length, 1);
-  assert.equal(afterIdle.last_observation.checks_ok, 23);
+  assert.equal(afterIdle.last_observation.checks_ok, 24);
   assert.deepEqual(afterIdle.last_observation.failed, []);
   const before = read(root, '.agent/memory.json');
   const third = agent.run_cycle({ root, lint: false, ci: false });
@@ -2537,4 +2561,133 @@ test('recent outcomes weigh less as they age', () => {
   const status = agent.status({ root, now });
   assert.equal(status.per_kind.refresh_test_cache.recent_rate, 0.6154);
   assert.equal(status.per_kind.refresh_test_cache.rate, 0.5577);
+});
+
+test('workflow concurrency check flags missing and empty blocks', () => {
+  const root = makeFixture();
+  const observe = () => {
+    freshCache(root);
+    return agent.observe({ root, lint: false, ci: false });
+  };
+  const workflow = (block) => [
+    'name: CI',
+    'on:',
+    '  push:',
+    block,
+    'permissions:',
+    '  contents: read',
+    'jobs:',
+    '  test:',
+    '    timeout-minutes: 10',
+    '    steps:',
+    '      - run: npm test',
+    '',
+  ].join('\n');
+  write(root, '.github/workflows/ci.yml', workflow(''));
+  let check = observe().checks.find((entry) => entry.name === 'workflow_concurrency');
+  assert.equal(check.ok, false);
+  assert.equal(check.detail, '.github/workflows/ci.yml has no top-level concurrency');
+  assert.deepEqual(agent.decide(observe(), { root }), []);
+  write(root, '.github/workflows/ci.yml', workflow('concurrency:'));
+  check = observe().checks.find((entry) => entry.name === 'workflow_concurrency');
+  assert.equal(check.ok, false);
+  assert.equal(check.detail, '.github/workflows/ci.yml has an empty top-level concurrency block');
+  write(root, '.github/workflows/ci.yml', workflow('concurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: true'));
+  check = observe().checks.find((entry) => entry.name === 'workflow_concurrency');
+  assert.equal(check.ok, true);
+  assert.equal(check.detail, '1 workflow file(s) declare concurrency');
+  write(root, '.github/workflows/release.yml', 'name: Release\nconcurrency: release\npermissions:\n  contents: read\njobs:\n  release:\n    timeout-minutes: 10\n    steps:\n      - run: npm test\n');
+  check = observe().checks.find((entry) => entry.name === 'workflow_concurrency');
+  assert.equal(check.ok, true);
+  assert.equal(check.detail, '2 workflow file(s) declare concurrency');
+});
+
+test('workflow permissions flags pull_request_target and leaves it for a human', () => {
+  const root = makeFixture();
+  const observe = () => {
+    freshCache(root);
+    return agent.observe({ root, lint: false, ci: false });
+  };
+  write(root, '.github/workflows/target.yml', [
+    'name: Target',
+    'on:',
+    '  pull_request_target:',
+    'permissions:',
+    '  contents: read',
+    'jobs:',
+    '  test:',
+    '    timeout-minutes: 5',
+    '    steps:',
+    '      - run: npm test',
+    '',
+  ].join('\n'));
+  let check = observe().checks.find((entry) => entry.name === 'workflow_permissions');
+  assert.equal(check.ok, false);
+  assert.equal(check.detail, '.github/workflows/target.yml uses pull_request_target');
+  assert.deepEqual(agent.decide(observe(), { root }), []);
+  const refused = agent.act(candidate('fix_workflow_permissions', '.github/workflows', 0.58), { root });
+  assert.equal(refused.ok, false);
+  assert.equal(refused.changed, false);
+  assert.match(refused.detail, /target\.yml needs a hand edit/);
+
+  write(root, '.github/workflows/target.yml', 'name: Target\non:\n  pull_request_target:\njobs:\n  test:\n    timeout-minutes: 5\n    steps:\n      - run: npm test\n');
+  check = observe().checks.find((entry) => entry.name === 'workflow_permissions');
+  assert.equal(check.ok, false);
+  assert.equal(check.detail, '.github/workflows/target.yml uses pull_request_target');
+  assert.deepEqual(agent.decide(observe(), { root }), [], 'a pull_request_target workflow is never patched automatically');
+  assert.match(read(root, '.github/workflows/target.yml'), /^name: Target\non:\n {2}pull_request_target:\njobs:/);
+});
+
+test('icon check requires a square PNG at least 256x256', () => {
+  const root = makeFixture();
+  const observe = () => agent.observe({ root, lint: false, ci: false });
+  write(root, 'assets/icon.png', pngStub(128, 128));
+  let check = observe().checks.find((entry) => entry.name === 'icon_assets');
+  assert.equal(check.ok, false);
+  assert.equal(check.detail, 'assets/icon.png is 128x128; it must be square and at least 256x256');
+  write(root, 'assets/icon.png', pngStub(256, 128));
+  check = observe().checks.find((entry) => entry.name === 'icon_assets');
+  assert.equal(check.ok, false);
+  assert.equal(check.detail, 'assets/icon.png is 256x128; it must be square and at least 256x256');
+  write(root, 'assets/icon.png', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]));
+  check = observe().checks.find((entry) => entry.name === 'icon_assets');
+  assert.equal(check.ok, false);
+  assert.equal(check.detail, 'assets/icon.png has no IHDR header');
+  const ranked = agent.decide(observe(), { root });
+  assert.equal(ranked[0].kind, 'rebuild_icon');
+  const rebuilt = agent.act(ranked[0], { root });
+  assert.equal(rebuilt.ok, true);
+  assert.equal(rebuilt.changed, true);
+  check = observe().checks.find((entry) => entry.name === 'icon_assets');
+  assert.equal(check.ok, true);
+  assert.equal(check.detail, 'assets/icon.png (256x256) and assets/icon.ico match scripts/make-icon.js');
+  write(root, 'assets/icon.png', pngStub(512, 512));
+  check = observe().checks.find((entry) => entry.name === 'icon_assets');
+  assert.equal(check.ok, true);
+  assert.equal(check.detail, 'assets/icon.png (512x512) and assets/icon.ico match scripts/make-icon.js');
+});
+
+test('status remembers the last failure for each kind and context', () => {
+  const root = makeFixture();
+  const target = candidate('refresh_test_cache', 'npm test', 0.5);
+  const failAt = Date.parse('2026-12-30T10:00:00.000Z');
+  const okAt = Date.parse('2026-12-30T11:00:00.000Z');
+  agent.learn(target, { ok: false, detail: 'fail' }, { root, now: failAt });
+  let summary = agent.status({ root, now: failAt });
+  assert.equal(summary.per_kind.refresh_test_cache.last_failure, '2026-12-30T10:00:00.000Z');
+  assert.equal(summary.per_kind.refresh_test_cache.contexts['npm test'].last_failure, '2026-12-30T10:00:00.000Z');
+  agent.learn(target, { ok: true, detail: 'win' }, { root, now: okAt });
+  const saved = JSON.parse(read(root, '.agent/memory.json'));
+  assert.equal(saved.stats.refresh_test_cache.last_failure, '2026-12-30T10:00:00.000Z');
+  assert.equal(saved.stats.refresh_test_cache.contexts['npm test'].last_failure, '2026-12-30T10:00:00.000Z');
+  summary = agent.status({ root, now: okAt });
+  assert.equal(summary.per_kind.refresh_test_cache.last_failure, '2026-12-30T10:00:00.000Z');
+  const text = runCli(['status', '--root', root]);
+  assert.equal(text.status, 0, text.stderr);
+  assert.match(text.stdout, /kind: refresh_test_cache · 1\/2 · rate 50% · confidence low · streak 0 · recent 50% · trend flat · last failure 2026-12-30T10:00:00\.000Z/);
+  assert.match(text.stdout, /context npm test · 1\/2 · rate 50% · confidence low · trend flat · last failure 2026-12-30T10:00:00\.000Z/);
+  agent.learn(target, { ok: false, detail: 'fail again' }, { root, now: okAt + 60000 });
+  summary = agent.status({ root, now: okAt + 60000 });
+  assert.equal(summary.per_kind.refresh_test_cache.last_failure, '2026-12-30T11:01:00.000Z');
+  assert.equal(summary.per_kind.refresh_test_cache.contexts['npm test'].last_failure, '2026-12-30T11:01:00.000Z');
 });

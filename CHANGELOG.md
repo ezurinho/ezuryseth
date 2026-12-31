@@ -1,3 +1,10 @@
+## 1.107.0 - 2026-12-29
+
+- **Smarter repo agent**: the repo agent now checks that every GitHub workflow declares a top-level `concurrency` block, so overlapping runs of the same workflow do not race each other. Its permission check now also flags `pull_request_target`, a trigger that runs with the base repo token and needs a human review. The icon check now reads the PNG header and requires a square icon of at least 256x256. Each kind and context in the status now remembers when it last failed (`last_failure`).
+- **New checks and sharper rules**: OBSERVE now runs 24 checks (was 23): the new `workflow_concurrency` check joins the existing version, changelog, English, README, icon, docs, package, dependency, renderer, workflow, lint, test, render, memory and memory health checks. `workflow_permissions` flags `pull_request_target` and leaves it for a human, and `icon_assets` rejects a PNG with no IHDR header or a size other than a square 256x256 or larger. The memory schema stays on version 1 and the action list is unchanged.
+- **Tests and docs**: `test/repo-agent.test.js` now covers the workflow concurrency check, the `pull_request_target` rule, the icon size rule and the last failure time; `docs/research/round-1.107.0.md` lists the sources and `docs/VERIFY.md` has the 1.107.0 steps.
+- Version 1.107.0.
+
 ## 1.106.0 - 2026-12-29
 
 - **Smarter repo agent**: the repo agent now checks that every element lookup in `renderer/*.js` matches an id in `renderer/index.html`; the new check found a dead `quickOptimizeBtn` lookup in `renderer/app.js`, which is now removed. It also checks that every `actions/setup-node` step in `.github/workflows` sets `node-version` and that all workflows agree on the same Node version. Its permission check now also flags a workflow that grants `contents: write` at the top level without a push. Fresh outcomes in the recent rate now weigh less as they age (the weight halves every day), so a fresh result moves the score faster than an old one.

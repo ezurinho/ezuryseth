@@ -17,7 +17,10 @@
 // flat) from the fresh rate against the long-run rate. Every real cycle keeps
 // a small copy of the last observation, including the slowest check and its
 // time, and records how long the action took, so equal scores go to the faster
-// action. The English, lint and CI results are cached for a short time.
+// action. Each kind and context also remembers when it last failed. Every
+// workflow must declare a top-level concurrency block, the permission check
+// flags pull_request_target, and the icon check requires a square PNG of at
+// least 256x256. The English, lint and CI results are cached for a short time.
 
 const fs = require('node:fs');
 const os = require('node:os');
@@ -216,6 +219,7 @@ function normalizeCounts(value) {
     recent,
     recent_at: normalizeRecentAt(value.recent_at, recent.length),
     last: typeof value.last === 'string' ? value.last : null,
+    last_failure: typeof value.last_failure === 'string' ? value.last_failure : null,
     avg_ms: Number.isFinite(avg) && avg >= 0 ? Math.round(avg) : null,
   };
 }
@@ -271,6 +275,7 @@ function normalizeMemory(raw) {
       losses: counts.losses,
       tries: counts.tries,
       last: counts.last,
+      last_failure: counts.last_failure,
       streak: counts.streak,
       recent: counts.recent,
       recent_at: counts.recent_at,
@@ -324,11 +329,19 @@ function normalizeMemory(raw) {
       for (let index = own.length - 1; index >= 0 && !own[index].ok; index -= 1) streak += 1;
       stat.streak = streak;
     }
+    if (!stat.last_failure) {
+      for (let index = own.length - 1; index >= 0; index -= 1) {
+        if (!own[index].ok) {
+          stat.last_failure = own[index].ts;
+          break;
+        }
+      }
+    }
     if (!Object.keys(stat.contexts).length && own.length) {
       for (const entry of own) {
         const context = entry.context || '';
         const contextCounts = stat.contexts[context]
-          || { wins: 0, losses: 0, tries: 0, streak: 0, recent: [], recent_at: [], last: null, avg_ms: null };
+          || { wins: 0, losses: 0, tries: 0, streak: 0, recent: [], recent_at: [], last: null, last_failure: null, avg_ms: null };
         contextCounts.tries += 1;
         if (entry.ok) {
           contextCounts.wins += 1;
@@ -336,11 +349,21 @@ function normalizeMemory(raw) {
         } else {
           contextCounts.losses += 1;
           contextCounts.streak += 1;
+          contextCounts.last_failure = entry.ts;
         }
         contextCounts.recent = [...contextCounts.recent, entry.ok].slice(-RECENT_WINDOW);
         contextCounts.recent_at = [...(contextCounts.recent_at || []), entry.ts].slice(-RECENT_WINDOW);
         contextCounts.last = entry.ts;
         stat.contexts[context] = contextCounts;
+      }
+    }
+    for (const [context, contextCounts] of Object.entries(stat.contexts)) {
+      if (contextCounts.last_failure) continue;
+      for (let index = own.length - 1; index >= 0; index -= 1) {
+        if ((own[index].context || '') === context && !own[index].ok) {
+          contextCounts.last_failure = own[index].ts;
+          break;
+        }
       }
     }
   }
@@ -538,6 +561,7 @@ function summarizeCounts(entry, nowMs = Date.now()) {
     confidence: confidenceFor(entry.tries, entry.streak || 0, freshRecent(entry, nowMs)),
     avg_ms: typeof avg === 'number' && Number.isFinite(avg) && avg >= 0 ? Math.round(avg) : null,
     last: entry.last || null,
+    last_failure: entry.last_failure || null,
   };
 }
 
@@ -942,10 +966,21 @@ function checkIconAssets(root) {
   const png = readBinary(pngPath);
   const ico = readBinary(icoPath);
   const problems = [];
+  let size = null;
   if (!png || png.length < PNG_MAGIC.length) {
     problems.push('assets/icon.png is missing');
   } else if (!png.subarray(0, PNG_MAGIC.length).equals(PNG_MAGIC)) {
     problems.push('assets/icon.png is not a PNG');
+  } else if (png.length < 24 || png.subarray(12, 16).toString('ascii') !== 'IHDR') {
+    problems.push('assets/icon.png has no IHDR header');
+  } else {
+    const width = png.readUInt32BE(16);
+    const height = png.readUInt32BE(20);
+    if (width !== height || width < 256) {
+      problems.push(`assets/icon.png is ${width}x${height}; it must be square and at least 256x256`);
+    } else {
+      size = { width, height };
+    }
   }
   if (!ico || ico.length < 6) {
     problems.push('assets/icon.ico is missing');
@@ -962,11 +997,11 @@ function checkIconAssets(root) {
       }
     } catch { /* a missing generator is reported by the action */ }
   }
-  if (!problems.length) {
+  if (!problems.length && size) {
     return {
       name: 'icon_assets',
       ok: true,
-      detail: 'assets/icon.png and assets/icon.ico match scripts/make-icon.js',
+      detail: `assets/icon.png (${size.width}x${size.height}) and assets/icon.ico match scripts/make-icon.js`,
     };
   }
   return { name: 'icon_assets', ok: false, detail: problems.join('; ') };
@@ -1344,6 +1379,25 @@ function topLevelPermissions(text) {
   return { present: false, writeAll: false, empty: false, contentsWrite: false };
 }
 
+function topLevelConcurrency(text) {
+  const lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
+  for (let index = 0; index < lines.length; index += 1) {
+    const match = lines[index].match(/^concurrency:\s*(.*)$/);
+    if (!match) continue;
+    const inline = match[1].replace(/\s+#.*$/, '').trim();
+    if (inline) return { present: true, empty: false };
+    let scopes = 0;
+    for (let next = index + 1; next < lines.length; next += 1) {
+      const line = lines[next];
+      if (!line.trim() || /^\s*#/.test(line)) continue;
+      if (!/^\s/.test(line)) break;
+      if (/^\s+[\w-]+:\s*\S+/.test(line)) scopes += 1;
+    }
+    return { present: true, empty: scopes === 0 };
+  }
+  return { present: false, empty: false };
+}
+
 function workflowFiles(root) {
   const folder = path.join(root, '.github', 'workflows');
   try {
@@ -1366,7 +1420,8 @@ function checkWorkflowPermissions(root) {
     if (text === null) continue;
     const relative = `.github/workflows/${name}`;
     const perms = topLevelPermissions(text);
-    if (!perms.present) problems.push(`${relative} has no top-level permissions`);
+    if (/^\s*pull_request_target:/m.test(text)) problems.push(`${relative} uses pull_request_target`);
+    else if (!perms.present) problems.push(`${relative} has no top-level permissions`);
     else if (perms.writeAll) problems.push(`${relative} grants write-all at the top level`);
     else if (perms.empty) problems.push(`${relative} has an empty top-level permissions block`);
     else if (perms.contentsWrite && !workflowPushes(text)) {
@@ -1429,6 +1484,33 @@ function checkWorkflowNode(root) {
     return { name: 'workflow_node', ok: true, detail: 'no setup-node steps to check' };
   }
   return { name: 'workflow_node', ok: true, detail: `${steps} setup-node step(s) agree on Node ${version}` };
+}
+
+function checkWorkflowConcurrency(root) {
+  const names = workflowFiles(root);
+  if (!names.length) {
+    return { name: 'workflow_concurrency', ok: true, detail: 'no workflow files to check' };
+  }
+  const folder = path.join(root, '.github', 'workflows');
+  const problems = [];
+  let declared = 0;
+  for (const name of names) {
+    const text = readText(path.join(folder, name));
+    if (text === null) continue;
+    const relative = `.github/workflows/${name}`;
+    const concurrency = topLevelConcurrency(text);
+    if (!concurrency.present) problems.push(`${relative} has no top-level concurrency`);
+    else if (concurrency.empty) problems.push(`${relative} has an empty top-level concurrency block`);
+    else declared += 1;
+  }
+  if (problems.length) {
+    return { name: 'workflow_concurrency', ok: false, detail: problems.slice(0, 3).join('; ') };
+  }
+  return {
+    name: 'workflow_concurrency',
+    ok: true,
+    detail: `${declared} workflow file(s) declare concurrency`,
+  };
 }
 
 function memoryIssues(memory, nowMs = Date.now()) {
@@ -1833,6 +1915,7 @@ function observe(options = {}) {
     timedCheck(() => checkWorkflowHygiene(root)),
     timedCheck(() => checkWorkflowPermissions(root)),
     timedCheck(() => checkWorkflowNode(root)),
+    timedCheck(() => checkWorkflowConcurrency(root)),
     timedCheck(() => checkLint(root, options)),
     timedCheck(() => testsState.check),
     timedCheck(() => renders.check),
@@ -2400,7 +2483,8 @@ function actFixWorkflowPermissions(root, dryRun) {
     const text = readText(path.join(folder, name));
     if (text === null) continue;
     const perms = topLevelPermissions(text);
-    if (!perms.present) missing.push(name);
+    if (/^\s*pull_request_target:/m.test(text)) manual.push(`.github/workflows/${name}`);
+    else if (!perms.present) missing.push(name);
     else if (perms.writeAll || perms.empty || (perms.contentsWrite && !workflowPushes(text))) {
       manual.push(`.github/workflows/${name}`);
     }
@@ -2525,7 +2609,7 @@ function learn(candidate, result, options = {}) {
     : null;
 
   const stat = memory.stats[kind]
-    || { wins: 0, losses: 0, tries: 0, last: null, streak: 0, recent: [], recent_at: [], contexts: {} };
+    || { wins: 0, losses: 0, tries: 0, last: null, last_failure: null, streak: 0, recent: [], recent_at: [], contexts: {} };
   stat.tries += 1;
   if (ok) {
     stat.wins += 1;
@@ -2533,6 +2617,7 @@ function learn(candidate, result, options = {}) {
   } else {
     stat.losses += 1;
     stat.streak = (stat.streak || 0) + 1;
+    stat.last_failure = ts;
   }
   stat.last = ts;
   stat.recent = [...(stat.recent || []), ok].slice(-RECENT_WINDOW);
@@ -2540,7 +2625,7 @@ function learn(candidate, result, options = {}) {
   if (durationMs !== null) stat.avg_ms = nextAverageMs(stat.avg_ms, durationMs, stat.tries);
   if (!stat.contexts) stat.contexts = {};
   const contextEntry = stat.contexts[context]
-    || { wins: 0, losses: 0, tries: 0, streak: 0, recent: [], recent_at: [], last: null };
+    || { wins: 0, losses: 0, tries: 0, streak: 0, recent: [], recent_at: [], last: null, last_failure: null };
   contextEntry.tries += 1;
   if (ok) {
     contextEntry.wins += 1;
@@ -2548,6 +2633,7 @@ function learn(candidate, result, options = {}) {
   } else {
     contextEntry.losses += 1;
     contextEntry.streak = (contextEntry.streak || 0) + 1;
+    contextEntry.last_failure = ts;
   }
   contextEntry.last = ts;
   contextEntry.recent = [...(contextEntry.recent || []), ok].slice(-RECENT_WINDOW);

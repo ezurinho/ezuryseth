@@ -93,11 +93,16 @@ function printStatus(summary) {
       ];
       if (typeof entry.avg_ms === 'number' && Number.isFinite(entry.avg_ms)) parts.push(`avg ${entry.avg_ms} ms`);
       parts.push(`trend ${entry.trend || 'flat'}`);
+      if (entry.last_failure) parts.push(`last failure ${entry.last_failure}`);
       const extra = parts.join(' · ');
       console.log(`kind: ${kind} · ${entry.wins}/${entry.tries} · rate ${Math.round(entry.rate * 100)}% · ${extra}`);
       const contexts = Object.entries(entry.contexts || {});
       for (const [context, contextEntry] of contexts) {
-        console.log(`  context ${context} · ${contextEntry.wins}/${contextEntry.tries} · rate ${Math.round(contextEntry.rate * 100)}% · confidence ${contextEntry.confidence || 'low'} · trend ${contextEntry.trend || 'flat'}`);
+        const contextParts = [
+          `context ${context} · ${contextEntry.wins}/${contextEntry.tries} · rate ${Math.round(contextEntry.rate * 100)}% · confidence ${contextEntry.confidence || 'low'} · trend ${contextEntry.trend || 'flat'}`,
+        ];
+        if (contextEntry.last_failure) contextParts.push(`last failure ${contextEntry.last_failure}`);
+        console.log(`  ${contextParts.join(' · ')}`);
       }
     }
   } else {

@@ -2,10 +2,11 @@
   "version": 1,
   "stats": {
     "sync_short_changelog": {
-      "wins": 8,
+      "wins": 9,
       "losses": 0,
-      "tries": 8,
-      "last": "2026-12-31T01:25:46.779Z",
+      "tries": 9,
+      "last": "2026-12-31T01:59:56.004Z",
+      "last_failure": null,
       "streak": 0,
       "recent": [
         true,
@@ -16,17 +17,17 @@
       ],
       "recent_at": [
         null,
-        null,
         "2026-12-30T16:37:05.991Z",
         "2026-12-31T00:19:45.298Z",
-        "2026-12-31T01:25:46.779Z"
+        "2026-12-31T01:25:46.779Z",
+        "2026-12-31T01:59:56.004Z"
       ],
-      "avg_ms": 3,
+      "avg_ms": 4,
       "contexts": {
         "renderer/app.js": {
-          "wins": 8,
+          "wins": 9,
           "losses": 0,
-          "tries": 8,
+          "tries": 9,
           "streak": 0,
           "recent": [
             true,
@@ -37,13 +38,14 @@
           ],
           "recent_at": [
             null,
-            null,
             "2026-12-30T16:37:05.991Z",
             "2026-12-31T00:19:45.298Z",
-            "2026-12-31T01:25:46.779Z"
+            "2026-12-31T01:25:46.779Z",
+            "2026-12-31T01:59:56.004Z"
           ],
-          "last": "2026-12-31T01:25:46.779Z",
-          "avg_ms": 3
+          "last": "2026-12-31T01:59:56.004Z",
+          "last_failure": null,
+          "avg_ms": 4
         }
       }
     },
@@ -52,6 +54,7 @@
       "losses": 0,
       "tries": 4,
       "last": "2026-12-30T00:17:52.604Z",
+      "last_failure": null,
       "streak": 0,
       "recent": [
         true,
@@ -85,6 +88,7 @@
             null
           ],
           "last": "2026-12-30T00:17:52.604Z",
+          "last_failure": null,
           "avg_ms": null
         }
       }
@@ -94,6 +98,7 @@
       "losses": 2,
       "tries": 3,
       "last": "2026-12-30T01:03:37.175Z",
+      "last_failure": "2026-12-30T00:31:55.216Z",
       "streak": 0,
       "recent": [
         false,
@@ -123,6 +128,7 @@
             null
           ],
           "last": "2026-12-30T01:03:37.175Z",
+          "last_failure": "2026-12-30T00:31:55.216Z",
           "avg_ms": null
         }
       }
@@ -254,13 +260,22 @@
       "ok": true,
       "detail": "synced renderer/app.js with the 3 newest CHANGELOG line(s)",
       "duration_ms": 6
+    },
+    {
+      "ts": "2026-12-31T01:59:56.004Z",
+      "kind": "sync_short_changelog",
+      "context": "renderer/app.js",
+      "score": 0.7999,
+      "ok": true,
+      "detail": "synced renderer/app.js with the 3 newest CHANGELOG line(s)",
+      "duration_ms": 13
     }
   ],
   "last_observation": {
-    "timestamp": "2026-12-31T01:25:46.915Z",
-    "version": "1.106.0",
-    "checks_total": 23,
-    "checks_ok": 20,
+    "timestamp": "2026-12-31T01:59:58.353Z",
+    "version": "1.107.0",
+    "checks_total": 24,
+    "checks_ok": 21,
     "failed": [
       "short_changelog",
       "tests",
@@ -273,8 +288,8 @@
     },
     "ci": "success",
     "errors": 2,
-    "slowest_check": "english",
-    "slowest_ms": 19,
-    "observe_ms": 137
+    "slowest_check": "renderer_ids",
+    "slowest_ms": 545,
+    "observe_ms": 2349
   }
 }
