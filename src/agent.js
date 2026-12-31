@@ -11,12 +11,13 @@
 // one is blocked. A retry penalty grows with the failure count, a failure
 // streak of two or three failed tries in the last five drops the confidence to
 // low, while four tries with three fresh wins in a row earn high confidence
-// early. Outcomes older than a week drop out of the recent rate and the status
-// shows a trend per kind (up, down or flat) from the fresh rate against the
-// long-run rate. Every real cycle keeps a small copy of the last observation,
-// including the slowest check and its time, and records how long the action
-// took, so equal scores go to the faster action. The English, lint and CI
-// results are cached for a short time.
+// early. Outcomes older than a week drop out of the recent rate and the fresh
+// outcomes weigh less as they age (the weight halves every day), so the rate
+// reacts faster to new results. The status shows a trend per kind (up, down or
+// flat) from the fresh rate against the long-run rate. Every real cycle keeps
+// a small copy of the last observation, including the slowest check and its
+// time, and records how long the action took, so equal scores go to the faster
+// action. The English, lint and CI results are cached for a short time.
 
 const fs = require('node:fs');
 const os = require('node:os');
@@ -34,6 +35,7 @@ const MEMORY_VERSION = 1;
 const HISTORY_CAP = 200;
 const RECENT_WINDOW = 5;
 const RECENT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+const RECENT_HALF_LIFE_MS = 24 * 60 * 60 * 1000;
 const BLOCK_COOLDOWN_MS = 30 * 60 * 1000;
 const MAX_BLOCK_COOLDOWN_MS = 6 * 60 * 60 * 1000;
 const STALE_BLOCK_MS = 24 * 60 * 60 * 1000;
@@ -400,13 +402,26 @@ function freshRecent(entry, nowMs = Date.now()) {
   return kept;
 }
 
+function recentWeight(ageMs) {
+  if (!Number.isFinite(ageMs) || ageMs <= 0) return 1;
+  return 0.5 ** Math.floor(ageMs / RECENT_HALF_LIFE_MS);
+}
+
 function recentRateFor(entry, nowMs = Date.now()) {
   const recent = entry && Array.isArray(entry.recent) ? entry.recent : [];
   if (!recent.length) return laplaceRate(entry);
-  const kept = freshRecent(entry, nowMs);
-  if (!kept.length) return laplaceRate(entry);
-  const wins = kept.filter(Boolean).length;
-  return (wins + 1) / (kept.length + 2);
+  const at = normalizeRecentAt(entry.recent_at, recent.length);
+  let wins = 0;
+  let total = 0;
+  for (let index = 0; index < recent.length; index += 1) {
+    const ts = Date.parse(at[index] || '');
+    if (Number.isFinite(ts) && nowMs - ts > RECENT_WINDOW_MS) continue;
+    const weight = Number.isFinite(ts) ? recentWeight(nowMs - ts) : 1;
+    total += weight;
+    if (recent[index] === true) wins += weight;
+  }
+  if (!total) return laplaceRate(entry);
+  return (wins + 1) / (total + 2);
 }
 
 function entryRate(entry, nowMs = Date.now()) {
@@ -439,8 +454,8 @@ function memoryFrom(memoryOrOptions) {
   return loadMemory(memoryOrOptions || {});
 }
 
-function rate(kind, memoryOrOptions, context) {
-  return effectiveRate(memoryFrom(memoryOrOptions), kind, context);
+function rate(kind, memoryOrOptions, context, nowMs = Date.now()) {
+  return effectiveRate(memoryFrom(memoryOrOptions), kind, context, nowMs);
 }
 
 function hit_rate(memoryOrOptions) {
@@ -1058,6 +1073,46 @@ function checkRendererAssets(root) {
   return { name: 'renderer_assets', ok: true, detail: `${seen.size} renderer script(s) and style(s) resolve` };
 }
 
+function checkRendererIds(root) {
+  const html = readText(path.join(root, 'renderer', 'index.html'));
+  if (html === null) {
+    return { name: 'renderer_ids', ok: false, detail: 'renderer/index.html is missing' };
+  }
+  const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]));
+  const folder = path.join(root, 'renderer');
+  let files = [];
+  try {
+    files = fs.readdirSync(folder).filter((name) => name.endsWith('.js')).sort();
+  } catch {
+    files = [];
+  }
+  const missing = [];
+  const seen = new Set();
+  let refs = 0;
+  for (const name of files) {
+    const source = readText(path.join(folder, name));
+    if (source === null) continue;
+    for (const match of source.matchAll(/\$\('#([A-Za-z0-9_-]+)'\)/g)) {
+      refs += 1;
+      if (!ids.has(match[1]) && !seen.has(`${name}:${match[1]}`)) {
+        seen.add(`${name}:${match[1]}`);
+        missing.push(`${name}:${match[1]}`);
+      }
+    }
+    for (const match of source.matchAll(/getElementById\('([A-Za-z0-9_-]+)'\)/g)) {
+      refs += 1;
+      if (!ids.has(match[1]) && !seen.has(`${name}:${match[1]}`)) {
+        seen.add(`${name}:${match[1]}`);
+        missing.push(`${name}:${match[1]}`);
+      }
+    }
+  }
+  if (missing.length) {
+    return { name: 'renderer_ids', ok: false, detail: `missing element id(s): ${missing.slice(0, 3).join(', ')}` };
+  }
+  return { name: 'renderer_ids', ok: true, detail: `${refs} element reference(s) match renderer/index.html` };
+}
+
 function checkWorkflowTargets(root, pkg) {
   const folder = path.join(root, '.github', 'workflows');
   let names = [];
@@ -1182,17 +1237,27 @@ function workflowPushes(text) {
   ));
 }
 
+function stepBlockLines(lines, index) {
+  const indent = lines[index].match(/^\s*/)[0].length;
+  const block = [];
+  for (let next = index + 1; next < lines.length; next += 1) {
+    const follower = lines[next];
+    if (!follower.trim() || /^\s*#/.test(follower)) continue;
+    const followerIndent = follower.match(/^\s*/)[0].length;
+    if (followerIndent < indent) break;
+    if (followerIndent === indent && /^\s*-\s/.test(follower)) break;
+    block.push(follower);
+  }
+  return block;
+}
+
 function actionlintPin(text) {
   const lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
     if (/^\s*#/.test(line) || !/^\s*(?:-\s+)?uses:\s*raven-actions\/actionlint@/.test(line)) continue;
-    const indent = line.match(/^\s*/)[0].length;
     let version = null;
-    for (let next = index + 1; next < lines.length; next += 1) {
-      const follower = lines[next];
-      if (!follower.trim() || /^\s*#/.test(follower)) continue;
-      if (follower.match(/^\s*/)[0].length <= indent) break;
+    for (const follower of stepBlockLines(lines, index)) {
       const match = follower.match(/^\s+version:\s*(\S+)\s*$/);
       if (match) version = match[1].replace(/^['"]|['"]$/g, '');
     }
@@ -1259,18 +1324,24 @@ function topLevelPermissions(text) {
     const match = lines[index].match(/^permissions:\s*(.*)$/);
     if (!match) continue;
     const inline = match[1].replace(/\s+#.*$/, '').trim();
-    if (inline === 'write-all') return { present: true, writeAll: true, empty: false };
-    if (inline) return { present: true, writeAll: false, empty: false };
+    if (inline === 'write-all') return { present: true, writeAll: true, empty: false, contentsWrite: false };
+    if (inline) {
+      return { present: true, writeAll: false, empty: false, contentsWrite: /contents:\s*write/.test(inline) };
+    }
     let scopes = 0;
+    let contentsWrite = false;
     for (let next = index + 1; next < lines.length; next += 1) {
       const line = lines[next];
       if (!line.trim() || /^\s*#/.test(line)) continue;
       if (!/^\s/.test(line)) break;
-      if (/^\s+[\w-]+:\s*(?:read|write|none)\s*(?:#.*)?$/.test(line)) scopes += 1;
+      if (/^\s+[\w-]+:\s*(?:read|write|none)\s*(?:#.*)?$/.test(line)) {
+        scopes += 1;
+        if (/^\s+contents:\s*write\s*(?:#.*)?$/.test(line)) contentsWrite = true;
+      }
     }
-    return { present: true, writeAll: false, empty: scopes === 0 };
+    return { present: true, writeAll: false, empty: scopes === 0, contentsWrite };
   }
-  return { present: false, writeAll: false, empty: false };
+  return { present: false, writeAll: false, empty: false, contentsWrite: false };
 }
 
 function workflowFiles(root) {
@@ -1298,7 +1369,9 @@ function checkWorkflowPermissions(root) {
     if (!perms.present) problems.push(`${relative} has no top-level permissions`);
     else if (perms.writeAll) problems.push(`${relative} grants write-all at the top level`);
     else if (perms.empty) problems.push(`${relative} has an empty top-level permissions block`);
-    else declared += 1;
+    else if (perms.contentsWrite && !workflowPushes(text)) {
+      problems.push(`${relative} grants contents: write without a push`);
+    } else declared += 1;
   }
   if (problems.length) {
     return { name: 'workflow_permissions', ok: false, detail: problems.slice(0, 3).join('; ') };
@@ -1308,6 +1381,54 @@ function checkWorkflowPermissions(root) {
     ok: true,
     detail: `${declared} workflow file(s) declare top-level permissions`,
   };
+}
+
+function setupNodeVersions(text) {
+  const lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
+  const versions = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (/^\s*#/.test(line) || !/^\s*(?:-\s+)?uses:\s*actions\/setup-node@/.test(line)) continue;
+    let version = null;
+    for (const follower of stepBlockLines(lines, index)) {
+      const match = follower.match(/^\s+node-version:\s*(.+?)\s*(?:#.*)?$/);
+      if (match) version = match[1].trim().replace(/^['"]|['"]$/g, '');
+    }
+    versions.push(version);
+  }
+  return versions;
+}
+
+function checkWorkflowNode(root) {
+  const names = workflowFiles(root);
+  if (!names.length) {
+    return { name: 'workflow_node', ok: true, detail: 'no workflow files to check' };
+  }
+  const folder = path.join(root, '.github', 'workflows');
+  const problems = [];
+  let steps = 0;
+  let version = null;
+  for (const name of names) {
+    const text = readText(path.join(folder, name));
+    if (text === null) continue;
+    const relative = `.github/workflows/${name}`;
+    for (const value of setupNodeVersions(text)) {
+      steps += 1;
+      if (!value) {
+        problems.push(`${relative} setup-node step has no node-version`);
+        continue;
+      }
+      if (version === null) version = value;
+      else if (value !== version) problems.push(`${relative} uses Node ${value} instead of ${version}`);
+    }
+  }
+  if (problems.length) {
+    return { name: 'workflow_node', ok: false, detail: problems.slice(0, 3).join('; ') };
+  }
+  if (!steps) {
+    return { name: 'workflow_node', ok: true, detail: 'no setup-node steps to check' };
+  }
+  return { name: 'workflow_node', ok: true, detail: `${steps} setup-node step(s) agree on Node ${version}` };
 }
 
 function memoryIssues(memory, nowMs = Date.now()) {
@@ -1706,10 +1827,12 @@ function observe(options = {}) {
     timedCheck(() => checkPackageFiles(root, pkg)),
     timedCheck(() => checkDepsLocked(root, pkg)),
     timedCheck(() => checkRendererAssets(root)),
+    timedCheck(() => checkRendererIds(root)),
     timedCheck(() => checkWorkflowTargets(root, pkg)),
     timedCheck(() => checkWorkflowPins(root)),
     timedCheck(() => checkWorkflowHygiene(root)),
     timedCheck(() => checkWorkflowPermissions(root)),
+    timedCheck(() => checkWorkflowNode(root)),
     timedCheck(() => checkLint(root, options)),
     timedCheck(() => testsState.check),
     timedCheck(() => renders.check),
@@ -2278,7 +2401,9 @@ function actFixWorkflowPermissions(root, dryRun) {
     if (text === null) continue;
     const perms = topLevelPermissions(text);
     if (!perms.present) missing.push(name);
-    else if (perms.writeAll || perms.empty) manual.push(`.github/workflows/${name}`);
+    else if (perms.writeAll || perms.empty || (perms.contentsWrite && !workflowPushes(text))) {
+      manual.push(`.github/workflows/${name}`);
+    }
   }
   if (!missing.length) {
     if (manual.length) {
@@ -2621,6 +2746,7 @@ module.exports = {
   effectiveRate,
   laplaceRate,
   recentRateFor,
+  recentWeight,
   scoreFor,
   confidenceFor,
   trendFor,
@@ -2650,6 +2776,7 @@ module.exports = {
   HISTORY_CAP,
   RECENT_WINDOW,
   RECENT_WINDOW_MS,
+  RECENT_HALF_LIFE_MS,
   BLOCK_COOLDOWN_MS,
   MAX_BLOCK_COOLDOWN_MS,
   STALE_BLOCK_MS,

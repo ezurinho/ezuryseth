@@ -6,9 +6,9 @@ const api = window.fps || null;
 // Short changelog of this build for the update popover when GitHub has no
 // release body yet. test/changelog.test.js keeps it in sync with CHANGELOG.md.
 const CURRENT_CHANGELOG = [
-  "smarter repo agent: the repo agent now checks that every github workflow declares a top-level permissions block and flags write-all, and it can add a least-privilege permissions: contents: read block to a workflow that has none with the new fix_workflow_permissions action. its workflow check now also mirrors the repo's own gate: a workflow that runs check_action_pins.py must have an actionlint step with a pinned version, not latest. the status shows a trend for every kind and context (up, down or flat) from the fresh rate against the long-run rate, a run of four tries with three fresh wins in a row earns high confidence early, and the last observation now remembers the slowest check and how long the observation took.",
-  "new check, action and sharper rules: observe now runs 21 checks (was 20): the new workflow_permissions check joins the existing version, changelog, english, readme, icon, docs, package, dependency, renderer, workflow, lint, test, render, memory and memory health checks. fix_workflow_permissions adds the block before jobs: only when it is missing and leaves write-all or an empty block for a human. workflow_hygiene now also checks the actionlint pin. status prints trend up, trend down or trend flat for each kind and context and the slowest check on the observed: line. the memory schema stays on version 1.",
-  "tests and docs: test/repo-agent.test.js now covers the workflow permissions check and action, the actionlint pin rule, the trend in status, the early high confidence and the slowest check timing; docs/research/round-1.105.0.md lists the sources and docs/verify.md has the 1.105.0 steps.",
+  "smarter repo agent: the repo agent now checks that every element lookup in renderer/*.js matches an id in renderer/index.html; the new check found a dead quickoptimizebtn lookup in renderer/app.js, which is now removed. it also checks that every actions/setup-node step in .github/workflows sets node-version and that all workflows agree on the same node version. its permission check now also flags a workflow that grants contents: write at the top level without a push. fresh outcomes in the recent rate now weigh less as they age (the weight halves every day), so a fresh result moves the score faster than an old one.",
+  "new checks and sharper rules: observe now runs 23 checks (was 21): the new renderer_ids and workflow_node checks join the existing version, changelog, english, readme, icon, docs, package, dependency, renderer, workflow, lint, test, render, memory and memory health checks. workflow_permissions now flags contents: write without a push and leaves it for a human. the memory schema stays on version 1 and the action list is unchanged.",
+  "tests and docs: test/repo-agent.test.js now covers the renderer id check, the workflow node version check, the contents: write rule and the age-weighted recent rate; docs/research/round-1.106.0.md lists the sources and docs/verify.md has the 1.106.0 steps.",
 ];
 window.ezurysethChangelog = { notes: CURRENT_CHANGELOG };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -409,7 +409,6 @@ function cacheElements() {
   els.quickCard = $('#quickCard');
   els.quickStatus = $('#quickStatus');
   els.quickSystemState = $('#quickSystemState');
-  els.quickOptimizeBtn = $('#quickOptimizeBtn');
   els.optimizePcBtn = $('#optimizePcBtn');
   els.primarySectionTitleText = $('#primarySectionTitleText');
   els.primarySectionNote = $('#primarySectionNote');
@@ -2588,7 +2587,6 @@ function setBusy(busy) {
   els.ctaIcon.innerHTML = busy ? '<span class="spinner"></span>' : MARK_SVG;
   els.ctaTitle.textContent = busy ? 'optimizing…' : 'optimize PC';
   els.ctaSub.textContent = busy ? 'Do not close the app' : '';
-  if (els.quickOptimizeBtn) els.quickOptimizeBtn.disabled = busy;
   if (els.optimizePcBtn) {
     els.optimizePcBtn.disabled = busy;
     els.optimizePcBtn.classList.toggle('is-busy', busy);
@@ -4165,7 +4163,6 @@ function wireStaticEvents() {
   els.ramOptimizeBtn.addEventListener('click', freeMemory);
   els.autoOptimizeBtn.addEventListener('click', toggleAutoOptimize);
   els.optimizePcBtn?.addEventListener('click', openFullOptimization);
-  els.quickOptimizeBtn?.addEventListener('click', openStandardOptimization);
   els.standardOptimizeBtn?.addEventListener('click', openStandardOptimization);
   els.auditRefresh.addEventListener('click', () => loadAudit({ refresh: true }));
   els.advancedPanel?.addEventListener('toggle', () => {

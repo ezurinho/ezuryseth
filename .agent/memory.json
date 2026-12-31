@@ -2,10 +2,10 @@
   "version": 1,
   "stats": {
     "sync_short_changelog": {
-      "wins": 7,
+      "wins": 8,
       "losses": 0,
-      "tries": 7,
-      "last": "2026-12-31T00:19:45.298Z",
+      "tries": 8,
+      "last": "2026-12-31T01:25:46.779Z",
       "streak": 0,
       "recent": [
         true,
@@ -17,16 +17,16 @@
       "recent_at": [
         null,
         null,
-        null,
         "2026-12-30T16:37:05.991Z",
-        "2026-12-31T00:19:45.298Z"
+        "2026-12-31T00:19:45.298Z",
+        "2026-12-31T01:25:46.779Z"
       ],
       "avg_ms": 3,
       "contexts": {
         "renderer/app.js": {
-          "wins": 7,
+          "wins": 8,
           "losses": 0,
-          "tries": 7,
+          "tries": 8,
           "streak": 0,
           "recent": [
             true,
@@ -38,11 +38,11 @@
           "recent_at": [
             null,
             null,
-            null,
             "2026-12-30T16:37:05.991Z",
-            "2026-12-31T00:19:45.298Z"
+            "2026-12-31T00:19:45.298Z",
+            "2026-12-31T01:25:46.779Z"
           ],
-          "last": "2026-12-31T00:19:45.298Z",
+          "last": "2026-12-31T01:25:46.779Z",
           "avg_ms": 3
         }
       }
@@ -245,13 +245,22 @@
       "ok": true,
       "detail": "synced renderer/app.js with the 3 newest CHANGELOG line(s)",
       "duration_ms": 5
+    },
+    {
+      "ts": "2026-12-31T01:25:46.779Z",
+      "kind": "sync_short_changelog",
+      "context": "renderer/app.js",
+      "score": 0.7962,
+      "ok": true,
+      "detail": "synced renderer/app.js with the 3 newest CHANGELOG line(s)",
+      "duration_ms": 6
     }
   ],
   "last_observation": {
-    "timestamp": "2026-12-31T00:19:45.425Z",
-    "version": "1.105.0",
-    "checks_total": 21,
-    "checks_ok": 18,
+    "timestamp": "2026-12-31T01:25:46.915Z",
+    "version": "1.106.0",
+    "checks_total": 23,
+    "checks_ok": 20,
     "failed": [
       "short_changelog",
       "tests",
@@ -265,7 +274,7 @@
     "ci": "success",
     "errors": 2,
     "slowest_check": "english",
-    "slowest_ms": 13,
-    "observe_ms": 148
+    "slowest_ms": 19,
+    "observe_ms": 137
   }
 }
